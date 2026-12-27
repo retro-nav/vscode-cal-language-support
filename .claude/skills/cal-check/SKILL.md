@@ -1,0 +1,32 @@
+---
+name: cal-check
+description: Run this project's checks (documentation, conformance cases, CRONUS evidence and, once they exist, tests and corpus runs) and explain the result. Use after any change to rules, specs, catalogs, cases or code, and before saying something is done.
+---
+
+# Run the checks
+
+Everything runs in Docker. The checks do not depend on each other: run the ones you need **in parallel**, as separate calls in one step.
+
+| Changed | Run |
+| --- | --- |
+| any document, agent or skill | `docs-check` |
+| rules, cases, any example of C/AL | `conformance-check`; it also looks for code copied from CRONUS |
+| `docs/language`, `tools/product` | `product-evidence` |
+| `tools/catalog` | `catalog-build`, and **after** it `docs-check` |
+| code in `packages/` | every test, lint and corpus service in `compose.yaml` |
+
+```
+docker compose --profile tools run --rm <service>
+```
+
+`compose.yaml` is the list of services; look there for newer ones, and add a row here when you add one.
+
+## Reading the result
+
+- **Skipped is not passed.** Without `.cache/`, CRONUS checks cannot run. Say so.
+- A rule counts as covered by `conformance-check` from its first case. Whether the cases cover the whole row in the list is for you to judge.
+- An error on compiled code (`cal-open-library`, CRONUS) is a false error, and blocks (SEM-101, Q-COR-1).
+- `product-evidence` failing means a rule lost its proof. Find out why before touching the check.
+- Never make a check pass by weakening it, skipping an input or editing a generated file.
+
+Report each check with its result and the numbers it printed.

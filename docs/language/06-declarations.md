@@ -1,0 +1,76 @@
+# 06 Declarations
+
+```ebnf
+VarSection  = "VAR" { VarDecl } ;
+VarDecl     = Name "@" Int ":" ( Type | TextConst ) ";" ;
+TextConst   = "TextConst" String { "," String } ;
+Function    = { Attribute } [ "LOCAL" ] "PROCEDURE" Name [ "@" Int ] "(" [ Params ] ")"
+              [ [ Name [ "@" Int ] ] ":" Type ] ";" [ VarSection ] Block ";" ;
+Params      = Param { ";" Param } ;
+Param       = [ "VAR" ] Name "@" Int ":" Type ;
+Event       = "EVENT" Name "@" Int "::" Name "@" Int "(" [ Params ] ")" ";" [ VarSection ] Block ";" ;
+Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
+```
+
+## Variables
+
+- **DCL-001** `[MS]` Global to the object, or local to one function or trigger. A local may shadow a global. Names are unique within one scope. Resolve through the scope, never by searching for the name: a parameter and a global can share a name but have different option lists `[OBS]`.
+- **DCL-002** `[MS]` Every variable starts at its type's default. There is no "uninitialised" value; a variable that is read but never set is suspicious, not wrong.
+- **DCL-003** `[MS]` Parameters are by value unless marked `VAR`. A by-value record is a *copy*, so changes and filters are lost.
+- **DCL-004** `[CORPUS]` Numbers after `@` are unique within their scope. C/SIDE assigns 1000 upwards for variables and 1 upwards for functions; developer licences use their own range `[OBS]`. When we generate a declaration, use one above the highest number in the scope, or in the configured range.
+
+## Text constants
+
+- **DCL-010** `[CORPUS]` `Text001@1000 : TextConst 'ENU=Hello %1;DEU=Hallo %1';`. Each part is `LCID-name=text`; `ENU` is the development language.
+- **DCL-011** `[CORPUS]` A text containing `;`, `"` or a leading or trailing space is wrapped in `"…"` with `""` for a quote. `''` is an apostrophe, as in every string.
+- **DCL-012** `[PRODUCT]` `@@@=` is a translator's note, not a language. It often names the placeholders: `@@@="%1=customer name"`. Use it in hover and signature help; never treat it as a translation.
+- **DCL-013** `[OBS]` Long constants are split over lines, each fragment in its own quotes, with or without a comma: `'ENU=…',` `'DEU=…';`. All fragments form one value.
+- **DCL-014** `[OBS]` A constant can have no value (`Text001@1 : TextConst;`), no language (`'Nothing to post.'`), or only a note (`'@@@=not used'`). The first and last have no text to show.
+- **DCL-015** `[OBS]` Every language should use the same **set** of placeholders. Their order and number may differ, since word order does. `%1` serves `STRSUBSTNO` and messages, `#1####` and `@1@@@@` serve `Dialog`. `% 1` with a space is a typing error: it is printed as it stands. So is a lone `%` as in `50% off`, which is correct.
+- **DCL-016** `[PRODUCT]` Of the 2,786 notes in CRONUS, 997 name placeholders as `%1 = name`, 194 as `%1 - name`, 37 as `%1: name`, and 954 say `{Locked}` (*do not translate*). Some 170 are sentences such as `%1 is the name of an add-in`, and 431 have no placeholder. Read only the first three forms; show the rest as text.
+
+## Functions
+
+- **DCL-020** `[CORPUS]` Without `LOCAL` a function is callable from other objects.
+- **DCL-024** `[CORPUS]` The function's number can be missing in hand-edited files (`PROCEDURE SetAction(SoapAction@50014 : Text);`). Accept it.
+- **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`.
+- **DCL-026** `[OBS]` A *named* return value is returned by `EXIT` without a value, and also at the final `END`. So a function that only assigns the name does return something.
+- **DCL-022** `[OBS]` No overloading: one name, one function per object.
+- **DCL-023** `[MS]` A trigger body in a property has its own local `VAR`, but no signature in the text. Parameters and returns come from [`triggers.json`](../../catalog/triggers.json).
+
+## Attributes
+
+One per line, above the function. Property names in C/SIDE differ from attribute spelling in text; the attribute spelling is what we parse.
+
+| Attribute | Meaning | Evidence |
+| --- | --- | --- |
+| `[External]` | callable from AL extensions | `[CORPUS]` |
+| `[Internal]` | not callable from extensions | `[CORPUS]` |
+| `[TryFunction]` | catches errors when its result is used; the Boolean return is implicit | `[MS]` |
+| `[Integration]` `[Integration(TRUE)]` | integration event publisher; the arguments are `IncludeSender` and `GlobalVarAccess` | `[CORPUS]`, second argument `[OBS]` |
+| `[Business]` `[Business(TRUE)]` | business event publisher | `[OBS]` |
+| `[EventSubscriber(Codeunit,1798,OnAfterX,"",Skip,Skip)]` | event subscriber: type, id, event, element, on missing licence, on missing permission. The last three are optional; type and event are bare words, not `ObjectType::` or strings | `[CORPUS]` |
+| `[Test]` | test function | `[CORPUS]` |
+| `[HandlerFunctions(A,B)]` | handlers a test uses, by function name | `[CORPUS]` |
+| `[TransactionModel(…)]`, `[TestPermissions(…)]` | test behaviour | `[CORPUS]`, `[OBS]` |
+| `[MessageHandler]` `[ConfirmHandler]` `[StrMenuHandler]` `[PageHandler]` `[ModalPageHandler]` `[ReportHandler]` `[RequestPageHandler]` `[FilterPageHandler]` `[HyperlinkHandler]` | UI handlers in test codeunits | names `[MS]`, four seen in `[CORPUS]` |
+| `[SendNotificationHandler]` `[RecallNotificationHandler]` `[SessionSettingsHandler]` | further handlers; the notification ones return a Boolean, *handled or not* | names `[PRODUCT]` |
+| `[UpgradePerCompany]` `[UpgradePerDatabase]` `[TableSyncSetup]` `[CheckPrecondition]` | upgrade codeunits | names `[MS]`, spelling `[OBS]` |
+| `[ServiceEnabled]` `[Normal]` `[NonDebuggable…]` | service, default, debugger visibility | `[OBS]` |
+
+- **DCL-030** Unknown attributes are accepted and kept. Arguments can be empty (`[EventSubscriber(Codeunit,80,OnAfterPost,,Skip)]`), and an attribute may stand on the same line as its `PROCEDURE` `[OBS]`. `[j]` after a name is an index, never an attribute.
+- **DCL-031** `[CORPUS]` `HandlerFunctions` arguments are references to functions of the same codeunit.
+- **DCL-032** A function with an event, test, handler or upgrade attribute is called by the platform. "Never called" and "unused parameter" do not apply. The same holds for `EVENT` functions, for everything in codeunits with a `Subtype`, and for the reserved names `OnBeforeTestRun` and `OnAfterTestRun`, which have no attribute.
+
+## Events
+
+([Event types](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/event-types), [Publishing](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/publishing-events), [Subscribing](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/subscribing-to-events))
+
+- **DCL-040** `[MS]` A publisher has an empty body (comments allowed), no return value and no variables. Calling it raises the event.
+- **DCL-041** `[MS]` A subscriber lives in a codeunit and names its publisher in the attribute. Business event subscribers must match the publisher's parameters; integration event subscribers may use a subset. `VAR` is part of the match, and parameter **names** must be the publisher's `[OBS]`: renaming a publisher's parameter breaks its subscribers.
+- **DCL-047** `[OBS]` A subscriber whose `VAR` differs from the publisher's is skipped at run time without a message. An `IsHandled` parameter that is not `VAR` has the same effect: the subscriber sets a copy.
+- **DCL-042** `[MS]` With `IncludeSender`, the subscriber gets the publisher object as an extra first `VAR` parameter. With `GlobalVarAccess` (integration only) it may also bind the publisher's globals by name.
+- **DCL-043** `[MS]` Tables and pages publish trigger events with no source text: 10 for tables, 13 for pages, signatures in [`trigger-events.json`](../../catalog/trigger-events.json). For `OnBefore/AfterValidateEvent` the element argument is a field, for `OnBefore/AfterActionEvent` an action.
+- **DCL-044** `[MS]` Subscribers run in no defined order. `EventSubscriberInstance=Manual` ones run only after `BINDSUBSCRIPTION`.
+- **DCL-045** `[CORPUS]` `EVENT Var@1001::Name@10(…);` handles an event of a `WITHEVENTS` .NET or automation variable.
+- **DCL-046** The link from publisher to subscriber exists only in the attribute, so nothing at the call site shows it. This is the most valuable cross-reference in NAV 2016+ code: definition, references, call hierarchy and code lens must all follow it.

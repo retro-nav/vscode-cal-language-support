@@ -1,0 +1,62 @@
+name: cal-language-support
+
+x-node: &node
+  image: public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+  working_dir: /work
+  volumes:
+    - .:/work
+  init: true
+
+services:
+  catalog-fetch:
+    <<: *node
+    profiles: [tools]
+    command: node tools/catalog/fetch.ts
+
+  catalog-build:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/catalog/build.ts
+
+  product-fetch:
+    <<: *node
+    profiles: [tools]
+    command: node tools/product/fetch.ts
+
+  product-dump:
+    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:aa8b3d8c1fcfbc2613c30c9f47df4cdb83cca7d1af3793809be23d9268dc8aff
+    platform: linux/amd64
+    profiles: [tools]
+    user: root
+    environment:
+      ACCEPT_EULA: ${ACCEPT_EULA:-N}
+      MSSQL_PID: Developer
+    volumes:
+      - ./.cache/nav2018-product:/product
+      - ./tools/product/dump.sh:/dump.sh:ro
+    entrypoint: /dump.sh
+
+  product-facts:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: sh -c "node tools/product/unpack.ts && node tools/product/facts.ts"
+
+  product-evidence:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/product/evidence.ts
+
+  docs-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/docs/check.ts
+
+  conformance-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/conformance/check.ts

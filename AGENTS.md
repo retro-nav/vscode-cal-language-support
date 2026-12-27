@@ -1,0 +1,57 @@
+# Working in this repository
+
+VS Code language support for **C/AL** (Dynamics NAV 2018). C/AL is not AL: if you know something from `.al` files, check it here before using it.
+
+Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to date.
+
+## Rules
+
+1. **Docker only.** Never install or run project tools on the host. Entry point: `docker compose --profile tools run --rm <service>`.
+2. **Evidence before code.** Language behaviour comes from `docs/language`. If it is not there, add a rule with its evidence tag first. Never promote `[OPEN]` or `[OBS]` to fact without proof.
+3. **Do not copy** code, text or tests from other C/AL tools. See `docs/decisions/0004-provenance.md`.
+4. **No customer data** in fixtures or examples, and nothing from `.cache/`: NAV and CRONUS may not be published.
+5. `catalog/*.json` is generated. Change `tools/catalog/` and rebuild.
+6. Cite rule IDs in test names. IDs are permanent.
+7. A diagnostic that may be wrong is not shown (SEM-100).
+
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Download Microsoft topics (network, slow) | `docker compose --profile tools run --rm catalog-fetch` |
+| Get NAV 2018 data locally (see `tools/product/README.md`) | `product-fetch`, `product-dump`, `product-facts` |
+| Prove the rules from CRONUS again | `product-evidence` |
+| Rebuild catalogs | `docker compose --profile tools run --rm catalog-build` |
+| Check docs: links, IDs, catalog counts | `docker compose --profile tools run --rm docs-check` |
+| Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |
+
+## Ways of working
+
+The order is always the same: evidence, rule, case, code, check, review. In Claude Code each step has a skill or agent in `.claude/`; other tools can read the same files.
+
+| To | Use |
+| --- | --- |
+| settle how C/AL behaves, add or change a rule | skill `cal-rule`, which sends the agent `cal-researcher` to the sources |
+| write a conformance case | skill `cal-case` |
+| build the next piece | skill `cal-build` |
+| run the checks | skill `cal-check` |
+| have a finished change reviewed | agent `cal-reviewer` |
+| judge whether a milestone is finished | `/cal-milestone`, started by the owner |
+
+`.claude/settings.json` refuses project tools on the host and edits to `catalog/*.json`, `.cache/` and `corpus/`. Do not work around it.
+
+## Easy to get wrong
+
+- `AND` binds tighter than `=` (EXP-001).
+- `{` is structure outside code and a comment inside it (FMT-021).
+- Names in property values are unquoted and contain spaces and dots (PRP-002).
+- `SubPageLink` and `RunPageLink` read the opposite way from `DataItemLink` (PRP-030).
+- `Text`, `Date`, `Code` are often variable names (LEX-011).
+- A name in `Rec.SETRANGE(X,X)` is a field first and a variable second (EXP-030).
+- In doubt, ask CRONUS: compare the C/AL with its compiled C# (`product-evidence`).
+- `AND` and `OR` do not short-circuit (EXP-050). `Rec` exists only in a codeunit's `OnRun` (OBJ-003). Triggers run on temporary records too (OBJ-016).
+- Fewer `GET` values than key fields is legal (SEM-053).
+- Keywords inside names and captions open no blocks, and brackets in names need not balance (PRP-006, PRP-007).
+- Before parsing or binding anything, read its cases in `conformance/README.md`.
+- Date literals are not always month first (LEX-027).
+- A user function hides a platform function of the same name (RES-002).

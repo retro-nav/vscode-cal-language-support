@@ -1,0 +1,54 @@
+# 001 Syntax
+
+Milestone 1. Turns text into a complete, lossless syntax tree, and everything that needs only that.
+
+**Requirements:** F-HL-1, F-NAV-6, F-DIA-1, F-DIA-6, F-EDT-1, F-EDT-2, F-EDT-3, F-REF-2, F-WSP-1, F-WSP-2, F-WSP-3, F-WSP-13, Q-COR-1 to 3, Q-PER-1, Q-OPS-1 to 4.
+**Rules:** all of `FMT`, `LEX`, `EXP-001` to `012`, `STM`, `DCL`, `PRP`. No name is resolved here.
+
+## Behaviour
+
+1. **Every character belongs to one token or trivia.** Printing the tree gives the input, for broken input too.
+2. **The lexer is told where it is.** Section and property decide the mode: structure, code, caption text, formula, raw layout (FMT-021, PRP-001).
+3. **Property values are parsed by kind** into typed nodes: formula, relation, view, link, permission, option list, language list, expression, trigger body. An unknown property stays text.
+4. **Errors stay local.** A broken function does not affect the next; a broken entry does not affect the next. Recovery points: `PROCEDURE`, `EVENT`, section headers, entry starts, `;`, `END`.
+5. **One mistake, one error**, placed where the user must act.
+6. **Editing is incremental** at function and entry level: a change inside one body re-parses that body only.
+7. **The tree knows what is missing**: an absent `END` is a node of width zero, so later features need no null checks.
+
+## Acceptance
+
+| # | Given | Then |
+| --- | --- | --- |
+| A1 | every C/AL object in `cal-open-library`, and every NAV 2018 sample export | no errors; prints back byte for byte |
+| A15 | every code listing in the CRONUS database (local) | no errors |
+| A2 | `IF a = 1 AND b = 2 THEN` | tree is `(a = (1 AND b)) = 2`, or an equivalent error node for the chained comparison (OQ-09); never `(a = 1) AND (b = 2)` |
+| A3 | `IF x THEN y; ELSE z;` | exactly one error, on the first `;`; the `ELSE` branch is still in the tree |
+| A4 | `CASE a OF 1: IF b THEN c; ELSE d; END` | `ELSE` belongs to the `CASE` |
+| A5 | `{` in `FIELDS`, in a function body, in a caption | structure, comment, text |
+| A6 | `CalcFormula=Sum("Cust. Ledger Entry".Amount WHERE (Customer No.=FIELD(No.)))` | formula node with table, field, one filter; names without quotes keep their spaces and dots |
+| A7 | `CaptionML=[ENU=Begin, end or else;DEU=…]` | two texts; no keyword tokens |
+| A8 | a variable named `Date` of type `Date`, used as an argument | two names and one type |
+| A9 | delete any single token from a valid object | no crash; functions after the damaged one are unchanged |
+| A10 | a CP850 file with `Å`, opened and saved | bytes unchanged; the outline shows `Å` |
+| A11 | one character typed in a 3.5 MB object | updated within 100 ms at p95 |
+| A12 | outline of a table, page, report, XMLport, query | fields, keys, controls, data items, elements nested by the indent column; functions and triggers listed |
+| A13 | a `.txt` file without an object header | not claimed |
+| A14 | install the `.vsix` on a clean VS Code, offline | all of the above works |
+
+All cases in the first three groups of the [conformance list](../conformance/README.md) pass as well.
+
+## Work order
+
+1. Repository skeleton: packages, containers for build, test and packaging, CI script, conformance runner.
+2. Encodings and source text (FMT-003, FMT-004).
+3. Lexer with modes, then objects, sections, entries, property lists.
+4. Expressions and statements, declarations.
+5. Property value grammars.
+6. Recovery, incremental parsing, fuzzing.
+7. Server and client: outline, folding, selection, diagnostics.
+8. TextMate grammar, language configuration, packaging.
+
+## Not decided yet
+
+- Minimum VS Code version.
+- Publisher account.

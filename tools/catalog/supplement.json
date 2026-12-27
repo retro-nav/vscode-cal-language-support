@@ -1,0 +1,337 @@
+{
+ "functions": [
+  {
+   "name": "ISNULL",
+   "form": "global",
+   "owners": [
+    "System"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "DotNetVariable",
+       "type": "DotNet"
+      }
+     ],
+     "returns": {
+      "type": "Boolean"
+     }
+    }
+   ],
+   "evidence": "used in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "GETDOTNETTYPE",
+   "form": "global",
+   "owners": [
+    "System"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "Expression",
+       "type": "Any"
+      }
+     ],
+     "returns": {
+      "type": "DotNet"
+     }
+    }
+   ],
+   "evidence": "used in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "USERSECURITYID",
+   "form": "global",
+   "owners": [
+    "System"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "GUID"
+     }
+    }
+   ],
+   "evidence": "used in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "COUNTAPPROX",
+   "form": "method",
+   "owners": [
+    "Record"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Integer"
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "RECORDLEVELLOCKING",
+   "form": "method",
+   "owners": [
+    "Record"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Boolean"
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "SAVERECORD",
+   "form": "method",
+   "owners": [
+    "Page"
+   ],
+   "signatures": [
+    {
+     "params": []
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "LOOKUPMODE",
+   "form": "method",
+   "owners": [
+    "Page"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "SetLookupMode",
+       "type": "Boolean",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "Boolean",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "EDITABLE",
+   "form": "method",
+   "owners": [
+    "Page",
+    "TestPage Field"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "SetEditable",
+       "type": "Boolean",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "Boolean",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic; used in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "CLOSE",
+   "form": "method",
+   "owners": [
+    "Page"
+   ],
+   "signatures": [
+    {
+     "params": []
+    }
+   ],
+   "evidence": "used as CurrPage.CLOSE in the NAV 2018 help and in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "GETRECORD",
+   "form": "method",
+   "owners": [
+    "Page"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "Record",
+       "type": "Record",
+       "byRef": true
+      }
+     ]
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "ENABLED",
+   "form": "method",
+   "owners": [
+    "TestPage Field",
+    "TestPage Action"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Boolean"
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic; used in microsoft/cal-open-library (MIT)"
+  },
+  {
+   "name": "VISIBLE",
+   "form": "method",
+   "owners": [
+    "TestPage Field",
+    "TestPage Action"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Boolean"
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "LANGUAGE",
+   "form": "method",
+   "owners": [
+    "Report"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "NewLanguage",
+       "type": "Integer",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "Integer",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic; CurrReport.LANGUAGE appears in the NAV 2018 help"
+  },
+  {
+   "name": "PAGENO",
+   "form": "method",
+   "owners": [
+    "Report"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "NewPageNo",
+       "type": "Integer",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "Integer",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "listed in C/AL Reserved Words as a function; no reference topic"
+  },
+  {
+   "name": "TEXTENCODING",
+   "form": "method",
+   "owners": [
+    "XMLport"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "NewTextEncoding",
+       "type": "TextEncoding",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "TextEncoding",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "used as currXMLport.TEXTENCODING in the NAV 2018 help"
+  },
+  {
+   "name": "FULL",
+   "form": "static",
+   "owners": [
+    "PRODUCTNAME"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Text"
+     }
+    }
+   ],
+   "evidence": "PRODUCTNAME Functions topic (function-productname)"
+  },
+  {
+   "name": "MARKETING",
+   "form": "static",
+   "owners": [
+    "PRODUCTNAME"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Text"
+     }
+    }
+   ],
+   "evidence": "PRODUCTNAME Functions topic (function-productname)"
+  },
+  {
+   "name": "SHORT",
+   "form": "static",
+   "owners": [
+    "PRODUCTNAME"
+   ],
+   "signatures": [
+    {
+     "params": [],
+     "returns": {
+      "type": "Text"
+     }
+    }
+   ],
+   "evidence": "PRODUCTNAME Functions topic (function-productname)"
+  }
+ ]
+}

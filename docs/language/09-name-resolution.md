@@ -1,0 +1,61 @@
+# 09 Name resolution
+
+## Lookup order
+
+**RES-001** An unqualified name in code is searched in this order; the first scope that has it wins:
+
+1. Members of each enclosing `WITH` operand, innermost first. For a record: fields, then user functions of the table, then platform record functions. For a codeunit: its functions (STM-030).
+2. Local variables, parameters and the named return value.
+3. The implicit record, where there is one (OBJ-001 to OBJ-003).
+4. Globals, functions and record-like names of the current object (data items, XMLport elements).
+5. System variables and global platform functions.
+
+| Order | Evidence |
+| --- | --- |
+| inner `WITH` before outer | `[MS]` |
+| `WITH` before globals | `[PRODUCT]` one report has globals `AdjBase` and `AdjAmount` and a `WITH` over a table with fields of these names. The compiled code reads the fields |
+| locals and parameters before the implicit record | `[PRODUCT]` some 60 functions have a parameter named like a field of `Rec`. The parameter is used every time |
+| user functions before platform functions | `[PRODUCT]` RES-002 |
+| `WITH` before locals; the implicit record before globals | `[OPEN]` [OQ-14](open-questions.md) CRONUS contains no such clash. Microsoft [documents](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/devenv-deprecating-with-statements-overview) this order for AL |
+
+- **RES-002** `[PRODUCT]` **A user function hides a platform function of the same name.** Microsoft's `Type Helper` codeunit declares `Evaluate` and calls the platform one as `SYSTEM.EVALUATE(…)`. Table 130 has its own `GetURL`, and calls to `GetURL` reach it, not the platform's. `SYSTEM.` is the explicit qualifier for global platform functions.
+- **RES-003** Within a `WITH` or implicit record, `COUNT`, `NAME`, `CAPTION` and the like can be a field or a platform function. Prefer the field when the table has one.
+- **RES-004** If the record's table is not in the workspace, unqualified names inside its scope are **unknown**, not undefined. Do not fall through and bind to a global with false certainty.
+
+## Qualified names
+
+- **RES-010** `[CORPUS]` `Rec.X`: field, then function of the table, then record function.
+- **RES-011** `[CORPUS]` `Codeunit.X`: non-local functions. The same holds for page, report, XMLport and query variables, plus their platform methods.
+- **RES-012** `X::Y`: see EXP-040 to EXP-044.
+- **RES-013** `DotNet` members cannot be resolved without the assembly. Classify as unknown members; never report them.
+- **RES-014** `[CORPUS]` `Rec[1].Field`: the element of a record array has the array's record type.
+- **RES-015** `[OBS]` Data items and XMLport elements are names too, although no `VAR` declares them: `"G/L Account"."Income/Balance"` in a `SourceExpr` starts with the data item, named by its table when its name column is blank (OBJ-030).
+
+## Shadowing traps worth showing
+
+Correct programs that people misread. Good candidates for hover and hints:
+
+- a local that hides a global of the same name (DCL-001);
+- a name inside `WITH` that binds to a field although a variable with that name exists;
+- a function argument that is a field of the receiver, not of `Rec` (EXP-030).
+
+## References
+
+**RES-020** Finding all uses of a field must cover: code; `CalcFormula`, `TableRelation`, views, links; `KEYS`, `SumIndexFields`, `FIELDGROUPS`; `SourceExpr` and other expression properties; `SourceField` in XMLports; event subscriber element arguments. It must also cover `Fields!` in report layouts (OBJ-034). Uses of an object: numeric ids in types and properties, `DATABASE::` and its siblings, `Permissions`, `RunObject`, MenuSuite items, event subscribers, and platform calls with a literal id (`PAGE.RUN(21)`).
+
+**RES-022** `[PRODUCT]` An option member can be spelled like a table: `SKUCreationMethod::Location` is not a use of table `Location`. Only `DATABASE::` and its siblings name objects.
+
+**RES-021** Names in strings (`SETVIEW`, `FIELDNO` arithmetic, `RecordRef.OPEN(18)`) are not references. Rename must warn that dynamic use cannot be seen.
+
+**RES-023** `[OBS]` Positions that are easily missed, each found through a wrong answer in practice: a single-word field without quotes (`Rec.Code`); a field named like a type (`Code`, `Date`); a table function called from a page without `Rec.`; calls and variables inside `SourceExpr`; `SORTING(…)` without `WHERE`, and the reverse; the second branch of an `IF … ELSE` relation; fields given by number (`Field3`); pages given by name; receivers with an index (`Buffer[1].Amount`); keys and field groups, which are *uses* and not declarations.
+
+**RES-024** `[OBS]` A word that matches is not a use. `TableRelation=Bin.Code WHERE (Location Code=FIELD(Code))` does not mention table `Location`; `Company.SETRANGE(Name,…)` inside a `Location` data item does not use `Location.Name`.
+
+## Is it used at all?
+
+"Unused" is a claim about the whole system, so it must be made carefully.
+
+- **RES-030** `[OBS]` Three states, not two: **unnamed** (nothing refers to it), **named only** (declared as a variable somewhere, but never run, called, bound or passed on), and **used**. Passing a variable to a function counts as use.
+- **RES-031** `[OBS]` Objects and functions that nothing names but the platform calls: event subscribers, publishers with subscribers, handlers of control add-ins and .NET events, triggers, everything in codeunits with a `Subtype` (DCL-032). Say *why* they are kept instead of hiding them.
+- **RES-032** `[OBS]` Invisible from the export: report layouts stored elsewhere, web services, job queue entries, menus outside the workspace, extensions. The result is a list to review, never an instruction to delete.
+- **RES-033** When a name could be one of two things, count both. Missing an unused item costs nothing; calling a used one unused gets it deleted.

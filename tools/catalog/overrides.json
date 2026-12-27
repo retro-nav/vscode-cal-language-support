@@ -1,0 +1,1125 @@
+{
+ "owners": {
+  "code, text": [
+   "System"
+  ],
+  "code,text": [
+   "System"
+  ],
+  "queryvariable": [
+   "Query"
+  ],
+  "reportvariable": [
+   "Report"
+  ],
+  "currpage": [
+   "Page"
+  ],
+  "report, xmlport": [
+   "Report",
+   "XMLport"
+  ],
+  "page, report, xmlport": [
+   "Page",
+   "Report",
+   "XMLport"
+  ],
+  "fieldref, testpage field": [
+   "FieldRef",
+   "TestPage Field"
+  ],
+  "testpage, testpage field": [
+   "TestPage",
+   "TestPage Field"
+  ],
+  "decimal, integer, biginteger": [
+   "System"
+  ],
+  "decimal": [
+   "System"
+  ],
+  "integer": [
+   "System"
+  ],
+  "date": [
+   "System"
+  ],
+  "time": [
+   "System"
+  ],
+  "datetime": [
+   "System"
+  ],
+  "guid": [
+   "System"
+  ],
+  "dialog": [
+   "Dialog"
+  ],
+  "sessions": [
+   "System"
+  ],
+  "database": [
+   "System"
+  ],
+  "automation": [
+   "System"
+  ],
+  "code": [
+   "System"
+  ],
+  "text": [
+   "System"
+  ]
+ },
+ "notFunctions": [
+  "accessing-columns-of-a-query-dataset",
+  "array-functions",
+  "bigtext-functions",
+  "c-al-function-calls",
+  "c-al-function-statements",
+  "c-al-functions",
+  "database",
+  "date-and-time-functions",
+  "dates-and-times",
+  "datetime-functions",
+  "debugger",
+  "encryption-functions",
+  "error-handling",
+  "function-productname",
+  "functions-not-supported-by-microsoft-dynamics-nav-web-client",
+  "instream",
+  "instream-and-outstream-data-types",
+  "language-functions",
+  "locktable-function",
+  "nav-app",
+  "numbers",
+  "numeric-functions",
+  "operating-system-functions",
+  "outstream",
+  "sessions",
+  "string-functions",
+  "strings",
+  "strmenu-function",
+  "system",
+  "test-pages",
+  "testpage-action-functions",
+  "testpage-field-functions",
+  "testpage-filter-functions",
+  "testpage-functions",
+  "variable-functions"
+ ],
+ "notProperties": [
+  "calculation-formulas-and-the-calcformula-property",
+  "how-to--remove-ui-elements-using-the-accessbypermission-property"
+ ],
+ "notTriggers": [],
+ "signatures": {
+  "cancreatetask-function": [
+   {
+    "name": "CANCREATETASK",
+    "params": [],
+    "returns": {
+     "type": "Boolean"
+    }
+   }
+  ],
+  "copystream-function": [
+   {
+    "name": "COPYSTREAM",
+    "params": [
+     {
+      "name": "OutStream",
+      "type": "OutStream"
+     },
+     {
+      "name": "InStream",
+      "type": "InStream"
+     },
+     {
+      "name": "BytesToRead",
+      "type": "Integer",
+      "optional": true
+     }
+    ],
+    "returns": {
+     "type": "Boolean",
+     "optional": true
+    }
+   }
+  ],
+  "getvalidationerror-function--testpage--testpage-field-": [
+   {
+    "name": "GETVALIDATIONERROR",
+    "params": [
+     {
+      "name": "Index",
+      "type": "Integer",
+      "optional": true
+     }
+    ],
+    "returns": {
+     "type": "Text"
+    }
+   }
+  ],
+  "sendtracetag-function": [
+   {
+    "name": "SENDTRACETAG",
+    "params": [
+     {
+      "name": "Tag",
+      "type": "Text | Code"
+     },
+     {
+      "name": "Category",
+      "type": "Text | Code"
+     },
+     {
+      "name": "Verbosity",
+      "type": "Verbosity"
+     },
+     {
+      "name": "Message",
+      "type": "Text | Code"
+     },
+     {
+      "name": "DataClassification",
+      "type": "DataClassification",
+      "optional": true
+     }
+    ]
+   }
+  ],
+  "setascending-function--record-": [
+   {
+    "name": "SETASCENDING",
+    "params": [
+     {
+      "name": "Field",
+      "type": "Field"
+     },
+     {
+      "name": "SetAscending",
+      "type": "Boolean"
+     }
+    ],
+    "returns": {
+     "optional": true,
+     "type": "Boolean"
+    }
+   }
+  ],
+  "setdefaulttableconnection-function--database-": [
+   {
+    "name": "SETDEFAULTTABLECONNECTION",
+    "params": [
+     {
+      "name": "Type",
+      "type": "TableConnectionType"
+     },
+     {
+      "name": "Name",
+      "type": "Text"
+     },
+     {
+      "name": "Scope",
+      "type": "Boolean",
+      "optional": true
+     }
+    ]
+   }
+  ],
+  "sid-function--database-": [
+   {
+    "name": "SID",
+    "params": [
+     {
+      "name": "UserAccount",
+      "type": "Text",
+      "optional": true
+     }
+    ],
+    "returns": {
+     "type": "Text"
+    }
+   }
+  ],
+  "function-notificationid": [
+   {
+    "name": "ID",
+    "params": [
+     {
+      "name": "NewID",
+      "type": "GUID",
+      "optional": true
+     }
+    ],
+    "returns": {
+     "type": "GUID",
+     "optional": true
+    }
+   }
+  ]
+ },
+ "names": {},
+ "propertyNames": {
+  "format-evaluate-property": "Format/Evaluate",
+  "dataclassification-property": "DataClassification"
+ },
+ "propertyValues": {
+  "decimalplaces-property": null,
+  "dataclassification-property": [
+   "CustomerContent",
+   "ToBeClassified",
+   "EndUserIdentifiableInformation",
+   "AccountData",
+   "EndUserPseudonymousIdentifiers",
+   "OrganizationIdentifiableInformation",
+   "SystemMetadata"
+  ],
+  "functiontype-property--test-codeunits-": [
+   "Normal",
+   "Test",
+   "MessageHandler",
+   "ConfirmHandler",
+   "StrMenuHandler",
+   "PageHandler",
+   "ModalPageHandler",
+   "ReportHandler",
+   "RequestPageHandler",
+   "FilterPageHandler",
+   "HyperlinkHandler",
+   "SendNotificationHandler",
+   "RecallNotificationHandler",
+   "SessionSettingsHandler"
+  ],
+  "functiontype-property--upgrade-codeunits-": [
+   "Normal",
+   "UpgradePerCompany",
+   "TableSyncSetup",
+   "CheckPrecondition",
+   "UpgradePerDatabase"
+  ],
+  "subtype-property--blob-": [
+   "Bitmap",
+   "Memo",
+   "User-Defined"
+  ]
+ },
+ "triggers": {
+  "onaftertestrun-trigger": {
+   "appliesTo": [
+    "TestRunner codeunits"
+   ],
+   "params": [
+    {
+     "name": "CodeunitID",
+     "type": "Integer"
+    },
+    {
+     "name": "CodeunitName",
+     "type": "Text[30]"
+    },
+    {
+     "name": "FunctionName",
+     "type": "Text[128]"
+    },
+    {
+     "name": "Permissions",
+     "type": "TestPermissions"
+    },
+    {
+     "name": "Success",
+     "type": "Boolean"
+    }
+   ]
+  },
+  "onbeforetestrun-trigger": {
+   "appliesTo": [
+    "TestRunner codeunits"
+   ],
+   "params": [
+    {
+     "name": "CodeunitID",
+     "type": "Integer"
+    },
+    {
+     "name": "CodeunitName",
+     "type": "Text[30]"
+    },
+    {
+     "name": "FunctionName",
+     "type": "Text[128]"
+    },
+    {
+     "name": "TestPermissions",
+     "type": "TestPermissions"
+    }
+   ],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "oncontroladdin-trigger": {
+   "params": [
+    {
+     "name": "Index",
+     "type": "Integer"
+    },
+    {
+     "name": "Data",
+     "type": "Text | BigText"
+    }
+   ]
+  },
+  "onfindrecord-trigger": {
+   "params": [
+    {
+     "name": "Which",
+     "type": "Text"
+    }
+   ],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "onnextrecord-trigger": {
+   "params": [
+    {
+     "name": "Steps",
+     "type": "Integer"
+    }
+   ],
+   "returns": {
+    "type": "Integer"
+   }
+  },
+  "oninsertrecord-trigger": {
+   "params": [
+    {
+     "name": "BelowxRec",
+     "type": "Boolean"
+    }
+   ],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "onnewrecord-trigger": {
+   "params": [
+    {
+     "name": "BelowxRec",
+     "type": "Boolean"
+    }
+   ]
+  },
+  "onmodifyrecord-trigger": {
+   "params": [],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "ondeleterecord-trigger": {
+   "params": [],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "onqueryclosepage-trigger": {
+   "params": [
+    {
+     "name": "CloseAction",
+     "type": "Action"
+    }
+   ],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "onlookup--page-fields--trigger": {
+   "params": [
+    {
+     "name": "Text",
+     "type": "Text",
+     "byRef": true
+    }
+   ],
+   "returns": {
+    "type": "Boolean"
+   }
+  },
+  "onbeforeopen-trigger": {
+   "appliesTo": [
+    "Queries"
+   ],
+   "params": []
+  },
+  "onvalidate--page-fields--trigger": {
+   "appliesTo": [
+    "Fields on pages"
+   ],
+   "params": []
+  }
+ },
+ "ownersBySlug": {
+  "createtask-function": [
+   "TASKSCHEDULER"
+  ],
+  "cancreatetask-function": [
+   "TASKSCHEDULER"
+  ],
+  "canceltask-function": [
+   "TASKSCHEDULER"
+  ],
+  "settaskready-function": [
+   "TASKSCHEDULER"
+  ],
+  "taskexists-function": [
+   "TASKSCHEDULER"
+  ],
+  "getarchiverecordref-function": [
+   "NAVAPP"
+  ],
+  "getarchiveversion-function": [
+   "NAVAPP"
+  ],
+  "topnumberofrows-function": [
+   "Query"
+  ],
+  "function-notificationaddaction": [
+   "Notification"
+  ],
+  "function-notificationgetdata": [
+   "Notification"
+  ],
+  "function-notificationid": [
+   "Notification"
+  ],
+  "function-notificationmessage": [
+   "Notification"
+  ],
+  "function-notificationrecall": [
+   "Notification"
+  ],
+  "function-notificationscope": [
+   "Notification"
+  ],
+  "function-notificationsend": [
+   "Notification"
+  ],
+  "function-notificationsetdata": [
+   "Notification"
+  ],
+  "confirm-function--dialog-": [
+   "System"
+  ],
+  "error-function--dialog-": [
+   "System"
+  ],
+  "message-function--dialog-": [
+   "System"
+  ],
+  "strmenu-function": [
+   "System"
+  ],
+  "strmenu-function--dialog-": [
+   "System"
+  ]
+ },
+ "forms": {
+  "activate-function--debugger-": "static",
+  "attach-function--debugger-": "static",
+  "break-function--debugger-": "static",
+  "breakonerror-function--debugger-": "static",
+  "breakonrecordchanges-function--debugger-": "static",
+  "continue-function--debugger-": "static",
+  "deactivate-function--debugger-": "static",
+  "debuggedsessionid-function--debugger-": "static",
+  "debuggingsessionid-function--debugger-": "static",
+  "enablesqltrace-function--debugger-": "static",
+  "getlasterrortext-function--debugger-": "static",
+  "isactive-function--debugger-": "static",
+  "isattached-function--debugger-": "static",
+  "isbreakpointhit-function--debugger-": "static",
+  "skipsystemtriggers-function--debugger-": "static",
+  "stepinto-function--debugger-": "static",
+  "stepout-function--debugger-": "static",
+  "stepover-function--debugger-": "static",
+  "stop-function--debugger-": "static",
+  "createtask-function": "static",
+  "cancreatetask-function": "static",
+  "canceltask-function": "static",
+  "settaskready-function": "static",
+  "taskexists-function": "static",
+  "getarchiverecordref-function": "static",
+  "getarchiveversion-function": "static",
+  "addlink-function--record-": "method",
+  "addlink-function--recordref-": "method",
+  "breakunbound-function--xmlport-": "method",
+  "createtotals-function--report-": "method",
+  "filename-function--xmlport-": "method",
+  "haslinks-function--record-": "method",
+  "haslinks-function--recordref-": "method",
+  "preview-function--report-": "method",
+  "printonlyifdetail-function--report-": "method",
+  "quit-function--report--xmlport-": "method",
+  "settableview-function--page--report--xmlport-": "method",
+  "topnumberofrows-function": "method",
+  "function-notificationaddaction": "method",
+  "function-notificationgetdata": "method",
+  "function-notificationid": "method",
+  "function-notificationmessage": "method",
+  "function-notificationrecall": "method",
+  "function-notificationscope": "method",
+  "function-notificationsend": "method",
+  "function-notificationsetdata": "method",
+  "confirm-function--dialog-": "global",
+  "strmenu-function--dialog-": "global",
+  "error-function--dialog-": "global",
+  "message-function--dialog-": "global",
+  "strmenu-function": "global",
+  "copystream-function": "global",
+  "getvalidationerror-function--testpage--testpage-field-": "method",
+  "sendtracetag-function": "global",
+  "setascending-function--record-": "method",
+  "setdefaulttableconnection-function--database-": "global",
+  "sid-function--database-": "global"
+ },
+ "syntaxTypos": [
+  "hastableconnection-function--database-",
+  "profilesystemscope-function-sessionsettings",
+  "setdefaulttableconnection-function--database-"
+ ],
+ "typeWords": {
+  "action": "Action",
+  "any": "Any",
+  "automation": "Automation",
+  "biginteger": "BigInteger",
+  "bigtext": "BigText",
+  "blob": "BLOB",
+  "boolean": "Boolean",
+  "byte": "Byte",
+  "char": "Char",
+  "clienttype": "ClientType",
+  "code": "Code",
+  "codeunit": "Codeunit",
+  "date": "Date",
+  "dateformula": "DateFormula",
+  "datetime": "DateTime",
+  "decimal": "Decimal",
+  "dialog": "Dialog",
+  "dotnet": "DotNet",
+  "duration": "Duration",
+  "executionmode": "ExecutionMode",
+  "field": "Field",
+  "fieldref": "FieldRef",
+  "file": "File",
+  "guid": "GUID",
+  "instream": "InStream",
+  "integer": "Integer",
+  "keyref": "KeyRef",
+  "notification": "Notification",
+  "notificationscope": "NotificationScope",
+  "option": "Option",
+  "outstream": "OutStream",
+  "record": "Record",
+  "recordid": "RecordID",
+  "recordref": "RecordRef",
+  "tableconnectiontype": "TableConnectionType",
+  "text": "Text",
+  "time": "Time",
+  "transactiontype": "TransactionType",
+  "variant": "Variant",
+  "verbosity": "Verbosity",
+  "sessionsettings": "SessionSettings",
+  "string": "Text",
+  "text constant": "Text",
+  "text constants": "Text",
+  "any type of variable": "Any",
+  "variable": "Any",
+  "value": "Any",
+  "isequentialstream": "InStream | OutStream",
+  "testfield": "TestPage Field",
+  "row": "Any",
+  "testpage": "TestPage",
+  "part": "TestPage Part",
+  "filter": "TestPage Filter",
+  "a variable of the dotnet data type to represent the .net framework type": "DotNet",
+  "query": "Query",
+  "array of strings": "Array of Text",
+  "array": "Array",
+  "record.field": "Field",
+  "mediaset": "MediaSet",
+  "media": "Media",
+  "depends on the field referred to by the fieldref": "SameAsField",
+  "depends on field": "SameAsField",
+  "the data type of the field": "SameAsField",
+  "data type of the field": "SameAsField",
+  "must be compatible with the data type of the field referred to by the fieldref": "SameAsField",
+  "must be the same data type as field, or a data type that is convertible": "SameAsField",
+  "recordref variable": "RecordRef",
+  "text (30)": "Text",
+  "page": "Page",
+  "report": "Report",
+  "xmlport": "XMLport",
+  "testrequestpage": "TestRequestPage",
+  "testpage field": "TestPage Field",
+  "all simple data types, and records": "Any",
+  "testpermissions": "TestPermissions",
+  "msdos, utf8, utf16, or windows": "TextEncoding",
+  "currentclienttype (or current), defaultclienttype (or default), windows, web, soap, or odata": "ClientType",
+  "table, page, report, codeunit, query, or xmlport": "ObjectType"
+ },
+ "paramTypes": {
+  "abs-function--decimal--integer--biginteger-": {
+   "Number": "Decimal | Integer | BigInteger",
+   "return": "Decimal | Integer | BigInteger"
+  },
+  "copycompany-function--database-": {
+   "return": "Boolean"
+  },
+  "exportdata-function--database-": {
+   "return": "Boolean"
+  },
+  "importdata-function--database-": {
+   "return": "Boolean"
+  },
+  "currenttransactiontype-function--database-": {
+   "TransactionType": "TransactionType"
+  },
+  "isnullguid-function--guid-": {
+   "Guid": "GUID"
+  },
+  "createinstream-function--file-": {
+   "Stream": "InStream"
+  },
+  "createoutstream-function--file-": {
+   "Stream": "OutStream"
+  },
+  "calcfields-function--record-": {
+   "Field": "Field"
+  },
+  "calcsums-function--record-": {
+   "Field": "Field"
+  },
+  "setautocalcfields-function--record-": {
+   "Field": "Field"
+  },
+  "addlink-function--record-": {
+   "URL": "Text",
+   "Description": "Text"
+  },
+  "getposition-function--recordref-": {
+   "UseCaptions": "Boolean"
+  },
+  "run-function--codeunit-": {
+   "Record": "Record"
+  },
+  "function-notificationid": {
+   "return": "GUID"
+  },
+  "function-notificationrecall": {
+   "return": "Boolean"
+  },
+  "function-notificationsend": {
+   "return": "Boolean"
+  },
+  "applicationpath-function": {
+   "return": "Text"
+  },
+  "temporarypath-function": {
+   "return": "Text"
+  },
+  "getfilters-function--recordref-": {
+   "return": "Text"
+  },
+  "canloadtype-function": {
+   "return": "Boolean"
+  },
+  "cancreatetask-function": {
+   "Task": "GUID"
+  },
+  "geturl-function": {
+   "ClientType": "ClientType",
+   "Object Type": "ObjectType",
+   "Object Id": "Integer"
+  },
+  "run-function--xmlport-": {
+   "Number": "Integer",
+   "ReqWindow": "Boolean",
+   "Import": "Boolean",
+   "Record": "Record"
+  },
+  "export-function--xmlport-": {
+   "OutStream": "OutStream",
+   "return": "Boolean"
+  },
+  "import-function--xmlport-": {
+   "InStream": "InStream",
+   "return": "Boolean"
+  },
+  "saveasxml-function--testrequestpage-": {
+   "Filename_Labels": "Text",
+   "Filename_Dataset": "Text"
+  },
+  "format-function--code--text-": {
+   "FormatStr/FormatNumber": "Text | Integer"
+  },
+  "value-function--fieldref--testpage-field-": {
+   "NewValue": "Any"
+  },
+  "function-notificationgetdata": {
+   "return": "Text"
+  },
+  "setascending-function--record-": {
+   "return": "Boolean"
+  },
+  "getarchiverecordref-function": {
+   "return": "Boolean"
+  },
+  "getarchiveversion-function": {
+   "return": "Text"
+  }
+ },
+ "propertyAppliesTo": {
+  "dataclassification-property": [
+   "Tables",
+   "Fields"
+  ]
+ },
+ "productFunctions": [
+  {
+   "form": "global",
+   "owners": [
+    "System"
+   ],
+   "ids": [
+    17005,
+    17009,
+    17012,
+    17013,
+    17014,
+    17017,
+    17018,
+    17045,
+    17046,
+    14035,
+    14034,
+    14032,
+    14063,
+    14036,
+    14045,
+    14046,
+    14075,
+    14076,
+    14077,
+    14080,
+    14081,
+    14082,
+    14083,
+    6006,
+    6003,
+    27509,
+    27510
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Record"
+   ],
+   "ids": [
+    17010,
+    17030,
+    17047
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "File"
+   ],
+   "ids": [
+    8013
+   ]
+  },
+  {
+   "form": "static",
+   "owners": [
+    "REPORT"
+   ],
+   "ids": [
+    12008
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Report"
+   ],
+   "ids": [
+    12014,
+    12006,
+    12022,
+    12020,
+    12019,
+    12030,
+    12009,
+    12032
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Variant"
+   ],
+   "ids": [
+    21001,
+    21002,
+    21003,
+    21004,
+    21005,
+    21006,
+    21007,
+    21008,
+    21009,
+    21010,
+    21011,
+    21012,
+    21013,
+    21014,
+    21015,
+    21016,
+    21017,
+    21018,
+    21019,
+    21020,
+    21021,
+    21022,
+    21023,
+    21024,
+    21025,
+    21026,
+    21027,
+    21028,
+    21029,
+    21030,
+    21031,
+    21032,
+    21033,
+    21034,
+    21035,
+    21036,
+    21037,
+    21038,
+    21039,
+    21040,
+    21041,
+    21042,
+    21043,
+    21044,
+    21045,
+    21046,
+    21047,
+    21048,
+    21049,
+    21050,
+    21051,
+    21052,
+    21053,
+    21054,
+    21055,
+    21056,
+    21057,
+    21058,
+    21059,
+    21060
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "XMLport"
+   ],
+   "ids": [
+    24014,
+    24018,
+    24023,
+    24024,
+    24025,
+    24026,
+    24029
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Page Part"
+   ],
+   "ids": [
+    27022
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "TestPage"
+   ],
+   "ids": [
+    30036,
+    30037,
+    30101,
+    31522,
+    30102,
+    30105,
+    30106
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "TestPage Field"
+   ],
+   "ids": [
+    30514,
+    30515,
+    30516,
+    30607,
+    30611
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "FilterPageBuilder"
+   ],
+   "ids": [
+    28011
+   ]
+  },
+  {
+   "form": "static",
+   "owners": [
+    "NAVAPP"
+   ],
+   "ids": [
+    28503,
+    28504,
+    28505,
+    28506
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Media"
+   ],
+   "ids": [
+    28204,
+    28205
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "MediaSet"
+   ],
+   "ids": [
+    28304
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Notification"
+   ],
+   "ids": [
+    28608
+   ]
+  },
+  {
+   "form": "static",
+   "owners": [
+    "COMPANYPROPERTY"
+   ],
+   "ids": [
+    28902
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "RecordRef"
+   ],
+   "ids": [
+    22059,
+    23030,
+    23047
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "Query"
+   ],
+   "ids": [
+    28051
+   ]
+  },
+  {
+   "form": "method",
+   "owners": [
+    "TestRequestPage"
+   ],
+   "ids": [
+    32601,
+    32602,
+    32620
+   ]
+  }
+ ],
+ "classicOnly": [
+  [
+   4001,
+   4099
+  ],
+  [
+   10001,
+   10099
+  ],
+  [
+   18001,
+   18099
+  ],
+  [
+   6010,
+   6010
+  ],
+  [
+   27001,
+   27021
+  ]
+ ],
+ "productReturnTypes": {
+  "Ok": "Boolean",
+  "HasValue": "Boolean",
+  "Boolean": "Boolean",
+  "String": "Text",
+  "Path": "Text",
+  "URL": "Text",
+  "UrlName": "Text",
+  "Date": "Date",
+  "Time": "Time",
+  "DateTime": "DateTime",
+  "Guid": "GUID",
+  "ID": "Integer",
+  "FieldNo": "Integer"
+ },
+ "shapeExceptions": {
+  "RUN": [
+   "1..2",
+   "1..1"
+  ]
+ }
+}

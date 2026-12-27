@@ -124,7 +124,7 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | --- | --- | :-: | :-: |
 | **F-WSP-1** | Works without configuration on a folder of exports, one object per file or many | P1 | 1 |
 | **F-WSP-2** | Encoding per workspace, detected or set. Mojibake is recognised and explained, with a one-click fix (FMT-003) | P1 | 1 |
-| **F-WSP-3** | Claims `.cal`; claims `.txt` only when it contains C/AL (FMT-002) | P1 | 1 |
+| **F-WSP-3** | Claims `.cal`; claims `.txt` and `.nav` only when they contain C/AL; in upper and lower case (FMT-002) | P1 | 1 |
 | **F-WSP-4** | Index in the background with progress; single-file features work meanwhile | P1 | 2 |
 | **F-WSP-5** | Index survives restarts; branch switches and external edits are picked up | P2 | 3 |
 | **F-WSP-6** | *Go to object* by type and number or name | P1 | 2 |

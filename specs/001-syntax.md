@@ -32,7 +32,7 @@ Milestone 1. Turns text into a complete, lossless syntax tree, and everything th
 | A10 | a CP850 file with `Å`, opened and saved | bytes unchanged; the outline shows `Å`. VS Code opens `.txt` as plain text first: there a warning offers the right encoding, and once `cal.encoding` is set it is used without asking |
 | A11 | one character typed in a 3.5 MB object | updated within 100 ms at p95 |
 | A12 | outline of a table, page, report, XMLport, query | fields, keys, controls, data items, elements nested by the indent column; functions and triggers listed |
-| A13 | a `.txt` file without an object header | not claimed |
+| A13 | a `.txt` or `.nav` file without an object header | not claimed |
 | A14 | install the `.vsix` on a clean VS Code, offline | all of the above works |
 
 All cases in the first three groups of the [conformance list](../conformance/README.md) pass as well.

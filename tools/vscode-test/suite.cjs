@@ -22,6 +22,25 @@ const tests = {
     await sleep(500);
     assert.equal(letter.languageId, 'plaintext');
   },
+  async 'F-WSP-3: .cal, .txt and .nav in upper and lower case, also after a blank line; other contents stay alone'() {
+    const source = fs.readFileSync(file('page.txt').fsPath), letter = fs.readFileSync(file('letter.txt').fsPath), made = [];
+    const make = (name, bytes) => { const uri = file(name); fs.writeFileSync(uri.fsPath, bytes); made.push(uri); return uri; };
+    try {
+      for (const extension of ['cal', 'CAL', 'txt', 'TXT', 'nav', 'NAV', 'Nav']) {
+        for (const [i, bytes] of [source, Buffer.concat([Buffer.from('\r\n'), source])].entries()) {
+          const uri = make(`kind-${extension}-${i}.${extension}`, bytes);
+          await vscode.workspace.openTextDocument(uri);
+          await until(`C/AL for ${uri.path}`, () => vscode.workspace.textDocuments.find(d => d.uri.path === uri.path)?.languageId === 'cal');
+          assert.ok(names(await symbols(uri)).includes('Page 50000 Case'), uri.path);
+        }
+      }
+      for (const name of ['other.txt', 'other-upper.TXT', 'other.nav', 'other-upper.NAV']) {
+        const doc = await vscode.workspace.openTextDocument(make(name, letter));
+        await sleep(300);
+        assert.equal(doc.languageId, 'plaintext', name);
+      }
+    } finally { for (const uri of made) fs.rmSync(uri.fsPath); }
+  },
   async 'F-NAV-6: outline'() { assert.deepEqual(names(await symbols(file('page.txt'))), ['Page 50000 Case', 'ACTIONS', 'ActionItems', 'Post', 'OnAction', 'CONTROLS', 'ContentArea']); },
   async 'Q-COR-4: a path with spaces, signs and letters'() {
     const uri = file('Größe, 100%/cp1252.TXT');

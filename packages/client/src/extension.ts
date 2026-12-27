@@ -26,10 +26,10 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 export const deactivate = () => client?.stop();
 
-/** `.txt` belongs to everybody: it is ours only when its first line says so (F-WSP-3). */
+/** `.txt` and `.nav` belong to others too: such a file is ours only when its first line says so (F-WSP-3). */
 async function opened(document: vscode.TextDocument, log: vscode.LogOutputChannel) {
   try {
-    if (document.languageId === 'plaintext' && /\.txt$/i.test(document.uri.path) && looksLikeCal(document.getText(new vscode.Range(0, 0, 20, 0)))) {
+    if (document.languageId === 'plaintext' && /\.(?:txt|nav)$/i.test(document.uri.path) && looksLikeCal(document.getText(new vscode.Range(0, 0, 20, 0)))) {
       await vscode.languages.setTextDocumentLanguage(document, 'cal'); // opens it again, as C/AL
       return;
     }
@@ -63,7 +63,7 @@ async function checkEncoding(document: vscode.TextDocument, always: boolean) {
   if (!answer) return;
   if (document.isDirty) { void vscode.window.showWarningMessage('Undo or save your changes first: the file can only be read again without unsaved changes.'); asked.delete(key); return; }
   if (answer === remember) {
-    // `.txt` files are plain text until their first line was read, so VS Code's own setting for C/AL comes too late for them.
+    // `.txt` and `.nav` files are plain text until their first line was read, so VS Code's own setting for C/AL comes too late for them.
     if (!found.encoding.startsWith('utf')) await vscode.workspace.getConfiguration('cal').update('encoding', found.encoding, vscode.ConfigurationTarget.Workspace);
     await vscode.workspace.getConfiguration('files', { languageId: 'cal' }).update('encoding', found.encoding, vscode.ConfigurationTarget.Workspace, true);
   }

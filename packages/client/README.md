@@ -18,7 +18,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
 
-`.cal` files open as C/AL. A `.txt` file does when its first line is an object header.
+`.cal` files open as C/AL. A `.txt` or `.nav` file does when its first line is an object header, such as `OBJECT Table 18 Customer`. Upper and lower case make no difference: `.CAL`, `.TXT` and `.NAV` work the same.
 
 If something does not work, run **C/AL: Report a Problem**. It collects versions and settings, never source code. Nothing is ever sent by the extension.
 

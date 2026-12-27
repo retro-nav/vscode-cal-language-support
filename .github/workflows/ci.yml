@@ -20,6 +20,8 @@ jobs:
       - run: docker compose --profile tools run --rm conformance-check
       - run: docker compose --profile tools run --rm test
       - run: docker compose --profile tools run --rm corpus-library
+      - run: docker compose --profile tools run --rm samples-fetch
+      - run: docker compose --profile tools run --rm corpus-samples
       - run: docker compose --profile tools run --rm package
       - run: docker compose --profile tools run --rm test-vscode
       - uses: actions/upload-artifact@v4

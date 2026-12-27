@@ -220,6 +220,11 @@ export class Lexer extends Builder {
       && !/[\r\n][ \t]*BEGIN\s*\{/.test(this.text.slice(from, end));
   }
 
+  /** Code ends here, but the search for its end went on through a comment behind it: what that comment holds has counted. */
+  protected lookedThrough() {
+    const { pending } = this;
+    for (let i = 0; i < pending.length; i += 2) if (pending[i] === K.BlockComment) this.far.add(i ? pending[i - 1] : this.pos);
+  }
   /** Adds the pending trivia, so that the next node starts at its first token. */
   flush() {
     const { pending } = this;

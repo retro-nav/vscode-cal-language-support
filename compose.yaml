@@ -93,6 +93,18 @@ services:
     network_mode: none
     command: node packages/core/check.ts text corpus/cal-open-library
 
+  # Public C/AL under an open licence, listed in tools/samples/sources.json. The first needs the network, once
+  samples-fetch:
+    <<: *node
+    profiles: [tools]
+    command: node tools/samples/fetch.ts
+
+  corpus-samples:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check.ts text samples
+
   corpus-exports:
     <<: *node
     profiles: [tools]
@@ -117,6 +129,13 @@ services:
     profiles: [tools]
     network_mode: none
     command: node packages/core/speed.ts
+
+  # The same through the packaged server, as an editor sees it. Run `package` first.
+  speed-server:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/server/speed.ts
 
   # Generated files: the colour grammar and the code pages
   generate:

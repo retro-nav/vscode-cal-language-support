@@ -18,7 +18,7 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 - **DCL-002** `[MS]` Every variable starts at its type's default. There is no "uninitialised" value; a variable that is read but never set is suspicious, not wrong.
 - **DCL-003** `[MS]` Parameters are by value unless marked `VAR`. A by-value record is a *copy*, so changes and filters are lost.
 - **DCL-004** `[CORPUS]` Numbers after `@` are unique within their scope. C/SIDE assigns 1000 upwards for variables and 1 upwards for functions; developer licences use their own range `[OBS]`. When we generate a declaration, use one above the highest number in the scope, or in the configured range.
-- **DCL-005** `[OBS]` A `VAR` section can hold empty declarations: `VAR ; BEGIN`. An export of a working report has one ([example](https://github.com/AlexanderDeniskin/NAV)). Accept them silently.
+- **DCL-005** `[OBS]` A `VAR` section can hold empty declarations: `VAR ; BEGIN`. A public export of a working report has one. Accept them silently.
 
 ## Text constants
 

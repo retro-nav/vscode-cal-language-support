@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit says **not ready**: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit said **not ready**; three of its four blockers are removed, and the last needs the pull request: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -14,10 +14,10 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
-| Test cases | [`conformance/`](../conformance/README.md) | 116 cases written; `conformance-check` counts what is covered |
+| Test cases | [`conformance/`](../conformance/README.md) | 165 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
-| Risks | [roadblocks.md](roadblocks.md) | 12, worst first |
+| Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
 
 ## Decided
 
@@ -52,35 +52,36 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | `cal-open-library` (125 files) and NAV 2018's own exports (41) | no error, no gap, printed back byte for byte |
 | All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
-| One key in an object of 3.5 MB, parser alone (`speed`) | p95 16 to 31 ms in two runs |
-| The same through the packaged server, from the edit to the diagnostics | **p95 121 and 193 ms in two runs: over the budget of 100** (Q-PER-1). 60 ms of it is the server's own pause (`PAUSE`) |
-| The same while a comment is open | p95 268 and 382 ms |
-| Reading the whole object | 170 to 290 ms |
+| 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
+| One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 4 ms, anywhere in its code; budget 100 (Q-PER-1) |
+| Opening a comment there | p95 10 to 16 ms |
+| Outline and folding after a key | p95 64 to 110 ms |
+| The parser alone (`speed`) | p95 4 to 30 ms; 640 of 640 edits at random places read only a part |
+| Reading the whole object | 130 to 310 ms |
 
-The measurement through the server was made once, with a script that was not kept.
+After an edit, only a part is read again. That this gives the same tree as reading everything was compared 538,000 times on the final code, after random edits, without a difference. An earlier run of that kind had missed three faults, which a review then found; its examples are in `edits.test.ts`. Still read in full: the first line of a field or control, the documentation trigger, and every key while a comment *between* functions is open.
 
 ## Audit of milestone 1
 
-On 2026-12-28, by `/cal-milestone`: **not ready**. All checks pass; these block it, worst first:
+On 2026-12-28, by `/cal-milestone`: **not ready**. What blocked it, and what happened since:
 
-1. **Q-PER-1 is missed** when measured to the diagnostics. `speed` measures only the parser, so it did not show this.
-2. **Rules without a case.** 74 rules in the scope of [001](../specs/001-syntax.md) have none. About half concern meaning and belong to later milestones; the others are syntax the parser relies on, such as literals (LEX-021 to 028, 031), compound assignment (LEX-051), `WITHEVENTS` handlers (DCL-045) and `ASSERTERROR` (STM-050). CRONUS reads without an error, which does not prove that the tree is right. The spec must say which rules it means.
-3. **Requirements built but not tested:** switching a diagnostic off and its link (F-DIA-6), the button that reopens a file in the right encoding (F-WSP-2), indentation, pairs and word selection (F-EDT-3), `//#region` (F-EDT-1), drive letters and network shares (Q-COR-4).
-4. **CI has never run** (`.github/workflows/ci.yml`); it starts with the pull request.
+1. **Q-PER-1 was missed** through the server (p95 121 and 193 ms). Removed: the server no longer waits, and a change between functions or in a name no longer reads the whole object. `speed-server` measures it.
+2. **Rules without a case.** Removed: every rule in scope has a case, or [waits for a named milestone](../specs/001-syntax.md#rules-that-wait). `conformance-check` enforces it.
+3. **Requirements built but not tested.** Removed: tests for F-DIA-6, F-WSP-2 (the button is pressed in VS Code), F-EDT-1, F-EDT-3 and Q-COR-4.
+4. **CI has never run** (`.github/workflows/ci.yml`). **Still open**: it starts with the pull request.
 
 Accepted or to be decided by the owner:
 
-- Reports, queries, XMLports and menus: their layout was tested only with our own examples ([roadblock 2](roadblocks.md)). No full NAV export was available, which Q-COR-1 asks for before a release.
+- Queries and menus: their layout was tested only with our own examples; reports and XMLports hardly more ([roadblock 2](roadblocks.md)). No full NAV export was available, which Q-COR-1 asks for before a release.
 - The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
-- The fixes after the review were not reviewed again.
+- The reading in parts was reviewed; the fixes after that review were tested, but not reviewed again.
 - `textConstant` in the core is used only by the cases; it is there for hover in milestone 2.
 
 ## Next steps
 
-1. Remove the four blockers above.
-2. Open the pull request, see CI pass, run `/cal-milestone` again.
-3. Then write the spec of milestone 2 (names, hover, definition). Measure the index early.
+1. Open the pull request, see CI pass, run `/cal-milestone` again.
+2. Then write the spec of milestone 2 (names, hover, definition). Measure the index early.
 
 ## Local data
 
@@ -90,6 +91,7 @@ Nothing here is in Git. Without it the documentation still works, but rules cann
 | --- | --- | --- |
 | `.cache/nav2018-docs` | Microsoft's help topics | `catalog-fetch` |
 | `.cache/nav2018-product` | C/SIDE files, CRONUS as C/AL, metadata and C#. **Never publish** | [`product-*` commands](../tools/product/README.md) |
+| `samples` | public C/AL projects, for reading only ([ADR 0004](decisions/0004-provenance.md)) | `samples-fetch` |
 | `corpus/cal-open-library` | Microsoft's MIT-licensed C/AL, the only real text exports we may publish | `git clone https://github.com/microsoft/cal-open-library`, commit `ed9b154` |
 
 ## Reading NAV's compiled C#
@@ -129,5 +131,6 @@ Traps we fell into:
 - Images come from a public mirror, so no Docker login is needed.
 - The SQL Server container for CRONUS needs a normal container network. With `network_mode: none` logins hang.
 - Microsoft's help site limits the rate. The fetch tool is slow on purpose.
+- Several `test` containers at once disturb each other through the shared cache in `node_modules`; run fuzz seeds one after another.
 - After every change to documents or catalogs, run `docs-check` and `conformance-check`.
 - Microsoft's *language* topics (operators, statements, data types) are not in `.cache/nav2018-docs`, which has only functions, properties and triggers. Read them online through the links in the chapters.

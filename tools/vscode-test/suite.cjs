@@ -112,6 +112,35 @@ const tests = {
     assert.match(editor.document.lineAt(line).text, /^ {6}\/\/ w := 1;/);
     await vscode.commands.executeCommand('workbench.action.files.revert');
   },
+  async 'F-WSP-2: the button of the warning opens the file again in the right encoding, and leaves the file alone'() {
+    const copy = file('wrong.cal'), bytes = Buffer.from(fs.readFileSync(file('page.txt').fsPath, 'latin1').replace('Post', 'Größe'), 'utf8');
+    fs.writeFileSync(copy.fsPath, bytes);
+    const now = () => vscode.workspace.textDocuments.find(d => d.uri.path === copy.path);
+    try {
+      await vscode.commands.executeCommand('notifications.clearAll');
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
+      assert.equal(now().encoding, 'cp850'); // how C/SIDE writes; this file was saved by another tool
+      assert.ok(!now().getText().includes('Größe'));
+      await until('right letters after the button', async () => { await vscode.commands.executeCommand('notification.acceptPrimaryAction'); return now()?.encoding === 'utf8'; });
+      assert.ok(now().getText().includes('Größe'));
+      assert.ok(!now().isDirty);
+      assert.deepEqual(fs.readFileSync(copy.fsPath), bytes);
+    } finally { fs.rmSync(copy.fsPath); }
+  },
+  async 'F-EDT-3: typing indents after BEGIN, goes back at END, and closes brackets'() {
+    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ language: 'cal', content: '' }));
+    const type = async text => { for (const c of text) await vscode.commands.executeCommand('type', { text: c }); };
+    const text = () => editor.document.getText().replace(/\r/g, '');
+    await type('BEGIN\n');
+    await sleep(1000); // the colours tell VS Code what is a comment, and they come a moment later
+    await type('f(');
+    assert.equal(text(), 'BEGIN\n  f()');
+    await type(');\n');
+    await sleep(500);
+    await type('END;');
+    assert.equal(text(), 'BEGIN\n  f();\nEND;');
+    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  },
   async 'F-WSP-13: the report holds no source code'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('cp850.cal')));
     await vscode.commands.executeCommand('cal.reportProblem');

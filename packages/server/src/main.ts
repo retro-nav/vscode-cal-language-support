@@ -11,7 +11,9 @@ class Open {
   constructor(text: string, version: number) { this.version = version; this.doc = new CalDocument(text); this.lines = new Lines(text); }
   offset(p: { line: number; character: number }) {
     const start = this.lines.start(p.line);
-    return Math.min(start + p.character, Math.max(start, p.line + 1 < this.lines.count ? this.lines.start(p.line + 1) : this.doc.text.length));
+    let end = p.line + 1 < this.lines.count ? this.lines.start(p.line + 1) : this.doc.text.length;
+    while (end > start && /[\r\n]/.test(this.doc.text[end - 1])) end--;
+    return Math.min(start + p.character, end); // a column behind the end of a line means its end
   }
   range(start: number, end: number) { return { start: this.lines.position(start), end: this.lines.position(end) }; }
 }

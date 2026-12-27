@@ -7,6 +7,9 @@ export interface Placed { node: Green; start: number }
 
 export interface Edit { start: number; end: number; text: string }
 
+/** What was read again, by its place in the old text, and the far places in it. */
+interface Read { start: number; end: number; far: number[] }
+
 /** With more unclosed places than this, reading everything is simpler than checking each of them. */
 const MAX_FAR = 8;
 
@@ -35,29 +38,30 @@ export class CalDocument {
 
   edit({ start, end, text }: Edit) {
     const old = this.text, delta = text.length - (end - start);
-    const part = this.far.length > MAX_FAR ? null : this.partAround(start, end);
-    // Everything that far places need is looked up before the text changes.
-    const inside = (p: { path: Placed[] }, at: number) => { const { node, start: from } = p.path[p.path.length - 1]; return at > from && at < from + node.width; };
-    const others = part ? this.far.filter(at => !inside(part, at)).map(at => (at >= start && at < end ? null : this.partAround(at, at, true))) : [];
+    // Everything that needs the text as it was is looked up before it changes.
+    const few = this.far.length <= MAX_FAR, part = few ? this.partAround(start, end) : null;
+    const others = few ? this.far.map(at => ({ at, part: at >= start && at < end ? null : this.partAround(at, at, true) })) : [];
     this.text = old.slice(0, start) + text + old.slice(end);
-    if (!part || others.includes(null)) { this.readAll(); return; }
-    const { node, start: from } = part.path[part.path.length - 1];
-    // What follows on the same line may count only at the beginning of a line, and that has changed.
-    if (node.kind !== K.Property && /^[^\r\n]*$/.test(this.text.slice(start + text.length, from + node.width + delta)) && /^[ \t]*[^\s]/.test(this.text.slice(from + node.width + delta, from + node.width + delta + 200))) { this.readAll(); return; }
-    const far = this.readPart(part, delta);
-    if (!far) { this.readAll(); return; }
+    // This mark is searched for through the whole file (FMT-022).
+    const mark = /END_OF_(?:RDLDATA|WORDLAYOUT)/, near = (s: string, to: number) => mark.test(s.slice(Math.max(0, start - 20), to + 20));
+    if (!few || near(old, end) || near(this.text, start + text.length)) { this.readAll(); return; }
+    let read = part && this.readPart(part, delta, start + text.length);
+    if (read === null) read = this.readRun(start, end, delta);
+    if (!read) { this.readAll(); return; }
     const done = new Set<number>();
     for (const other of others) {
-      const last = other!.path[other!.path.length - 1];
+      if (other.at >= read.start && other.at < read.end) continue;
+      const last = other.part?.path[other.part.path.length - 1];
+      if (!last) { this.readAll(); return; }
       if (done.has(last.start)) continue;
       done.add(last.start);
       // Nothing before the edited part has moved; everything behind it has, by the same distance.
-      const again = this.partAt(last.start > from ? last.start + delta : last.start, last.node.kind);
-      const found = again && this.readPart({ path: again, context: other!.context }, 0, true);
+      const again = this.partAt(last.start > read.start ? last.start + delta : last.start, last.node.kind);
+      const found = again && this.readPart({ path: again, context: other.part!.context }, 0);
       if (!found) { this.readAll(); return; }
-      far.push(...found);
+      read.far.push(...found.far);
     }
-    this.far = far;
+    this.far = read.far;
     this.lastParse = 'part';
   }
 
@@ -116,33 +120,83 @@ export class CalDocument {
     return /^\{[ \t]*\d+[ \t]*;/.test(this.text.slice(at, at + 40)) && /[\r\n][ \t]*$/.test(this.text.slice(Math.max(0, at - 80), at));
   }
 
-  /** Reads one part again and puts it in its place. Returns its far places, or null when what follows it has changed too. */
-  private readPart({ path, context }: { path: Placed[]; context: Context }, delta: number, same = false): number[] | null {
-    const { node, start } = path[path.length - 1];
+  /**
+   * Reads one part again and puts it in its place. Null when what follows it has changed too, and the tree is as it was;
+   * undefined when that was seen too late, and only reading everything helps.
+   * `typed` is the end of the new text, if there is any in it.
+   */
+  private readPart({ path, context }: { path: Placed[]; context: Context }, delta: number, typed?: number): Read | null | undefined {
+    const { node, start } = path[path.length - 1], next = start + node.width + delta;
+    // What follows on the same line may count only at the beginning of a line, and that has changed.
+    if (typed !== undefined && node.kind !== K.Property && !/[\r\n]/.test(this.text.slice(typed, next)) && /^[ \t]*\S/.test(this.text.slice(next, next + 200))) return null;
     const parser = new Parser(this.text, start);
     const fresh = parser.part(node.kind, context);
     const end = start + fresh.width;
     const siblings = path[path.length - 2].node.children!, index = siblings.indexOf(node);
     if (fresh.kind !== node.kind || (fresh.spills !== node.spills && !declares(behind(siblings, index)))) return null;
-    if (fresh.width !== node.width + delta) {
-      // A comment that is opened or closed at the end takes the space behind the part, or gives it back.
-      if (same || node.kind === K.Property || siblings[index + 1]?.width === 0) return null;
-      const space = siblings[index + 1]?.kind === K.Whitespace ? 1 : 0;
-      const next = start + node.width + delta + (space && siblings[index + 1].width);
-      if (end > next || /[^\s\x00-\x1f]/.test(this.text.slice(Math.min(end, start + node.width + delta), next))) return null;
-      siblings.splice(index + 1, space, ...(end === next ? [] : [token(K.Whitespace, next - end)]));
-    }
-    for (const at of parser.far) if (at <= start || at >= end) return null; // it belongs to what follows
-    siblings[index] = fresh;
     if (fresh.hasProblem !== node.hasProblem && leftOverBehind(siblings, index)) return null;
+    for (const at of parser.far) if (at <= start || at >= end) return null; // it belongs to what follows
+    if (end !== next) {
+      // A comment that is opened or closed at the end takes the space behind the part, or gives it back.
+      if (typed === undefined || node.kind === K.Property || siblings[index + 1]?.width === 0) return null;
+      const space = siblings[index + 1]?.kind === K.Whitespace ? 1 : 0;
+      const after = next + (space && siblings[index + 1].width);
+      if (end > after || /[^\s\x00-\x1f]/.test(this.text.slice(Math.min(end, next), after))) return null;
+      siblings.splice(index + 1, space, ...(end === after ? [] : [token(K.Whitespace, after - end)]));
+    }
+    siblings[index] = fresh;
+    if (!this.refresh(path, start + node.width, delta)) return undefined;
+    return { start, end: start + node.width, far: [...parser.far] };
+  }
+
+  /** After a change that ended at `from` in the old text. False if a problem beside one of the outer nodes comes or goes with it. */
+  private refresh(path: Placed[], from: number, delta: number): boolean {
     for (let i = path.length - 2; i >= 0; i--) {
       const outer = path[i].node, had = outer.hasProblem;
       // A problem of an outer node that lies behind the change moves with the text.
-      for (const p of outer.problems ?? []) if (path[i].start + p.at >= start + node.width) p.at += delta;
+      for (const p of outer.problems ?? []) if (path[i].start + p.at >= from) p.at += delta;
       outer.refresh();
-      if (i && outer.hasProblem !== had && leftOverBehind(path[i - 1].node.children!, path[i - 1].node.children!.indexOf(outer))) return null;
+      if (i && outer.hasProblem !== had) { const beside = path[i - 1].node.children!; if (leftOverBehind(beside, beside.indexOf(outer))) return false; }
     }
-    return [...parser.far];
+    return true;
+  }
+
+  /**
+   * For a change between functions, or to where one begins or ends: reads from two functions earlier, because each looks at
+   * the beginning of the next, until a function begins where one began before. From there on nothing can be different.
+   */
+  private readRun(start: number, end: number, delta: number): Read | null | undefined {
+    const path: Placed[] = [{ node: this.root, start: 0 }];
+    while (path[path.length - 1].node.kind !== K.Section) {
+      let at = path[path.length - 1].start, next: Placed | undefined;
+      for (const c of path[path.length - 1].node.children ?? []) { if (at + c.width > start) { next = { node: c, start: at }; break; } at += c.width; }
+      if (!next?.node.children) return null;
+      path.push(next);
+    }
+    const { node: section, start: sectionStart } = path[path.length - 1], children = section.children!;
+    const brace = children.findIndex(c => c.kind === K.LBrace);
+    if (brace < 0 || this.text.slice(sectionStart, sectionStart + children[0].width) !== 'CODE') return null;
+    // The place behind the brace, or the second function before the change.
+    let at = sectionStart;
+    for (let i = 0; i <= brace; i++) at += children[i].width;
+    if (start <= at) return null;
+    let first = { index: brace + 1, start: at }, second = first, i = brace + 1;
+    for (; i < children.length && at < start; at += children[i++].width) if (children[i].kind === K.Function) { first = second; second = { index: i, start: at }; }
+    while (i < children.length && at <= end) at += children[i++].width;
+    const parser = new Parser(this.text, first.start);
+    const fresh = parser.run(now => {
+      while (i < children.length && (at + delta < now || !declares(children[i]))) at += children[i++].width;
+      return i < children.length && at + delta === now;
+    });
+    // Whether an object has its documentation counts at the end of the section.
+    if (!fresh || children.slice(first.index, i).some(c => c.kind === K.DocumentationTrigger)) return null;
+    for (const p of parser.far) if (p >= at + delta) return null;
+    const from = first.start - sectionStart, to = at - sectionStart, had = section.problems ?? [];
+    section.children!.splice(first.index, i - first.index, ...fresh.children!);
+    section.problems = [...had.filter(p => p.at < from), ...(fresh.problems ?? []).map(p => ({ ...p, at: p.at + from })), ...had.filter(p => p.at >= to).map(p => ({ ...p, at: p.at + delta }))];
+    if (!section.problems.length) section.problems = null;
+    section.refresh();
+    return this.refresh(path, at, delta) ? { start: first.start, end: at, far: [...parser.far] } : undefined;
   }
 
   /** All problems, in the order of the text. Parts without any are not visited. */

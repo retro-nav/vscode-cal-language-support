@@ -165,6 +165,7 @@ export class Parser extends CodeParser {
     if (name === 'CODE') {
       this.inProperty = false;
       this.codeSection();
+      this.lookedThrough();
       this.leave();
     } else if (PROPERTY_SECTIONS.has(name)) this.properties({ section: name, isQuery, inEntry: false });
     else if (name === 'REQUESTPAGE' || name === 'REQUESTFORM') this.sections(isQuery);
@@ -350,6 +351,7 @@ export class Parser extends CodeParser {
     this.localsAndBody();
     this.close();
     this.inProperty = false;
+    this.lookedThrough();
     this.leave();
   }
   /** Finds the end of a value (FMT-030, FMT-031), then reads it by kind. */
@@ -811,6 +813,15 @@ export class Parser extends CodeParser {
     else if (kind === K.Entry) this.entry(context);
     else if (kind === K.Property) { this.entryFound = context.inEntry ? 0 : -1; this.property(context); }
     else { this.inProperty = false; this.start(); this.function(); }
+    return this.take();
+  }
+  /** Reads the declarations from `pos` up to one that `known` recognises; null if there is none. The result only holds them together. */
+  run(known: (at: number) => boolean): Green | null {
+    this.leave();
+    this.inProperty = false;
+    this.open(K.Section);
+    if (!this.declarations(known)) return null;
+    this.close();
     return this.take();
   }
 }

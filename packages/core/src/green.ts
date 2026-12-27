@@ -30,7 +30,7 @@ export class Green {
   readonly kind: number;
   width: number;
   readonly children: Green[] | null;
-  readonly problems: NodeProblem[] | null;
+  problems: NodeProblem[] | null;
   flags: number;
   /** Something was reported at the token behind this element, so nothing else is reported there. */
   spills = false;

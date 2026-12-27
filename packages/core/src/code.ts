@@ -545,18 +545,31 @@ export class CodeParser extends Lexer {
   protected codeSection() {
     this.start();
     let documented = false;
-    while (this.t !== K.EOF && !(this.t === K.RBrace && this.closesSection())) {
-      if (this.t === K.Var) this.varSection();
-      else if (this.t === K.Begin && this.atDocumentation()) { this.documentation(); documented = true; }
-      else if (this.atDeclaration()) this.function();
-      else {
-        this.report('unexpected', this.ts, this.te - this.ts, this.tokenText());
-        this.open(K.NotUnderstood);
-        do this.bump(); while (this.t !== K.Var && !this.atBodyEnd());
-        this.close();
-      }
-    }
+    while (!this.atSectionEnd()) documented = this.declaration() || documented;
     if (!documented && this.t !== K.EOF) this.missing();
+  }
+  private atSectionEnd() { return this.t === K.EOF || (this.t === K.RBrace && this.closesSection()); }
+  /** One part of a CODE section. True for the documentation, which is the last. */
+  private declaration(): boolean {
+    if (this.t === K.Var) this.varSection();
+    else if (this.t === K.Begin && this.atDocumentation()) { this.documentation(); return true; }
+    else if (this.atDeclaration()) this.function();
+    else {
+      this.report('unexpected', this.ts, this.te - this.ts, this.tokenText());
+      this.open(K.NotUnderstood);
+      do this.bump(); while (this.t !== K.Var && !this.atBodyEnd());
+      this.close();
+    }
+    return false;
+  }
+  /** Reads parts of a CODE section until `known` says that the text goes on as before. False when that does not happen soon. */
+  protected declarations(known: (at: number) => boolean): boolean {
+    this.start();
+    for (let n = 0; n < 50 && !this.atSectionEnd(); n++) {
+      if (!this.torn && known(this.ts) && this.atDeclaration()) { this.flush(); return true; }
+      if (this.declaration()) return false;
+    }
+    return false;
   }
   private documentation() {
     this.open(K.DocumentationTrigger);

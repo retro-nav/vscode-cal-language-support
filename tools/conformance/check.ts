@@ -43,6 +43,14 @@ for (const prefix of folders(CASES)) for (const name of folders(join(CASES, pref
   }
 }
 
+// A milestone proves every rule it names, or says which of them wait and why.
+const SPEC = 'specs/001-syntax.md', inScope = (r: string) => /^(?:FMT|LEX|STM|DCL|PRP)-/.test(r) || (r.startsWith('EXP-') && Number(r.slice(4)) <= 12);
+const waiting = new Set([...(readFileSync(SPEC, 'utf8').split('## Rules that wait')[1]?.split('\n## ')[0] ?? '').matchAll(/^\| ([A-Z]{3}-\d+) \|/gm)].map(m => m[1]));
+const scope = [...rules.keys()].filter(inScope);
+for (const r of scope) if (!covered.has(r) && !waiting.has(r)) problems.push(`${r}: in the scope of ${SPEC}, but it has no case and does not wait for a later milestone`);
+for (const r of waiting) if (covered.has(r) || !rules.has(r)) problems.push(`${SPEC}: ${r} waits, but ${rules.has(r) ? 'it has a case' : 'it is not defined'}`);
+console.log(`${SPEC}: ${scope.length} rules in scope, ${scope.length - waiting.size} with a case, ${waiting.size} wait`);
+
 const planned = new Set([...readFileSync(join(CASES, 'README.md'), 'utf8').matchAll(/^\| ([A-Z]{3}-\d+) \|/gm)].map(m => m[1]).filter(r => rules.has(r)));
 const missing = [...planned].filter(r => !covered.has(r));
 console.log(`${count} cases for ${covered.size} of ${rules.size} rules; ${planned.size - missing.length} of ${planned.size} planned rules covered`);
@@ -58,7 +66,7 @@ const runs = (path: string) => {
 if (!existsSync(join(PRODUCT, 'database/objects'))) console.log('SKIPPED: copied code, because the NAV data is not here (tools/product/README.md)');
 else {
   const ours = new Map<string, string>();
-  for (const f of files('.', new Set(['.git', '.cache', 'corpus', 'node_modules', 'dist', 'out', 'catalog', 'LICENSE'])))
+  for (const f of files('.', new Set(['.git', '.cache', 'corpus', 'samples', 'node_modules', 'dist', 'out', 'catalog', 'LICENSE'])))
     if (/^\.(txt|cal|md|json|ts)$/i.test(extname(f))) for (const r of runs(f)) ours.set(r.key, `${f}:${r.line}`);
   // Microsoft published this part itself, under the MIT licence.
   if (existsSync(PUBLIC)) for (const f of files(PUBLIC)) for (const r of runs(f)) ours.delete(r.key);

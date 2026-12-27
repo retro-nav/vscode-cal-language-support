@@ -18,7 +18,7 @@ const random = (seed: number) => () => {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
-const SNIPPETS = [';', "'", '"', '{', '}', '(', ')', '[', ']', 'BEGIN', 'END', 'END;', ' ELSE ', '//', '\r\n', ' ', 'x', '=', ':=', 'PROCEDURE A@9();', 'VAR', '1', '..', 'CASE x OF', '@', ',', '}\r\n', '{ 5 ;'];
+const SNIPPETS = [';', "'", '"', '{', '}', '(', ')', '[', ']', 'BEGIN', 'END', 'END;', ' ELSE ', '//', '\r\n', ' ', 'x', '=', ':=', 'PROCEDURE A@9();', 'VAR', '1', '..', 'CASE x OF', '@', ',', '}\r\n', '{ 5 ;', '\r\n  CODE\r\n  {\r\n', '\r\n  KEYS\r\n  {', 'END_OF_RDLDATA'];
 
 function sound(doc: CalDocument, where: string) {
   expect(doc.root.width, where).toBe(doc.text.length);
@@ -64,6 +64,27 @@ test('a sign that breaks something, at every place of the awkward cases, and tak
     same(doc, () => `${file}: ${sign} taken out at ${at}`);
   }
   expect(parts).toBeGreaterThan(1000);
+});
+
+test('FMT-060: a part is not read alone when the text far behind it counts', () => {
+  const fn = (name: string, body = 'x := 1;') => `    PROCEDURE ${name}@1();\r\n    BEGIN\r\n      ${body}\r\n    END;\r\n\r\n`;
+  const head = 'OBJECT Report 50000 A\r\n{\r\n', end = '    BEGIN\r\n    END.\r\n  }\r\n';
+  // The change makes A longer by exactly one function, and what stands behind the section was not understood.
+  const equal = `${head}  CODE\r\n  {\r\n${[...'ABCDE'].map(n => fn(n)).join('')}${end}  {\r\n    foo\r\n  }\r\n}\r\n`;
+  const layout = `${head}  RDLDATA\r\n  {\r\n    abc\r\n  }\r\n  CODE\r\n  {\r\n${fn('A')}${fn('B')}${end}}\r\n`;
+  const tries: [string, number, string][] = [
+    [equal, equal.indexOf('1;'), ' ( '.padEnd(fn('A').length)],
+    ['OBJECT t 3\n{CODE\r{{\nCODE\n{t BEGIN END.}}', 27, '}'],
+    ['OBJECT e 0\n{CODE\n{{\nCONTROLS\r{{\nk=}}}', 34, '{'],
+    [layout, layout.lastIndexOf('1;'), 'END_OF_RDLDATA'],
+  ];
+  for (const [text, at, what] of tries) {
+    const doc = new CalDocument(text), before = dump(doc.root);
+    doc.edit({ start: at, end: at, text: what });
+    expect(dump(doc.root), what).toBe(dump(new CalDocument(doc.text).root));
+    doc.edit({ start: at, end: at + what.length, text: '' });
+    expect(dump(doc.root), `without ${what}`).toBe(before);
+  }
 });
 
 test('Q-PER-1: line starts follow an edit as if everything was read again', () => {

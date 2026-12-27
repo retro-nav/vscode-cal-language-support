@@ -38,6 +38,8 @@ A case with the rule's number exists for these rows, and `conformance-check` cou
 | DCL-016 | which notes name a placeholder |
 | PRP-002 | the names inside sorting and links |
 | FMT-022 | `WORDLAYOUT` |
+| PRP-051 | minimum and maximum: the value is one text |
+| PRP-055 | that `&` parts the conditions: the filter is one text |
 
 ## Text and tokens
 

@@ -1,0 +1,76 @@
+[
+  { "repository": "nolotz/nav2016-mailgraph", "commit": "b07edbcbf71a818077bfcc723c8d5dff4e9ecb86", "licence": "MIT", "files": [
+    "nav/objects/COD50400.TXT",
+    "nav/objects/COD50401.TXT",
+    "nav/objects/COD50402.TXT",
+    "nav/objects/COD50403.TXT",
+    "nav/objects/COD50404.TXT",
+    "nav/objects/PAG50400.TXT",
+    "nav/objects/PAG50401.TXT",
+    "nav/objects/PAG50402.TXT",
+    "nav/objects/PAG50403.TXT",
+    "nav/objects/PAG50404.TXT",
+    "nav/objects/PAG50405.TXT",
+    "nav/objects/PAG50406.TXT",
+    "nav/objects/PAG50407.TXT",
+    "nav/objects/PAG50408.TXT",
+    "nav/objects/TAB50400.TXT",
+    "nav/objects/TAB50401.TXT",
+    "nav/objects/TAB50402.TXT",
+    "nav/objects/TAB50403.TXT"
+  ] },
+  { "repository": "Nody85/DynamicsNavTools", "commit": "5f5081b3f6eb481eedec911cfcf6117aa77f6458", "licence": "MIT", "files": [
+    "Objects/COD66500.txt",
+    "Objects/COD66501.txt",
+    "Objects/COD66600.txt",
+    "Objects/PAG66500.txt",
+    "Objects/PAG66501.txt",
+    "Objects/PAG66502.txt",
+    "Objects/PAG66503.txt",
+    "Objects/TAB66500.txt",
+    "Objects/TAB66501.txt",
+    "Objects/TAB66502.txt",
+    "Objects/TAB66600.txt"
+  ] },
+  { "repository": "Barabazs/Dynamics-Nav-Extensions", "commit": "5a3901ce5065263673413b23f503df400277cabc", "licence": "GPL-3.0", "files": [
+    "Undo Item Charges.txt"
+  ] },
+  { "repository": "rstefanetti/NAV_SQL", "commit": "09596e7620213c49a1788102a02c74cd5fa524dd", "licence": "MIT", "files": [
+    "Undo Subcontracting Receipts.txt"
+  ] },
+  { "repository": "Lekray/al-line-profiler", "commit": "a5f974f3c17b158a4e5c927d97468db13e92a3c3", "licence": "MIT", "files": [
+    "LineProfiler.txt",
+    "onsite/Unpacker.template.txt"
+  ] },
+  { "repository": "Lekray/al-cell-style", "commit": "a470c68ac2361f71c8617845a37a8683d15285a1", "licence": "MIT", "files": [
+    "UniCellStyle.txt"
+  ] },
+  { "repository": "OlegLobakov/JavascriptControlAddInTemplate", "commit": "142f738bc1f5db3355668603d2863fb4c3e72282", "licence": "MIT", "files": [
+    "Microsoft Dynamics NAV Objects/ControlAddInManagement.txt",
+    "Microsoft Dynamics NAV Objects/Javascript Control Add-in Demo Page.txt"
+  ] },
+  { "repository": "OlegLobakov/MatrixHeatmapAddIn", "commit": "cc87a64c460b2d2d71aa81280941e83216339ab8", "licence": "MIT", "files": [
+    "Microsoft Dynamics NAV Objects/ControlAddInManagement.txt",
+    "Microsoft Dynamics NAV Objects/MatrixHeatmapDemo.txt"
+  ] },
+  { "repository": "ernestasju/UncommonSense.Nav.TestTableRelations", "commit": "2f3e27e331834e0a588028302ce1d7102ed90b50", "licence": "GPL-3.0", "files": [
+    "COD50010.TXT",
+    "COD50011.TXT",
+    "PAG50010.TXT",
+    "PAG50011.TXT",
+    "PAG50012.TXT",
+    "TAB50010.TXT",
+    "TAB50011.TXT",
+    "TAB50012.TXT"
+  ] },
+  { "repository": "vlkozl/GitNAV2009", "commit": "1fa103c7eabb0385ce764d5a7b29d178971b7a79", "licence": "GPL-3.0", "files": [
+    "Source/COD50196.txt",
+    "Source/COD50198.txt",
+    "Source/FOR50081.txt",
+    "Source/FOR50082.txt",
+    "Source/FOR50083.txt",
+    "Source/TAB50034.txt",
+    "Source/TAB50035.txt",
+    "Source/XML50024.txt"
+  ] }
+]

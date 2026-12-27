@@ -1,7 +1,7 @@
 // Runs the parser over real C/AL. Usage: node check.ts <text|listing> <folder> [first line pattern]
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Green, K, Parser, kindName, problems } from './src/index.ts';
+import { type Green, K, Parser, decode, detectEncoding, kindName, problems } from './src/index.ts';
 
 const [mode, dir] = process.argv.slice(2);
 const files = (d: string): string[] => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? files(p) : [p]; });
@@ -30,9 +30,9 @@ class Listing extends Parser {
 }
 for (const f of files(dir)) {
   if (mode === 'text') {
-    if (!/\.(txt|cal)$/i.test(f)) continue;
-    const text = readFileSync(f, 'latin1');
-    if (!/^\s*OBJECT /.test(text)) continue;
+    if (!/\.(txt|cal|nav)$/i.test(f)) continue;
+    const bytes = new Uint8Array(readFileSync(f)), text = decode(bytes, detectEncoding(bytes).encoding);
+    if (!/^\uFEFF?\s*OBJECT /.test(text)) continue;
     totals.files++;
     const t0 = performance.now();
     const root = new Parser(text).document();

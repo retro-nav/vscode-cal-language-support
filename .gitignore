@@ -5,4 +5,5 @@ dist/
 out/
 *.vsix
 /corpus/
+/samples/
 packages/client/LICENSE

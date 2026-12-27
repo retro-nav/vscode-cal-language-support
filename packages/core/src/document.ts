@@ -1,4 +1,4 @@
-import { Green, type NodeProblem } from './green.ts';
+import type { Green, NodeProblem } from './green.ts';
 import { K } from './kinds.ts';
 import { type Context, Parser } from './structure.ts';
 

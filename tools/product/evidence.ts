@@ -29,7 +29,7 @@ for (const f of readdirSync(`${DIR}/csharp`)) {
   sum.byRef += [...s.matchAll(/new ByRef<\w+>\(delegate\(\)\{[^}]*GetFieldValueSafe/g)].length;
   for (const m of s.matchAll(/(?:NavTextConstant|NavText|NavCode|Decimal18|Int32|Boolean) (\w+)(?= =|;)/g)) sum.longest = Math.max(sum.longest, m[1].length);
   if (/NavCodeunitOptions\(\d+, [1-9]/.test(s))
-    for (const m of s.matchAll(/\n    (?:private|public) (?:sealed )?class (\w+?)_Scope\w* :([\s\S]*?)\n    \}/g)) {
+    for (const m of s.matchAll(/\n {4}(?:private|public) (?:sealed )?class (\w+?)_Scope\w* :([\s\S]*?)\n {4}\}/g)) {
       if (!/\brec\.Target\./.test(m[2])) continue;
       if (m[1] === 'OnRun') sum.recInOnRun++;
       else if (!/NavRecordHandle rec;/.test(m[2])) sum.recElsewhere++;

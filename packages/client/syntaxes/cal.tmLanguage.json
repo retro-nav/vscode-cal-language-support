@@ -1,0 +1,482 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "C/AL",
+  "scopeName": "source.cal",
+  "patterns": [
+    {
+      "match": "^(OBJECT)[ \\t]+(\\[?)[ \\t]*([A-Za-z]+)[ \\t]+(\\d+)[ \\t]*(.*?)[ \\t]*$",
+      "captures": {
+        "1": {
+          "name": "keyword.other.object.cal"
+        },
+        "2": {
+          "name": "punctuation.definition.object.cal"
+        },
+        "3": {
+          "name": "storage.type.object.cal"
+        },
+        "4": {
+          "name": "constant.numeric.object.cal"
+        },
+        "5": {
+          "name": "entity.name.type.object.cal"
+        }
+      }
+    },
+    {
+      "include": "#code-section"
+    },
+    {
+      "include": "#layout"
+    },
+    {
+      "include": "#section-name"
+    },
+    {
+      "include": "#trigger"
+    },
+    {
+      "include": "#texts"
+    },
+    {
+      "include": "#entry"
+    },
+    {
+      "include": "#property"
+    }
+  ],
+  "repository": {
+    "code-section": {
+      "name": "meta.section.code.cal",
+      "begin": "^([ \\t]*)(CODE)[ \\t]*$",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.control.section.cal"
+        }
+      },
+      "end": "^\\1(\\})[ \\t]*$",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.section.block.end.cal"
+        }
+      },
+      "patterns": [
+        {
+          "match": "^[ \\t]{0,2}(\\{)[ \\t]*$",
+          "captures": {
+            "1": {
+              "name": "punctuation.section.block.begin.cal"
+            }
+          }
+        },
+        {
+          "begin": "^    \\{[ \\t]*$",
+          "end": "^    \\}",
+          "name": "comment.block.documentation.cal"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "layout": {
+      "name": "meta.embedded.block.xml",
+      "begin": "^[ \\t]*(RDLDATA|WORDLAYOUT)[ \\t]*$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.section.cal"
+        }
+      },
+      "end": "^[ \\t]*(END_OF_(?:RDLDATA|WORDLAYOUT))[ \\t]*$|^(?=\\})",
+      "endCaptures": {
+        "1": {
+          "name": "keyword.control.section.cal"
+        }
+      },
+      "patterns": [
+        {
+          "match": "^[ \\t]*\\{[ \\t]*$"
+        },
+        {
+          "include": "text.xml"
+        }
+      ]
+    },
+    "section-name": {
+      "match": "^[ \\t]*(OBJECT-PROPERTIES|PROPERTIES|FIELDS|KEYS|FIELDGROUPS|CONTROLS|DATASET|REQUESTPAGE|LABELS|ELEMENTS|EVENTS|MENUNODES)[ \\t]*$",
+      "captures": {
+        "1": {
+          "name": "keyword.control.section.cal"
+        }
+      }
+    },
+    "trigger": {
+      "name": "meta.trigger.cal",
+      "begin": "((?:(?:Import|Export)::)?On[A-Z]\\w*)(=)(?=\\s*(?i:VAR|BEGIN)\\b)",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.trigger.cal"
+        },
+        "2": {
+          "name": "keyword.operator.assignment.property.cal"
+        }
+      },
+      "end": "(?i)(?<=\\bEND);|(?=^\\s*\\}[ \\t]*$)",
+      "patterns": [
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "block": {
+      "begin": "(?i)(?<![\\w.])(BEGIN|CASE)(?!\\w)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.cal"
+        }
+      },
+      "end": "(?i)(?<![\\w.])(END)(?!\\w)",
+      "endCaptures": {
+        "1": {
+          "name": "keyword.control.cal"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "texts": {
+      "patterns": [
+        {
+          "begin": "\\b(\\w+ML)(=)(\\[)",
+          "beginCaptures": {
+            "1": {
+              "name": "variable.other.property.cal"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.property.cal"
+            },
+            "3": {
+              "name": "punctuation.definition.string.begin.cal"
+            }
+          },
+          "end": "(\\])(?=[ \\t]*;[ \\t]*$|[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.string.end.cal"
+            }
+          },
+          "contentName": "string.unquoted.text.cal",
+          "patterns": [
+            {
+              "include": "#language"
+            },
+            {
+              "include": "#placeholder"
+            }
+          ]
+        },
+        {
+          "begin": "\\b(\\w+ML|OptionString|Description|Version List|Name)(=)",
+          "beginCaptures": {
+            "1": {
+              "name": "variable.other.property.cal"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.property.cal"
+            }
+          },
+          "end": "(?=;[ \\t]*$)|(?=[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)",
+          "contentName": "string.unquoted.text.cal",
+          "patterns": [
+            {
+              "include": "#language"
+            },
+            {
+              "include": "#placeholder"
+            }
+          ]
+        }
+      ]
+    },
+    "language": {
+      "match": "(?:(?<=[=\\[;])|^\\s*)([A-Z]{3}|@@@)(=)",
+      "captures": {
+        "1": {
+          "name": "constant.language.locale.cal"
+        },
+        "2": {
+          "name": "keyword.operator.assignment.property.cal"
+        }
+      }
+    },
+    "placeholder": {
+      "match": "%\\d+|#\\d+#*|@\\d+@+|\\\\",
+      "name": "constant.other.placeholder.cal"
+    },
+    "entry": {
+      "match": "^[ \\t]*(\\{)[ \\t]*([^;{}]*|\\[\\{[0-9A-Fa-f-]+\\}\\])(;)([^;=}]*)(;)([^;=}]*|\\[\\{[0-9A-Fa-f-]+\\}\\][ \\t]*)(?:(;)([^;=}]*)(?=;|[ \\t]*\\}|$))?",
+      "captures": {
+        "1": {
+          "name": "punctuation.section.entry.begin.cal"
+        },
+        "2": {
+          "name": "constant.numeric.id.cal"
+        },
+        "3": {
+          "name": "punctuation.separator.cal"
+        },
+        "4": {
+          "name": "constant.numeric.indent.cal"
+        },
+        "5": {
+          "name": "punctuation.separator.cal"
+        },
+        "6": {
+          "name": "entity.name.tag.column.cal"
+        },
+        "7": {
+          "name": "punctuation.separator.cal"
+        },
+        "8": {
+          "name": "entity.name.tag.column.cal"
+        }
+      }
+    },
+    "property": {
+      "patterns": [
+        {
+          "begin": "\\b(SourceExpr|StyleExpr|CaptionClass|AutoFormatExpr|DataCaptionExpr|TableIDExpr|Visible|Enabled|Editable|HideValue|ShowMandatory|QuickEntry)(=)",
+          "beginCaptures": {
+            "1": {
+              "name": "variable.other.property.cal"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.property.cal"
+            }
+          },
+          "end": "(?=;[ \\t]*$)|(?=[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)",
+          "patterns": [
+            {
+              "match": "(?<==)(?:Yes|No)(?=;|[ \\t]*\\}|$)",
+              "name": "constant.language.boolean.cal"
+            },
+            {
+              "include": "#expression"
+            }
+          ]
+        },
+        {
+          "begin": "\\b(CalcFormula|TableRelation|\\w+View|\\w+Link|LinkFields|DataItemTableFilter|ColumnFilter)(=)",
+          "beginCaptures": {
+            "1": {
+              "name": "variable.other.property.cal"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.property.cal"
+            }
+          },
+          "end": "(?=;[ \\t]*$)|(?=[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)",
+          "patterns": [
+            {
+              "match": "(?i)\\b(WHERE|SORTING|ORDER|FIELD|CONST|FILTER|UPPERLIMIT|Sum|Exist|Count|Average|Min|Max|Lookup)(?=[ \\t]*\\()|\\b(IF|ELSE)\\b(?=[ \\t]*\\(|[ \\t]+[\"A-Z])",
+              "name": "keyword.other.formula.cal"
+            },
+            {
+              "match": "\"[^\"]*\"",
+              "name": "variable.other.quoted.cal"
+            }
+          ]
+        },
+        {
+          "match": "(?<![^\\s;])([A-Za-z][A-Za-z0-9 /&.:_-]*)(=)(?:(Yes|No)(?=;|[ \\t]*\\}))?",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.cal"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.property.cal"
+            },
+            "3": {
+              "name": "constant.language.boolean.cal"
+            }
+          }
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "match": "(?i)(?<![\\w.])(PROCEDURE|EVENT)[ \\t]+(\"[^\"]*\"|[A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.cal"
+            },
+            "2": {
+              "name": "entity.name.function.cal"
+            }
+          }
+        },
+        {
+          "match": "^[ \\t]*(\\[)([A-Za-z]+)(?=\\(.*\\)\\]|\\])",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.cal"
+            },
+            "2": {
+              "name": "entity.name.function.decorator.cal"
+            }
+          }
+        },
+        {
+          "match": "(@)(-?\\d+)(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*))?",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.number.cal"
+            },
+            "2": {
+              "name": "comment.line.declaration-number.cal"
+            },
+            "3": {
+              "name": "punctuation.separator.type.cal"
+            },
+            "4": {
+              "name": "storage.modifier.cal"
+            },
+            "5": {
+              "name": "storage.modifier.cal"
+            },
+            "6": {
+              "name": "support.type.cal"
+            }
+          }
+        },
+        {
+          "match": "\\)(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*))",
+          "captures": {
+            "1": {
+              "name": "punctuation.separator.type.cal"
+            },
+            "2": {
+              "name": "storage.modifier.cal"
+            },
+            "3": {
+              "name": "storage.modifier.cal"
+            },
+            "4": {
+              "name": "support.type.cal"
+            }
+          }
+        },
+        {
+          "match": "(?i)(?<![\\w.])(BEGIN|END|IF|THEN|ELSE|CASE|OF|FOR|FOREACH|TO|DOWNTO|DO|WHILE|REPEAT|UNTIL|WITH|EXIT|ASSERTERROR)(?!\\w)",
+          "name": "keyword.control.cal"
+        },
+        {
+          "match": "(?i)(?<![\\w.])(VAR|LOCAL|PROCEDURE|EVENT|TEMPORARY|ARRAY)(?!\\w)",
+          "name": "storage.modifier.cal"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "begin": "//",
+          "end": "$",
+          "name": "comment.line.double-slash.cal"
+        },
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "block-comment": {
+      "begin": "\\{",
+      "end": "\\}",
+      "name": "comment.block.cal",
+      "patterns": [
+        {
+          "include": "#block-comment"
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "begin": "'",
+          "end": "'(?!')|$",
+          "name": "string.quoted.single.cal",
+          "patterns": [
+            {
+              "match": "''",
+              "name": "constant.character.escape.cal"
+            },
+            {
+              "include": "#placeholder"
+            }
+          ]
+        },
+        {
+          "match": "\"[^\"]*\"",
+          "name": "variable.other.quoted.cal"
+        },
+        {
+          "match": "(?i)(?<![\\w.])(AND|OR|XOR|NOT|DIV|MOD|IN)(?!\\w)",
+          "name": "keyword.operator.word.cal"
+        },
+        {
+          "match": "(?i)(?<![\\w.])(TRUE|FALSE)(?!\\w)",
+          "name": "constant.language.boolean.cal"
+        },
+        {
+          "match": "(?i)(?<![\\w\"])\\d+(?:\\.\\d+)?(?:DT|D|T|L)?(?!\\w)",
+          "name": "constant.numeric.cal"
+        },
+        {
+          "match": "(::)[ \\t]*([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.cal"
+            },
+            "2": {
+              "name": "variable.other.enummember.cal"
+            }
+          }
+        },
+        {
+          "match": "([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*)(?=\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.cal"
+            }
+          }
+        },
+        {
+          "match": ":=|\\+=|-=|\\*=|/=|<>|<=|>=|=|<|>|\\+|-|\\*|/",
+          "name": "keyword.operator.cal"
+        },
+        {
+          "match": "[A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*",
+          "name": "variable.other.cal"
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { CalDocument, type Green, K, type OutlineItem, type Placed, childrenOf, isTrivia, kindName } from '../src/index.ts';
+import { type CalDocument, type Green, K, type OutlineItem, type Placed, childrenOf, isTrivia, kindName } from '../src/index.ts';
 
 const LABEL: Record<number, string> = {
   [K.TableReference]: 'T', [K.FieldReference]: 'F', [K.OptionMember]: 'O', [K.LanguageText]: 'L', [K.ObjectReference]: 'Obj', [K.Filter]: 'Where',

@@ -2,7 +2,23 @@
 
 Each row is a mistake that is easy to make when reading C/AL, and usually silent: a wrong colour, a missing reference, a false warning. The last column says what goes wrong without the case.
 
-Case format and naming: [`specs/README.md`](../specs/README.md#conformance-cases). Examples here are shortened; the real ones are written by us, against the rule. **No case exists yet.** Milestone 1 needs the first three groups.
+Case format and naming: [`specs/README.md`](../specs/README.md#conformance-cases). Examples here are shortened; the real ones are written by us, against the rule. The first three groups exist for milestone 1, as far as they need no resolved names; the others follow with the features they protect.
+
+## Keys of `expected.json`
+
+Written by hand from the rule. What is not mentioned is not checked, except `problems` and `gaps`: without them there must be none.
+
+| Key | Meaning |
+| --- | --- |
+| `assumes` | the open question this result depends on |
+| `encoding` | the encoding that must be detected |
+| `problems` | line and code of every reported problem, in order: `"16 missing-semicolon"` |
+| `gaps` | number of parts that are not understood |
+| `shapes` | piece of source → how it is read. Each operation stands in brackets: `a = 1 AND b = 2` → `((a = (1 AND b)) = 2)`. Other nodes have labels: `T<…>` a table, `F<…>` a field, `O<…>` an option member, `L<…>` a text in one language, `Set<…>` an assignment; the full list is in [`shape.ts`](../packages/core/test/shape.ts) |
+| `nodes`, `absent` | kind and exact text of nodes that must, or must not, exist. A kind alone means *any of it* |
+| `outline` | the complete outline, one line for each item |
+| `folds` | lines that fold, counted from 1 |
+| `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Text and tokens
 

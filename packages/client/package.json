@@ -1,4 +1,50 @@
 {
-  "name": "cal-language", "version": "0.1.0", "private": true, "license": "AGPL-3.0-or-later",
+  "name": "cal-language",
+  "displayName": "C/AL Language for Dynamics NAV",
+  "description": "C/AL (CAL) for Microsoft Dynamics NAV 2018, Navision and C/SIDE: colours, outline, folding and syntax checking for exported objects.",
+  "version": "0.1.0",
+  "publisher": "vbartusevicius",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "repository": { "type": "git", "url": "https://github.com/vbartusevicius/vscode-cal-language-support.git" },
+  "pricing": "Free",
+  "preview": true,
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Programming Languages", "Linters"],
+  "keywords": ["c/al", "cal", "c-al", "nav", "nav2018", "nav 2018", "navision", "dynamics nav", "microsoft dynamics nav", "c/side", "cside", "finsql", "cronus", "erp", "bc14", "business central", "txt"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onLanguage:plaintext"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "contributes": {
+    "languages": [{
+      "id": "cal", "aliases": ["C/AL", "cal"], "extensions": [".cal"],
+      "firstLine": "^\\ufeff?OBJECT[ \\t]+\\[?[ \\t]*(Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \\t]+\\d+",
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "cal", "scopeName": "source.cal", "path": "./syntaxes/cal.tmLanguage.json", "embeddedLanguages": { "meta.embedded.block.xml": "xml" },
+      "balancedBracketScopes": ["*"], "unbalancedBracketScopes": ["string", "comment", "entity.name.tag.column", "variable.other.property", "keyword.other.formula", "variable.other.quoted"]
+    }],
+    "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false } },
+    "commands": [
+      { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
+      { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
+    ],
+    "configuration": {
+      "title": "C/AL",
+      "properties": {
+        "cal.encoding": {
+          "type": "string", "default": "auto", "scope": "resource",
+          "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
+          "markdownDescription": "The code page of your NAV exports: the OEM code page of the machine that runs C/SIDE. `auto` tells Unicode, 850 and 1252 apart; choose one yourself outside Western Europe."
+        },
+        "cal.problems.off": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep"] },
+          "description": "Problems that are not shown, by the code that stands beside each one."
+        }
+      }
+    }
+  },
   "devDependencies": { "@types/vscode": "1.100.0", "vscode-languageclient": "12.0.0" }
 }

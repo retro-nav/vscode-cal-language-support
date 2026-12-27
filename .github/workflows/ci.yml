@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Microsoft's MIT-licensed C/AL, at the commit our numbers refer to. CRONUS may not be used here (ADR 0004).
+      - run: git clone --quiet https://github.com/microsoft/cal-open-library corpus/cal-open-library && git -C corpus/cal-open-library checkout --quiet ed9b154
+      - run: docker compose --profile tools run --rm install
+      - run: docker compose --profile tools run --rm typecheck
+      - run: docker compose --profile tools run --rm lint
+      - run: docker compose --profile tools run --rm docs-check
+      - run: docker compose --profile tools run --rm conformance-check
+      - run: docker compose --profile tools run --rm test
+      - run: docker compose --profile tools run --rm corpus-library
+      - run: docker compose --profile tools run --rm package
+      - run: docker compose --profile tools run --rm test-vscode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cal-language
+          path: dist/cal-language.vsix

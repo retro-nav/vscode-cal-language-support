@@ -60,3 +60,80 @@ services:
     profiles: [tools]
     network_mode: none
     command: node tools/conformance/check.ts
+
+  # --- the extension
+
+  install:
+    <<: *node
+    profiles: [tools]
+    command: npm ci --ignore-scripts --no-audit --no-fund
+
+  typecheck:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node_modules/.bin/tsc -p .
+
+  lint:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node_modules/.bin/biome check --error-on-warnings .
+
+  test:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node_modules/.bin/vitest run
+
+  # Real C/AL must give no error and no gap (Q-COR-1, Q-COR-6)
+  corpus-library:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check.ts text corpus/cal-open-library
+
+  corpus-exports:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check.ts text .cache/nav2018-product/exports
+
+  corpus-cronus:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check.ts listing .cache/nav2018-product/database/objects
+
+  speed:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/speed.ts
+
+  # Generated files: the colour grammar and the code pages
+  generate:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: sh -c "node tools/build/grammar.ts && node tools/encodings/build.ts"
+
+  package:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --out ../../dist/cal-language.vsix"
+
+  # Installs dist/cal-language.vsix in a real VS Code, without network (A14). Run `package` first.
+  test-vscode:
+    build:
+      context: tools/vscode-test
+      args:
+        VSCODE_VERSION: 1.107.1
+    init: true
+    profiles: [tools]
+    network_mode: none
+    shm_size: 1gb
+    working_dir: /work
+    volumes:
+      - .:/work:ro

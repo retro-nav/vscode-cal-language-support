@@ -188,7 +188,7 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | **Q-OPS-4** | `core` has no dependency on VS Code, LSP or Node |
 | **Q-USE-1** | Every hint, lens and warning can be switched off separately. Defaults are quiet |
 
-The numbers in Q-PER are targets, supported so far only by the [lexer measurement](../docs/decisions/0001-implementation-language.md).
+The numbers in Q-PER are targets. What has been measured is in the [status](../docs/status.md#measured).
 
 ## Milestones
 

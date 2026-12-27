@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. Next: merge, accept it, then milestone 2. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit says **not ready**: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -52,22 +52,35 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | `cal-open-library` (125 files) and NAV 2018's own exports (41) | no error, no gap, printed back byte for byte |
 | All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
-| One key typed in an object of 3.5 MB | p95 15 ms, in a function, its parameters or the global variables (budget 100) |
-| The same object read completely | about 150 ms |
+| One key in an object of 3.5 MB, parser alone (`speed`) | p95 16 to 31 ms in two runs |
+| The same through the packaged server, from the edit to the diagnostics | **p95 121 and 193 ms in two runs: over the budget of 100** (Q-PER-1). 60 ms of it is the server's own pause (`PAUSE`) |
+| The same while a comment is open | p95 268 and 382 ms |
+| Reading the whole object | 170 to 290 ms |
 
-## Known gaps of milestone 1
+The measurement through the server was made once, with a script that was not kept.
 
-- While a comment is open in a 3.5 MB object, each key reads everything again: p95 221 ms, over the budget.
-- Entries of reports, queries and menus were tested only with our own examples ([roadblock 2](roadblocks.md)).
+## Audit of milestone 1
+
+On 2026-12-28, by `/cal-milestone`: **not ready**. All checks pass; these block it, worst first:
+
+1. **Q-PER-1 is missed** when measured to the diagnostics. `speed` measures only the parser, so it did not show this.
+2. **Rules without a case.** 74 rules in the scope of [001](../specs/001-syntax.md) have none. About half concern meaning and belong to later milestones; the others are syntax the parser relies on, such as literals (LEX-021 to 028, 031), compound assignment (LEX-051), `WITHEVENTS` handlers (DCL-045) and `ASSERTERROR` (STM-050). CRONUS reads without an error, which does not prove that the tree is right. The spec must say which rules it means.
+3. **Requirements built but not tested:** switching a diagnostic off and its link (F-DIA-6), the button that reopens a file in the right encoding (F-WSP-2), indentation, pairs and word selection (F-EDT-3), `//#region` (F-EDT-1), drive letters and network shares (Q-COR-4).
+4. **CI has never run** (`.github/workflows/ci.yml`); it starts with the pull request.
+
+Accepted or to be decided by the owner:
+
+- Reports, queries, XMLports and menus: their layout was tested only with our own examples ([roadblock 2](roadblocks.md)). No full NAV export was available, which Q-COR-1 asks for before a release.
+- The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
-- CI (`.github/workflows/ci.yml`) has never run: it starts with the pull request. The same checks pass locally.
-- After the review, the fixes were checked by the tests and corpora, not by a second review.
+- The fixes after the review were not reviewed again.
+- `textConstant` in the core is used only by the cases; it is there for hover in milestone 2.
 
 ## Next steps
 
-1. Open a pull request for `milestone-1`, see CI pass, merge.
-2. `/cal-milestone`: the owner judges milestone 1.
-3. Write the spec of milestone 2 (names, hover, definition, references). Measure the index early.
+1. Remove the four blockers above.
+2. Open the pull request, see CI pass, run `/cal-milestone` again.
+3. Then write the spec of milestone 2 (names, hover, definition). Measure the index early.
 
 ## Local data
 

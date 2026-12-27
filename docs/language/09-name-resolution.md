@@ -18,8 +18,8 @@
 | user functions before platform functions | `[PRODUCT]` RES-002 |
 | `WITH` before locals; the implicit record before globals | `[OPEN]` [OQ-14](open-questions.md) CRONUS contains no such clash. Microsoft [documents](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/devenv-deprecating-with-statements-overview) this order for AL |
 
-- **RES-002** `[PRODUCT]` **A user function hides a platform function of the same name.** Microsoft's `Type Helper` codeunit declares `Evaluate` and calls the platform one as `SYSTEM.EVALUATE(…)`. Table 130 has its own `GetURL`, and calls to `GetURL` reach it, not the platform's. `SYSTEM.` is the explicit qualifier for global platform functions.
-- **RES-003** Within a `WITH` or implicit record, `COUNT`, `NAME`, `CAPTION` and the like can be a field or a platform function. Prefer the field when the table has one.
+- **RES-002** `[PRODUCT]` **A user function hides a platform function of the same name.** Microsoft's `Type Helper` codeunit declares `Evaluate` and calls the platform one as `SYSTEM.EVALUATE(…)`. Table 130 has its own `GetURL`, and calls to `GetURL` reach it, not the platform's. The same holds for record functions: table 6712 has its own `SetFilter`. `SYSTEM.` is the explicit qualifier for global platform functions.
+- **RES-003** `[PRODUCT]` A bare name that is both a field and a platform function without parameters is the **field**. Pages on the system table `Field` use `TableName`, and the compiled code reads field 3, not the function. `[OPEN]` [OQ-20](open-questions.md) With parentheses, as in `COUNT()` where the table has a field `Count`: not seen in CRONUS.
 - **RES-004** If the record's table is not in the workspace, unqualified names inside its scope are **unknown**, not undefined. Do not fall through and bind to a global with false certainty.
 
 ## Qualified names

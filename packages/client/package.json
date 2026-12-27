@@ -1,0 +1,4 @@
+{
+  "name": "cal-language", "version": "0.1.0", "private": true, "license": "AGPL-3.0-or-later",
+  "devDependencies": { "@types/vscode": "1.100.0", "vscode-languageclient": "12.0.0" }
+}

@@ -12,7 +12,7 @@ What C/SIDE rejects, so what may be shown as an **error**. Style and best practi
 | **SEM-006** | operator applied to a type it does not accept, including `A = 1 AND B = 2` | `[OBS]` |
 | **SEM-007** | condition of `IF`, `WHILE`, `UNTIL` is not `Boolean` | `[OBS]` |
 | **SEM-008** | too few or too many arguments; a skipped optional argument | `[MS]` |
-| **SEM-009** | `VAR` argument is not a variable | `[OBS]` |
+| **SEM-009** | `VAR` argument is not a variable (EXP-022) | `[MS]` |
 | **SEM-010** | `EXIT(value)` where nothing is returned | `[MS]` |
 | **SEM-011** | publisher with code, variables or a return value | `[MS]` |
 | **SEM-012** | subscriber signature does not fit a known publisher | `[OBS]` |

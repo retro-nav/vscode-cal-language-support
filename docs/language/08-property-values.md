@@ -89,8 +89,8 @@ Fields belong to the table the view applies to: the page's or data item's own ta
 | `DataItemLink` (report) `[MS]` | this data item | the parent named by `DataItemLinkReference` |
 | `DataItemLink` (query) `[MS]` | this data item | `DataItem.Field` of an upper item |
 | `LinkFields` (XMLport) `[CORPUS]` | this element's table | the element named by `LinkTable` |
-| `SubPageLink` `[MS]` | the **sub-page's** table | the enclosing page's table |
-| `RunPageLink` `[MS]` | the **target page's** table | the current page's table |
+| `SubPageLink` `[PRODUCT]` | the **sub-page's** table | the enclosing page's table |
+| `RunPageLink` `[PRODUCT]` | the **target page's** table | the current page's table |
 
 The last two read the opposite way from the first. Getting this backwards resolves names to the wrong table.
 

@@ -21,7 +21,7 @@ Milestone 1. Turns text into a complete, lossless syntax tree, and everything th
 | --- | --- | --- |
 | A1 | every C/AL object in `cal-open-library`, and every NAV 2018 sample export | no errors; prints back byte for byte |
 | A15 | every code listing in the CRONUS database (local) | no errors |
-| A2 | `IF a = 1 AND b = 2 THEN` | tree is `(a = (1 AND b)) = 2`, or an equivalent error node for the chained comparison (OQ-09); never `(a = 1) AND (b = 2)` |
+| A2 | `IF a = 1 AND b = 2 THEN` | tree is `(a = (1 AND b)) = 2`, since comparisons chain (EXP-011); never `(a = 1) AND (b = 2)` |
 | A3 | `IF x THEN y; ELSE z;` | exactly one error, on the first `;`; the `ELSE` branch is still in the tree |
 | A4 | `CASE a OF 1: IF b THEN c; ELSE d; END` | `ELSE` belongs to the `CASE` |
 | A5 | `{` in `FIELDS`, in a function body, in a caption | structure, comment, text |

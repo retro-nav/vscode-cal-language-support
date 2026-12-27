@@ -1,6 +1,6 @@
 # Open questions
 
-Points where the evidence is missing or contradictory. CRONUS and its compiled C# have already answered six; the rest are about code C/SIDE would *reject* or what the platform does at run time. They need the C/SIDE client, which runs only on Windows; [how to get one](../../tools/product/README.md). Import, compile, note the result, and commit a fixture. Until settled, use the stated behaviour.
+Points where the evidence is missing or contradictory. CRONUS and its compiled C# have already answered eight; the rest are about code C/SIDE would *reject* or what the platform does at run time. They need the C/SIDE client, which runs only on Windows; [how to get one](../../tools/product/README.md). Import, compile, note the result, and commit a fixture. Until settled, use the stated behaviour.
 
 | ID | Question | Why open | Until settled | How to settle |
 | --- | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-15** | Which type mismatches are compile errors, and which only fail at run time? | help mentions only run-time failure | no error diagnostics from SEM-005, 006, 007, 009, 012 | compile one wrong line per rule and record the message |
 | **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run`? | RES-002 says the user's function wins, but that was seen for global functions only | show both; no diagnostic on the arguments | compile and run |
 | **OQ-19** | Does `SETFILTER` replace `%1` when the text also has `*`, `?` or `@`? | reported not to. Microsoft joins `*` and `%1` through `STRSUBSTNO`, but passes `'@%1'` directly, so at least `@` works | no diagnostic | run each combination |
+| **OQ-20** | Does `COUNT()` reach the platform function when the table has a field `Count`? | RES-003 is proven for bare names only | show both; no diagnostic | compile with such a field |
 
 ## Settled
 

@@ -25,6 +25,7 @@ TRUE UNTIL VAR WHILE WITH XOR
 - **LEX-011** `[CORPUS]` So a type word is a name or a type **by position**: `Date@1000 : Date` declares a variable, and `GetMonth(Date)` uses it. The lexer emits identifiers; the parser decides.
 - **LEX-012** `[MS]` `BREAK` is a statement in a loop and a function on `CurrReport`/`currXMLport`. Treat it as an identifier with a contextual meaning (STM-040).
 - **LEX-013** `[CORPUS]` Contextual words, reserved nowhere else: `INDATASET`, `RUNONCLIENT`, `WITHEVENTS`, `SECURITYFILTERING`, `SUPPRESSDISPOSE` after a type; `WHERE`, `CONST`, `FIELD`, `FILTER`, `SORTING`, `ORDER`, `UPPERLIMIT` in property values.
+- **LEX-014** `[CORPUS]` Directly after `.` a reserved word is a name: a .NET member can be called `Local`, as in `DotNetDateTimeKind.Local` (table 370).
 
 ## Literals
 

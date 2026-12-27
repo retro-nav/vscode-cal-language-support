@@ -174,7 +174,7 @@ export class Lexer extends Builder {
       if (c === 59 || c === 44 || c === 39) { this.te = i + 1; this.broken = false; return; }
       break;
     }
-    this.lookedFar = true;
+    this.far.add(this.ts);
   }
 
   commentEnd(from: number): number {
@@ -192,10 +192,10 @@ export class Lexer extends Builder {
       if (!this.tookStructure(from, end)) return end;
     } else {
       if (end >= 0 && !STRUCTURE.test(text.slice(first, end - 1))) return end;
-      this.lookedFar = true;
+      this.far.add(from);
       if (first >= 0 && (!STRUCTURE.test(text.slice(from, first - 1)) || this.isDocumentation(from, first))) return first;
     }
-    this.lookedFar = true;
+    this.far.add(from);
     this.torn = true;
     this.problem('unclosed-comment', from, 1);
     const trigger = end === first && end >= 0 ? TRIGGER_END.exec(text.slice(from, end)) : null;
@@ -237,10 +237,11 @@ export class Lexer extends Builder {
     if (broken) this.lastProblem = this.ts; // it swallowed the rest of its line, which must not be reported again
   }
   override open(kind: number) { this.flush(); super.open(kind); }
+  override close() { const node = super.close(); node.spills = this.lastProblem === this.ts; return node; }
 
   /** The kinds of the next tokens after the current one, without consuming anything. */
   peek(count = 1): number {
-    const { t, ts, te, broken, lookedFar, torn } = this, pending = this.pending;
+    const { t, ts, te, broken, torn } = this, pending = this.pending;
     this.pending = [];
     const problem = this.problem;
     this.problem = () => {};
@@ -248,7 +249,7 @@ export class Lexer extends Builder {
     const found = this.t;
     this.problem = problem;
     this.pending = pending;
-    this.t = t; this.ts = ts; this.te = te; this.broken = broken; this.torn = torn; this.lookedFar = lookedFar || this.lookedFar;
+    this.t = t; this.ts = ts; this.te = te; this.broken = broken; this.torn = torn;
     return found;
   }
 

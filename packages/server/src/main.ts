@@ -8,7 +8,6 @@ class Open {
   version: number;
   doc: CalDocument;
   lines: Lines;
-  timer: ReturnType<typeof setTimeout> | undefined;
   constructor(text: string, version: number) { this.version = version; this.doc = new CalDocument(text); this.lines = new Lines(text); }
   offset(p: { line: number; character: number }) {
     const start = this.lines.start(p.line);
@@ -19,7 +18,6 @@ class Open {
 
 const RULES = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
 const CHAPTERS: Record<string, string> = { FMT: '01-source-format', LEX: '02-lexical', TYP: '03-types', EXP: '04-expressions', STM: '05-statements', DCL: '06-declarations', SEM: '10-compile-time-rules' };
-const PAUSE = 60;
 
 const symbolKinds: Record<OutlineKind, SymbolKind> = {
   object: SymbolKind.Class, section: SymbolKind.Namespace, field: SymbolKind.Field, key: SymbolKind.Key, group: SymbolKind.Array, control: SymbolKind.Property,
@@ -66,16 +64,16 @@ export function serve(connection: Connection) {
     const o = open.get(d.uri);
     if (!o) return;
     for (const c of contentChanges) {
-      if ('range' in c) o.doc.edit({ start: o.offset(c.range.start), end: o.offset(c.range.end), text: c.text });
-      else o.doc = new CalDocument(c.text);
-      o.lines = new Lines(o.doc.text);
+      if ('range' in c) {
+        const start = o.offset(c.range.start), end = Math.max(start, o.offset(c.range.end));
+        o.doc.edit({ start, end, text: c.text });
+        if (c.text.length < 10000) o.lines.edit(start, end, c.text.length, o.doc.text); else o.lines = new Lines(o.doc.text);
+      } else { o.doc = new CalDocument(c.text); o.lines = new Lines(o.doc.text); }
     }
     o.version = d.version;
-    clearTimeout(o.timer);
-    o.timer = setTimeout(publish, PAUSE, d.uri);
+    publish(d.uri); // at once: outline and folding of a large object, which the editor asks for next, would delay it
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
-    clearTimeout(open.get(uri)?.timer);
     open.delete(uri);
     void connection.sendDiagnostics({ uri, diagnostics: [] });
   });

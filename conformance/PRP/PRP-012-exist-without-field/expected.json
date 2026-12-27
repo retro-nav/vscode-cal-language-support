@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Exist(\"Cust. Entry\" WHERE (Open=CONST(Yes)))": "EXIST (To<T<\"Cust. Entry\"> WHERE (Where<F<Open>= CONST (Yes)>)>)"
+  }
+}

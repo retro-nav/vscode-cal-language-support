@@ -1,0 +1,9 @@
+{
+  "absent": [
+    "LineComment"
+  ],
+  "nodes": [
+    "Text see // here",
+    "Text http://x"
+  ]
+}

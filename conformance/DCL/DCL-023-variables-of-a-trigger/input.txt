@@ -1,0 +1,34 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;A                   ;Code20        ;OnValidate=VAR
+                                                              a@1000 : Integer;
+                                                            BEGIN
+                                                              a := 1;
+                                                            END;
+
+                                                   Editable=No }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

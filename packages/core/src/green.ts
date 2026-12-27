@@ -32,6 +32,8 @@ export class Green {
   readonly children: Green[] | null;
   readonly problems: NodeProblem[] | null;
   flags: number;
+  /** Something was reported at the token behind this element, so nothing else is reported there. */
+  spills = false;
   constructor(kind: number, width: number, children: Green[] | null, found: NodeProblem[] | null) {
     this.kind = kind; this.width = width; this.children = children; this.problems = found;
     this.flags = 0;

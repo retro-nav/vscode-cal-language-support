@@ -1,0 +1,13 @@
+{
+  "shapes": {
+    "a + b - c": "((a + b) - c)",
+    "a * b / c": "((a * b) / c)",
+    "a DIV b MOD c": "((a DIV b) MOD c)",
+    "a < b": "(a < b)",
+    "a <= b": "(a <= b)",
+    "a > b": "(a > b)",
+    "a >= b": "(a >= b)",
+    "a <> b": "(a <> b)",
+    "a XOR b": "(a XOR b)"
+  }
+}

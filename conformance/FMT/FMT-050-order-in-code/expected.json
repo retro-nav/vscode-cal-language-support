@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "BlockComment {\r\n      1.0 First version\r\n    }"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A",
+    "  event Reader::Done"
+  ]
+}

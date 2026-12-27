@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "REPEAT\r\n        x := 1;\r\n        y := 2;\r\n      UNTIL a = b": "Repeat<REPEAT Set<x:=1>;Set<y:=2>; UNTIL (a = b)>",
+    "z := 3": "Set<z:=3>"
+  }
+}

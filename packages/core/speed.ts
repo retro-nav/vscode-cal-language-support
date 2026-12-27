@@ -21,9 +21,10 @@ console.log(`first parse, cold: ${ms(() => new CalDocument(text)).toFixed(0)} ms
 report('parse everything', Array.from({ length: 10 }, () => ms(() => new CalDocument(text))));
 const doc = new CalDocument(text);
 let seed = 1, parts = 0;
+/** The same places every time. Math.imul keeps the numbers whole, so that they do not soon repeat. */
+const random = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const keystroke = (what: string, behind = ' := ', after = '') => ms(() => {
-  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-  let at = Math.floor((seed / 0x7fffffff) * doc.text.length * 0.99);
+  let at = Math.floor(random() * doc.text.length * 0.99);
   at = doc.text.indexOf(behind, Math.max(0, doc.text.indexOf(after, at))) + behind.length;
   if (at < behind.length) throw new Error('no place to type');
   doc.edit({ start: at, end: at, text: what });
@@ -40,5 +41,16 @@ report('outline', Array.from({ length: 10 }, () => ms(() => outline(doc))));
 report('folding', Array.from({ length: 10 }, () => ms(() => folds(doc, lines))));
 const header = new CalDocument(text.replace('Codeunit 50000', 'Codeunit x50000')), headerLines = new Lines(header.text);
 const damaged = report('folding while the header is damaged', Array.from({ length: 5 }, () => ms(() => folds(header, headerLines))));
-const worst = report('one key while a comment is open: everything', Array.from({ length: 20 }, () => keystroke('{')));
-process.exit(Math.max(plain, signature, declaration) < BUDGET && damaged < BUDGET * 5 && worst < BUDGET * 5 ? 0 : 1);
+// Somebody types a comment: '{', then its text, while its '}' is still missing.
+const before = parts, open: number[] = [], inside: number[] = [];
+for (let i = 0; i < 25; i++) {
+  const at = doc.text.indexOf(' := ', Math.floor(random() * doc.text.length * 0.98));
+  const key = (start: number, end: number, what: string) => ms(() => { doc.edit({ start, end, text: what }); if (doc.lastParse === 'part') parts++; new Lines(doc.text); doc.problems(); });
+  open.push(key(at, at, '{'));
+  for (const [n, c] of [...'why'].entries()) inside.push(key(at + 1 + n, at + 1 + n, c));
+  open.push(key(at, at + 4, ''));
+}
+const opening = report('opening a comment, and removing it', open);
+const worst = report('one key inside an open comment', inside);
+console.log(`read in part: ${parts - before} of ${open.length + inside.length}`);
+process.exit(Math.max(plain, signature, declaration, opening, worst) < BUDGET && damaged < BUDGET * 5 ? 0 : 1);

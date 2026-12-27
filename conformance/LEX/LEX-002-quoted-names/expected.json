@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    "QuotedIdent \"{ // 'x\"",
+    "QuotedIdent \"a;b\"",
+    "QuotedIdent \"END\""
+  ],
+  "absent": [
+    "LineComment",
+    "BlockComment"
+  ]
+}

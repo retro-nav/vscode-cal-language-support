@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "X WHERE (Type=FILTER(<>Credit Memo&<>Return Order),No.=CONST(Mix & Match))": "To<T<X> WHERE (Where<F<Type>= FILTER (<>Credit Memo&<>Return Order)>,Where<F<No.>= CONST (Mix & Match)>)>"
+  }
+}

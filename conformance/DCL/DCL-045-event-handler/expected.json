@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    "VarDecl n@1003 : Integer;"
+  ],
+  "shapes": {
+    "n := 1": "Set<n:=1>"
+  },
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  event Timer::Elapsed",
+    "  function A"
+  ]
+}

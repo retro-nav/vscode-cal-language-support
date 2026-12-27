@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    "String 'It''s'",
+    "String ''",
+    "String ''''",
+    "String 'a \"b\" {c} // d'"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "IF Rec.FINDSET THEN\r\n        REPEAT\r\n          x := 1;\r\n        UNTIL Rec.NEXT = 0": "If<IF Rec.FINDSET THEN Repeat<REPEAT Set<x:=1>; UNTIL (Rec.NEXT = 0)>>",
+    "y := 2": "Set<y:=2>"
+  }
+}

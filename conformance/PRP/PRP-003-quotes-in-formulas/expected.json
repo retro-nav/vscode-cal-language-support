@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Lookup(\"Item Unit\".Qty WHERE (Item No.=FIELD(No.)))": "LOOKUP (To<T<\"Item Unit\">.F<Qty> WHERE (Where<F<Item No.>= FIELD (F<No.>)>)>)"
+  }
+}

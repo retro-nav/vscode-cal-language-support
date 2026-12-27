@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    "LBrace {",
+    "Text Use { and } here",
+    "BlockComment { x := 1; }"
+  ],
+  "absent": [
+    "Assignment x := 1"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  }
+}

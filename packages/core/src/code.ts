@@ -18,7 +18,7 @@ export class CodeParser extends Lexer {
   protected report(code: Parameters<Lexer['problem']>[0], at: number, width: number, detail?: string) {
     if (this.lastProblem === this.ts) return;
     this.lastProblem = this.ts;
-    if (this.torn) return;
+    if (this.torn) { this.flush(); return; } // the comment belongs to what it broke, so that both are read again together
     this.problem(code, at, width, detail);
   }
   private expect(kind: number, spelling: string): boolean {
@@ -372,6 +372,7 @@ export class CodeParser extends Lexer {
     this.open(K.VarSection);
     if (this.t === K.Var) this.bump(); else this.missing();
     while (!(this.t === K.Begin || this.t === K.End || this.atBodyEnd() || this.atStatement())) {
+      if (this.t === K.Semicolon) { this.bump(); continue; } // DCL-005
       const from = this.ts;
       if (this.t === K.Ident || this.t === K.QuotedIdent || (this.t >= K.And && this.peek() === K.At)) this.varDecl();
       if (this.ts === from) {
@@ -509,9 +510,10 @@ export class CodeParser extends Lexer {
       this.expectName(); this.declarationNumber(); // DCL-024: the number can be missing
     }
     this.parameters();
-    if (this.t === K.Colon || this.t === K.Ident || this.t === K.QuotedIdent) { // DCL-021
+    if (this.t === K.Colon || this.t === K.Ident || this.t === K.QuotedIdent || this.t === K.At) { // DCL-021
       this.open(K.ReturnValue);
-      if (this.t !== K.Colon) { this.bump(); this.declarationNumber(); }
+      if (this.t === K.Ident || this.t === K.QuotedIdent) this.bump();
+      this.declarationNumber();
       if (this.expect(K.Colon, ':')) this.type();
       this.close();
     }

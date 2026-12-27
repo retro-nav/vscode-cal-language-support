@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    "LanguageText ENU=Begin or End",
+    "Text IF x THEN",
+    "Text Promoted",
+    "ExpressionValue a + 1",
+    "ExpressionValue NOT b",
+    "Text No",
+    "ObjectReference Page22",
+    "ObjectReference Page 21",
+    "ObjectReference Table18",
+    "View SORTING(No.)",
+    "FieldList No.,Name",
+    "Permission TableData 17=rm"
+  ],
+  "absent": [
+    "IfStatement"
+  ]
+}

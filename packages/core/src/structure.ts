@@ -127,7 +127,7 @@ export class Parser extends CodeParser {
     this.open(K.OpaqueBlock);
     OBJECT_END.lastIndex = this.pos;
     const end = OBJECT_END.exec(this.text);
-    if (!end) this.lookedFar = true;
+    if (!end) this.far.add(this.pos);
     this.leaf(K.Raw, end ? OBJECT_END.lastIndex : this.text.length);
     this.close();
   }
@@ -188,7 +188,7 @@ export class Parser extends CodeParser {
     const close = new RegExp(`(?:\\r\\n|\\n|\\r) {${indent}}\\}[ \\t]*(?=[\\r\\n]|$)`, 'g');
     close.lastIndex = this.pos;
     const found = close.exec(this.text);
-    if (!found) this.lookedFar = true;
+    if (!found) this.far.add(this.pos);
     const end = found ? found.index : this.text.length;
     this.open(K.OpaqueBlock);
     this.leaf(K.Raw, end);
@@ -442,7 +442,7 @@ export class Parser extends CodeParser {
         }
       }
     }
-    this.lookedFar = true;
+    this.far.add(from);
     return fallback;
   }
   /** Reads up to `end` and leaves nothing behind: what a grammar did not take becomes a gap. */

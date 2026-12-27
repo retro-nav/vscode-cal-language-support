@@ -9,8 +9,8 @@ export class Builder {
   pos: number;
   private frames: Frame[] = [];
   private frame: Frame = { kind: K.Document, start: 0, children: [], problems: null };
-  /** An unclosed construct was searched for up to the end of the file, so far-away text has influenced the tree. */
-  lookedFar = false;
+  /** Where something unclosed begins whose end was searched for through the whole file: far-away text has influenced the tree there. */
+  readonly far = new Set<number>();
 
   constructor(text: string, pos = 0) { this.text = text; this.pos = pos; this.frame.start = pos; }
 

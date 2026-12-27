@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "If a And b Then\r\n        x := True\r\n      Else\r\n        Exit": "If<IF (a AND b) THEN Set<x:= TRUE> ELSE Exit<EXIT>>"
+  }
+}

@@ -1,0 +1,40 @@
+OBJECT Report 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  DATASET
+  {
+    { 1   ;    ;DataItem;Items               ;
+               DataItemTable=Table27 }
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+      SaveValues=Yes;
+    }
+    CONTROLS
+    {
+      { 1   ;0   ;Container ;
+                  ContainerType=ContentArea }
+
+    }
+  }
+  LABELS
+  {
+    { 1   ;TotalLabel          ;CaptionML=ENU=Total }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

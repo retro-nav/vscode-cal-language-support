@@ -11,7 +11,13 @@ const cases = list('conformance').map(f => [f, read(f)] as const);
 const real = list('corpus/cal-open-library').map(f => [f, read(f)] as const).filter(([, t]) => t.length > 500 && t.length < 30000);
 
 /** Always the same numbers, so that a failure can be repeated. */
-const random = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const random = (seed: number) => () => {
+  // In integers throughout: with a product above 2^53 the numbers begin to repeat after a few thousand.
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const SNIPPETS = [';', "'", '"', '{', '}', '(', ')', '[', ']', 'BEGIN', 'END', 'END;', ' ELSE ', '//', '\r\n', ' ', 'x', '=', ':=', 'PROCEDURE A@9();', 'VAR', '1', '..', 'CASE x OF', '@', ',', '}\r\n', '{ 5 ;'];
 
 function sound(doc: CalDocument, where: string) {
@@ -43,8 +49,37 @@ function type(files: readonly (readonly [string, string])[], perFile: number, se
   return { parts, total };
 }
 
-test('typing in the cases', () => { expect(type(cases, 60, 1).total).toBeGreaterThan(1000); });
-test.runIf(real.length)('typing in real objects', () => { const { parts, total } = type(real, 12, 2); expect(parts / total).toBeGreaterThan(0.4); });
+test('typing in the cases', () => { expect(type(cases, Number(process.env.EDITS ?? 60), Number(process.env.SEED ?? 1)).total).toBeGreaterThan(1000); });
+test.runIf(real.length)('typing in real objects', () => { const { parts, total } = type(real, Number(process.env.EDITS ?? 60) / 5, Number(process.env.SEED ?? 2)); expect(parts / total).toBeGreaterThan(0.4); });
+
+test('a sign that breaks something, at every place of the awkward cases, and taken out again', () => {
+  const same = (doc: CalDocument, what: () => string) => { if (doc.lastParse === 'part' && dump(doc.root) !== dump(new CalDocument(doc.text).root)) expect.fail(what()); };
+  let parts = 0;
+  for (const id of ['FMT-022', 'FMT-032', 'FMT-034', 'DCL-030', 'PRP-007']) for (const [file, text] of cases.filter(([f]) => f.includes(id))) for (const sign of ["'", '{', '}', ']', 'END', '//']) for (let at = 0; at <= text.length; at++) {
+    const doc = new CalDocument(text);
+    doc.edit({ start: at, end: at, text: sign });
+    same(doc, () => `${file}: ${sign} put in at ${at}`);
+    if (doc.lastParse === 'part') parts++;
+    doc.edit({ start: at, end: at + sign.length, text: '' });
+    same(doc, () => `${file}: ${sign} taken out at ${at}`);
+  }
+  expect(parts).toBeGreaterThan(1000);
+});
+
+test('Q-PER-1: line starts follow an edit as if everything was read again', () => {
+  const rnd = random(5), pieces = ['\r', '\n', '\r\n', 'a', '', 'b\r\nc', '\n\r'];
+  for (let round = 0; round < 300; round++) {
+    let text = Array.from({ length: 12 }, () => pieces[Math.floor(rnd() * pieces.length)]).join('');
+    const lines = new Lines(text);
+    for (let i = 0; i < 10; i++) {
+      const start = Math.floor(rnd() * (text.length + 1)), end = Math.min(text.length, start + Math.floor(rnd() * 4)), what = pieces[Math.floor(rnd() * pieces.length)], before = text;
+      text = text.slice(0, start) + what + text.slice(end);
+      lines.edit(start, end, what.length, text);
+      const all = (l: Lines) => Array.from({ length: l.count + 1 }, (_, n) => l.start(n));
+      expect(all(lines), JSON.stringify([before, start, end, what])).toEqual(all(new Lines(text)));
+    }
+  }
+});
 
 test('half a file, missing lines, shuffled lines', () => {
   const rnd = random(3);

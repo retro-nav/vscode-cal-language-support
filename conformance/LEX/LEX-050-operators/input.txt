@@ -1,0 +1,30 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      x := a + b - c;
+      x := a * b / c;
+      x := a DIV b MOD c;
+      x := a < b;
+      x := a <= b;
+      x := a > b;
+      x := a >= b;
+      x := a <> b;
+      x := a XOR b;
+    END;
+
+    BEGIN
+    END.
+  }
+}

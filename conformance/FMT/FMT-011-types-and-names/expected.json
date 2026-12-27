@@ -1,0 +1,11 @@
+{
+  "outline": [
+    "object Table 999999999 My Table, no. 0 (x)",
+    "object Page 1 My Page, no. 1 (x)",
+    "object Report 2 My Report, no. 2 (x)",
+    "object Codeunit 3 My Codeunit, no. 3 (x)",
+    "object Query 4 My Query, no. 4 (x)",
+    "object XMLport 5 My XMLport, no. 5 (x)",
+    "object MenuSuite 6 My MenuSuite, no. 6 (x)"
+  ]
+}

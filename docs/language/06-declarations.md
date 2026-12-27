@@ -18,6 +18,7 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 - **DCL-002** `[MS]` Every variable starts at its type's default. There is no "uninitialised" value; a variable that is read but never set is suspicious, not wrong.
 - **DCL-003** `[MS]` Parameters are by value unless marked `VAR`. A by-value record is a *copy*, so changes and filters are lost.
 - **DCL-004** `[CORPUS]` Numbers after `@` are unique within their scope. C/SIDE assigns 1000 upwards for variables and 1 upwards for functions; developer licences use their own range `[OBS]`. When we generate a declaration, use one above the highest number in the scope, or in the configured range.
+- **DCL-005** `[OBS]` A `VAR` section can hold empty declarations: `VAR ; BEGIN`. An export of a working report has one ([example](https://github.com/AlexanderDeniskin/NAV)). Accept them silently.
 
 ## Text constants
 
@@ -33,7 +34,7 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 
 - **DCL-020** `[CORPUS]` Without `LOCAL` a function is callable from other objects.
 - **DCL-024** `[CORPUS]` The function's number can be missing in hand-edited files (`PROCEDURE SetAction(SoapAction@50014 : Text);`). Accept it.
-- **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`.
+- **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`. `[OBS]` In exports of older versions the number can stand there without a name: `… ) @1000 : Boolean;`. Then the value has no name.
 - **DCL-026** `[OBS]` A *named* return value is returned by `EXIT` without a value, and also at the final `END`. So a function that only assigns the name does return something.
 - **DCL-022** `[OBS]` No overloading: one name, one function per object.
 - **DCL-023** `[MS]` A trigger body in a property has its own local `VAR`, but no signature in the text. Parameters and returns come from [`triggers.json`](../../catalog/triggers.json).

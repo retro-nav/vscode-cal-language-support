@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    "VarDecl a@1000 : Integer;",
+    "Property Editable=No"
+  ],
+  "shapes": {
+    "a := 1": "Set<a:=1>"
+  }
+}

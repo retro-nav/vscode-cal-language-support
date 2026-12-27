@@ -4,10 +4,27 @@ export class Lines {
   private length: number;
   constructor(text: string) {
     this.length = text.length;
-    for (let i = 0; i < text.length; i++) {
+    this.find(text, 0, text.length, this.starts);
+  }
+  private find(text: string, from: number, to: number, into: number[]) {
+    for (let i = from; i < to; i++) {
       const c = text.charCodeAt(i);
-      if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) this.starts.push(i + 1);
+      if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) into.push(i + 1);
     }
+  }
+  /** Follows an edit without reading the whole text again. `text` is the new text. */
+  edit(start: number, end: number, width: number, text: string) {
+    const { starts } = this, delta = width - (end - start);
+    // One character more on each side: CR and LF may have been joined or parted.
+    const from = Math.max(0, start - 1), to = Math.min(text.length, start + width + 1);
+    let first = this.lineAt(from) + 1, last = first;
+    while (last < starts.length && starts[last] <= end + 1) last++;
+    while (first < last && starts[first] <= from) first++;
+    const found: number[] = [];
+    this.find(text, from, to, found);
+    if (delta) for (let i = last; i < starts.length; i++) starts[i] += delta;
+    if (found.length || last > first) starts.splice(first, last - first, ...found);
+    this.length = text.length;
   }
   get count() { return this.starts.length; }
   lineAt(offset: number): number {

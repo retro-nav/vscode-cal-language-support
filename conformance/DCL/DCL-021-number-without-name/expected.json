@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "ReturnValue @1000 : Boolean"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A",
+    "  function C"
+  ]
+}

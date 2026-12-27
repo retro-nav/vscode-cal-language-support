@@ -1,0 +1,22 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1(Name@1000 : Text);
+    BEGIN
+      Rec.SETFILTER(Name,'@*a*');
+    END;
+
+    BEGIN
+    END.
+  }
+}

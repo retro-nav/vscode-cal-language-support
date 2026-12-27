@@ -1,0 +1,90 @@
+OBJECT Table 999999999 My Table, no. 0 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT Page 1 My Page, no. 1 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT Report 2 My Report, no. 2 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT Codeunit 3 My Codeunit, no. 3 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT Query 4 My Query, no. 4 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT XMLport 5 My XMLport, no. 5 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}
+
+OBJECT MenuSuite 6 My MenuSuite, no. 6 (x)
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+}

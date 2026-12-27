@@ -1,0 +1,31 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Reader@1000 : DotNet "'mscorlib'.System.Object" WITHEVENTS;
+
+    PROCEDURE A@1();
+    BEGIN
+    END;
+
+    EVENT Reader@1000::Done@2(sender@1001 : Variant);
+    BEGIN
+    END;
+
+    BEGIN
+    {
+      1.0 First version
+    }
+    END.
+  }
+}

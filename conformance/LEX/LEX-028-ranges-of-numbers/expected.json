@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "Range 1..5",
+    "Integer 1",
+    "Integer 5",
+    "Range 1.5..2.5",
+    "Decimal 1.5",
+    "Decimal 2.5"
+  ]
+}

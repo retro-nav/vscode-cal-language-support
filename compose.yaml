@@ -105,6 +105,13 @@ services:
     network_mode: none
     command: node packages/core/check.ts listing .cache/nav2018-product/database/objects
 
+  # Every property of CRONUS, rebuilt from its metadata, must be read as the metadata says
+  corpus-properties:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check-metadata.ts
+
   speed:
     <<: *node
     profiles: [tools]

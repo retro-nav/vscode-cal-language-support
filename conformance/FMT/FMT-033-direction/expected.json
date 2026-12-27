@@ -1,0 +1,15 @@
+{
+  "outline": [
+    "object XMLport 50000 Case",
+    "  section ELEMENTS",
+    "    element root | Element Text",
+    "      element item | Element Table",
+    "        trigger Import::OnAfterInsertRecord"
+  ],
+  "shapes": {
+    "n := 1": "Set<n:=1>"
+  },
+  "absent": [
+    "OptionAccess"
+  ]
+}

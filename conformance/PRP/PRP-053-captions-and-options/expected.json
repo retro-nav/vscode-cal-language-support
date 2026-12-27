@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    "Text One,Two"
+  ],
+  "shapes": {
+    "One,Two,Three": "O<One>,O<Two>,O<Three>"
+  }
+}

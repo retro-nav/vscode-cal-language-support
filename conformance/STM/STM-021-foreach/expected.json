@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "FOREACH Node IN List DO\r\n        x := Node": "ForEach<FOREACH Node IN List DO Set<x:=Node>>"
+  }
+}

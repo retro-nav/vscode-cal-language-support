@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "Sales Header::Sell-to Customer No.": "T<Sales Header>::F<Sell-to Customer No.>",
+    "TempHeader::No.": "T<TempHeader>::F<No.>"
+  }
+}

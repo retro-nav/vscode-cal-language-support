@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    "VarDecl Date@1000 : Date;"
+  ],
+  "shapes": {
+    "Date := TODAY": "Set<Date:=TODAY>",
+    "F(Text,Code)": "Call<F(Text,Code)>",
+    "x := Rec.Type": "Set<x:=Rec.Type>",
+    "x := FORMAT(TIME)": "Set<x:=FORMAT(TIME)>"
+  }
+}

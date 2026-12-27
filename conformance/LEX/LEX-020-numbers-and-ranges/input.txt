@@ -1,0 +1,29 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      d := 0D;
+      d := 99991231D;
+      d := 0DT;
+      d := 0T;
+      d := 235959.995T;
+      d := 23.7;
+      d := 10000L;
+      IF x IN [1..5,0D..ToDate] THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

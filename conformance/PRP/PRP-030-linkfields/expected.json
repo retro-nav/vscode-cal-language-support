@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Code=FIELD(Code),Type=CONST(Item)": "Where<F<Code>= FIELD (F<Code>)>,Where<F<Type>= CONST (Item)>"
+  }
+}

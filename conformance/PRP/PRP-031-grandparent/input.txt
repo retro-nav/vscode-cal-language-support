@@ -1,0 +1,47 @@
+OBJECT Report 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  DATASET
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table18 }
+
+    { 2   ;1   ;DataItem;Orders              ;
+               DataItemTable=Table36 }
+
+    { 3   ;2   ;DataItem;                    ;
+               DataItemTable=Table37;
+               DataItemLinkReference=Customer;
+               DataItemLink=Sell-to Customer No.=FIELD(No.) }
+
+    { 4   ;1   ;Column  ;Name                ;
+               SourceExpr=Name }
+
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
+  }
+  LABELS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

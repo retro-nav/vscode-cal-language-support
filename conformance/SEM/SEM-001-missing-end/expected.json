@@ -1,0 +1,14 @@
+{
+  "problems": [
+    "23 missing-token"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A",
+    "  function B",
+    "  function C"
+  ],
+  "shapes": {
+    "z := 3": "Set<z:=3>"
+  }
+}

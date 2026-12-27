@@ -37,6 +37,8 @@ export class Lexer extends Builder {
   /** The token is an unclosed text or name. */
   broken = false;
   limit: number;
+  /** Where the last problem was reported: one mistake gives one error. */
+  protected lastProblem = -1;
   /** Trivia before the token: kind, end, kind, end … */
   private pending: number[] = [];
 
@@ -189,9 +191,11 @@ export class Lexer extends Builder {
   /** Adds the current token and reads the next one. */
   bump(kind: number = this.t) {
     this.flush();
-    if (this.broken) this.problem(this.t === K.String ? 'unclosed-text' : 'unclosed-name', this.ts, this.te - this.ts);
+    const { broken } = this;
+    if (broken) this.problem(this.t === K.String ? 'unclosed-text' : 'unclosed-name', this.ts, this.te - this.ts);
     this.leaf(kind, this.te);
     this.scan();
+    if (broken) this.lastProblem = this.ts; // it swallowed the rest of its line, which must not be reported again
   }
   override open(kind: number) { this.flush(); super.open(kind); }
 

@@ -1,0 +1,13 @@
+{
+  "outline": [
+    "object Table 50000 Case",
+    "  section FIELDS",
+    "    field End Date | 1 Code20",
+    "    field Depr. until FA Date | 2 Code20",
+    "    field Var. Code | 3 Code20",
+    "    field Kind | 4 Code20"
+  ],
+  "shapes": {
+    " ,Title Case,End": "O<>,O<Title Case>,O<End>"
+  }
+}

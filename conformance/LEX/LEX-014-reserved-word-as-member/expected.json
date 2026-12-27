@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "k := Kind.Local": "Set<k:=Kind.Local>",
+    "IF Kind.End THEN": "If<IF Kind.End THEN>"
+  }
+}

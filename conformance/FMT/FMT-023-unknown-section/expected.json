@@ -1,0 +1,9 @@
+{
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function Run"
+  ],
+  "nodes": [
+    "SectionName FUTURE"
+  ]
+}

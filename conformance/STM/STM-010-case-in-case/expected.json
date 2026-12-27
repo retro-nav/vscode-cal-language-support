@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "1:\r\n          CASE b OF\r\n            1: x := 1;\r\n            2,3..5: x := 2;\r\n          END": "Line<1:Case<CASE b OF Line<1:Set<x:=1>>;Line<2,3..5:Set<x:=2>>; END>>",
+    "2: x := 3": "Line<2:Set<x:=3>>"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "IF Rec.FIND THEN": "If<IF Rec.FIND THEN>",
+    "x := 1": "Set<x:=1>"
+  }
+}

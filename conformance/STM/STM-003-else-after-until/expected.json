@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "IF a THEN REPEAT x := 1; UNTIL b ELSE y := 2": "If<IF a THEN Repeat<REPEAT Set<x:=1>; UNTIL b> ELSE Set<y:=2>>",
+    "IF a THEN IF b THEN c ELSE d": "If<IF a THEN If<IF b THEN Call<c> ELSE Call<d>>>"
+  }
+}

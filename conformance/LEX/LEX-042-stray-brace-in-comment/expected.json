@@ -1,0 +1,13 @@
+{
+  "assumes": "OQ-06",
+  "nodes": [
+    "BlockComment { a { b }"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function Run"
+  ],
+  "shapes": {
+    "x := 1": "Set<x:=1>"
+  }
+}

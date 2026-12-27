@@ -1,0 +1,20 @@
+OBJECT MenuSuite 1080 Dept - Company
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  MENUNODES
+  {
+    {                ;[{11111111-1111-1111-1111-111111111111}] ;NextNodeID=[{22222222-2222-2222-2222-222222222222}] }
+    { MenuItem       ;[{22222222-2222-2222-2222-222222222222}] ;Name=Items;
+                                                                  CaptionML=[DEU=Artikel;
+                                                                             ENU=Items];
+                                                                  Deleted=Yes }
+  }
+}

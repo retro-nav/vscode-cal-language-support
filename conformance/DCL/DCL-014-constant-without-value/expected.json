@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    "VarDecl A@1000 : TextConst;",
+    "VarDecl B@1001 : TextConst 'ENU=Text';"
+  ]
+}

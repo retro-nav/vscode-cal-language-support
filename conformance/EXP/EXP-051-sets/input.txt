@@ -1,0 +1,26 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      IF Kind IN [Kind::A,Kind::B..Kind::D] THEN;
+      ok := Kind IN [Kind::A,Kind::B..Kind::D];
+      CASE TRUE OF
+        Kind IN [Kind::A,Kind::B..Kind::D]: x := 1;
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

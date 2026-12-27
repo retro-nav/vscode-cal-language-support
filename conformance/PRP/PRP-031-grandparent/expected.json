@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    "Text Customer"
+  ],
+  "shapes": {
+    "Sell-to Customer No.=FIELD(No.)": "Where<F<Sell-to Customer No.>= FIELD (F<No.>)>"
+  },
+  "outline": [
+    "object Report 50000 Case",
+    "  section DATASET",
+    "    dataItem Table18 | DataItem",
+    "      dataItem Orders | DataItem",
+    "        dataItem Table37 | DataItem",
+    "      column Name | Column"
+  ]
+}

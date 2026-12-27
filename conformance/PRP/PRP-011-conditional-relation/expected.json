@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    "TableReference \"G/L Account\"",
+    "TableReference \"Bank Account\"",
+    "FieldReference No.",
+    "FieldReference Blocked"
+  ],
+  "shapes": {
+    "IF (Type=CONST(G/L Account)) \"G/L Account\" ELSE IF (Type=CONST(Bank)) \"Bank Account\".No. WHERE (Blocked=CONST(No))": "IF (Where<F<Type>= CONST (G/L Account)>)To<T<\"G/L Account\">> ELSE IF (Where<F<Type>= CONST (Bank)>)To<T<\"Bank Account\">.F<No.> WHERE (Where<F<Blocked>= CONST (No)>)>"
+  }
+}

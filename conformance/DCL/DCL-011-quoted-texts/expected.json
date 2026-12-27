@@ -1,0 +1,6 @@
+{
+  "nodes": [
+    "TextConst TextConst 'ENU=\"A: %1; B: %2\"'",
+    "TextConst TextConst 'ENU=\"say \"\"no\"\"\"'"
+  ]
+}

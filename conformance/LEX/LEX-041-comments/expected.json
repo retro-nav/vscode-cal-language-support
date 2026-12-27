@@ -1,0 +1,12 @@
+{
+  "nodes": [
+    "BlockComment { beside }",
+    "String '{ text }'",
+    "LineComment // { line"
+  ],
+  "shapes": {
+    "x := 1": "Set<x:=1>",
+    "y := 2": "Set<y:=2>",
+    "w := 3": "Set<w:=3>"
+  }
+}

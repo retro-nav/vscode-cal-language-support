@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    "Column Source Staging Table ID",
+    "Column No",
+    "Column B"
+  ],
+  "outline": [
+    "object Table 50000 Case",
+    "  section FIELDS",
+    "    field Source Staging Table ID | 7 Integer",
+    "    field B | 8 Integer"
+  ]
+}

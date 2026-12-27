@@ -13,7 +13,6 @@ export class CodeParser extends Lexer {
   /** An ELSE after ';' belongs to the CASE around us, not to an IF by mistake (STM-011). */
   private caseElse = false;
   private depth = 0;
-  private lastProblem = -1;
 
   // ---- problems
 

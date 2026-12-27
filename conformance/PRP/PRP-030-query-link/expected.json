@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Code=Item.Code": "Where<F<Code>=T<Item>.F<Code>>"
+  }
+}

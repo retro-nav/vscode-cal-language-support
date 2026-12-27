@@ -1,0 +1,11 @@
+{
+  "shapes": {
+    "Quantity=FILTER(>0),Type=CONST(Sale)": "Where<F<Quantity>= FILTER (>0)>,Where<F<Type>= CONST (Sale)>"
+  },
+  "outline": [
+    "object Query 50000 Case",
+    "  section ELEMENTS",
+    "    dataItem ? | DataItem",
+    "      column Quantity | Column"
+  ]
+}

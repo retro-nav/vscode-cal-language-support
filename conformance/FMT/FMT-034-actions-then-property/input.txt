@@ -1,0 +1,35 @@
+OBJECT Page 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    ActionList=ACTIONS
+    {
+      { 5       ;    ;ActionContainer;
+                      ActionContainerType=ActionItems }
+      { 6       ;1   ;Action    ;
+                      Name=Post;
+                      OnAction=BEGIN
+                                 x := 1;
+                               END;
+                                }
+    }
+    SourceTable=Table18;
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

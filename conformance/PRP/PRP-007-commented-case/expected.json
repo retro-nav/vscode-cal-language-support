@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    "Column B"
+  ],
+  "shapes": {
+    "y := 1": "Set<y:=1>"
+  },
+  "absent": [
+    "CaseStatement"
+  ]
+}

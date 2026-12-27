@@ -1,0 +1,9 @@
+{
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  event Ping::Ready"
+  ],
+  "shapes": {
+    "@-17": "#<@-17>"
+  }
+}

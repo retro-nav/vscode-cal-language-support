@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    "FieldReference G/L Account No.",
+    "FieldReference Ship-to Address",
+    "FieldReference Discount %",
+    "FieldReference Mix & Match No.",
+    "FieldReference Amount (LCY)",
+    "FieldReference Tolerance (+)"
+  ],
+  "shapes": {
+    "X WHERE (G/L Account No.=FIELD(G/L Account No.))": "To<T<X> WHERE (Where<F<G/L Account No.>= FIELD (F<G/L Account No.>)>)>",
+    "X WHERE (Ship-to Address=FIELD(Ship-to Address))": "To<T<X> WHERE (Where<F<Ship-to Address>= FIELD (F<Ship-to Address>)>)>",
+    "X WHERE (Discount %=FIELD(Discount %))": "To<T<X> WHERE (Where<F<Discount %>= FIELD (F<Discount %>)>)>",
+    "X WHERE (Mix & Match No.=FIELD(Mix & Match No.))": "To<T<X> WHERE (Where<F<Mix & Match No.>= FIELD (F<Mix & Match No.>)>)>",
+    "X WHERE (Amount (LCY)=FIELD(Amount (LCY)))": "To<T<X> WHERE (Where<F<Amount (LCY)>= FIELD (F<Amount (LCY)>)>)>",
+    "X WHERE (Tolerance (+)=FIELD(Tolerance (+)))": "To<T<X> WHERE (Where<F<Tolerance (+)>= FIELD (F<Tolerance (+)>)>)>",
+    "G/L Account No.,Ship-to Address,Discount %,Mix & Match No.,Amount (LCY),Tolerance (+)": "F<G/L Account No.>,F<Ship-to Address>,F<Discount %>,F<Mix & Match No.>,F<Amount (LCY)>,F<Tolerance (+)>"
+  }
+}

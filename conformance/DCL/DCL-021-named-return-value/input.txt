@@ -1,0 +1,30 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE A@1() Result@1000 : Boolean;
+    BEGIN
+      EXIT;
+    END;
+
+    PROCEDURE B@2(x@1000 : Integer) Name : Text[30];
+    BEGIN
+    END;
+
+    PROCEDURE C@3() : Decimal;
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

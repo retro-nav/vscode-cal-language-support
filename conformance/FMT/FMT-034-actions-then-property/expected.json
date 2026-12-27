@@ -1,0 +1,14 @@
+{
+  "shapes": {
+    "Table18": "Obj<TABLE 18>"
+  },
+  "outline": [
+    "object Page 50000 Case",
+    "  section ACTIONS",
+    "    action ActionItems | ActionContainer",
+    "      action Post | Action",
+    "        trigger OnAction",
+    "  section CONTROLS",
+    "    control ContentArea | Container"
+  ]
+}

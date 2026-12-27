@@ -1,0 +1,26 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Total@1000 : Integer;
+
+    PROCEDURE Run@1();
+    BEGIN
+      Total := Total + 1;   // Z„hler
+      MESSAGE('gr”áer');
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    "Date 0D",
+    "Date 99991231D",
+    "DateTime 0DT",
+    "Time 0T",
+    "Time 235959.995T",
+    "Decimal 23.7",
+    "BigInteger 10000L",
+    "Range 1..5",
+    "Range 0D..ToDate"
+  ]
+}

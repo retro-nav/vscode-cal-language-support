@@ -1,0 +1,30 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      A@1000 : ARRAY [2] OF TEMPORARY Record 18;
+      B@1001 : ARRAY [2,3] OF Text[30];
+      C@1002 : Record 18 SECURITYFILTERING(Filtered);
+      D@1003 : DotNet "'mscorlib'.System.String" RUNONCLIENT;
+      E@1004 : 'Open,Released, ,Closed';
+      F@1005 : Boolean INDATASET;
+
+    PROCEDURE Run@1();
+    BEGIN
+      x := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

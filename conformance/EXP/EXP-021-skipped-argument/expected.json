@@ -1,0 +1,8 @@
+{
+  "problems": [
+    "16 skipped-argument"
+  ],
+  "shapes": {
+    "F(1,2)": "Call<F(1,2)>"
+  }
+}

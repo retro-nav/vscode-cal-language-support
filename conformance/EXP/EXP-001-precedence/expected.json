@@ -1,0 +1,12 @@
+{
+  "shapes": {
+    "NOT a AND b": "((NOT a) AND b)",
+    "a OR b AND c": "(a OR (b AND c))",
+    "x DIV 10 MOD 3": "((x DIV 10) MOD 3)",
+    "-x * 2": "((- x) * 2)",
+    "NOT a IN [1,2]": "((NOT a) IN [1,2])",
+    "NOT (a IN [1,2])": "(NOT (a IN [1,2]))",
+    "a - b - c": "((a - b) - c)",
+    "NOT -a": "(NOT (- a))"
+  }
+}

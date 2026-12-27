@@ -1,0 +1,8 @@
+{
+  "shapes": {
+    "Sum(\"Cust. Entry\".Amount WHERE (Customer No.=FIELD(No.)))": "SUM (To<T<\"Cust. Entry\">.F<Amount> WHERE (Where<F<Customer No.>= FIELD (F<No.>)>)>)",
+    "Exist(Item WHERE (Lookup Type=CONST(Sum)))": "EXIST (To<T<Item> WHERE (Where<F<Lookup Type>= CONST (Sum)>)>)",
+    "-Sum(Entry.Amount (LCY) WHERE (Date=FIELD(UPPERLIMIT(Date Filter))))": "- SUM (To<T<Entry>.F<Amount (LCY)> WHERE (Where<F<Date>= FIELD ( UPPERLIMIT (F<Date Filter>))>)>)",
+    "Count(Item)": "COUNT (To<T<Item>>)"
+  }
+}

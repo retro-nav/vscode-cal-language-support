@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "X.SETRANGE(Name,Name)": "Call<X.SETRANGE(Name,Name)>"
+  }
+}

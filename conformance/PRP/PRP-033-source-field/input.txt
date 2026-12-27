@@ -1,0 +1,26 @@
+OBJECT Page 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Field     ;
+                SourceField=Sales Header::Sell-to Customer No. }
+
+    { 2   ;0   ;Field     ;
+                SourceField=TempHeader::No. }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

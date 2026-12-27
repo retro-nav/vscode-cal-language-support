@@ -60,7 +60,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 - While a comment is open in a 3.5 MB object, each key reads everything again: p95 221 ms, over the budget.
 - Entries of reports, queries and menus were tested only with our own examples ([roadblock 2](roadblocks.md)).
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
-- Nobody has looked at the first run of CI (`.github/workflows/ci.yml`) yet; the same checks pass locally.
+- CI (`.github/workflows/ci.yml`) has never run: it starts with the pull request. The same checks pass locally.
 - After the review, the fixes were checked by the tests and corpora, not by a second review.
 
 ## Next steps

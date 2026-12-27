@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not released and not pushed**. Next: push, accept it, then milestone 2. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. Next: merge, accept it, then milestone 2. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -60,12 +60,12 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 - While a comment is open in a 3.5 MB object, each key reads everything again: p95 221 ms, over the budget.
 - Entries of reports, queries and menus were tested only with our own examples ([roadblock 2](roadblocks.md)).
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
-- CI (`.github/workflows/ci.yml`) has never run: the branch `milestone-1` is not pushed yet.
+- Nobody has looked at the first run of CI (`.github/workflows/ci.yml`) yet; the same checks pass locally.
 - After the review, the fixes were checked by the tests and corpora, not by a second review.
 
 ## Next steps
 
-1. Push `milestone-1`, see CI pass, merge.
+1. Open a pull request for `milestone-1`, see CI pass, merge.
 2. `/cal-milestone`: the owner judges milestone 1.
 3. Write the spec of milestone 2 (names, hover, definition, references). Measure the index early.
 

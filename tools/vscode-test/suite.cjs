@@ -14,7 +14,7 @@ const symbols = uri => until('outline', async () => { const s = await vscode.com
 const names = list => list.flatMap(s => [s.name, ...names(s.children)]);
 
 const tests = {
-  'the extension is installed from its package'() { assert.ok(vscode.extensions.getExtension('vbartusevicius.cal-language')); },
+  'the extension is installed from its package'() { assert.ok(vscode.extensions.getExtension('retro-nav.cal-language')); },
   async 'F-WSP-3: a .txt with an object header becomes C/AL, a letter does not'() {
     const page = await vscode.workspace.openTextDocument(file('page.txt'));
     await until('language', () => vscode.workspace.textDocuments.find(d => d.uri.path === page.uri.path)?.languageId === 'cal');

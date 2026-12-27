@@ -17,7 +17,7 @@ class Open {
   range(start: number, end: number) { return { start: this.lines.position(start), end: this.lines.position(end) }; }
 }
 
-const RULES = 'https://github.com/vbartusevicius/vscode-cal-language-support/blob/main/docs/language/';
+const RULES = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
 const CHAPTERS: Record<string, string> = { FMT: '01-source-format', LEX: '02-lexical', TYP: '03-types', EXP: '04-expressions', STM: '05-statements', DCL: '06-declarations', SEM: '10-compile-time-rules' };
 const PAUSE = 60;
 

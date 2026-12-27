@@ -13,12 +13,12 @@ OBJECT Codeunit 50000 Case
   {
     VAR
       Mail@1000 : TextConst 'ENU=Dear %1,
-      
+
       e-mail: x@1 : Integer;
       BEGIN it''s
       END;
-      
-      
+
+
       Regards';
       x@1001 : Integer;
 

@@ -5,7 +5,7 @@
   "outline": [
     "object Query 50000 Case",
     "  section ELEMENTS",
-    "    dataItem ? | DataItem",
+    "    dataItem Table32 | DataItem",
     "      column Quantity | Column"
   ]
 }

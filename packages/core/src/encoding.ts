@@ -6,13 +6,15 @@ export interface Detected {
   encoding: Encoding;
   /** Only ASCII was found, so every code page gives the same text. */
   ascii: boolean;
+  /** False when the letters fit 850 and 1252 equally well: then the result is a guess, and nobody should be warned because of it. */
+  certain: boolean;
 }
 
 /** An export does not say its encoding: byte order mark, then valid UTF-8, then the code page (FMT-003, OQ-01). */
 export function detectEncoding(bytes: Uint8Array, configured?: string): Detected {
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return { encoding: 'utf8bom', ascii: false };
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return { encoding: 'utf16le', ascii: false };
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return { encoding: 'utf16be', ascii: false };
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return { encoding: 'utf8bom', ascii: false, certain: true };
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return { encoding: 'utf16le', ascii: false, certain: true };
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return { encoding: 'utf16be', ascii: false, certain: true };
   let high = false, low = false, utf8 = true, follow = 0;
   for (const b of bytes) {
     if (b >= 0x80) { high = true; if (b < 0xa0) low = true; }
@@ -25,10 +27,26 @@ export function detectEncoding(bytes: Uint8Array, configured?: string): Detected
       else utf8 = false;
     }
   }
-  if (!high) return { encoding: configured ?? 'cp850', ascii: true };
-  if (utf8 && follow === 0) return { encoding: 'utf8', ascii: false };
+  if (!high) return { encoding: configured ?? 'cp850', ascii: true, certain: true };
+  if (utf8 && follow === 0) return { encoding: 'utf8', ascii: false, certain: true };
+  if (configured) return { encoding: configured, ascii: false, certain: true };
+  const margin = plausibility(bytes, 'cp850') - plausibility(bytes, 'windows1252');
+  if (margin) return { encoding: margin > 0 ? 'cp850' : 'windows1252', ascii: false, certain: true };
   // In 850 the usual letters lie in 0x80–0x9F; a text without any of them was more likely written in 1252.
-  return { encoding: configured ?? (low ? 'cp850' : 'windows1252'), ascii: false };
+  return { encoding: low ? 'cp850' : 'windows1252', ascii: false, certain: false };
+}
+
+/** Read with the right code page, accents are letters; with the wrong one, many become signs, or capitals inside a word (OQ-01). */
+function plausibility(bytes: Uint8Array, encoding: string): number {
+  const upper = page(encoding);
+  const kind = Array.from(upper, c => (/[–—‘’“”„…€«»°§©®²³]/.test(c) ? 0 : /\p{Lu}/u.test(c) ? 2 : /\p{L}/u.test(c) && c !== 'µ' ? 1 : -1));
+  let score = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] < 0x80) continue;
+    const k = kind[bytes[i] - 0x80], before = bytes[i - 1];
+    score += k === 2 ? (before >= 0x61 && before <= 0x7a ? -1 : 1) : k;
+  }
+  return score;
 }
 
 const reverse = new Map<string, Map<string, number>>();

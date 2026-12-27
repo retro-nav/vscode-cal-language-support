@@ -44,7 +44,10 @@ export class Builder {
     this.frames.push(this.frame);
     this.frame = { kind, start, children, problems: null };
   }
+  /** How many problems were found so far. */
+  found = 0;
   problem(code: ProblemCode, at: number, width: number, detail?: string) {
+    this.found++;
     const p: NodeProblem = { at: at - this.frame.start, width, code };
     if (detail !== undefined) p.detail = detail;
     (this.frame.problems ??= []).push(p);

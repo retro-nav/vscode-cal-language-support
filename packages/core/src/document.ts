@@ -54,9 +54,11 @@ export class CalDocument {
       }
       if (child.kind === K.Entry) context = { ...context, inEntry: true };
       // The first line says what the part is, and what stands before it may have looked at that line.
-      const firstLine = this.text.slice(childAt, start).search(/[\r\n]/) >= 0;
-      const replaceable = child.kind === K.Function || child.kind === K.EventHandler || child.kind === K.Entry || child.kind === K.Property;
-      if (replaceable && firstLine && end < childAt + child.width) { best = path.length - 1; bestContext = context; }
+      const behindFirstLine = this.text.slice(childAt, start).search(/[\r\n]/) >= 0 || (child.kind === K.Function && start > parameters(child, childAt));
+      const replaceable = child.kind === K.Function || child.kind === K.EventHandler || child.kind === K.Entry || child.kind === K.Property
+        || (child.kind === K.VarSection && node.kind === K.Section);
+      if (child.kind === K.Property && node.kind === K.Entry && node.hasProblem) continue; // only the first problem of an entry is shown
+      if (replaceable && behindFirstLine && end < childAt + child.width) { best = path.length - 1; bestContext = context; }
       if (child.kind === K.Function || child.kind === K.EventHandler) break;
     }
     return best ? { path: path.slice(0, best + 1), context: bestContext } : null;
@@ -126,6 +128,12 @@ export class CalDocument {
     }
   }
   slice(p: Placed) { return this.text.slice(p.start, p.start + p.node.width); }
+}
+
+/** Where the parameters begin. Nothing outside a function looks further into its first line. */
+function parameters(fn: Green, at: number): number {
+  for (const c of fn.children!) { if (c.kind === K.Parameters) return at; at += c.width; }
+  return Number.POSITIVE_INFINITY;
 }
 
 export function* childrenOf({ node, start }: Placed): Generator<Placed> {

@@ -13,7 +13,7 @@ OBJECT Codeunit 50000 Case
   {
     PROCEDURE Run@1();
     BEGIN
-      EXIT(STRSUBSTNO(a,b));
+      EXIT(STRSUBSTNO(a,b = c));
       EXIT;
     END;
 

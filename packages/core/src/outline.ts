@@ -65,6 +65,19 @@ function routine(doc: CalDocument, place: Placed): OutlineItem {
 }
 const unquote = (s: string) => (s.startsWith('"') ? s.replace(/^"|"$/g, '') : s);
 
+/** The text in the development language, or else the first (DCL-010, DCL-011). */
+function caption(doc: CalDocument, languages: Placed): string {
+  let first = '';
+  for (const l of childrenOf(languages)) {
+    const parts = [...childrenOf(l)], text = parts.find(p => p.node.kind === K.Text), code = parts.find(p => p.node.kind === K.LangCode);
+    if (!text) continue;
+    const raw = doc.slice(text).trim(), plain = (/^".*"$/s.test(raw) ? raw.slice(1, -1).replace(/""/g, '"') : raw).replace(/\s+/g, ' ').slice(0, 60);
+    if (code && doc.slice(code) === 'ENU') return plain;
+    first ||= plain;
+  }
+  return first;
+}
+
 function entries(doc: CalDocument, parts: Placed[], sectionName: string, type: string, into: OutlineItem[]) {
   const open: { indent: number; item: OutlineItem }[] = [];
   for (const p of parts) {
@@ -77,13 +90,16 @@ function entries(doc: CalDocument, parts: Placed[], sectionName: string, type: s
       else if (i.node.kind === K.Semicolon || i.node.kind === K.RBrace) { if (last) columns.push(last); last = undefined; }
       else if (i.node.kind === K.Property) break;
     }
+    if (last) columns.push(last); // its ';' is missing
     const text = (n: number) => (columns[n] ? doc.slice(columns[n]) : '');
     const property = (name: string) => {
       for (const i of inside) {
         if (i.node.kind !== K.Property) continue;
         const [n, , ...value] = [...childrenOf(i)];
         if (doc.slice(n).toLowerCase() !== name) continue;
-        return value.filter(v => v.node.kind !== K.Semicolon).map(v => doc.slice(v)).join('').replace(/\s+/g, ' ').trim().replace(/^\[?[A-Z]{3}=/, '').slice(0, 60);
+        const languages = value.find(v => v.node.kind === K.LanguageList);
+        if (languages) return caption(doc, languages);
+        return value.filter(v => v.node.kind !== K.Semicolon).map(v => doc.slice(v)).join('').replace(/\s+/g, ' ').trim().slice(0, 60);
       }
       return '';
     };
@@ -95,7 +111,7 @@ function entries(doc: CalDocument, parts: Placed[], sectionName: string, type: s
       case 'LABELS': kind = 'label'; name = text(1); at = 1; break;
       case 'DATASET': kind = text(2) === 'DataItem' ? 'dataItem' : 'column'; name = text(3) || property('dataitemtable') || property('sourceexpr'); detail = text(2); at = text(3) ? 3 : 2; indent = Number(text(1)); break;
       case 'ELEMENTS':
-        if (type === 'query') { kind = text(2) === 'DataItem' ? 'dataItem' : 'column'; name = text(3) || property('datasource'); detail = text(2); at = text(3) ? 3 : 2; }
+        if (type === 'query') { kind = text(2) === 'DataItem' ? 'dataItem' : 'column'; name = text(3) || property('dataitemtable') || property('datasource'); detail = text(2); at = text(3) ? 3 : 2; }
         else { kind = 'element'; name = text(2); detail = `${text(3)} ${text(4)}`; at = 2; }
         indent = Number(text(1));
         break;

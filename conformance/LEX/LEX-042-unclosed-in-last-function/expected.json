@@ -1,0 +1,12 @@
+{
+  "assumes": "OQ-06",
+  "problems": [
+    "27 unclosed-comment"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A",
+    "  function B",
+    "  function C"
+  ]
+}

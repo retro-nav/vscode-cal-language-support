@@ -28,8 +28,8 @@ Milestone 1. Turns text into a complete, lossless syntax tree, and everything th
 | A6 | `CalcFormula=Sum("Cust. Ledger Entry".Amount WHERE (Customer No.=FIELD(No.)))` | formula node with table, field, one filter; names without quotes keep their spaces and dots |
 | A7 | `CaptionML=[ENU=Begin, end or else;DEU=…]` | two texts; no keyword tokens |
 | A8 | a variable named `Date` of type `Date`, used as an argument | two names and one type |
-| A9 | delete any single token from a valid object | no crash; functions after the damaged one are unchanged |
-| A10 | a CP850 file with `Å`, opened and saved | bytes unchanged; the outline shows `Å` |
+| A9 | delete any single token from a valid object | no crash; functions and entries after the damaged one are unchanged; at most one error for an entry |
+| A10 | a CP850 file with `Å`, opened and saved | bytes unchanged; the outline shows `Å`. VS Code opens `.txt` as plain text first: there a warning offers the right encoding, and once `cal.encoding` is set it is used without asking |
 | A11 | one character typed in a 3.5 MB object | updated within 100 ms at p95 |
 | A12 | outline of a table, page, report, XMLport, query | fields, keys, controls, data items, elements nested by the indent column; functions and triggers listed |
 | A13 | a `.txt` file without an object header | not claimed |
@@ -48,7 +48,7 @@ All cases in the first three groups of the [conformance list](../conformance/REA
 7. Server and client: outline, folding, selection, diagnostics.
 8. TextMate grammar, language configuration, packaging.
 
-## Not decided yet
+## Decided on the way
 
-- Minimum VS Code version.
-- Publisher account.
+- Oldest VS Code: 1.100, the first in which an extension can see and choose the encoding of a file.
+- Publisher: `retro-nav`, like the organisation on GitHub. The owner has not confirmed it or created the account.

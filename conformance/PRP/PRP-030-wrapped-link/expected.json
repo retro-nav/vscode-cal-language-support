@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    "FieldReference Enabled",
+    "PropertyName PartType"
+  ],
+  "absent": [
+    "PropertyName Enabled"
+  ]
+}

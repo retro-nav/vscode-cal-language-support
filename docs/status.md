@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-27: research and requirements are done, **no extension code exists**. Next is milestone 1. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not released and not pushed**. Next: push, accept it, then milestone 2. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -13,7 +13,8 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md) |
-| Test cases to build | [`conformance/`](../conformance/README.md) | 120 described, **none written** |
+| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
+| Test cases | [`conformance/`](../conformance/README.md) | 116 cases written; `conformance-check` counts what is covered |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 12, worst first |
@@ -29,41 +30,44 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | No paid version, sponsor link only | owner's choice | |
 | When sources disagree, CRONUS decides | it shows what NAV's compiler really did | [evidence](language/README.md#cronus-decides) |
 | Written specs for the language, light ones for features | C/AL no longer changes, and mistakes in it are silent | [`specs/`](../specs/README.md) |
+| Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
+| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry no private e-mail address | |
 | No style rules in the core | taste mixed with errors costs trust | [inventory](research/tooling-inventory.md#checks) |
 
 ## Open
 
 | Question | Needed before | Suggestion |
 | --- | --- | --- |
-| Start milestone 1? | — | yes; measure the speed of the full parser first |
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
-| Marketplace publisher and Git e-mail | the first commit | choose neutral ones if the owner wants to stay private; Git history is hard to clean later |
-| Git repository; the folder is not one yet | milestone 1 | create it early: history also shows who wrote the code |
-| Oldest supported VS Code version | milestone 1 | |
-| Access to C/SIDE on Windows | milestone 4 | settles most of the 11 [open questions](language/open-questions.md) and tests edited files |
+| Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
+| Access to C/SIDE on Windows | milestone 4 | settles most of the 12 [open questions](language/open-questions.md) and tests edited files |
 
-## First steps of milestone 1
+## Measured
 
-1. Create the Git repository and the packages `core`, `server`, `client`.
-2. Build lexer and parser for one object type, then measure on a 3.5 MB object and on all of CRONUS. Budget: Q-PER in [product.md](../specs/product.md#quality-requirements).
-3. Turn the first three groups of conformance cases (64) into tests along the way.
-4. Count what the parser does not understand. On CRONUS that number must be 0 (Q-COR-6).
-5. Then outline, folding, colours and syntax errors.
+On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/product.md#quality-requirements) has the budgets.
 
-## Corrections to make
-
-Found on 2026-12-27 while reading everything; not yet applied. Use `cal-rule` for the rules.
-
-| Where | What |
+| What | Result |
 | --- | --- |
-| RES-003 | has no tag, but CRONUS proves it for a bare name: page 6218 on table `Field` uses `TableName` and gets field 3, not the platform function. `NAME` and `CAPTION` are poor examples: they are no `Record` functions. With parentheses it is unknown and needs an open question |
-| RES-002 | also holds for record functions: table 6712 has its own `SetFilter` |
-| PRP-030 | the direction of `SubPageLink` and `RunPageLink` is tagged `[MS]`, but their help topics do not state it. CRONUS proves the first: a part of page 42 sets field 1 to 36, impossible for the page's own table, where field 1 is an option up to 5 |
-| [001](../specs/001-syntax.md), A2 | allows an error node and cites OQ-09, which is about `[5..]`. EXP-011 has settled that comparisons chain, so only the tree is right |
-| SEM-009 | tagged `[OBS]`, while EXP-022 states the same as `[MS]` |
-| `product-evidence` | the check on `Rec` in `OnRun` is labelled OBJ-001; it proves OBJ-003 |
-| [open questions](language/open-questions.md) | "already answered six"; eight are listed |
+| `cal-open-library` (125 files) and NAV 2018's own exports (41) | no error, no gap, printed back byte for byte |
+| All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
+| 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
+| One key typed in an object of 3.5 MB | p95 15 ms, in a function, its parameters or the global variables (budget 100) |
+| The same object read completely | about 150 ms |
+
+## Known gaps of milestone 1
+
+- While a comment is open in a 3.5 MB object, each key reads everything again: p95 221 ms, over the budget.
+- Entries of reports, queries and menus were tested only with our own examples ([roadblock 2](roadblocks.md)).
+- Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
+- CI (`.github/workflows/ci.yml`) has never run: the branch `milestone-1` is not pushed yet.
+- After the review, the fixes were checked by the tests and corpora, not by a second review.
+
+## Next steps
+
+1. Push `milestone-1`, see CI pass, merge.
+2. `/cal-milestone`: the owner judges milestone 1.
+3. Write the spec of milestone 2 (names, hover, definition, references). Measure the index early.
 
 ## Local data
 
@@ -100,7 +104,7 @@ Traps we fell into:
 
 ## Not repeatable yet
 
-`product-evidence` repeats 12 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
+`product-evidence` repeats 14 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
 
 - how often Microsoft's code triggers each check ([chapter 10](language/10-compile-time-rules.md#how-often-microsoft-does-it)); a text search, so approximate;
 - data items: the inner one wins (OBJ-032);

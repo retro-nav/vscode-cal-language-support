@@ -1,0 +1,32 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;Total               ;Code20        ;CalcFormula=Sum("Sales Line".Amount WHERE (Document No.=FIELD(No.),
+                                                                      Enabled=CONST(Yes),
+                                                                      Online=CONST(Yes)));
+                                                   Editable=No }
+    { 2   ;   ;Next                ;Code20         }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

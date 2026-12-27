@@ -62,6 +62,29 @@ const tests = {
     wanted.write('Code30', at, 'latin1');
     assert.deepEqual(fs.readFileSync(uri.fsPath), wanted);
   },
+  async 'A10: with the code page set, a .txt is read in it too, and nobody else\'s .txt is claimed'() {
+    const uri = file('Größe, 100%/cp1252.TXT'), copy = file('second.txt');
+    fs.copyFileSync(uri.fsPath, copy.fsPath);
+    const settings = vscode.workspace.getConfiguration('cal');
+    await settings.update('encoding', 'windows1252', vscode.ConfigurationTarget.Workspace);
+    try {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
+      const doc = await until('right encoding', () => vscode.workspace.textDocuments.find(d => d.uri.path === copy.path && d.languageId === 'cal' && d.encoding === 'windows1252'));
+      assert.ok(!doc.getText().includes('\ufffd'));
+      assert.equal(vscode.workspace.getConfiguration('files').inspect('associations').workspaceValue, undefined);
+    } finally { await settings.update('encoding', undefined, vscode.ConfigurationTarget.Workspace); fs.rmSync(copy.fsPath); }
+  },
+  async 'F-WSP-2: VS Code knows every code page that the setting offers'() {
+    const offered = vscode.extensions.getExtension('retro-nav.cal-language').packageJSON.contributes.configuration.properties['cal.encoding'].enum.filter(e => e !== 'auto');
+    const unknown = [];
+    for (const encoding of offered) {
+      const name = file(`page-${encoding}.cal`);
+      fs.copyFileSync(file('page.txt').fsPath, name.fsPath);
+      if ((await vscode.workspace.openTextDocument(name, { encoding })).encoding !== encoding) unknown.push(encoding);
+      fs.rmSync(name.fsPath);
+    }
+    assert.deepEqual(unknown, []);
+  },
   async 'F-EDT-3: commenting a line'() {
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('else.cal')));
     const line = editor.document.getText().split('\n').findIndex(l => l.includes('w := 1'));

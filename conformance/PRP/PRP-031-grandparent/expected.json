@@ -1,6 +1,6 @@
 {
   "nodes": [
-    "Text Customer"
+    "ElementReference Customer"
   ],
   "shapes": {
     "Sell-to Customer No.=FIELD(No.)": "Where<F<Sell-to Customer No.>= FIELD (F<No.>)>"

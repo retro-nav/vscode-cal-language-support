@@ -7,6 +7,11 @@
     "NOT a IN [1,2]": "((NOT a) IN [1,2])",
     "NOT (a IN [1,2])": "(NOT (a IN [1,2]))",
     "a - b - c": "((a - b) - c)",
-    "NOT -a": "(NOT (- a))"
+    "NOT -a": "(NOT (- a))",
+    "a AND b * c": "((a AND b) * c)",
+    "a OR b + c": "((a OR b) + c)",
+    "a XOR b AND c": "((a XOR b) AND c)",
+    "a XOR b OR c": "((a XOR b) OR c)",
+    "a = b XOR c": "(a = (b XOR c))"
   }
 }

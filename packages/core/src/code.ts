@@ -3,13 +3,11 @@ import { K } from './kinds.ts';
 import { Lexer } from './lexer.ts';
 
 const MAX_DEPTH = 400;
-const ATTRIBUTE = /\[\s*[A-Za-z]+\s*(?:\([^\r\n]*\))?\s*\]\s*(?:\[|LOCAL\b|PROCEDURE\b|\/\/)/iy;
+const ATTRIBUTE = /\[\s*[A-Za-z]+\s*(?:\([^\r\n]*\))?\s*\]\s*(?:\[|LOCAL\b|PROCEDURE\b|\/\/|\{)/iy;
 const SECTION_AHEAD = /(?:OBJECT |[A-Z][A-Z-]{2,}[ \t]*[\r\n]+[ \t]*\{)/y;
 
 /** Statements, expressions and declarations: chapters 04 to 06 of the specification. */
 export class CodeParser extends Lexer {
-  /** The code belongs to a property, so a following property ends it. */
-  protected inProperty = false;
   /** An ELSE after ';' belongs to the CASE around us, not to an IF by mistake (STM-011). */
   private caseElse = false;
   private depth = 0;
@@ -20,6 +18,7 @@ export class CodeParser extends Lexer {
   protected report(code: Parameters<Lexer['problem']>[0], at: number, width: number, detail?: string) {
     if (this.lastProblem === this.ts) return;
     this.lastProblem = this.ts;
+    if (this.torn) return;
     this.problem(code, at, width, detail);
   }
   private expect(kind: number, spelling: string): boolean {
@@ -371,8 +370,8 @@ export class CodeParser extends Lexer {
 
   varSection() {
     this.open(K.VarSection);
-    this.bump();
-    while (!(this.t === K.Begin || this.t === K.End || this.atBodyEnd())) {
+    if (this.t === K.Var) this.bump(); else this.missing();
+    while (!(this.t === K.Begin || this.t === K.End || this.atBodyEnd() || this.atStatement())) {
       const from = this.ts;
       if (this.t === K.Ident || this.t === K.QuotedIdent || (this.t >= K.And && this.peek() === K.At)) this.varDecl();
       if (this.ts === from) {
@@ -384,6 +383,13 @@ export class CodeParser extends Lexer {
       }
     }
     this.close();
+  }
+  /** Statements in a VAR section: their BEGIN is missing. */
+  private atStatement(): boolean {
+    if (this.t === K.If || this.t === K.Case || this.t === K.For || this.t === K.ForEach || this.t === K.While || this.t === K.With || this.t === K.Repeat || this.t === K.Exit) return this.peek() !== K.At;
+    if (this.t !== K.Ident && this.t !== K.QuotedIdent) return false;
+    const next = this.peek();
+    return next === K.Assign || next === K.LParen || next === K.Dot || next === K.LBracket;
   }
   private declarationNumber() {
     if (this.t !== K.At) return;
@@ -477,10 +483,11 @@ export class CodeParser extends Lexer {
     if (this.t === K.LParen) {
       this.bump();
       while (this.t !== K.RParen && this.t !== K.RBracket && !this.atBodyEnd()) {
-        if (this.t === K.Comma) { this.bump(); continue; } // DCL-030: arguments can be empty
         this.open(K.AttributeArgument);
-        do this.bump(); while (this.t !== K.Comma && this.t !== K.RParen && this.t !== K.RBracket && !this.atBodyEnd());
+        if (this.t === K.Comma) this.missing(); // DCL-030: arguments can be empty, and their position counts
+        while (this.t !== K.Comma && this.t !== K.RParen && this.t !== K.RBracket && !this.atBodyEnd()) this.bump();
         this.close();
+        if (this.t === K.Comma) this.bump();
       }
       this.expect(K.RParen, ')');
     }
@@ -516,10 +523,20 @@ export class CodeParser extends Lexer {
   protected localsAndBody() {
     this.caseElse = false;
     if (this.t === K.Var) this.varSection();
+    else if ((this.t === K.Ident || this.t === K.QuotedIdent) && this.peek() === K.At) { this.report('missing-token', this.pos, 0, 'VAR'); this.varSection(); }
     if (this.t === K.Begin && !this.atDocumentation()) {
       this.block();
       this.expect(K.Semicolon, ';');
-    } else { this.report('missing-token', this.pos, 0, 'BEGIN'); this.missing(); }
+      return;
+    }
+    this.report('missing-token', this.pos, 0, 'BEGIN');
+    this.missing();
+    if (this.atBodyEnd() || this.t === K.Begin) return;
+    this.open(K.Block); // the statements are there all the same
+    this.statements();
+    this.expect(K.End, 'END');
+    this.close();
+    this.expect(K.Semicolon, ';');
   }
 
   /** The inside of a CODE section (FMT-050). */

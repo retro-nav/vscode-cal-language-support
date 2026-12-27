@@ -42,23 +42,30 @@ async function checkEncoding(document: vscode.TextDocument, always: boolean) {
   const key = document.uri.toString();
   if (document.uri.scheme === 'untitled' || document.uri.scheme === 'git' || asked.has(key)) return;
   const configured = vscode.workspace.getConfiguration('cal', document).get<string>('encoding');
-  const found = detectEncoding(await vscode.workspace.fs.readFile(document.uri), configured && configured !== 'auto' ? configured : undefined);
+  const chosen = configured && configured !== 'auto' ? configured : undefined;
+  const found = detectEncoding(await vscode.workspace.fs.readFile(document.uri), chosen);
   if (found.ascii || found.encoding === document.encoding) {
     if (always) void vscode.window.showInformationMessage(`This file is read as ${document.encoding}${found.ascii ? '. It contains only characters that are the same in every encoding.' : ', which fits its contents.'}`);
     return;
   }
+  if (chosen === found.encoding && !document.isDirty) { // the user has said how to read these files
+    await vscode.workspace.openTextDocument(document.uri, { encoding: found.encoding });
+    return;
+  }
+  // Both code pages give possible letters: silent, unless the letters are certainly broken because this is no UTF-8.
+  if (!found.certain && !always && !document.encoding.startsWith('utf')) return;
   asked.add(key);
   const reopen = `Reopen as ${found.encoding}`, remember = 'Always in This Workspace';
   const choices = vscode.workspace.workspaceFolders ? [reopen, remember] : [reopen];
   const answer = await vscode.window.showWarningMessage(
-    `This C/AL file looks like ${found.encoding}, but was opened as ${document.encoding}. Accented letters are shown wrong, and saving would damage them.`, ...choices);
+    found.certain ? `This C/AL file looks like ${found.encoding}, but was opened as ${document.encoding}. Accented letters are shown wrong, and saving would damage them.`
+      : `This C/AL file was opened as ${document.encoding}. It may be ${found.encoding}, but its letters do not prove it. Do the accented letters look right?`, ...choices);
   if (!answer) return;
   if (document.isDirty) { void vscode.window.showWarningMessage('Undo or save your changes first: the file can only be read again without unsaved changes.'); asked.delete(key); return; }
   if (answer === remember) {
-    const files = vscode.workspace.getConfiguration('files');
+    // `.txt` files are plain text until their first line was read, so VS Code's own setting for C/AL comes too late for them.
+    if (!found.encoding.startsWith('utf')) await vscode.workspace.getConfiguration('cal').update('encoding', found.encoding, vscode.ConfigurationTarget.Workspace);
     await vscode.workspace.getConfiguration('files', { languageId: 'cal' }).update('encoding', found.encoding, vscode.ConfigurationTarget.Workspace, true);
-    const extension = /\.txt$/i.test(document.uri.path) ? '*.txt' : '*.cal';
-    await files.update('associations', { ...files.inspect<Record<string, string>>('associations')?.workspaceValue, [extension]: 'cal' }, vscode.ConfigurationTarget.Workspace);
   }
   await vscode.workspace.openTextDocument(document.uri, { encoding: found.encoding });
 }

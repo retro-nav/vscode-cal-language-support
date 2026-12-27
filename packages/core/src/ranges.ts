@@ -53,14 +53,14 @@ export function folds(doc: CalDocument, lines: Lines): Fold[] {
 function layout(text: string, start: number, end: number, add: (from: number, to: number, keepLast: boolean) => void) {
   const tag = /<!--[\s\S]*?-->|<(\/?)([A-Za-z_][\w:.-]*)[^<>]*?(\/?)>/g;
   const open: { name: string; at: number }[] = [];
-  tag.lastIndex = start;
-  for (let m = tag.exec(text); m && m.index < end; m = tag.exec(text)) {
+  const part = text.slice(start, end); // never look further: broken files consist of thousands of such pieces
+  for (let m = tag.exec(part); m; m = tag.exec(part)) {
     if (!m[2] || m[3]) continue;
-    if (!m[1]) { open.push({ name: m[2], at: m.index }); continue; }
+    if (!m[1]) { open.push({ name: m[2], at: start + m.index }); continue; }
     let i = open.length - 1;
     while (i >= 0 && open[i].name !== m[2]) i--;
     if (i < 0) continue;
-    add(open[i].at, m.index, true);
+    add(open[i].at, start + m.index, true);
     open.length = i;
   }
 }

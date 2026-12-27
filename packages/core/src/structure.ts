@@ -2,7 +2,7 @@ import { isBlank, isDigit, isEol, isSpace } from './chars.ts';
 import { CodeParser } from './code.ts';
 import type { Green } from './green.ts';
 import { K } from './kinds.ts';
-import { isTriggerName, valueKind } from './property-kinds.ts';
+import { isTriggerName, isTriggerSpelling, valueKind } from './property-kinds.ts';
 
 /** Number of positional columns before the properties of an entry (FMT-041). */
 const COLUMNS: Record<string, number> = { FIELDS: 4, KEYS: 2, FIELDGROUPS: 3, CONTROLS: 3, ACTIONS: 3, DATASET: 4, LABELS: 2, ELEMENTS: 5, MENUNODES: 2, EVENTS: 2 };
@@ -12,6 +12,11 @@ const OBJECT_START = /OBJECT[ \t]+\[?[ \t]*[A-Za-z]+[ \t]+\d/iy;
 const SECTION_START = /[ \t]*([A-Z][A-Z-]+)[ \t]*(?:\r\n|\n|\r)\s*\{/y;
 const PROPERTY_START = /[A-Za-z][A-Za-z0-9 /&.:_-]*=/y;
 const LANGUAGE_START = /\s*(?:[A-Z]{3}|@@@)=/y;
+/** An entry begins with its number, a GUID, an empty column, or the type of a menu node (FMT-043). */
+const ENTRY_START = /\{[ \t]*(?:[\d[;]|[A-Za-z]+[ \t]*;)/y;
+/** A line that cannot be the last one of a value. */
+const GOES_ON = /(?:[,(=+*/<>:[-]|\b(?:AND|OR|XOR|NOT|DIV|MOD|IN|IF|ELSE|WHERE))$/i;
+const CONDITION = /=\s*(?:CONST|FIELD|FILTER)|\sWHERE\b/i;
 const FILTER_KEYWORD = /[^=()]*(?:\([^=]*)?=\s*(?:CONST|FIELD|FILTER)\s*\(/iy;
 const FILTER_VALUE = /=\s*(CONST|FIELD|FILTER)\s*\(/gi;
 const END_OF_FORMULA = /\s*\)?\s*(?:$|\]|,|ELSE\b)/iy;
@@ -155,6 +160,7 @@ export class Parser extends CodeParser {
     this.leaf(K.SectionName, this.pos + name.length);
     this.space();
     if (name === 'RDLDATA' || name === 'WORDLAYOUT') { this.rawSection(name, indent); this.close(); return; }
+    const column = this.pos - this.lineStart();
     this.leaf(K.LBrace, this.pos + 1);
     if (name === 'CODE') {
       this.inProperty = false;
@@ -162,7 +168,7 @@ export class Parser extends CodeParser {
       this.leave();
     } else if (PROPERTY_SECTIONS.has(name)) this.properties({ section: name, isQuery, inEntry: false });
     else if (name === 'REQUESTPAGE' || name === 'REQUESTFORM') this.sections(isQuery);
-    else if (COLUMNS[name]) this.entries(name, isQuery);
+    else if (COLUMNS[name]) this.entries(name, isQuery, column);
     else { this.unknownSection(indent); this.close(); return; }
     this.closingBrace();
     this.close();
@@ -192,14 +198,30 @@ export class Parser extends CodeParser {
 
   // ---- entries
 
-  private entries(section: string, isQuery: boolean) {
+  /** `column` is where the opening brace stands; the closing one stands below it (FMT-020). */
+  private entries(section: string, isQuery: boolean, column: number) {
+    let damaged = false;
     for (;;) {
       this.space();
-      if (this.done || this.char() === 125 || this.atObject()) return;
-      if (this.char() === 123) this.entry({ section, isQuery, inEntry: true });
+      if (this.done || this.atObject()) return;
+      if (this.char() === 125) {
+        if (!this.isLeftOver(column)) return;
+        if (!damaged) this.problem('unexpected', this.pos, 1, '}');
+        this.open(K.NotUnderstood); this.leaf(K.Raw, this.pos + 1); this.close();
+        continue;
+      }
+      damaged = true;
+      if (this.char() === 123) damaged = this.entry({ section, isQuery, inEntry: true }).hasProblem;
       else if (at(SECTION_START, this.text, this.pos)) return;
       else this.skipLines(() => { const c = this.text.charCodeAt(this.firstOnLine()); return c === 123 || c === 125 || at(SECTION_START, this.text, this.pos) !== null || this.atObject(); });
     }
+  }
+  /** The brace of an entry that was damaged, and not the end of the section. */
+  private isLeftOver(column: number) {
+    if (!this.startsLineHere() || this.pos - this.lineStart() <= column) return false;
+    let i = this.pos + 1;
+    while (i < this.text.length && isSpace(this.text.charCodeAt(i))) i++;
+    return this.text.charCodeAt(i) === 125 || this.atEntryStart(i);
   }
   private firstOnLine() { let i = this.pos; while (isBlank(this.text.charCodeAt(i))) i++; return i; }
 
@@ -212,20 +234,23 @@ export class Parser extends CodeParser {
   }
   /** The next entry has begun although this one was not closed. */
   private atEntryStart(i: number) {
-    if (this.text.charCodeAt(i) !== 123) return false;
-    let j = i + 1;
-    while (isBlank(this.text.charCodeAt(j))) j++;
-    const c = this.text.charCodeAt(j);
-    return isDigit(c) || c === 91 || c === 59;
+    return this.text.charCodeAt(i) === 123 && at(ENTRY_START, this.text, i) !== null;
   }
-  entry(context: Context) {
+  /** Number of problems when the current entry began, or -1 outside entries. */
+  private entryFound = -1;
+  /** A fault in the structure of an entry shifts everything after it: one mistake gives one error, the first. */
+  private fault(...found: Parameters<Parser['problem']>) {
+    if (this.entryFound < 0 || this.found === this.entryFound) this.problem(...found);
+  }
+  entry(context: Context): Green {
     this.context = context;
-    const { text } = this;
+    const { text, entryFound: outer, found: before } = this;
+    this.entryFound = before;
     const columns = context.isQuery && context.section === 'ELEMENTS' ? QUERY_COLUMNS : COLUMNS[context.section];
     this.open(K.Entry);
     this.leaf(K.LBrace, this.pos + 1);
     let closed = false;
-    for (let n = 0; n < columns && !closed; n++) {
+    for (let n = 0; n < columns; n++) {
       this.blanks();
       let i = this.pos;
       while (i < text.length && text.charCodeAt(i) !== 59 && !this.closesEntry(i) && !isEol(text.charCodeAt(i))) i++;
@@ -239,19 +264,28 @@ export class Parser extends CodeParser {
         }
       }
       let end = i;
+      const start = this.pos;
       while (end > this.pos && isSpace(text.charCodeAt(end - 1))) end--;
       if (n === columns - 1 && context.section === 'KEYS') this.within(end, () => this.fieldList());
       else if (n === 2 && context.section === 'FIELDGROUPS') this.within(end, () => this.fieldList());
       else if (end > this.pos) this.leaf(K.Column, end); else this.missing();
+      if (n === 1 && context.section === 'MENUNODES' && !/^\[\{[^}]*\}\]$/.test(text.slice(start, end))) this.fault('missing-token', end, 0, ';');
       this.leaf(K.Whitespace, i);
       if (text.charCodeAt(i) === 59) this.leaf(K.Semicolon, i + 1);
-      else closed = true;
+      else {
+        let j = i;
+        while (j < text.length && isSpace(text.charCodeAt(j))) j++;
+        closed = j >= text.length || text.charCodeAt(j) === 125 || this.atEntryStart(j);
+        if (!closed || (n < columns - 1 && text.charCodeAt(j) === 125)) this.fault('missing-token', end, 0, ';');
+        break;
+      }
     }
     if (!closed) this.properties(context);
     this.space();
     if (this.closesEntry(this.pos)) this.leaf(K.RBrace, this.pos + 1);
-    else { this.problem('missing-token', this.pos, 0, '}'); this.missing(); }
-    this.close();
+    else { this.fault('missing-token', this.lastEnd(), 0, '}'); this.missing(); }
+    this.entryFound = outer < 0 ? -1 : outer + this.found - before; // problems in the actions of a control are not problems of the control
+    return this.close();
   }
 
   // ---- properties
@@ -266,7 +300,7 @@ export class Parser extends CodeParser {
       if (at(PROPERTY_START, text, this.pos)) this.property(context);
       else {
         // One gap, up to something that can be a property again.
-        this.problem('unexpected', this.pos, 1, text.slice(this.pos, Math.min(this.pos + 20, this.lineEnd())));
+        this.fault('unexpected', this.pos, 1, text.slice(this.pos, Math.min(this.pos + 20, this.lineEnd())));
         this.open(K.NotUnderstood);
         do {
           let i = this.pos;
@@ -290,15 +324,17 @@ export class Parser extends CodeParser {
     let first = this.pos;
     while (isSpace(text.charCodeAt(first))) first++;
 
-    if (isTriggerName(name) && /^(?:VAR|BEGIN)\b/i.test(text.slice(first, first + 6))) this.trigger();
+    const code = /^(?:VAR|BEGIN)\b/i.test(text.slice(first, first + 6));
+    if ((isTriggerName(name) && code) || (isTriggerSpelling(name) && text.charCodeAt(first) !== 59 && text.charCodeAt(first) !== 125)) this.trigger();
     else if (name === 'ActionList' && text.startsWith('ACTIONS', first)) {
       this.space();
       this.open(K.ActionList);
       this.leaf(K.SectionName, this.pos + 7);
       this.space();
       if (this.char() === 123) {
+        const column = this.pos - this.lineStart();
         this.leaf(K.LBrace, this.pos + 1);
-        this.entries('ACTIONS', false);
+        this.entries('ACTIONS', false, column);
         this.closingBrace();
       }
       this.close();
@@ -320,8 +356,9 @@ export class Parser extends CodeParser {
   private value(name: string, inEntry: boolean) {
     const { text } = this;
     this.blanks();
+    let open = false; // a '[' without its ']'
     if (this.char() === 91) {
-      const end = this.closingBracket(this.pos);
+      const end = this.closingBracket(this.pos, inEntry);
       if (end >= 0) {
         this.leaf(K.LBracket, this.pos + 1);
         this.within(end, () => this.content(name));
@@ -330,23 +367,47 @@ export class Parser extends CodeParser {
         if (this.char() === 59) this.leaf(K.Semicolon, this.pos + 1);
         return;
       }
+      const semicolon = text.indexOf(';', this.pos), bracket = text.indexOf(']', this.pos);
+      open = bracket < 0 || bracket > semicolon;
     }
-    let i = this.pos;
-    while (i < text.length && text.charCodeAt(i) !== 59) {
+    const from = this.pos, plain = valueKind(name) === 'plain';
+    let i = from;
+    while (i < text.length && (text.charCodeAt(i) !== 59 || (open && !this.endsBracketless(i)))) {
       if (inEntry ? this.closesEntry(i) : text.charCodeAt(i) === 125 && this.onlyOnLine(i)) break;
       if (isEol(text.charCodeAt(i))) { // an unfinished line must not take the next one with it
         let j = i;
         while (j < text.length && isSpace(text.charCodeAt(j))) j++;
-        const next = at(PROPERTY_START, text, j);
-        if ((next && !next[0].includes(' ') && (isTriggerName(next[0]) || valueKind(next[0].slice(0, -1)) !== 'plain')) || (inEntry && this.atEntryStart(j))) break;
+        if (inEntry && this.atEntryStart(j)) break;
+        const next = at(PROPERTY_START, text, j)?.[0].slice(0, -1);
+        if (next && !next.includes(' ') && (plain ? /^[A-Z]/.test(next) : isTriggerSpelling(next) || valueKind(next) !== 'plain') && !this.goesOn(from, i)) break;
       }
       i++;
     }
     let end = i;
     while (end > this.pos && isSpace(text.charCodeAt(end - 1))) end--;
+    if (open) this.leaf(K.LBracket, this.pos + 1);
     this.within(end, () => this.content(name));
+    if (open) { this.fault('missing-token', this.pos, 0, ']'); this.missing(); }
     if (text.charCodeAt(i) === 59) { this.leaf(K.Whitespace, i); this.leaf(K.Semicolon, i + 1); }
-    else if (!inEntry || !this.closesEntry(i)) this.problem('missing-token', this.pos, 0, ';');
+    else if (!open && (!inEntry || !this.closesEntry(i))) {
+      let next = i;
+      while (next < text.length && isSpace(text.charCodeAt(next))) next++;
+      if (!inEntry || !this.atEntryStart(next)) this.fault('missing-token', this.pos, 0, ';'); // else its entry says that '}' is missing
+    }
+  }
+  /** Lists and filters run over several lines; the next line may begin with a field that is called like a property. */
+  private goesOn(from: number, to: number) {
+    const value = this.text.slice(from, to).trimEnd();
+    if (GOES_ON.test(value)) return true;
+    let depth = 0;
+    for (let i = 0; i < value.length; i++) { const c = value.charCodeAt(i); if (c === 40) depth++; else if (c === 41) depth--; }
+    return depth > 0;
+  }
+  /** This ';' ends a value whose ']' is missing: the line ends too, and no other language follows. */
+  private endsBracketless(i: number) {
+    let j = i + 1;
+    while (isBlank(this.text.charCodeAt(j))) j++;
+    return (j >= this.text.length || isEol(this.text.charCodeAt(j))) && !at(LANGUAGE_START, this.text, j);
   }
   private onlyOnLine(i: number) {
     let j = i - 1;
@@ -354,7 +415,7 @@ export class Parser extends CodeParser {
     return (j < 0 || isEol(this.text.charCodeAt(j))) && this.closesEntry(i);
   }
   /** The bracket that ends a value. Texts may contain brackets, and they need not balance. */
-  private closingBracket(from: number): number {
+  private closingBracket(from: number, inEntry: boolean): number {
     const { text } = this;
     let depth = 0, fallback = -1;
     for (let i = from; i < text.length; i++) {
@@ -368,7 +429,18 @@ export class Parser extends CodeParser {
         if (!ends) continue;
         if (depth <= 0 || !at(LANGUAGE_START, text, j + 1)) return i;
         if (fallback < 0) fallback = i;
-      } else if (c === 125 && this.onlyOnLine(i)) break;
+      } else if (c === 125 || isEol(c)) { // it must not take the bracket of a later entry or property
+        if (c === 125 && this.onlyOnLine(i)) break;
+        if (c === 125 && !(inEntry && this.closesEntry(i))) continue;
+        let j = i + 1;
+        while (j < text.length && isSpace(text.charCodeAt(j))) j++;
+        if (inEntry && this.atEntryStart(j)) break;
+        if (c === 125 && (j >= text.length || text.charCodeAt(j) === 125)) break;
+        if (c !== 125 && /;[ \t]*$/.test(text.slice(Math.max(from, i - 10), i))) {
+          const next = at(PROPERTY_START, text, j)?.[0].slice(0, -1);
+          if (next && !next.includes(' ') && (isTriggerSpelling(next) || valueKind(next) !== 'plain')) break;
+        }
+      }
     }
     this.lookedFar = true;
     return fallback;
@@ -377,8 +449,12 @@ export class Parser extends CodeParser {
   private within(end: number, read: () => void) {
     const limit = this.limit;
     this.limit = end;
+    const found = this.found;
     read();
-    if (this.pos < end) { this.open(K.NotUnderstood); this.leaf(K.Raw, end); this.close(); }
+    if (this.pos < end) {
+      if (this.found === found) this.fault('unexpected', this.pos, 1, this.text.slice(this.pos, Math.min(end, this.pos + 20)));
+      this.open(K.NotUnderstood); this.leaf(K.Raw, end); this.close();
+    }
     this.limit = limit;
     this.leave();
   }
@@ -397,9 +473,10 @@ export class Parser extends CodeParser {
       case 'relation': this.relation(); break;
       case 'view': this.view(); break;
       case 'filters': this.open(K.FilterList); this.filters(); this.close(); break;
-      case 'link': this.open(K.Link); this.filters(); this.close(); break;
+      case 'link': this.open(K.Link); this.filters(true); this.close(); break;
       case 'permissions': this.permissions(); break;
       case 'sourceField': this.sourceField(); break;
+      case 'element': this.open(K.ElementReference); this.leaf(K.Name, this.limit); this.close(); break;
       default: this.leaf(K.Text, this.limit);
     }
   }
@@ -407,6 +484,8 @@ export class Parser extends CodeParser {
     const i = this.text.indexOf(char, from);
     return i < 0 || i > this.limit ? this.limit : i;
   }
+  /** The end of the last thing before `pos` that is not space. */
+  private lastEnd() { let i = this.pos; while (i > 0 && isSpace(this.text.charCodeAt(i - 1))) i--; return i; }
   private trimmed(end: number) { while (end > this.pos && isSpace(this.text.charCodeAt(end - 1))) end--; return end; }
 
   private languages() {
@@ -508,13 +587,18 @@ export class Parser extends CodeParser {
     this.leaf(kind, this.pos + 1);
     return true;
   }
+  private closeParenthesis() {
+    if (this.symbol(')', K.RParen)) return;
+    this.fault('missing-token', this.lastEnd(), 0, ')');
+    this.missing();
+  }
   /** `Sum("Cust. Ledger Entry".Amount WHERE (…))` (PRP-010) */
   private formula() {
     this.open(K.CalcFormula);
     if (this.text[this.pos] === '-') this.leaf(K.Minus, this.pos + 1);
     if (this.word(/(?:Exist|Sum|Average|Count|Min|Max|Lookup)(?=\s*\()/iy) && this.symbol('(', K.LParen)) {
       this.target(true);
-      this.symbol(')', K.RParen);
+      this.closeParenthesis();
     }
     this.close();
   }
@@ -527,18 +611,19 @@ export class Parser extends CodeParser {
       if (this.word(/IF(?=\s*\()/iy)) {
         this.symbol('(', K.LParen);
         this.filters();
-        this.symbol(')', K.RParen);
+        this.closeParenthesis();
         this.within0(this.limit);
       }
       this.target(false);
       this.within0(this.limit);
-      this.word(/ELSE\b/iy);
+      if (!this.word(/ELSE\b/iy)) break;
       if (this.pos === from) break;
     }
     this.close();
   }
   private target(inFormula: boolean) {
     this.within0(this.limit);
+    const from = this.pos, found = this.found;
     this.open(K.RelationTarget);
     this.open(K.TableReference);
     this.nameUntil(/\.|\s+WHERE\s*\(|\s+ELSE\b/gi, inFormula);
@@ -549,6 +634,7 @@ export class Parser extends CodeParser {
       this.nameUntil(/\s+WHERE\s*\(|\s+ELSE\b/gi, inFormula);
       this.close();
     }
+    if (this.found === found && CONDITION.test(this.text.slice(from, this.pos))) this.fault('missing-token', from, 0, '('); // a condition read as a name
     this.within0(this.limit);
     this.where();
     this.close();
@@ -569,10 +655,10 @@ export class Parser extends CodeParser {
     if (!this.word(/WHERE(?=\s*\()/iy)) return;
     this.symbol('(', K.LParen);
     this.filters();
-    this.symbol(')', K.RParen);
+    this.closeParenthesis();
   }
   /** `Field=FIELD(Field),Field=CONST(…)`, or `Field=DataItem.Field` in a query (PRP-030, PRP-031). */
-  private filters() {
+  private filters(isLink = false) {
     while (this.pos < this.limit) {
       this.within0(this.limit);
       FILTER_VALUE.lastIndex = this.pos;
@@ -585,8 +671,11 @@ export class Parser extends CodeParser {
         this.fieldName(plain);
         this.leaf(K.Eq, this.pos + 1);
         this.within0(this.limit);
+        // Only a link names a field this way, and always with its owner; elsewhere it is `CONST` without its parenthesis.
+        if (!isLink || this.find('.') >= comma) this.fault('missing-token', this.pos, 0, '(');
         this.linkedField(comma);
       } else {
+        if (CONDITION.test(this.text.slice(this.pos, m.index))) this.fault('missing-token', this.pos, 0, '(');
         this.fieldName(m.index);
         this.leaf(K.Eq, this.pos + 1);
         this.within0(this.limit);
@@ -595,7 +684,7 @@ export class Parser extends CodeParser {
         const end = this.argumentEnd(this.pos);
         if (m[1].toUpperCase() === 'FIELD') this.fieldArgument(end);
         else this.leaf(K.Text, end);
-        this.symbol(')', K.RParen);
+        this.closeParenthesis();
       }
       this.close();
       if (!this.symbol(',', K.Comma)) return;
@@ -611,7 +700,7 @@ export class Parser extends CodeParser {
     const quote = this.text.charCodeAt(this.pos) === 34 ? this.find('"', this.pos + 1) + 1 : this.pos;
     const dot = this.find('.', quote);
     if (dot < end) {
-      this.open(K.TableReference);
+      this.open(K.ElementReference);
       this.leaf(quote > this.pos ? K.QuotedIdent : K.Name, dot);
       this.close();
       this.leaf(K.Dot, dot + 1);
@@ -665,7 +754,7 @@ export class Parser extends CodeParser {
       if (m && m.index < this.limit) end = m.index;
       const limit = this.limit;
       this.limit = end; this.fieldList(); this.limit = limit;
-      this.symbol(')', K.RParen);
+      this.closeParenthesis();
       this.close();
       this.within0(this.limit);
     }
@@ -673,7 +762,7 @@ export class Parser extends CodeParser {
       this.openAt(this.mark() - 1, K.Order);
       this.symbol('(', K.LParen);
       this.word(/Ascending|Descending/iy);
-      this.symbol(')', K.RParen);
+      this.closeParenthesis();
       this.close();
       this.within0(this.limit);
     }
@@ -705,7 +794,7 @@ export class Parser extends CodeParser {
     this.open(K.SourceField);
     const i = this.find('::');
     if (i < this.limit) {
-      this.open(K.TableReference); this.leaf(K.Name, i); this.close();
+      this.open(K.ElementReference); this.leaf(K.Name, i); this.close();
       this.leaf(K.ColonColon, i + 2);
     }
     this.open(K.FieldReference); this.leaf(K.Name, this.limit); this.close();
@@ -718,8 +807,9 @@ export class Parser extends CodeParser {
   part(kind: number, context: Context): Green {
     this.leave();
     this.context = context;
-    if (kind === K.Entry) this.entry(context);
-    else if (kind === K.Property) this.property(context);
+    if (kind === K.VarSection) { this.inProperty = false; this.start(); this.varSection(); }
+    else if (kind === K.Entry) this.entry(context);
+    else if (kind === K.Property) { this.entryFound = context.inEntry ? 0 : -1; this.property(context); }
     else { this.inProperty = false; this.start(); this.function(); }
     return this.take();
   }

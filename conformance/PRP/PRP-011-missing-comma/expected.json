@@ -1,0 +1,12 @@
+{
+  "problems": [
+    "14 missing-token"
+  ],
+  "gaps": 1,
+  "nodes": [
+    "TableReference Customer"
+  ],
+  "absent": [
+    "TableReference Blocked=CONST(No))"
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "nodes": [
     "Column m²",
-    "Text Area in m²"
+    "Text Area in m²",
+    "QuotedIdent \"m²\""
   ]
 }

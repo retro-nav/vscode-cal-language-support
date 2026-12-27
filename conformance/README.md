@@ -14,11 +14,30 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `encoding` | the encoding that must be detected |
 | `problems` | line and code of every reported problem, in order: `"16 missing-semicolon"` |
 | `gaps` | number of parts that are not understood |
-| `shapes` | piece of source → how it is read. Each operation stands in brackets: `a = 1 AND b = 2` → `((a = (1 AND b)) = 2)`. Other nodes have labels: `T<…>` a table, `F<…>` a field, `O<…>` an option member, `L<…>` a text in one language, `Set<…>` an assignment; the full list is in [`shape.ts`](../packages/core/test/shape.ts) |
+| `shapes` | piece of source → how it is read, everywhere it occurs in the file. Each operation stands in brackets: `a = 1 AND b = 2` → `((a = (1 AND b)) = 2)`. Other nodes have labels: `T<…>` a table, `E<…>` a data item, element or table (PRP-031), `F<…>` a field, `O<…>` an option member, `L<…>` a text in one language, `Set<…>` an assignment; the full list is in [`shape.ts`](../packages/core/test/shape.ts) |
 | `nodes`, `absent` | kind and exact text of nodes that must, or must not, exist. A kind alone means *any of it* |
 | `outline` | the complete outline, one line for each item |
 | `folds` | lines that fold, counted from 1 |
+| `constants` | variable → its texts, as `ENU=…` (DCL-010 to 013) |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
+
+## Written, but not the whole row
+
+A case with the rule's number exists for these rows, and `conformance-check` counts them. This part of them is still untested, mostly because it needs names, which come with milestone 2.
+
+| Rule | Missing |
+| --- | --- |
+| PRP-013, PRP-030 | which side belongs to which table: all five link properties read alike without names |
+| PRP-031 | that `DataItemLinkReference` finds the grandparent |
+| OBJ-030 | that the table name means the unnamed data item |
+| OBJ-072 | several layers: order, inserts, unknown nodes, merged captions |
+| OBJ-082 | hovering |
+| EXP-030 | field or parameter |
+| EXP-040 | that `PAGE::"Customer Card"` is an object |
+| STM-020 | that `FOR` writes its variable |
+| DCL-016 | which notes name a placeholder |
+| PRP-002 | the names inside sorting and links |
+| FMT-022 | `WORDLAYOUT` |
 
 ## Text and tokens
 

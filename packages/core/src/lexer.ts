@@ -23,8 +23,16 @@ const wordKind = (text: string, start: number, end: number, hash: number): numbe
   return K.Ident;
 };
 
-/** Text that belongs to code cannot follow in a comment: a sign that a nested `{` was only a character (LEX-042). */
-const CODE_IN_COMMENT = /[\r\n][ \t]*(?:(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|END\.[ \t]*[\r\n])/;
+/**
+ * Lines that stand between the parts of an object and not in a comment: a function, the end of the code, the next entry.
+ * They show that a `{` was only a character, or was never closed (LEX-042).
+ */
+const STRUCTURE = /[\r\n][ \t]*(?:(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|END\.[ \t]*[\r\n]|\{[ \t]*\d+[ \t]*;)/;
+/** Where reading can go on after a comment that was never closed. */
+const RESUME = /[\r\n][ \t]*(?:(?:\[[^\r\n]*\]\s*)*(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|\{[ \t]*\d+[ \t]*;)|[\r\n][ \t]{0,4}BEGIN\s+(?:END\.|\{)/;
+/** The end of a trigger and of its entry, which a comment has taken along. */
+const TRIGGER_END = /[\r\n][ \t]*END;?\s*\}$/i;
+const NEXT_ENTRY = /\{[ \t]*\d+[ \t]*;/y;
 
 /**
  * The lexer for code. It holds one token ahead: `t` from `ts` to `te`, with the trivia before it pending.
@@ -39,13 +47,17 @@ export class Lexer extends Builder {
   limit: number;
   /** Where the last problem was reported: one mistake gives one error. */
   protected lastProblem = -1;
+  /** An unclosed comment stands before the token. What is missing there was already reported. */
+  protected torn = false;
+  /** The code belongs to a property, so a following property or entry ends it. */
+  protected inProperty = false;
   /** Trivia before the token: kind, end, kind, end … */
   private pending: number[] = [];
 
   constructor(text: string, pos = 0) { super(text, pos); this.limit = text.length; }
 
   /** Starts reading code at `pos`. */
-  start() { this.te = this.pos; this.scan(); }
+  start() { this.torn = false; this.te = this.pos; this.scan(); }
 
   scan() {
     const { text, limit, pending } = this;
@@ -63,6 +75,10 @@ export class Lexer extends Builder {
         do i++; while (i < limit && !isEol(text.charCodeAt(i)));
         pending.push(K.LineComment, i);
       } else if (c === 123) {
+        if (this.inProperty && this.startsLine(i)) { // the next entry, not a comment: the '}' before it is missing
+          NEXT_ENTRY.lastIndex = i;
+          if (NEXT_ENTRY.test(text)) { this.t = K.EOF; this.ts = this.te = i; return; }
+        }
         i = this.commentEnd(i);
         pending.push(K.BlockComment, i);
       } else break;
@@ -163,23 +179,45 @@ export class Lexer extends Builder {
 
   commentEnd(from: number): number {
     const { text, limit } = this;
-    let depth = 0, first = -1;
+    let depth = 0, first = -1, end = -1;
     for (let i = from; i < limit; i++) {
       const c = text.charCodeAt(i);
       if (c === 123) depth++;
       else if (c === 125) {
         if (first < 0) first = i + 1;
-        if (--depth === 0) {
-          if (i + 1 === first || !CODE_IN_COMMENT.test(text.slice(first, i))) return i + 1;
-          this.lookedFar = true;
-          return first;
-        }
+        if (--depth === 0) { end = i + 1; break; }
       }
     }
+    if (end >= 0 && end === first) {
+      if (!this.tookStructure(from, end)) return end;
+    } else {
+      if (end >= 0 && !STRUCTURE.test(text.slice(first, end - 1))) return end;
+      this.lookedFar = true;
+      if (first >= 0 && (!STRUCTURE.test(text.slice(from, first - 1)) || this.isDocumentation(from, first))) return first;
+    }
     this.lookedFar = true;
-    if (first >= 0) return first;
+    this.torn = true;
     this.problem('unclosed-comment', from, 1);
-    return limit;
+    const trigger = end === first && end >= 0 ? TRIGGER_END.exec(text.slice(from, end)) : null;
+    const next = RESUME.exec(text.slice(from, limit));
+    return Math.min(trigger ? from + trigger.index : limit, next ? from + next.index : limit);
+  }
+  /** In code an END follows every comment. Where a section or the next entry follows, the `}` belonged to them. */
+  private tookStructure(from: number, end: number): boolean {
+    const { text } = this;
+    if (this.limit !== text.length) return false;
+    let i = end;
+    while (i < text.length && isSpace(text.charCodeAt(i))) i++;
+    const c = text.charCodeAt(i);
+    if (c === 123) { NEXT_ENTRY.lastIndex = i; return NEXT_ENTRY.test(text) && TRIGGER_END.test(text.slice(from, end)); }
+    if (c !== 125 && i < text.length) return false;
+    const comment = text.slice(from, end);
+    return STRUCTURE.test(comment) || TRIGGER_END.test(comment);
+  }
+  /** History may quote whole functions (FMT-051). */
+  private isDocumentation(from: number, end: number): boolean {
+    return /\bBEGIN\s*$/i.test(this.text.slice(Math.max(0, from - 40), from)) && /^\s*END\.\s*\}/.test(this.text.slice(end, end + 200))
+      && !/[\r\n][ \t]*BEGIN\s*\{/.test(this.text.slice(from, end));
   }
 
   /** Adds the pending trivia, so that the next node starts at its first token. */
@@ -194,6 +232,7 @@ export class Lexer extends Builder {
     const { broken } = this;
     if (broken) this.problem(this.t === K.String ? 'unclosed-text' : 'unclosed-name', this.ts, this.te - this.ts);
     this.leaf(kind, this.te);
+    this.torn = false;
     this.scan();
     if (broken) this.lastProblem = this.ts; // it swallowed the rest of its line, which must not be reported again
   }
@@ -201,7 +240,7 @@ export class Lexer extends Builder {
 
   /** The kinds of the next tokens after the current one, without consuming anything. */
   peek(count = 1): number {
-    const { t, ts, te, broken, lookedFar } = this, pending = this.pending;
+    const { t, ts, te, broken, lookedFar, torn } = this, pending = this.pending;
     this.pending = [];
     const problem = this.problem;
     this.problem = () => {};
@@ -209,7 +248,7 @@ export class Lexer extends Builder {
     const found = this.t;
     this.problem = problem;
     this.pending = pending;
-    this.t = t; this.ts = ts; this.te = te; this.broken = broken; this.lookedFar = lookedFar || this.lookedFar;
+    this.t = t; this.ts = ts; this.te = te; this.broken = broken; this.torn = torn; this.lookedFar = lookedFar || this.lookedFar;
     return found;
   }
 

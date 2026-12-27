@@ -1,0 +1,9 @@
+{
+  "problems": [
+    "14 missing-token"
+  ],
+  "nodes": [
+    "FieldReference Amount",
+    "Property Editable=No"
+  ]
+}

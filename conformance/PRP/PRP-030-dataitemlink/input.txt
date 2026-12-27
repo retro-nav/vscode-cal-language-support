@@ -1,4 +1,4 @@
-OBJECT Page 50000 Case
+OBJECT Report 50000 Case
 {
   OBJECT-PROPERTIES
   {
@@ -9,10 +9,26 @@ OBJECT Page 50000 Case
   PROPERTIES
   {
   }
-  CONTROLS
+  DATASET
   {
-    { 1   ;0   ;Part      ;
-                DataItemLink=Code=FIELD(Code),Type=CONST(Item) }
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table18 }
+
+    { 2   ;1   ;DataItem;                    ;
+               DataItemTable=Table32;
+               DataItemLink=Code=FIELD(Code),Type=CONST(Item) }
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
+  }
+  LABELS
+  {
   }
   CODE
   {

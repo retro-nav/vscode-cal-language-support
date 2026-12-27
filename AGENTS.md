@@ -23,6 +23,11 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Prove the rules from CRONUS again | `product-evidence` |
 | Rebuild catalogs | `docker compose --profile tools run --rm catalog-build` |
 | Check docs: links, IDs, catalog counts | `docker compose --profile tools run --rm docs-check` |
+| Install packages (network, once) | `docker compose --profile tools run --rm install` |
+| Test, check types, lint | `test`, `typecheck`, `lint` |
+| Read real C/AL without an error (CRONUS is local only) | `corpus-library`, `corpus-exports`, `corpus-cronus`, `corpus-properties` |
+| Measure on 3.5 MB | `speed` |
+| Rebuild the colour grammar and code pages; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
 | Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |
 
 ## Ways of working

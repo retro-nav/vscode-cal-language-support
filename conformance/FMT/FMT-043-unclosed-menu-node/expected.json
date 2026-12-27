@@ -1,0 +1,11 @@
+{
+  "problems": [
+    "15 missing-token"
+  ],
+  "outline": [
+    "object MenuSuite 50000 Case",
+    "  section MENUNODES",
+    "    menu One | MenuItem",
+    "    menu Two | MenuItem"
+  ]
+}

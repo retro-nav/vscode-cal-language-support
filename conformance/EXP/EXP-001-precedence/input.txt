@@ -21,6 +21,11 @@ OBJECT Codeunit 50000 Case
       x := NOT (a IN [1,2]);
       x := a - b - c;
       x := NOT -a;
+      x := a AND b * c;
+      x := a OR b + c;
+      x := a XOR b AND c;
+      x := a XOR b OR c;
+      x := a = b XOR c;
     END;
 
     BEGIN

@@ -1,4 +1,4 @@
-OBJECT Page 50000 Case
+OBJECT XMLport 50000 Case
 {
   OBJECT-PROPERTIES
   {
@@ -9,13 +9,28 @@ OBJECT Page 50000 Case
   PROPERTIES
   {
   }
-  CONTROLS
+  ELEMENTS
   {
-    { 1   ;0   ;Field     ;
-                SourceField=Sales Header::Sell-to Customer No. }
+    { [{11111111-0000-0000-0000-000000000000}];  ;Root                ;Element ;Text     }
 
-    { 2   ;0   ;Field     ;
-                SourceField=TempHeader::No. }
+    { [{22222222-0000-0000-0000-000000000000}];1 ;Header              ;Element ;Table   ;
+                                                  SourceTable=Table36;
+                                                  VariableName=Sales Header }
+
+    { [{33333333-0000-0000-0000-000000000000}];2 ;No                  ;Element ;Field   ;
+                                                  SourceField=Sales Header::Sell-to Customer No. }
+  }
+  EVENTS
+  {
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
   }
   CODE
   {

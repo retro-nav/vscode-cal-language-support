@@ -1,0 +1,15 @@
+{
+  "problems": [
+    "15 missing-token"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  },
+  "outline": [
+    "object Table 50000 Case",
+    "  section FIELDS",
+    "    field A | 1 Code20",
+    "      trigger OnValidate",
+    "    field B | 2 Code20"
+  ]
+}

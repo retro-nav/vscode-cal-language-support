@@ -1,0 +1,34 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE A@1();
+    BEGIN
+      x := 1;
+    END;
+
+    [External]
+    PROCEDURE B@2();
+    BEGIN
+      y := 2;
+    END;
+
+    PROCEDURE C@3();
+    BEGIN
+      { forgotten
+      z := 3;
+    END;
+
+    BEGIN
+    END.
+  }
+}

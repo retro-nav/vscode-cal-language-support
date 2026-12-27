@@ -1,5 +1,8 @@
 {
   "shapes": {
-    "Code=Item.Code": "Where<F<Code>=T<Item>.F<Code>>"
-  }
+    "Code=Item.Code": "Where<F<Code>=E<Item>.F<Code>>"
+  },
+  "absent": [
+    "TableReference"
+  ]
 }

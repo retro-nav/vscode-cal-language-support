@@ -1,6 +1,14 @@
 {
-  "nodes": [
-    "TextConst TextConst 'ENU=\"A: %1; B: %2\"'",
-    "TextConst TextConst 'ENU=\"say \"\"no\"\"\"'"
-  ]
+  "constants": {
+    "A": [
+      "ENU=A: %1; B: %2",
+      "DEU=It's"
+    ],
+    "B": [
+      "ENU=say \"no\""
+    ],
+    "C": [
+      "ENU=one; two"
+    ]
+  }
 }

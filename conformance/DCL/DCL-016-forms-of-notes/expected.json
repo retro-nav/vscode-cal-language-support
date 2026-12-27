@@ -1,9 +1,15 @@
 {
-  "nodes": [
-    "String '@@@=%1 = name;ENU=a %1'",
-    "String '@@@={Locked};ENU=b'"
-  ],
   "absent": [
     "BlockComment"
-  ]
+  ],
+  "constants": {
+    "A": [
+      "@@@=%1 = name",
+      "ENU=a %1"
+    ],
+    "B": [
+      "@@@={Locked}",
+      "ENU=b"
+    ]
+  }
 }

@@ -1,7 +1,7 @@
 import { type CalDocument, type Green, K, type OutlineItem, type Placed, childrenOf, isTrivia, kindName } from '../src/index.ts';
 
 const LABEL: Record<number, string> = {
-  [K.TableReference]: 'T', [K.FieldReference]: 'F', [K.OptionMember]: 'O', [K.LanguageText]: 'L', [K.ObjectReference]: 'Obj', [K.Filter]: 'Where',
+  [K.TableReference]: 'T', [K.ElementReference]: 'E', [K.FieldReference]: 'F', [K.OptionMember]: 'O', [K.LanguageText]: 'L', [K.ObjectReference]: 'Obj', [K.Filter]: 'Where',
   [K.Sorting]: 'Sort', [K.Order]: 'Order', [K.Permission]: 'P', [K.NotUnderstood]: 'GAP', [K.Type]: 'Type', [K.DeclarationNumber]: '#', [K.Modifier]: 'Mod',
   [K.TextConst]: 'Text', [K.AttributeArgument]: 'A', [K.ReturnValue]: 'Ret', [K.Parameter]: 'Par', [K.CaseLine]: 'Line', [K.CaseElse]: 'CaseElse',
   [K.IfStatement]: 'If', [K.CaseStatement]: 'Case', [K.Call]: 'Call', [K.Assignment]: 'Set', [K.BreakStatement]: 'Break', [K.RepeatStatement]: 'Repeat',

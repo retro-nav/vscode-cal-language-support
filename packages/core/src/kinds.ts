@@ -21,6 +21,8 @@ export const K = {
   TriggerBody: 110, ActionList: 111, LanguageList: 112, LanguageText: 113, OptionList: 114, OptionMember: 115, ExpressionValue: 116,
   ObjectReference: 117, FieldList: 118, CalcFormula: 119, TableRelation: 120, RelationTarget: 121, View: 122, Link: 123, Filter: 124,
   Permissions: 125, Permission: 126, SourceField: 127, FilterList: 128, Sorting: 129, Order: 130, TableReference: 131, FieldReference: 132,
+  /** The owner in a link: a data item or element by its own name, or else a table (PRP-031, PRP-033). Only binding tells. */
+  ElementReference: 133,
   // declarations
   VarSection: 140, VarDecl: 141, Type: 142, TextConst: 143, Function: 144, EventHandler: 145, Attribute: 146, AttributeArgument: 147,
   Parameters: 148, Parameter: 149, ReturnValue: 150, DocumentationTrigger: 151, DeclarationNumber: 152, Modifier: 153,

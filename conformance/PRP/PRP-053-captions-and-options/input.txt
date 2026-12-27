@@ -13,6 +13,8 @@ OBJECT Table 50000 Case
   {
     { 1   ;   ;A                   ;Code20        ;OptionCaptionML=ENU=One,Two;
                                                    OptionString=One,Two,Three }
+    { 2   ;   ;B                   ;Code20        ;OptionCaptionML=[ENU=Four,Five,Six;DEU=Vier];
+                                                   OptionString=Four,Five }
   }
   KEYS
   {

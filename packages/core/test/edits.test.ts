@@ -75,6 +75,35 @@ test('A9: without any single token, the functions after the damage stay the same
   expect(checked).toBeGreaterThan(30);
 });
 
+// Three entries each; nothing that is missing in the first may reach the third, or hide the second.
+const OPEN = 'OBJECT KIND 1 A\r\n{\r\n  SECTION\r\n  {\r\n', guid = (n: number) => `[{${String(n).repeat(8)}-0000-0000-0000-000000000000}]`;
+const ENTRIES: [string, string, (n: number, name: string) => string][] = [
+  ['Page', 'CONTROLS', (n, name) => `    { ${n}   ;0   ;Field     ;\r\n                Name=${name};\r\n                CaptionML=[DEU=Eins;\r\n                           ENU=${name}];\r\n                SourceExpr=a + b;\r\n                OnValidate=BEGIN\r\n                             IF a THEN\r\n                               x := F(1);\r\n                           END;\r\n                            }\r\n\r\n`],
+  ['Table', 'FIELDS', (n, name) => `    { ${n}   ;   ;${name.padEnd(20)};Code20        ;TableRelation=IF (Type=CONST(Item)) Item.No. WHERE (No.=FIELD(No.))\r\n                                                                 ELSE X;\r\n                                                   OnValidate=VAR\r\n                                                                a@1000 : Integer;\r\n                                                              BEGIN\r\n                                                                a := 1;\r\n                                                              END;\r\n\r\n                                                   CaptionML=[ENU=One;DEU=Eins] }\r\n`],
+  ['MenuSuite', 'MENUNODES', (n, name) => `    {                ;${guid(n)} ;Name=${name};\r\n                                  MemberOfMenu=${guid(8)};\r\n                                  RunObjectType=Page }\r\n`],
+];
+test.each(ENTRIES)('A9: without any single token of a %s entry, the entries after it stay the same', (kind, section, entry) => {
+  const text = `${OPEN.replace('KIND', kind).replace('SECTION', section)}${entry(1, 'First')}${entry(2, 'Second')}${entry(3, 'Third')}  }\r\n  CODE\r\n  {\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
+  const doc = new CalDocument(text), of = (d: CalDocument) => [...walk(d)].filter(p => p.node.kind === K.Entry);
+  expect(doc.problems()).toEqual([]);
+  const [one, two, three] = of(doc);
+  // A GUID without its '[' is still read as one, so that sign is not asked for.
+  // The ';' before END can be left out (STM-001), and without the one between two languages both are one text.
+  const many: string[] = [], silent: string[] = [];
+  for (const p of walk(doc)) {
+    if (p.node.children || p.node.kind <= K.BlockComment || p.start < one.start || p.start >= two.start || !p.node.width) continue;
+    const broken = new CalDocument(text.slice(0, p.start) + text.slice(p.start + p.node.width)), now = of(broken).map(e => dump(e.node));
+    const what = `${JSON.stringify(doc.slice(p))} at ${p.start - one.start}`;
+    expect(now.at(-1), `without ${what}, the third`).toBe(dump(three.node));
+    expect(now.at(-2), `without ${what}, the second`).toBe(dump(two.node));
+    expect([...walk(broken)].filter(q => q.node.kind === K.SectionName).length, what).toBe(2);
+    if (broken.problems().length > 1) many.push(`${what}: ${broken.problems().map(q => q.code)}`);
+    if (!broken.problems().length && /^[{}\]();]$/.test(doc.slice(p)) && !/^;\s*(?:ENU=|DEU=|END;)/.test(text.slice(p.start))) silent.push(what);
+  }
+  expect(many, 'more than one error for one mistake').toEqual([]);
+  expect(silent, 'a missing sign without an error').toEqual([]);
+});
+
 test('nothing nests without limit', () => {
   const wrap = (s: string) => `OBJECT Codeunit 1 A\r\n{\r\n  CODE\r\n  {\r\n    PROCEDURE A@1();\r\n    BEGIN\r\n${s}\r\n    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
   for (const s of ['('.repeat(50000), 'x := ' + '-'.repeat(50000) + '1;', 'IF a THEN '.repeat(20000), 'BEGIN '.repeat(20000), 'x[' .repeat(20000), 'IF a THEN b ELSE '.repeat(20000), '{'.repeat(50000)]) {

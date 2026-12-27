@@ -1,5 +1,5 @@
 {
   "shapes": {
-    "EXIT(STRSUBSTNO(a,b))": "Exit<EXIT (STRSUBSTNO(a,b))>"
+    "EXIT(STRSUBSTNO(a,b = c))": "Exit<EXIT (STRSUBSTNO(a,(b = c)))>"
   }
 }

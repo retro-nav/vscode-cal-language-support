@@ -1,0 +1,16 @@
+{
+  "problems": [
+    "14 missing-token"
+  ],
+  "nodes": [
+    "Text Nr.",
+    "Text Zwei"
+  ],
+  "outline": [
+    "object Table 50000 Case",
+    "  section FIELDS",
+    "    field A | 1 Code20",
+    "    field B | 2 Code20",
+    "    field C | 3 Code20"
+  ]
+}

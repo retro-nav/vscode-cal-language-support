@@ -11,7 +11,12 @@ OBJECT Table 50000 Case
   }
   FIELDS
   {
-    { 1   ;   ;m²                  ;Code20        ;CaptionML=ENU=Area in m² }
+    { 1   ;   ;m²                  ;Code20        ;CaptionML=ENU=Area in m²;
+                                                   OnValidate=BEGIN
+                                                              m² := 1;
+                                                              "m²" := 2;
+                                                            END;
+                                                             }
   }
   KEYS
   {

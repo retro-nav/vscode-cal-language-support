@@ -4,7 +4,7 @@ A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV
 
 Independent project, not affiliated with Microsoft.
 
-**Status:** requirements and language specification. There is no extension yet.
+**Status:** milestone 1 is built and not released: colours, outline, folding, selection, syntax errors and care for encodings. Hover, navigation and completion follow in milestones 2 and 3.
 
 ## Where to start
 

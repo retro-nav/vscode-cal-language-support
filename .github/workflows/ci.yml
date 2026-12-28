@@ -19,6 +19,11 @@ jobs:
       - run: docker compose --profile tools run --rm conformance-check
       - run: docker compose --profile tools run --rm test
       - run: docker compose --profile tools run --rm corpus-library
+      # The files are at fixed commits, so they are downloaded again only when the list changes.
+      - uses: actions/cache@v4
+        with:
+          path: samples
+          key: samples-${{ hashFiles('tools/samples/sources.json') }}
       - run: docker compose --profile tools run --rm samples-fetch
       - run: docker compose --profile tools run --rm corpus-samples
       - run: docker compose --profile tools run --rm package

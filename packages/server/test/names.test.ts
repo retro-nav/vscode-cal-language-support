@@ -151,6 +151,19 @@ test('B1: a type names its table: on the word and on the number', async () => {
   expect(await hoverOf('Boat@3', 'Boat')).toContain('Table 50000 **Boat**');
 });
 
+test('F-NAV-1: every column of a type with its number leads to the table, the space too', async () => {
+  const { line, character } = positionOf(pageLines, 'Boat@3', 'Record');
+  for (let column = 0; column <= 'Record 50000'.length; column++) {
+    const position = { line, character: character + column };
+    const asked = { textDocument: { uri: page }, position };
+    const found = await editor.sendRequest<Location[] | null>('textDocument/definition', asked);
+    expect(
+      found?.map((location) => fileNameOf(location.uri)),
+      `column ${column}`,
+    ).toEqual(['tables.txt']);
+  }
+});
+
 test('B2: the same field with and without its record, and in an expression of a control', async () => {
   for (const [lineText, word, nth] of [
     ['Code := Rec.Code', 'Code', 1],
@@ -274,4 +287,42 @@ test('B10: objects, fields and functions by number and by name', async () => {
   });
   expect(objects.map(({ title }) => title)).toEqual(['Page 50010 Boat Card']);
   expect(objects[0].location.range.start).toEqual({ line: 0, character: 18 });
+});
+
+test('OBJ-082: the length of a text is no number of an object', async () => {
+  const lines = [
+    'OBJECT Table 50090 Lengths',
+    '{',
+    '  FIELDS',
+    '  {',
+    '    { 1   ;   ;Short               ;Code20         }',
+    '    { 2   ;   ;Long                ;Text250        }',
+    '  }',
+    '  CODE',
+    '  {',
+    '    VAR',
+    '      Word@1 : Code[20];',
+    '',
+    '    BEGIN',
+    '    END.',
+    '  }',
+    '}',
+  ];
+  const lengths = uri('lengths.cal');
+  await openDocument(editor, lengths, withCrLf(lines.join('\n')));
+  for (const [lineText, type] of [
+    ['Short', 'Code20'],
+    ['Long', 'Text250'],
+    ['Word@1', 'Code[20]'],
+  ]) {
+    const line = lines.findIndex((text) => text.includes(lineText));
+    const start = lines[line].indexOf(type);
+    for (let column = 0; column <= type.length; column++) {
+      const asked = { textDocument: { uri: lengths }, position: { line, character: start + column } };
+      const hover = await editor.sendRequest<Hover | null>('textDocument/hover', asked);
+      const text = (hover?.contents as MarkupContent | undefined)?.value ?? '';
+      expect(text, `${type}, column ${column}`).not.toMatch(/\b(?:Table|Codeunit) (?:20|250)\b|workspace/i);
+      expect(await editor.sendRequest('textDocument/definition', asked), `${type}, column ${column}`).toBeNull();
+    }
+  }
 });

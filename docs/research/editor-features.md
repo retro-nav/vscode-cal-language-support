@@ -81,7 +81,7 @@ Most of these show *inferred types*, which C/AL does not have: every variable is
 | ID | Hint | Example | Why |
 | --- | --- | --- | --- |
 | **F-INL-1** | object name behind an id | `Cust@1000 : Record 18`‹Customer› · `SourceTable=Table36`‹Sales Header› | exports contain ids only: the greatest readability gain available |
-| **F-INL-2** | parameter names | `ItemJnl.Post(`‹Preview:›`TRUE,`‹Lines:›`5)` | for literals only by default |
+| **F-INL-2** | parameter names | `ItemJnl.Post(`‹Preview:›`TRUE,`‹Lines:›`5)` | off by default; for literals only, or for all |
 | **F-INL-3** | option ordinal | `Status::Released`‹1› | needed for filters, SQL and web services |
 | **F-INL-4** | text constant content | `ERROR(Text001`‹%1 is blocked›`)` | names like `Text001` carry no meaning |
 | **F-INL-5** | what a `WITH` name binds to | `Name`‹Rec› | off by default; answers "whose field is this?" |

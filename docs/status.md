@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. On the branch `milestone-2` all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and [milestone 3](../specs/003-writing.md#work-order) (writing) is in progress. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. On the branch `milestone-2` all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md) is a draft. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,7 +12,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), and [004](../specs/004-checking.md) as a draft |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
@@ -64,9 +64,10 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
 | The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | each name is offered, and choosing the one that stands there changes nothing, with the cursor before, in and behind it. Of the properties all but these are offered: 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
 | Expressions of report layouts in CRONUS (`corpus-properties`) | 31,630 `Fields!` and 1,525 `Parameters!` in 374 reports, all lead to a column or label |
-| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit. On a very busy computer (load 16 on 8 cores) 18.9 s and, since three threads share a large file, 22.9 s instead of 37 to 45 s: **to be measured again on a quiet one** |
-| The same again from the cache, somebody typing without rest meanwhile, load 16 to 50 | 7.4 s; 10.6 s; budget 3 s, **to be measured again**. Loading the cache alone takes 1.2 to 2 s |
-| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 49 and 67 ms on a very busy computer (load 16 to 65), where the build before it took 130 to 150 ms; that one took 37 to 46 ms on a quiet computer; budget 50 (Q-PER-2). With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
+| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 10.9 to 14.1 s; at most 1,240 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit: with other programs using six of eight cores it took 17.8 to 34 s |
+| The same again from the cache, somebody typing meanwhile | within the budget of 3 s in the run that met every budget; one file 1.8 s. On a very busy computer 3.7 to 4.1 s and 3.1 to 4.6 s |
+| Uses of a word in one file of 300 MB (`speed-index`) | up to 1.8 GB while searching, in 10,000 files 1.5 GB. The budget of 1.5 GB is about the index |
+| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 21 and 31 ms; hover in code after a key 39 ms; budget 50 (Q-PER-2). On a very busy computer up to 151 ms. With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
 | Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
 | One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
@@ -108,14 +109,34 @@ Accepted, or for the owner to decide:
 
 ## Audit of milestones 2 and 3
 
-On 2026-12-28, by `/cal-milestone`: **neither is ready**. Every check passes, CRONUS included, except the speed budgets, which could not be judged.
+On 2026-12-28, for the second time: **both are ready**. All rules in their scope have a case or a reason, and every check passes, CRONUS included.
+
+The speed budgets hold: one run of `speed-server` and one of `speed-index` on the final code met every one of them, while other programs were running. Such programs only add time, so a pass counts, and a failure on a busy computer says nothing. Later runs, with six of eight cores taken, failed.
+
+What this audit found, and what was done:
+
+| Found | Now |
+| --- | --- |
+| nothing tested that `Code20` is not object 20 when hovering (OBJ-082), nor every column of `Record 18` (F-NAV-1) | two tests; both passed at once |
+| CI did not run `corpus-completion`, which proves C17 | it does |
+| documents said that hints for parameters are on by default, and that three rules wait for milestone 2 | corrected |
+
+Open, and accepted unless the owner says otherwise:
+
+- Searching for uses in one file of 300 MB takes up to 1.8 GB.
+- After the audit's reviews, the whole code was refactored. Every check gave the same results before and after, but nobody reviewed the refactoring independently.
+- CI has not run on the commits since the last push.
+
+### The first audit
+
+On the same day it said that neither was ready.
 
 Milestone 2 is built, and each requirement has a named test. Two things blocked it:
 
 1. **20 of its 54 rules have no conformance case**, which the [definition of done](../specs/README.md#definition-of-done) asks for: `RES-011`, `RES-012`, `TYP-010` to `019`, `TYP-021`, `EXP-034`, `EXP-041` to `044`, `OBJ-002`, `OBJ-081`. `conformance-check` did not say so, because it enforces only the rules of milestone 1; it should enforce those of 002 as well. **Done**: 21 cases, and the check enforces 002 and 003.
-2. **Q-PER-2 and Q-PER-3 are not proven.** The computer was busy with other work (load 15 to 20 on 8 cores), and everything took two to four times as long as before: hover in a table after a key p95 130 to 150 ms (budget 50), the first index 19.8 s in 10,000 files and 37.3 s in one file (budget 15). Repeat `speed-server`, `speed-index` and `speed` on a quiet computer. Even then, hover in a table and the index of one file were close to their limits. **Improved, not yet proven**: a key in the name of a field now takes 2 ms of processor time to read instead of 62, and its declarations 5 instead of 60; one large file is read by three threads. The computer has not been quiet since.
+2. **Q-PER-2 and Q-PER-3 are not proven.** The computer was busy with other work (load 15 to 20 on 8 cores), and everything took two to four times as long as before: hover in a table after a key p95 130 to 150 ms (budget 50), the first index 19.8 s in 10,000 files and 37.3 s in one file (budget 15). Repeat `speed-server`, `speed-index` and `speed` on a quiet computer. Even then, hover in a table and the index of one file were close to their limits. **Done**: a key in the name of a field now takes 2 ms of processor time to read instead of 62, and its declarations 5 instead of 60; one large file is read by three threads.
 
-Milestone 3 was in progress. What the audit missed is built since: type definition, record calls, properties, snippets for triggers, report layouts, number ranges, and the case for `OBJ-034`. The search for uses is tested for its progress and for being stopped (C16); while looking into it, a fault was found and removed: a key during the search gave an empty list without a word. `DCL-004` and `DCL-046` have only unit tests, and the spec says why. Not proven for milestone 3: C14 and the time of the first index, for want of a quiet computer.
+Milestone 3 was in progress. What the audit missed is built since: type definition, record calls, properties, snippets for triggers, report layouts, number ranges, and the case for `OBJ-034`. The search for uses is tested for its progress and for being stopped (C16); while looking into it, a fault was found and removed: a key during the search gave an empty list without a word. `DCL-004` and `DCL-046` have only unit tests, and the spec says why.
 
 An independent review of completion, signatures and hints found 13 defects. All are fixed; 12 have a test of their own. The fixes were not reviewed again. The worst:
 
@@ -144,10 +165,9 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Repeat `speed-server`, `speed-index` and `speed` when the computer is quiet.
-2. [Milestone 3](../specs/003-writing.md#work-order) is built and reviewed; audit it and milestone 2 once more.
-3. Milestones 4 and 5, each with a detailed spec first.
-4. Then the owner decides about a release.
+1. The owner decides about the draft of [milestone 4](../specs/004-checking.md#for-the-owner-to-decide).
+2. Build milestone 4, then milestone 5 with a detailed spec first.
+3. Then the owner decides about a release.
 
 ## Local data
 

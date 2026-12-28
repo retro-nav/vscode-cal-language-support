@@ -2,7 +2,7 @@
 
 Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Business Central 14) in VS Code.
 
-**Early version.** It reads your whole folder of exports and does not change your code.
+**Early version.** It reads your whole folder of exports, and changes your code only where you choose a proposal.
 
 - **Colours** that know where they are: `{ }` is a comment inside code and structure outside it, and a caption *Begin-Total* is not a keyword.
 - **Outline and breadcrumbs**: fields, keys, controls, actions, data items and elements as a tree, with their triggers and all functions.
@@ -17,7 +17,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   ```
 
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
-- **Go to Definition** from names and from numbers, in code, formulas, relations and links.
+- **Go to Definition** from names and from numbers, in code, formulas, relations and links. *Go to Type Definition* leads from a variable to its table, page or codeunit, and `Fields!` in a report layout to its column.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.
 - **Completion** knows what belongs where: the fields of this record, the members of this option, objects by name. It puts quotes only where a name needs them. Type `Record cust` and choose *Customer* to get `Record 18`; choose an object that has no variable yet, and the variable is added with a free number. In properties it offers what this kind of field, control or data item can have, with its values, and in formulas and links the fields of the right table.
 - **Parameters** of the function you are calling, with the current one marked. For `STRSUBSTNO(Text001,…)` they are named by the translator's note: *%1 = customer name*.

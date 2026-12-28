@@ -26,16 +26,15 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 
 ## Written, but not the whole row
 
-A case with the rule's number exists for these rows, and `conformance-check` counts them. This part of them is still untested, mostly because it needs names, which come with milestone 2.
+A case with the rule's number exists for these rows, and `conformance-check` counts them. This part of them has no case.
 
 | Rule | Missing |
 | --- | --- |
 | OBJ-072 | several layers: order, inserts, unknown nodes, merged captions |
-| OBJ-082 | hovering |
-| EXP-040 | that `PAGE::"Customer Card"` is an object |
-| DCL-016 | which notes name a placeholder |
 | FMT-022 | `WORDLAYOUT` |
 | PRP-051 | minimum and maximum: the value is one text |
+
+Tested through the server instead, because they need names: OBJ-082 when hovering (`names.test.ts`), EXP-040 for objects (B7, C6), DCL-016 for placeholders (C10).
 
 ## Text and tokens
 

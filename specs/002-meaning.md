@@ -1,6 +1,6 @@
 # 002 Meaning
 
-Milestone 2. Built on 2026-12-28; what the audit found open is in the [status](../docs/status.md#audit-of-milestones-2-and-3). Knows what every name and number stands for, across the workspace, and shows it.
+Milestone 2. Built on 2026-12-28 and audited: ready. Details in the [status](../docs/status.md#audit-of-milestones-2-and-3). Knows what every name and number stands for, across the workspace, and shows it.
 
 **Requirements:** F-HL-2, F-HOV-1 to 5, F-HOV-7, F-NAV-1, F-NAV-5, F-NAV-7, F-INL-1, F-INL-4, F-WSP-4, F-WSP-6, F-WSP-8, Q-COR-5, Q-PER-2 (hover and definition) to 5, Q-USE-1.
 **Rules:** `RES-001` to `005`, `RES-010` to `015`, `RES-022` to `024`, `TYP-010` to `021`, `EXP-030` to `034`, `EXP-040` to `044`, `STM-030`, `OBJ-001` to `003`, `OBJ-015`, `OBJ-030`, `OBJ-032`, `OBJ-036`, `OBJ-040`, `OBJ-050`, `OBJ-052`, `OBJ-080` to `082`, and the four that waited in [001](001-syntax.md#rules-that-wait): `DCL-001`, `DCL-003`, `PRP-032`, `PRP-052`.

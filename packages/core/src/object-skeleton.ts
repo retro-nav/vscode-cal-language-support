@@ -1,6 +1,6 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
-import { childrenOfKind, endOf, firstOfKind } from './placed.ts';
+import { childrenOfKind, endOf, firstOfKind } from './place-queries.ts';
 import { fold } from './platform.ts';
 import { isSection, propertyName, sectionName } from './property-position.ts';
 

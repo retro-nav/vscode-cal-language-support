@@ -4,12 +4,12 @@ import { type ObjectDeclaration, declarations } from './declarations.ts';
 import { CalDocument } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
 import { type Skeleton, objectSkeleton } from './object-skeleton.ts';
-import { covers, endOf, firstOfKind } from './placed.ts';
+import { covers, endOf, firstOfKind } from './place-queries.ts';
 import type { PropertyValueAt } from './property-position.ts';
 import { units } from './scopes.ts';
 import { matchLength } from './text-match.ts';
 import { balanced } from './value-text.ts';
-import { type Wanted, valueBindings } from './values.ts';
+import { ValueBinder, type Wanted } from './values.ts';
 
 /** What the binder says could stand at a place. */
 export interface ReadOffer {
@@ -51,7 +51,13 @@ export class ValueReader {
     let records: string[] = [];
     for (const unit of this.unitsAround(copy, wanted.at)) {
       if ('sides' in unit) {
-        valueBindings(this.workspace, copy.text, unit.place, unit.property, unit.sides, wanted);
+        new ValueBinder({
+          workspace: this.workspace,
+          text: copy.text,
+          property: unit.property,
+          sides: unit.sides,
+          wanted,
+        }).bind(unit.place);
         records = [...unit.sides.records.values()].map((record) => record.name);
       }
     }

@@ -1,13 +1,14 @@
 import { pathTo } from './declaring.ts';
 import type { CalDocument, Placed } from './document.ts';
 import { K } from './kinds.ts';
-import { covers, endOf, firstOfKind } from './placed.ts';
+import { covers, endOf, firstOfKind } from './place-queries.ts';
 import { type PlatformTrigger, fold } from './platform.ts';
 import { type PlatformProperty, platformProperty, triggerOf, valuesOf } from './property-catalog.ts';
 import { propertyAt } from './property-position.ts';
+import { wordTable } from './word-table.ts';
 
 /** Attributes of functions (DCL-030 and the table before it), in our own words. */
-const ATTRIBUTES: Record<string, string> = {
+const ATTRIBUTES = wordTable({
   external: 'Extensions written in AL may call this function.',
   internal: 'Extensions may not call this function.',
   tryfunction:
@@ -23,7 +24,7 @@ const ATTRIBUTES: Record<string, string> = {
     'Functions of this codeunit that answer messages, pages and requests while the test runs. Each of them must be called.',
   transactionmodel: 'How this test treats the changes that it makes in the database.',
   testpermissions: 'With which permissions this test runs.',
-};
+});
 const HANDLER = 'Answers for the user while a test runs. A test names it in `HandlerFunctions`.';
 const attributeText = (name: string): string | undefined =>
   ATTRIBUTES[fold(name)] ?? (/Handler$/i.test(name) ? HANDLER : undefined);

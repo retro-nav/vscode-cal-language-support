@@ -2,7 +2,7 @@ import type { ObjectDeclaration } from './declarations.ts';
 import { type CalDocument, type Edit, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
 import { kindOfObject } from './object-lookup.ts';
-import { childrenOfKind, endOf, firstOfKind } from './place-queries.ts';
+import { eachOfKind, endOf, firstOfKind } from './place-queries.ts';
 import { fold } from './platform.ts';
 import { OBJECT_KINDS } from './types.ts';
 
@@ -165,7 +165,7 @@ function declarationNumbers(doc: CalDocument, place: Placed): number[] {
 }
 
 const integersIn = (doc: CalDocument, place: Placed) =>
-  [...childrenOfKind(place, K.Integer)].map((integer) => Number(doc.slice(integer)));
+  [...eachOfKind(place, K.Integer)].map((integer) => Number(doc.slice(integer)));
 
 /** Behind the last number, so that none is ever used again (DCL-004). */
 const freeNumber = (used: number[], first: number) =>
@@ -300,13 +300,13 @@ function isBetweenFunctions(doc: CalDocument, path: Placed[], isClosedAttribute:
 function functionNumbers(doc: CalDocument, section: Placed): number[] {
   return [...childrenOf(section)]
     .filter(({ node }) => node.kind === K.Function || node.kind === K.EventHandler)
-    .flatMap((routine) => [...childrenOfKind(routine, K.DeclarationNumber)])
+    .flatMap((routine) => [...eachOfKind(routine, K.DeclarationNumber)])
     .flatMap((number) => integersIn(doc, number));
 }
 
 /** The second word of `OBJECT Table 18 Customer`. */
 function objectType(doc: CalDocument, object: Placed): string {
   const header = firstOfKind(object, K.ObjectHeader);
-  const type = header && [...childrenOfKind(header, K.Word)][1];
+  const type = header && [...eachOfKind(header, K.Word)][1];
   return type ? doc.slice(type) : '';
 }

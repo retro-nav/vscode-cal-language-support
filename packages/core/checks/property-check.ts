@@ -7,7 +7,7 @@ import {
   type Workspace,
   childrenOf,
   isTrivia,
-  valueBindings,
+  ValueBinder,
 } from '../src/index.ts';
 
 /** The names that must stand in a property, by what they name. */
@@ -71,7 +71,8 @@ export class PropertyCheck {
     const [value] = find(rootOf(doc), property === 'CalcFormula' ? K.CalcFormula : K.TableRelation);
     const record = { kind: 'Record', id: owner.id };
     const sides = { object: owner, left: record, right: record, records: new Map() };
-    const found = valueBindings(this.workspace, doc.text, value, property, sides)
+    const found = new ValueBinder({ workspace: this.workspace, text: doc.text, property, sides })
+      .bind(value)
       .map(({ meaning }) => meaning)
       .filter(({ is }) => is !== 'object' && is !== 'option')
       .map((meaning) => (meaning.is === 'field' ? `${meaning.table.id}.${meaning.field.id}` : meaning.is));

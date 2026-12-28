@@ -1,7 +1,7 @@
 import { unquoted } from './declarations.ts';
 import { CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
-import { childrenOfKind, firstOfKind, solidChildrenOf } from './placed.ts';
+import { childrenOfKind, firstOfKind, solidChildrenOf } from './place-queries.ts';
 
 /** `CalcFormula` and `TableRelation` in words that need no knowledge of their grammar (F-HOV-2). Each line is one sentence. */
 export function formulaInWords(property: 'CalcFormula' | 'TableRelation', value: string): string[] {

@@ -11,7 +11,7 @@ import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { type Green, derived } from './green.ts';
 import { K, isTrivia } from './kinds.ts';
 import { type Names, identifier, unquoted } from './names.ts';
-import { childrenOfKind, firstOfKind, propertyParts } from './place-queries.ts';
+import { eachOfKind, firstOfKind, propertyParts } from './place-queries.ts';
 
 /** Its place is kept relative to the node, so that a node that only moved need not be read again. */
 interface KnownDeclaration<T> {
@@ -37,7 +37,7 @@ export class DeclarationReader {
 
   objects(): ObjectDeclaration[] {
     const objects: ObjectDeclaration[] = [];
-    for (const object of childrenOfKind({ node: this.doc.root, start: 0 }, K.ObjectDecl)) {
+    for (const object of eachOfKind({ node: this.doc.root, start: 0 }, K.ObjectDecl)) {
       objects.push(this.readObject(object));
     }
     return objects;
@@ -195,7 +195,7 @@ export class DeclarationReader {
         }
         break;
       case K.Parameters:
-        for (const parameter of childrenOfKind(part, K.Parameter)) {
+        for (const parameter of eachOfKind(part, K.Parameter)) {
           declaration.parameters.push(this.readParameter(parameter));
         }
         break;

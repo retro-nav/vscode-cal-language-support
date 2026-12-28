@@ -12,7 +12,7 @@ import { type FieldDeclaration, type ObjectDeclaration, unquoted } from './decla
 import { type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
 import { optionBindings } from './option-bindings.ts';
-import { childrenOfKind, covers, endOf, solidChildrenOf } from './placed.ts';
+import { childrenOfKind, covers, endOf, solidChildrenOf } from './place-queries.ts';
 import { fold } from './platform.ts';
 import { OBJECT_KINDS, type Type, typeOf } from './types.ts';
 

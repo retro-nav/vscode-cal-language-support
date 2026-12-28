@@ -6,11 +6,11 @@ import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
 import { ObjectContext } from './object-context.ts';
 import { readControls } from './page-controls.ts';
 import type { Pieces, Unit, Units } from './pieces.ts';
-import { childrenOfKind } from './place-queries.ts';
+import { eachOfKind } from './place-queries.ts';
 import { RecordEntryReader } from './record-entries.ts';
 import { type Type, UNKNOWN } from './types.ts';
 import { readUnits } from './unit-reader.ts';
-import { valueBindings } from './values.ts';
+import { ValueBinder } from './values.ts';
 
 export type { Pieces, Routine, Unit, Units } from './pieces.ts';
 
@@ -31,8 +31,8 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
 function declareGlobals({ sections, globals }: ObjectContext, declarer: NameDeclarer) {
   const code = sections.get('CODE');
   if (code) {
-    for (const variables of childrenOfKind(code, K.VarSection)) {
-      declarer.addVariables(globals, childrenOfKind(variables, K.VarDecl), 'global');
+    for (const variables of eachOfKind(code, K.VarSection)) {
+      declarer.addVariables(globals, eachOfKind(variables, K.VarDecl), 'global');
     }
   }
 }
@@ -69,7 +69,8 @@ function addSystemVariables({ declared, globals, ownRecord, sections }: ObjectCo
 /** The meaning of the names in one piece. */
 export function unitBindings(doc: CalDocument, unit: Unit, workspace: Workspace): Binding[] {
   if ('sides' in unit) {
-    return valueBindings(workspace, doc.text, unit.place, unit.property, unit.sides);
+    const { place, property, sides } = unit;
+    return new ValueBinder({ workspace, text: doc.text, property, sides }).bind(place);
   }
   const binder = new Binder(workspace, doc.text, unit.scope);
   binder.code(unit.place);

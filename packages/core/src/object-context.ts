@@ -7,7 +7,7 @@ import type { ObjectSource } from './name-declarer.ts';
 import { unquoted } from './names.ts';
 import { findObject } from './object-lookup.ts';
 import { isYes, propertyOf, referencedNumber, sectionName, sectionsOf } from './object-sections.ts';
-import { childrenOfKind } from './place-queries.ts';
+import { eachOfKind } from './place-queries.ts';
 import { fold } from './platform.ts';
 import type { Type } from './types.ts';
 import type { Sides } from './values.ts';
@@ -54,7 +54,7 @@ export class ObjectContext implements ObjectSource {
   requestPageSection(name: string): Placed | undefined {
     const requestPage = this.sections.get('REQUESTPAGE');
     if (requestPage) {
-      for (const section of childrenOfKind(requestPage, K.Section)) {
+      for (const section of eachOfKind(requestPage, K.Section)) {
         if (sectionName(this.doc, section) === name) {
           return section;
         }

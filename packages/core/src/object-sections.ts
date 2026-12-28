@@ -1,7 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
 import { unquoted } from './names.ts';
-import { childrenOfKind, firstOfKind, propertyParts } from './place-queries.ts';
+import { eachOfKind, firstOfKind, propertyParts } from './place-queries.ts';
 import { fold } from './platform.ts';
 import type { Type } from './types.ts';
 
@@ -19,7 +19,7 @@ export function sectionName(doc: CalDocument, section: Placed): string {
 
 export function sectionsOf(doc: CalDocument, object: Placed): Map<string, Placed> {
   const sections = new Map<string, Placed>();
-  for (const section of childrenOfKind(object, K.Section)) {
+  for (const section of eachOfKind(object, K.Section)) {
     sections.set(sectionName(doc, section), section);
   }
   return sections;
@@ -27,13 +27,13 @@ export function sectionsOf(doc: CalDocument, object: Placed): Map<string, Placed
 
 export function* entriesOf(section: Placed | undefined): Generator<Placed> {
   if (section) {
-    yield* childrenOfKind(section, K.Entry);
+    yield* eachOfKind(section, K.Entry);
   }
 }
 
 export function propertyOf(doc: CalDocument, section: Placed | undefined, wanted: string): Placed | undefined {
   if (section) {
-    for (const property of childrenOfKind(section, K.Property)) {
+    for (const property of eachOfKind(section, K.Property)) {
       const { name, content } = propertyParts(property);
       if (doc.slice(name) === wanted) {
         return content;

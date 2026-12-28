@@ -1,24 +1,10 @@
-import { type Binding, type Meaning, type Workspace, findObject } from './binder.ts';
+import { type Meaning, type Workspace, findObject } from './binder.ts';
 import { type ObjectDeclaration, unquoted } from './declarations.ts';
-import type { Placed } from './document.ts';
 import { fold } from './platform.ts';
 import { matchLength } from './text-match.ts';
 import { OBJECT_KINDS, type Type, typeOf } from './types.ts';
-import { type Sides, ValueBinder, type Wanted } from './value-binder.ts';
 
-export { type Sides, type Wanted, namesField, objectWord } from './value-binder.ts';
-
-/** The meaning of the names in one property value that is not code. */
-export function valueBindings(
-  workspace: Workspace,
-  text: string,
-  value: Placed,
-  property: string,
-  sides: Sides,
-  wanted?: Wanted,
-): Binding[] {
-  return new ValueBinder({ workspace, text, property, sides, wanted }).bind(value);
-}
+export { type Sides, ValueBinder, type Wanted, namesField, objectWord } from './value-binder.ts';
 
 const TYPE_PREFIX = /^(?:ARRAY\s*\[[^\]]*\]\s*OF\s+)?(?:TEMPORARY\s+)?/i;
 const OBJECT_TYPE = /^([A-Za-z]+)\s+(\d+|"[^"]*")/;

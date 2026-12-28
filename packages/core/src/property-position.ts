@@ -1,7 +1,7 @@
 import { pathTo } from './declaring.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
-import { childrenOfKind, endOf, firstOfKind } from './placed.ts';
+import { childrenOfKind, endOf, firstOfKind } from './place-queries.ts';
 import { type PlatformTrigger, fold } from './platform.ts';
 import { type PlatformProperty, catalogElement, platformProperty, triggerOf } from './property-catalog.ts';
 import { COLUMNS, QUERY_COLUMNS } from './structure.ts';

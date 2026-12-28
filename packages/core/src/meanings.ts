@@ -3,7 +3,7 @@ import { type ObjectDeclaration, declarations } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
 import { K } from './kinds.ts';
-import { childrenOfKind, touches } from './place-queries.ts';
+import { eachOfKind, touches } from './place-queries.ts';
 import { fold } from './platform.ts';
 import { type Pieces, type Unit, type Units, unitBindings, units } from './scopes.ts';
 
@@ -31,7 +31,7 @@ export class Meanings {
     this.doc = doc;
     this.workspace = workspace;
     const declared = declarations(doc);
-    this.objects = [...childrenOfKind({ node: doc.root, start: 0 }, K.ObjectDecl)].map((place, index) => ({
+    this.objects = [...eachOfKind({ node: doc.root, start: 0 }, K.ObjectDecl)].map((place, index) => ({
       place,
       declared: declared[index],
     }));

@@ -1,6 +1,5 @@
 // C17: with the cursor before each name in real C/AL, that name is among the proposals. Prints numbers, and with NAMES=1 what is missing. Folders are arguments.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { corpusTexts, lineOf, workspaceOf } from './checks/corpus.ts';
 import {
   type Binding,
   CalDocument,
@@ -14,8 +13,6 @@ import {
   childrenOf,
   completion,
   declarations,
-  decode,
-  detectEncoding,
   fold,
   looksLikeCal,
   propertyAt,
@@ -38,32 +35,10 @@ interface SourceFile {
 }
 type PropertyValue = PropertyAt & { is: 'value' };
 
-const calFiles = (path: string): string[] => {
-  if (statSync(path).isDirectory()) {
-    return readdirSync(path).flatMap((name) => calFiles(join(path, name)));
-  }
-  return /\.(txt|cal|nav)$/i.test(path) ? [path] : [];
-};
-
-function readSources(roots: string[]): SourceFile[] {
-  return roots.flatMap(calFiles).flatMap((file) => {
-    const bytes = readFileSync(file);
-    const text = decode(bytes, detectEncoding(bytes).encoding);
-    return looksLikeCal(text) ? [{ file, doc: new CalDocument(text) }] : [];
-  });
-}
-
-function workspaceOf(sources: SourceFile[]): Workspace {
-  const byId = new Map<string, ObjectDeclaration>();
-  const byName = new Map<string, ObjectDeclaration>();
-  for (const object of sources.flatMap(({ doc }) => declarations(doc))) {
-    byId.set(`${object.type} ${object.id}`, object);
-    byName.set(`${object.type} ${fold(object.name)}`, object);
-  }
-  return {
-    object: (type, id) => byId.get(`${type} ${id}`),
-    named: (type, name) => byName.get(`${type} ${fold(name)}`),
-  };
+function readSources(folders: string[]): SourceFile[] {
+  return [...corpusTexts(folders)]
+    .filter(({ text }) => looksLikeCal(text))
+    .map(({ file, text }) => ({ file, doc: new CalDocument(text) }));
 }
 
 const VALUE_NAMES = new Set<Binding['meaning']['is']>(['field', 'option', 'object', 'variable']);
@@ -146,8 +121,7 @@ class CompletionCheck {
   }
   private show({ file, doc }: SourceFile, offset: number, text: string) {
     if (SHOWS_NAMES) {
-      const line = doc.text.slice(0, offset).split(/\r\n|\r|\n/).length;
-      console.log(`${file}:${line} ${text}`);
+      console.log(`${file}:${lineOf(doc.text, offset)} ${text}`);
     }
   }
 
@@ -273,7 +247,7 @@ function isAskedInCode({ declares, meaning }: Binding, written: string): boolean
 }
 
 const sources = readSources(process.argv.slice(2));
-const check = new CompletionCheck(workspaceOf(sources));
+const check = new CompletionCheck(workspaceOf(sources.flatMap(({ doc }) => declarations(doc))));
 for (const source of sources) {
   check.check(source);
 }

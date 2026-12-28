@@ -1,7 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
 import { describeEntry } from './outline-entries.ts';
-import { childrenOfKind, endOf } from './placed.ts';
+import { childrenOfKind, endOf } from './place-queries.ts';
 
 export type OutlineKind =
   | 'object'

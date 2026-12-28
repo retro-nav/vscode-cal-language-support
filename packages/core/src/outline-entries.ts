@@ -1,7 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
 import type { OutlineKind } from './outline.ts';
-import { childrenOfKind, firstOfKind } from './placed.ts';
+import { childrenOfKind, firstOfKind } from './place-queries.ts';
 
 const LONGEST_DETAIL = 60;
 

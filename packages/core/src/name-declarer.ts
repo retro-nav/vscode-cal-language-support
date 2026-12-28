@@ -3,7 +3,7 @@ import type { ObjectDeclaration } from './declarations.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
 import { unquoted } from './names.ts';
-import { childrenOfKind, endOf } from './place-queries.ts';
+import { eachOfKind, endOf } from './place-queries.ts';
 import { fold } from './platform.ts';
 import { type Type, UNKNOWN, typeOf } from './types.ts';
 import { typeMeaning } from './values.ts';
@@ -83,13 +83,13 @@ export class NameDeclarer {
     for (const part of childrenOf(routine)) {
       switch (part.node.kind) {
         case K.Parameters:
-          this.addVariables(locals, childrenOfKind(part, K.Parameter), 'parameter');
+          this.addVariables(locals, eachOfKind(part, K.Parameter), 'parameter');
           break;
         case K.ReturnValue:
           this.addVariables(locals, [part], 'return value');
           break;
         case K.VarSection:
-          this.addVariables(locals, childrenOfKind(part, K.VarDecl), 'local');
+          this.addVariables(locals, eachOfKind(part, K.VarDecl), 'local');
           break;
       }
     }

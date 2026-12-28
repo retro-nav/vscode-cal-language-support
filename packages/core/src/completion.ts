@@ -1,10 +1,12 @@
 import { Binder, type Offer, type Workspace } from './binder.ts';
-import { isDigit, isEol, isNamePart, isNameStart } from './chars.ts';
+import { type WordRange, wordAt } from './code-names.ts';
 import type { CalDocument } from './document.ts';
 import { K } from './kinds.ts';
-import { Lexer, reservedWords } from './lexer.ts';
+import { Lexer } from './lexer.ts';
 import type { Meanings } from './meanings.ts';
 import { Parser } from './structure.ts';
+
+export { inCode, wordAt } from './code-names.ts';
 
 /** What could stand at the cursor (F-CMP-1 to 4), and the part of the text that it replaces. */
 export interface Completion extends Offer {
@@ -20,81 +22,28 @@ export interface Completion extends Offer {
   statement: boolean;
 }
 
-/** C/SIDE writes quotes around these too (LEX-010). */
-const QUOTED = new Set(['BREAK', 'FUNCTION', 'SECURITYFILTERING']);
-const reserved = new Set(reservedWords);
-/** A name as it is written in code. Letters outside a–z get quotes, because nobody has shown that they need none (LEX-005). */
-export function inCode(name: string): string {
-  const word = name.toUpperCase();
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !reserved.has(word) && !QUOTED.has(word) ? name : `"${name}"`;
-}
+const VALUE_ENDS = new Set<number>([K.RParen, K.RBracket, K.True, K.False, K.End, K.Exit]);
+/** Behind the end of a value only an operator or a word of the language can follow. */
+const endsValue = (kind: number) => (kind >= K.Ident && kind <= K.String) || VALUE_ENDS.has(kind);
+const STATEMENT_STARTS = new Set<number>([K.Semicolon, K.Begin, K.Then, K.Else, K.Do, K.Repeat, K.Colon]);
 
-/** Where the word at the cursor begins and ends. Undefined where none can be written: behind a closed name, in a text, in a number. */
-export function wordAt(text: string, offset: number): { start: number; end: number; quoted: boolean } | undefined {
-  let from = offset;
-  while (from > 0 && !isEol(text.charCodeAt(from - 1))) {
-    from--;
-  }
-  // Texts and names end on their line (LEX-002, LEX-032).
-  let open = '';
-  let at = from;
-  for (let i = from; i < offset; i++) {
-    const c = text[i];
-    if (open) {
-      if (c === (open === '{' ? '}' : open)) {
-        open = '';
-        if (c === '"' && i + 1 === offset) {
-          return undefined;
-        }
-      }
-    } else if (c === '"' || c === "'" || c === '{') {
-      open = c;
-      at = i;
-    } else if (c === '/' && text[i + 1] === '/') {
-      return undefined;
-    }
-  }
-  if (open === '"') {
-    // The name goes on to its quote, unless that one opens another name.
-    let end = offset;
-    let quotes = 0;
-    let first = -1;
-    let string = false;
-    for (; end < text.length && !isEol(text.charCodeAt(end)); end++) {
-      if (quotes % 2 && !string && (text[end] === '{' || text.startsWith('//', end))) {
-        break; // a comment behind the name
-      } else if (text[end] === "'") {
-        string = !string;
-      } else if (text[end] === '"' && !string) {
-        if (!quotes++) {
-          first = end;
-        }
-      }
-    }
-    return { start: at, end: quotes % 2 ? first + 1 : offset, quoted: true };
-  }
-  if (open) {
-    return undefined;
-  }
-  let start = offset;
-  while (start > from && isNamePart(text.charCodeAt(start - 1))) {
-    start--;
-  }
-  if (start < offset && !isNameStart(text.charCodeAt(start))) {
-    return undefined;
-  }
-  let end = offset;
-  while (end < text.length && isNamePart(text.charCodeAt(end))) {
-    end++;
-  }
-  return start === offset && isDigit(text.charCodeAt(offset)) ? undefined : { start, end, quoted: false };
-}
-
-/** Tokens that end a value: only an operator or a word of the language can follow. */
-const ENDS = new Set<number>([K.RParen, K.RBracket, K.True, K.False, K.End, K.Exit]);
-const endsValue = (kind: number) => (kind >= K.Ident && kind <= K.String) || ENDS.has(kind);
-const BETWEEN = ['AND', 'DIV', 'DO', 'DOWNTO', 'ELSE', 'END', 'IN', 'MOD', 'OF', 'OR', 'THEN', 'TO', 'UNTIL', 'XOR'];
-const BEFORE = [
+const WORDS_BEHIND_VALUE = [
+  'AND',
+  'DIV',
+  'DO',
+  'DOWNTO',
+  'ELSE',
+  'END',
+  'IN',
+  'MOD',
+  'OF',
+  'OR',
+  'THEN',
+  'TO',
+  'UNTIL',
+  'XOR',
+];
+const WORDS_BEFORE_VALUE = [
   'ASSERTERROR',
   'BEGIN',
   'CASE',
@@ -112,6 +61,30 @@ const BEFORE = [
   'WHILE',
   'WITH',
 ];
+const ALL_WORDS = [...WORDS_BEFORE_VALUE, ...WORDS_BEHIND_VALUE.filter((word) => !WORDS_BEFORE_VALUE.includes(word))];
+const EXPRESSION_WORDS = new Set(['AND', 'DIV', 'IN', 'MOD', 'OR', 'XOR', 'NOT', 'TRUE', 'FALSE']);
+
+/** The last token of a text, and the one before it. */
+interface LastTokens {
+  before: number;
+  kind: number;
+  start: number;
+  /** Both stand on one line. */
+  sameLine: boolean;
+}
+function lastTokens(text: string): LastTokens {
+  const lexer = new Lexer(text);
+  const last: LastTokens = { before: K.EOF, kind: K.EOF, start: -1, sameLine: false };
+  let end = 0;
+  for (lexer.start(); lexer.t !== K.EOF; lexer.scan()) {
+    last.before = last.kind;
+    last.kind = lexer.t;
+    last.start = lexer.ts;
+    last.sameLine = !/[\r\n]/.test(text.slice(end, lexer.ts));
+    end = lexer.te;
+  }
+  return last;
+}
 
 /**
  * Only the text before the cursor decides, so that nothing behind it can disturb what is being written.
@@ -128,56 +101,50 @@ export function completion(
   if (!word || !code || word.start < code.place.start) {
     return undefined;
   }
-  const from = code.place.start;
-  const text = `${doc.text.slice(from, word.start)}x`;
+  const text = `${doc.text.slice(code.place.start, word.start)}x`;
   const wanted = text.length - 1;
-  const lexer = new Lexer(text);
-  let before: number = K.EOF;
-  let last: number = K.EOF;
-  let at = -1;
-  let end = 0;
-  let sameLine = false;
-  for (lexer.start(); lexer.t !== K.EOF; lexer.scan()) {
-    before = last;
-    last = lexer.t;
-    at = lexer.ts;
-    sameLine = !/[\r\n]/.test(text.slice(end, at));
-    end = lexer.te;
+  const last = lastTokens(text);
+  const isInComment = last.kind !== K.Ident || last.start !== wanted;
+  if (isInComment) {
+    return undefined;
   }
-  if (last !== K.Ident || at !== wanted) {
-    return undefined; // in a comment
-  }
-  const found = {
-    start: word.start,
-    end: word.end,
-    quoted: word.quoted,
-    typed: doc.text.slice(word.start + (word.quoted ? 1 : 0), offset),
-  };
-  const block = code.place.node.kind === K.Block;
-  const words = (list: string[]) => (word.quoted ? [] : block ? list : list.filter((w) => VALUES.has(w)));
+  const isBlock = code.place.node.kind === K.Block;
+  const found = { ...word, typed: doc.text.slice(word.start + (word.quoted ? 1 : 0), offset) };
   // On the next line a new statement may begin, although its ';' is missing.
-  const follows = endsValue(before);
-  if (follows && sameLine) {
-    return { ...found, after: 'nothing', names: [], words: words(BETWEEN), statement: false };
+  if (endsValue(last.before) && last.sameLine) {
+    const words = wordsHere(WORDS_BEHIND_VALUE, word, isBlock);
+    return { ...found, after: 'nothing', names: [], words, statement: false };
   }
   const binder = new Binder(workspace, text, code.scope);
   binder.wanted = wanted;
   binder.code({ node: new Parser(text).fragment(code.place.node.kind), start: 0 });
-  const { offer } = binder;
-  // Behind a dot that could not be read, nothing is known.
-  if (!offer || (offer.after === 'nothing' && (before === K.Dot || before === K.ColonColon))) {
+  return binder.offer && namesAndWords(found, binder.offer, last.before, isBlock);
+}
+
+type TypedWord = WordRange & { typed: string };
+
+function namesAndWords(word: TypedWord, offer: Offer, before: number, isBlock: boolean): Completion | undefined {
+  const names = word.quoted ? offer.names.filter((name) => name.meaning.is !== 'word') : offer.names;
+  if (offer.after !== 'nothing') {
+    return { ...word, ...offer, names, words: [], statement: false };
+  }
+  const isBehindUnreadable = before === K.Dot || before === K.ColonColon;
+  if (isBehindUnreadable) {
     return undefined;
   }
+  const followsValue = endsValue(before);
   return {
-    ...found,
+    ...word,
     ...offer,
-    statement: block && offer.after === 'nothing' && !word.quoted && (follows || STARTS.has(before)),
-    names: word.quoted ? offer.names.filter((n) => n.meaning.is !== 'word') : offer.names,
-    words:
-      offer.after === 'nothing'
-        ? words(follows ? [...BEFORE, ...BETWEEN.filter((w) => !BEFORE.includes(w))] : BEFORE)
-        : [],
+    names,
+    words: wordsHere(followsValue ? ALL_WORDS : WORDS_BEFORE_VALUE, word, isBlock),
+    statement: isBlock && !word.quoted && (followsValue || STATEMENT_STARTS.has(before)),
   };
 }
-const STARTS = new Set<number>([K.Semicolon, K.Begin, K.Then, K.Else, K.Do, K.Repeat, K.Colon]);
-const VALUES = new Set(['AND', 'DIV', 'IN', 'MOD', 'OR', 'XOR', 'NOT', 'TRUE', 'FALSE']);
+
+function wordsHere(words: string[], { quoted }: WordRange, isBlock: boolean): string[] {
+  if (quoted) {
+    return [];
+  }
+  return isBlock ? words : words.filter((word) => EXPRESSION_WORDS.has(word));
+}

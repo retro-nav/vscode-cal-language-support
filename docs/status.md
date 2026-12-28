@@ -134,7 +134,9 @@ A second review, of everything built after the audit, found ten more. All are fi
 | hover said that `SourceExpr` takes `TRUE` or `FALSE` | only conditions such as `Visible` do |
 | names in the properties of a page of 2 MB took 0.7 to 2.4 s | 24 to 118 ms, on a very busy computer |
 
-The same reviewer read the fixes and found seven more in them, fixed with tests too. The worst: on an empty line behind a finished property nothing was offered, and a name chosen behind `=` removed the parentheses around it.
+The same reviewer read the fixes twice and found eleven more in them, fixed with tests too, except one that is accepted. The worst: on an empty line behind a finished property nothing was offered, and one of the fixes changed the open document's tree, so that everything behind `SourceExpr=` was shifted until the next key.
+
+Accepted: completion in an *empty* expression property, such as `SourceExpr=`, reads the whole object once more: about 0.2 s at 2 MB.
 
 All descriptions of properties were compared with Microsoft's help in a review of their own; about 30 were corrected.
 

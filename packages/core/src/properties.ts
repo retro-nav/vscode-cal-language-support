@@ -139,13 +139,16 @@ export function valueOffer(doc: CalDocument, offset: number, at: PropertyAt & { 
         const path = pathTo(doc, from_ + 1), leaf = path[path.length - 1];
         if (leaf.node.kind === K.Text && leaf.start < from_) from_ = leaf.start;
       }
-      let end = nameEnd(doc, from_, offset);
+      let end = nameEnd(doc, from_, offset, doc.text[from - 1] === '[');
       if (offer.options && /\bFILTER\s*\($/i.test(doc.text.slice(at.start, from_))) { // one of several: `Motor|Sail`, `<>End`
         const holds = (sign: RegExp) => offer.options!.some(o => sign.test(o)), signs = new RegExp(`\\.\\.|[|<>=${holds(/[()]/) ? '' : '()'}${holds(/&/) ? '' : '&'}]`, 'g'), typed = doc.text.slice(from_, offset), cut = [...typed.matchAll(signs)].at(-1);
         if (cut) from_ += cut.index + cut[0].length;
         from_ += /^ */.exec(doc.text.slice(from_, offset))![0].length;
         const next = doc.text.slice(offset, end).search(signs);
         if (next >= 0) end = offset + next;
+        // A parenthesis around several members is none of a name.
+        while (from_ < offset && doc.text[from_] === '(' && !offer.options.some(o => o.startsWith('('))) from_++;
+        end = Math.max(offset, from_ + balanced(doc.text.slice(from_, end)).length);
         while (end > offset && doc.text[end - 1] === ' ') end--;
       }
       return { start: from_, end, typed: doc.text.slice(from_ + (quote ? 1 : 0), offset), values: offer.options ?? [], ...word, fields: offer.fields, unseen: offer.unseen, records: offer.records && attempt.records(), objects: offer.objects ? { types: [offer.objects], as: 'name' } : undefined };
@@ -158,7 +161,7 @@ const depthOf = (s: string) => { let n = 0; for (const c of s) if (c === '(') n+
 function wordsAt(kind: string, before: string, depth: number): string[] {
   const text = before.trimEnd(), blank = text.length < before.length;
   if (kind === 'formula' && (!text || text === '-')) return FORMULAS;
-  if (/=$/.test(text) && depth <= 2) return ['FIELD', 'CONST', 'FILTER'];
+  if (/(?:^|[^<>])=$/.test(text) && depth <= 2 && !/\bFILTER\s*\([^()]*$/i.test(text)) return ['FIELD', 'CONST', 'FILTER'];
   if (kind === 'view' && !depth) return ['SORTING', 'ORDER', 'WHERE'].slice(/\bWHERE\s*\(/i.test(text) ? 3 : /\bORDER\s*\(/i.test(text) ? 2 : /\bSORTING\s*\(/i.test(text) ? 1 : 0).filter(w => w !== 'ORDER' || !!text);
   if (kind === 'formula') return depth === 1 && blank && !/[(=,.]$/.test(text) && !/\bWHERE\s*\(/i.test(text) ? ['WHERE'] : [];
   if (kind !== 'relation' || depth) return [];
@@ -169,10 +172,14 @@ function wordsAt(kind: string, before: string, depth: number): string[] {
 /** Up to a parenthesis that was opened before: of something unfinished, the parser takes the end of what is around it too. */
 function balanced(s: string) { let n = 0; for (let i = 0; i < s.length; i++) if (s[i] === '(') n++; else if (s[i] === ')' && --n < 0) return s.slice(0, i); return s; }
 /** Where the name ends that begins at `start`: names hold blanks, dots and parentheses, so only the parser knows. */
-function nameEnd(doc: CalDocument, start: number, offset: number): number {
-  const path = pathTo(doc, start + 1), leaf = path[path.length - 1], written = leaf.start === start && !leaf.node.children && !isTrivia(leaf.node.kind) && !/^[=,;:.(){}[\]]$/.test(doc.slice(leaf)) ? balanced(doc.slice(leaf)).trimEnd() : '', end = start + written.length;
-  const closed = !written.startsWith('"') || (written.length > 1 && written.endsWith('"'));
-  return end >= offset && closed && !/[\r\n]/.test(written) ? end : offset + /^[\p{L}\p{N}_]*/u.exec(doc.text.slice(offset, offset + 200))![0].length;
+function nameEnd(doc: CalDocument, start: number, offset: number, /** The value stands in brackets. */ wrapped: boolean): number {
+  const path = pathTo(doc, start + 1), leaf = path[path.length - 1], sign = !!leaf.node.children || isTrivia(leaf.node.kind) || /^[=,;:.(){}[\]]$/.test(doc.slice(leaf));
+  // Without a semicolon behind them, the brackets are read as part of the names.
+  const mine = !sign && (leaf.start === start || (wrapped && doc.text.slice(leaf.start, start) === '['));
+  let written = mine ? balanced(doc.text.slice(start, leaf.start + leaf.node.width)).trimEnd() : '';
+  if (wrapped) written = written.replace(/\s*\]$/, '');
+  const end = start + written.length, closed = !written.startsWith('"') || (written.length > 1 && written.endsWith('"'));
+  return mine && end >= offset && closed && !/[\r\n]/.test(written) ? end : offset + /^[\p{L}\p{N}_]*/u.exec(doc.text.slice(offset, offset + 200))![0].length;
 }
 const NAMES = new Set(['fields', 'formula', 'relation', 'view', 'filters', 'link', 'sourceField', 'element']);
 

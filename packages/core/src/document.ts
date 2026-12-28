@@ -48,8 +48,6 @@ export class CalDocument {
     this.lastParse = 'full';
   }
 
-  /** The same text for a try: an edit of it leaves this one alone, and reads no more than any other edit. */
-  copy(): CalDocument { const c = Object.assign(Object.create(CalDocument.prototype) as CalDocument, this); c.far = [...this.far]; return c; }
   edit(edit: Edit) { if (!this.tryEdit(edit)) this.readAll(); }
 
   /** Several changes at once, the last one in the text first, so that none moves another. Everything is read at most once. */

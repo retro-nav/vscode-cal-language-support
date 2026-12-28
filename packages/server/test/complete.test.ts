@@ -521,6 +521,32 @@ test('F-CMP-5, PRP-010: right of = only words, and the parentheses around it sta
   expect(await changed(field('No.=│'), 'FIELD')).toEqual([expect.anything(), '+    { 3   ;   ;Load                ;Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD($0))) }']);
   expect(await changed(field('No.=FIELD(│)'), 'Load')).toEqual([expect.anything(), '+    { 3   ;   ;Load                ;Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(Load))) }']);
 });
+test('F-CMP-5, PRP-055: behind >= in a filter stand members, and a group keeps its parentheses', async () => {
+  const filter = (value: string) => page(`SourceTableView=WHERE(Kind=FILTER(${value}))`), written = async (value: string, label: string) => (await changed(filter(value), label)).at(-1);
+  for (const value of ['>=│', '<>Motor|<=│']) { const all = await at(filter(value)); expect(all, value).toContain('Motor'); expect(all, value).not.toContain('FIELD'); }
+  expect(await written('(Motor|Sail│ing Boat)', 'End')).toBe('+    SourceTableView=WHERE(Kind=FILTER((Motor|End)))');
+  const old = (value: string) => table(`Option        ;OptionString=Barge (Old),Motor,Sailing Boat }\n    { 4   ;   ;Fee                 ;Decimal       ;CalcFormula=Lookup("Crane".Load WHERE (Load=FILTER(${value})))`);
+  expect((await changed(old('(Motor|Sail│ing Boat)'), 'Barge (Old)')).at(-1)).toContain('FILTER((Motor|Barge (Old))))');
+  expect((await changed(old('Motor|(Sail│ing Boat)'), 'Motor')).at(-1)).toContain('FILTER(Motor|(Motor))');
+});
+test('F-CMP-5, FMT-031: a name in a list in brackets is replaced as a whole', async () => {
+  expect((await changed(page('DataCaptionFields=[Ol│d Name];'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[Name];');
+  expect((await changed(page('DataCaptionFields=[No.,Ol│d Name];'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[No.,Name];');
+  // The last property may stand without a semicolon.
+  expect((await changed(page('DataCaptionFields=[Ol│d Name]'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[Name]');
+  expect((await changed(page('DataCaptionFields=[No.,Ol│d Name]'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[No.,Name]');
+});
+test('Q-COR-5: asking in an empty expression leaves the document as it was', async () => {
+  const marked = page('', ';\n                Visible=│;\n                Enabled=Name'), about = async () => {
+    const lines = text.split('\n'), line = lines.findIndex(l => l.includes('Enabled=Name'));
+    return editor.sendRequest('textDocument/hover', { textDocument, position: { line, character: lines[line].indexOf('Name') } });
+  };
+  await list(marked); const first = await about();
+  for (let i = 0; i < 3; i++) await editor.sendRequest('textDocument/completion', { textDocument, position: { line: marked.slice(0, marked.indexOf('│')).split('\n').length - 1, character: marked.slice(0, marked.indexOf('│')).split('\n').at(-1)!.length } });
+  expect(first).toMatchObject({ contents: { value: expect.stringContaining('Field 2 of table 50000') } });
+  expect(await about()).toEqual(first);
+  expect((first as { range: { start: { character: number } } }).range.start.character).toBe(24);
+});
 test('F-CMP-5: no range goes over the end of a line', async () => {
   const all = (await list(table('Decimal       ;TableRelation=IF (Load=CONST(1)) Boat\n                    │')))!.items;
   for (const i of all) { const { range } = i.textEdit as { range: { start: { line: number }; end: { line: number } } }; expect(range.start.line).toBe(range.end.line); }

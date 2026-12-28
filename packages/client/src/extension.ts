@@ -11,7 +11,7 @@ export async function activate(context: vscode.ExtensionContext) {
   client = new LanguageClient('cal', 'C/AL', { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } }, {
     documentSelector: [{ language: 'cal' }],
     outputChannel: log,
-    initializationOptions: { cache: context.storageUri?.scheme === 'file' ? vscode.Uri.joinPath(context.storageUri, 'declarations.bin').fsPath : undefined, problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding'), completeWorkspace: vscode.workspace.getConfiguration('cal').get('completeWorkspace'), hints: vscode.workspace.getConfiguration('cal').get('hints'), lenses: vscode.workspace.getConfiguration('cal').get('lenses') },
+    initializationOptions: { cache: context.storageUri?.scheme === 'file' ? vscode.Uri.joinPath(context.storageUri, 'declarations.bin').fsPath : undefined, problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding'), completeWorkspace: vscode.workspace.getConfiguration('cal').get('completeWorkspace'), hints: vscode.workspace.getConfiguration('cal').get('hints'), lenses: vscode.workspace.getConfiguration('cal').get('lenses'), numberRanges: vscode.workspace.getConfiguration('cal').get('numberRanges') },
     synchronize: { configurationSection: 'cal' },
   });
   context.subscriptions.push(

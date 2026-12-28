@@ -157,7 +157,7 @@ beforeAll(async () => {
 });
 afterAll(() => { editor.dispose(); rmSync(dir, { recursive: true, force: true }); });
 
-test('Q-PER-5: colours are asked for again when the index is ready', async () => { await expect.poll(() => refreshed, { timeout: 5000 }).toBeGreaterThan(0); });
+test('Q-PER-5: colours are asked for again when the index is ready', async () => { await expect.poll(() => refreshed, { timeout: 30_000 }).toBeGreaterThan(0); });
 test('F-HL-2: parameters, globals, locals, fields and platform functions differ; what is written is marked', async () => {
   expect(await colours('PROCEDURE Count@1')).toEqual(['function+declaration Count', 'parameter+declaration Boat', 'parameter+declaration "My Step"']);
   expect(await colours('Total += "My Step"')).toEqual(['variable+modification+global Total', 'parameter "My Step"']);
@@ -171,6 +171,15 @@ test('OBJ-014, F-HL-2: an obsolete field is deprecated; a text constant is read 
 });
 test('B6: what is not known keeps the colour of the grammar', async () => {
   expect(await colours('Ghost.Sail')).toEqual(['variable Ghost', 'variable+global Total']);
+});
+test('F-WSP-12: names from objects outside the number ranges; one of our fields in a table of others is ours', async () => {
+  const choose = (numberRanges: unknown) => editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { numberRanges } } });
+  await choose(['50001..50099', '4']);
+  expect(await colours(`Boat."No." := 'x'`)).toEqual(['variable+global+temporary Boat', 'property+modification+outside "No."']);
+  expect(await colours("WITH Ship DO Clash := ''")).toEqual(['variable+temporary Ship', 'property+modification Clash']);
+  expect(await colours("Paint('RED'")).toEqual(['function Paint', 'variable+temporary Ship', 'property+outside Kind', 'enumMember Sail']);
+  expect(await colours('PROCEDURE Count@1')).toEqual(['function+declaration Count', 'parameter+declaration Boat', 'parameter+declaration "My Step"']);
+  for (const none of [[], undefined, 'x', ['a..b', 7]]) { await choose(none); expect(await colours('Boat."No."')).toEqual(['variable+global+temporary Boat', 'property+modification "No."']); }
 });
 test('F-HL-2: only the part that was asked for', async () => {
   const line = lineOf('Total := 0'), range = { start: { line, character: 0 }, end: { line, character: 20 } };

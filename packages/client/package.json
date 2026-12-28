@@ -25,10 +25,11 @@
       "language": "cal", "scopeName": "source.cal", "path": "./syntaxes/cal.tmLanguage.json", "embeddedLanguages": { "meta.embedded.block.xml": "xml" },
       "balancedBracketScopes": ["*"], "unbalancedBracketScopes": ["string", "comment", "entity.name.tag.column", "variable.other.property", "keyword.other.formula", "variable.other.quoted"]
     }],
-    "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false, "editor.semanticHighlighting.enabled": true } },
+    "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false, "editor.semanticHighlighting.enabled": true }, "editor.semanticTokenColorCustomizations": { "rules": { "*.outside:cal": { "italic": true } } } },
     "semanticTokenModifiers": [
       { "id": "global", "description": "A variable of the whole object, in C/AL" },
-      { "id": "temporary", "description": "A record that is only in memory, in C/AL" }
+      { "id": "temporary", "description": "A record that is only in memory, in C/AL" },
+      { "id": "outside", "description": "Belongs to an object outside your number ranges, in C/AL" }
     ],
     "commands": [
       { "command": "cal.goToObject", "title": "Go to Object…", "category": "C/AL" },
@@ -52,6 +53,11 @@
         "cal.completeWorkspace": {
           "type": "boolean", "default": false,
           "description": "This workspace holds every object of the database. Then an object that is not here is said to be missing, instead of not known."
+        },
+        "cal.numberRanges": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
+          "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; everything else works on them as before. Leave it empty if all objects are yours."
         },
         "cal.hints.objectNames": {
           "type": "boolean", "default": true,

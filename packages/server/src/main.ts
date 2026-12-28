@@ -2,12 +2,12 @@ import { dirname, join } from 'node:path';
 import {
   type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, type SignatureHelp, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { labelAt, propertyAt, valueOffer, valuesOf, type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, RECORD_CALLS, SHADES, fold, objectWord, colour, callsOn, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { numberRanges, labelAt, propertyAt, valueOffer, valuesOf, type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, RECORD_CALLS, SHADES, fold, objectWord, colour, callsOn, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
 import { type Entry, asBinding, entries, functions, item, propertyEntries, statements, types, undeclared, valueEntries } from './complete.ts';
 import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, tableAt, titleOf, typePlaces, uriOf } from './find.ts';
 import { hover, labelHover, propertyText } from './hover.ts';
 import { Index, fileOf } from './index.ts';
-import { longWork, showProgress } from './progress.ts';
+import { PATIENCE, longWork, showProgress } from './progress.ts';
 import { type Search, usesInFiles } from './uses.ts';
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
@@ -57,7 +57,7 @@ const symbolKinds: Record<OutlineKind, SymbolKind> = {
 };
 
 /** `worker` is the program of the threads that read the workspace. */
-export function serve(connection: Connection, worker: string, seeker: string) {
+export function serve(connection: Connection, worker: string, seeker: string, /** Work that is over sooner shows no progress. */ patience = PATIENCE) {
   const open = new Map<string, Open>();
   let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false, canCountAgain = false, canFill = false;
   let lenses = { events: true };
@@ -66,7 +66,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     objectNames: s?.objectNames !== false, textConstants: s?.textConstants !== false,
     parameterNames: s?.parameterNames === 'literals' || s?.parameterNames === 'all' ? s.parameterNames : 'off', optionNumbers: s?.optionNumbers === true, withRecords: s?.withRecords === true, temporaryRecords: s?.temporaryRecords === true,
   });
-  let wanted = hintsFrom();
+  let wanted = hintsFrom(), ranges = numberRanges(undefined);
   let index = new Index(worker), progress = () => {};
   /** The place of the cache comes with the first message. */
   const begin = (cache?: string) => { index = new Index(worker, () => { progress(); if (!index.busy) again(); }, cache); progress = showProgress(connection, index, () => canProgress); };
@@ -81,6 +81,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     whole = initializationOptions?.completeWorkspace === true;
     wanted = hintsFrom(initializationOptions?.hints);
     lenses = lensesFrom(initializationOptions?.lenses);
+    ranges = numberRanges(initializationOptions?.numberRanges);
     canFill = textDocument?.completion?.completionItem?.snippetSupport === true;
     canCountAgain = workspace?.codeLens?.refreshSupport === true;
     canRecolour = workspace?.semanticTokens?.refreshSupport === true;
@@ -177,6 +178,8 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     whole = settings?.cal?.completeWorkspace === true;
     wanted = hintsFrom(settings?.cal?.hints);
     lenses = lensesFrom(settings?.cal?.lenses);
+    ranges = numberRanges(settings?.cal?.numberRanges);
+    if (canRecolour) connection.languages.semanticTokens.refresh();
     if (canCountAgain) void connection.sendRequest('workspace/codeLens/refresh');
     if (canHintAgain) void connection.languages.inlayHint.refresh();
     const now = chosen(settings?.cal?.encoding);
@@ -337,7 +340,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const documents = [uri, ...[...open.keys()].filter(u => u !== uri && u.startsWith('file:') && fileOf(u) !== fileOf(uri)).sort()], address = new Map(documents.map(u => [fileOf(u), u]));
     const texts = new Map(documents.map(u => [fileOf(u), open.get(u)!.doc.text])), found: { place: Location; file: string; how: number; word?: string; row?: string }[] = [];
     const complete = await index.ready(WAIT);
-    const progress = longWork(connection, title, canProgress);
+    const progress = longWork(connection, title, canProgress, patience);
     const { uses, failed } = await usesInFiles(index, seeker, { ...wanted, open: texts }, () => stopped() || progress.stopped(), progress.report);
     progress.done();
     const place = new Map([...address.keys()].map((f, i) => [f, i])), order = (f: string) => place.get(f) ?? documents.length;
@@ -429,7 +432,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     if (!o) return tokens.build();
     let line = -1, column = 0;
     for (const b of o.meanings(index).between(o.offset(range.start), o.offset(range.end))) {
-      const c = colour(b, o.doc.text.slice(b.start, b.end)), at = o.lines.position(b.start);
+      const c = colour(b, o.doc.text.slice(b.start, b.end), ranges), at = o.lines.position(b.start);
       // No name goes over the end of a line, and two at one place would break the colours of the whole file.
       if (!c || at.line < line || (at.line === line && at.character < column) || o.lines.position(b.end).line !== at.line) continue;
       tokens.push(at.line, at.character, b.end - b.start, COLOURS.indexOf(c.type), c.shades.reduce((bits, s) => bits | (1 << SHADES.indexOf(s)), 0));

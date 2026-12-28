@@ -55,6 +55,10 @@ const tests = {
     fs.rmSync(file('moved').fsPath, { recursive: true });
     await reach(files);
   },
+  'F-WSP-12: names from objects of others are in italics'() {
+    assert.equal(vscode.workspace.getConfiguration('editor').get('semanticTokenColorCustomizations').rules['*.outside:cal'].italic, true);
+    assert.deepEqual(vscode.workspace.getConfiguration('cal').get('numberRanges'), []);
+  },
   async 'F-NAV-6: outline'() { assert.deepEqual(names(await symbols(file('page.txt'))), ['Page 50000 Case', 'ACTIONS', 'ActionItems', 'Post', 'OnAction', 'CONTROLS', 'ContentArea']); },
   async 'Q-COR-4: a path with spaces, signs and letters'() {
     const uri = file('Größe, 100%/cp1252.TXT');

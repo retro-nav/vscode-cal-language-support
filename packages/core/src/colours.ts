@@ -1,16 +1,20 @@
 import type { Binding } from './binder.ts';
+import { type NumberRanges, isOurs } from './ours.ts';
 
-/** Only names that every theme knows (F-HL-2). `global` and `temporary` are ours, for those who want to tell them apart. */
+/** Only names that every theme knows (F-HL-2). `global`, `temporary` and `outside` are ours, for those who want to tell them apart. */
 export const COLOURS = ['parameter', 'variable', 'property', 'function', 'enumMember', 'class'] as const;
-export const SHADES = ['declaration', 'readonly', 'modification', 'defaultLibrary', 'deprecated', 'global', 'temporary'] as const;
+export const SHADES = ['declaration', 'readonly', 'modification', 'defaultLibrary', 'deprecated', 'global', 'temporary', 'outside'] as const;
 export interface Colour { type: (typeof COLOURS)[number]; shades: (typeof SHADES)[number][] }
 
 /** How a name is coloured, or undefined to leave it as the grammar has it: what is not known never looks like an error. */
-export function colour(b: Binding, text: string): Colour | undefined {
+export function colour(b: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
   const { meaning: m } = b, shades: Colour['shades'] = [];
   const as = (type: Colour['type'], ...more: Colour['shades']): Colour => ({ type, shades: [...more, ...shades] });
   if (b.declares) shades.push('declaration');
   if (b.writes) shades.push('modification');
+  // A field of ours in the table of somebody else is ours (F-WSP-12).
+  const ids = m.is === 'field' ? [m.field.id, m.table.id] : m.is === 'function' ? [m.object.id] : m.is === 'object' ? [m.object?.id ?? m.id] : [];
+  if (ids.length && !ids.some(id => isOurs(ranges, id))) shades.push('outside');
   switch (m.is) {
     case 'variable': {
       const { variable: v } = m;

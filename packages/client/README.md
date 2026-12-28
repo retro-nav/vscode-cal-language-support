@@ -16,12 +16,13 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     Found := FALSE;
   ```
 
-- **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link.
+- **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.
-- **Completion** knows what belongs where: the fields of this record, the members of this option, objects by name. It puts quotes only where a name needs them. Type `Record cust` and choose *Customer* to get `Record 18`; choose an object that has no variable yet, and the variable is added with a free number.
+- **Completion** knows what belongs where: the fields of this record, the members of this option, objects by name. It puts quotes only where a name needs them. Type `Record cust` and choose *Customer* to get `Record 18`; choose an object that has no variable yet, and the variable is added with a free number. In properties it offers what this kind of field, control or data item can have, with its values, and in formulas and links the fields of the right table.
 - **Parameters** of the function you are calling, with the current one marked. For `STRSUBSTNO(Text001,…)` they are named by the translator's note: *%1 = customer name*.
 - **Events**: from a publisher to its subscribers and back, with the number of subscribers above the publisher.
+- **C/AL: Who Writes or Reads This Table** lists every `INSERT`, `MODIFY`, `DELETE` and read of the table at the cursor, and says which are on temporary records.
 - **C/AL: Go to Object…** and the symbol search find `t18`, `cod80` or a part of a name.
 - **Hints** show what the export leaves out:
 
@@ -33,6 +34,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   Four more can be switched on: parameter names (`cal.hints.parameterNames`), numbers of options (`cal.hints.optionNumbers`), the record behind a name in `WITH` (`cal.hints.withRecords`), and temporary records (`cal.hints.temporaryRecords`).
 
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
+- **Your own objects**: write their numbers in `cal.numberRanges`, such as `50000..99999`, and names from all other objects are shown in italics.
 - **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
 

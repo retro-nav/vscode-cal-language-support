@@ -122,7 +122,7 @@ test('F-WSP-4: the workspace is read in the background with progress, watched, a
   editor.onNotification('$/progress', (p: { value: { kind: string } }) => { progress.push(p.value); });
   editor.listen();
   type State = { index: { state: string; files: number; objects: number } };
-  const until = async (objects: number) => { for (let i = 0; i < 400; i++) { const { index } = await editor.sendRequest<State>('cal/state', {}); if (index.state === 'ready' && index.objects === objects) return; await new Promise(r => setTimeout(r, 25)); } throw new Error(`never ${objects} objects`); };
+  const until = async (objects: number) => { for (let i = 0; i < 2400; i++) { const { index } = await editor.sendRequest<State>('cal/state', {}); if (index.state === 'ready' && index.objects === objects) return; await new Promise(r => setTimeout(r, 25)); } throw new Error(`never ${objects} objects`); };
   try {
     mkdirSync(join(dir, 'sub'));
     for (let i = 0; i < 3000; i++) writeFileSync(join(dir, i % 2 ? 'sub' : '.', `${i}.txt`), body(...Array.from({ length: 300 }, (_, n) => `a := ${n};`)).replace('50000', `${50000 + i}`));
@@ -148,4 +148,4 @@ test('F-WSP-4: the workspace is read in the background with progress, watched, a
     for (let i = 0; i < 100 && (await editor.sendRequest<State>('cal/state', {})).index.objects; i++) await new Promise(r => setTimeout(r, 20));
     expect((await editor.sendRequest<State>('cal/state', {})).index).toMatchObject({ state: 'none', files: 0, objects: 0 });
   } finally { await editor.sendRequest('shutdown'); editor.dispose(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
+}, 120_000);

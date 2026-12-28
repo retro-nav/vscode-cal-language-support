@@ -243,7 +243,7 @@ test('C1, RES-020, RES-023, RES-024: every use of a field in each kind of place,
 test('C2: the same list from each of these places', async () => {
   for (const name of Object.keys(FILES)) {
     await open(name);
-    for (const place of marks(name, '«')) expect(await uses(place), place).toEqual(all('«'));
+    await Promise.all(marks(name, '«').map(async place => { expect(await uses(place), place).toEqual(all('«')); }));
     await close(name);
   }
 });
@@ -259,6 +259,40 @@ test('C16: whoever types during a search still gets the whole list', async () =>
   expect(found.filter(p => !p.startsWith('boat'))).toEqual(others);
   expect(found.length).toBe(19);
   await close('boat.txt');
+});
+test('C16: a search shows its progress, and can be stopped', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'cal-')), [up, down] = [new PassThrough(), new PassThrough()], progress: { kind: string; title?: string; cancellable?: boolean }[] = [], messages: string[] = [], files = 400;
+  serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'), 0);
+  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  let stop = false;
+  editor.onRequest('window/workDoneProgress/create', () => null);
+  editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => { messages.push(message); return null; });
+  editor.onNotification('$/progress', ({ token, value }: { token: string; value: (typeof progress)[number] }) => {
+    if (!value.kind || (progress.length === 0 && value.title !== 'C/AL')) return;
+    progress.push(value);
+    if (stop && value.kind === 'begin') void editor.sendNotification('window/workDoneProgress/cancel', { token });
+  });
+  editor.listen();
+  try {
+    const one = (i: number) => crlf(`OBJECT Codeunit ${i} C${i}\n{\n${body(`    PROCEDURE P@1();\n    VAR\n      T@1 : Record 50000;\n    BEGIN\n${'      T.Go;\n'.repeat(200)}    END;\n\n`)}`);
+    const table = crlf(`OBJECT Table 50000 T\n{\n${body('    PROCEDURE Go@1();\n    BEGIN\n    END;\n\n')}`), address = pathToFileURL(join(folder, 'table.txt')).href;
+    writeFileSync(join(folder, 'table.txt'), table);
+    for (let i = 1; i <= files; i++) writeFileSync(join(folder, `${i}.txt`), one(i));
+    await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: { window: { workDoneProgress: true } }, workspaceFolders: [{ uri: pathToFileURL(folder).href, name: 'x' }] });
+    await editor.sendNotification('initialized', {});
+    for (let state = ''; state !== 'ready'; await new Promise(next => setTimeout(next, 20))) ({ index: { state } } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
+    await editor.sendNotification('textDocument/didOpen', { textDocument: { uri: address, languageId: 'cal', version: 1, text: table } });
+    const search = () => editor.sendRequest<Place[]>('textDocument/references', { textDocument: { uri: address }, position: { line: 4, character: 14 }, context: { includeDeclaration: false } });
+    await expect.poll(() => progress.filter(p => p.kind === 'begin').length - progress.filter(p => p.kind === 'end').length, { timeout: 5000 }).toBe(0);
+    progress.length = 0;
+    expect(await search()).toHaveLength(files * 200);
+    await expect.poll(() => progress.at(-1)?.kind).toBe('end');
+    expect(progress[0]).toMatchObject({ kind: 'begin', message: 'Looking for uses', cancellable: true });
+    expect(messages).toEqual([]);
+    stop = true;
+    expect((await search()).length).toBeLessThan(files * 200);
+    expect(messages).toEqual([expect.stringContaining('the search was stopped')]);
+  } finally { editor.dispose(); rmSync(folder, { recursive: true, force: true, maxRetries: 20 }); }
 });
 test('C3: a function is not another one of the same name', async () => {
   await open('code.txt');

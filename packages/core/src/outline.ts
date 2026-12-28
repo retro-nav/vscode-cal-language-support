@@ -1,5 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
+import { describeEntry } from './outline-entries.ts';
+import { childrenOfKind, endOf } from './placed.ts';
 
 export type OutlineKind =
   | 'object'
@@ -29,271 +31,119 @@ export interface OutlineItem {
 }
 
 /** Objects with their sections, entries nested by the indent column (FMT-042), triggers and functions (F-NAV-6). */
-export function outline(doc: CalDocument): OutlineItem[] {
-  const items: OutlineItem[] = [];
-  for (const object of childrenOf({ node: doc.root, start: 0 })) {
-    if (object.node.kind !== K.ObjectDecl) {
-      continue;
-    }
-    const parts = [...childrenOf(object)];
-    const header = parts[0];
-    const words = [...childrenOf(header)]
-      .filter((p) => !isTrivia(p.node.kind) && p.node.kind !== K.LBracket && p.node.kind !== K.RBracket)
-      .map((p) => doc.slice(p));
-    const type = words[1] ?? '';
-    const item = make('object', [type, ...words.slice(2)].join(' '), '', object, header);
-    for (const p of parts) {
-      if (p.node.kind === K.Section) {
-        section(doc, p, type.toLowerCase(), item.children);
-      }
-    }
-    items.push(item);
-  }
-  return items;
-}
+export const outline = (doc: CalDocument): OutlineItem[] =>
+  childrenOfKind({ node: doc.root, start: 0 }, K.ObjectDecl).map((object) => objectItem(doc, object));
 
-const make = (kind: OutlineKind, name: string, detail: string, whole: Placed, at: Placed): OutlineItem => ({
+interface ItemText {
+  kind: OutlineKind;
+  name: string;
+  detail?: string;
+}
+const createItem = (
+  { kind, name, detail = '' }: ItemText,
+  whole: Placed,
+  nameAt: Placed,
+  children: OutlineItem[] = [],
+): OutlineItem => ({
   name: name || '?',
   detail,
   kind,
   start: whole.start,
-  end: whole.start + whole.node.width,
-  nameStart: at.start,
-  nameEnd: at.start + at.node.width,
-  children: [],
+  end: endOf(whole),
+  nameStart: nameAt.start,
+  nameEnd: endOf(nameAt),
+  children,
 });
 
-function section(doc: CalDocument, place: Placed, type: string, into: OutlineItem[]) {
-  const parts = [...childrenOf(place)];
-  const name = doc.slice(parts[0]);
-  if (name === 'OBJECT-PROPERTIES') {
-    return;
-  }
-  if (name === 'PROPERTIES') {
-    properties(doc, parts, into);
-    return;
-  }
-  if (name === 'CODE') {
-    for (const p of parts) {
-      if (p.node.kind === K.Function || p.node.kind === K.EventHandler) {
-        into.push(routine(doc, p));
-      }
+function objectItem(doc: CalDocument, object: Placed): OutlineItem {
+  const [header] = childrenOf(object);
+  const [, type = '', ...rest] = [...childrenOf(header)]
+    .filter(({ node }) => !isTrivia(node.kind) && node.kind !== K.LBracket && node.kind !== K.RBracket)
+    .map((place) => doc.slice(place));
+  const children = childrenOfKind(object, K.Section).flatMap((section) =>
+    sectionItems(doc, section, type.toLowerCase()),
+  );
+  return createItem({ kind: 'object', name: [type, ...rest].join(' ') }, object, header, children);
+}
+
+function sectionItems(doc: CalDocument, section: Placed, objectType: string): OutlineItem[] {
+  const [nameAt] = childrenOf(section);
+  const name = doc.slice(nameAt);
+  switch (name) {
+    case 'OBJECT-PROPERTIES':
+      return [];
+    case 'PROPERTIES':
+      return propertyItems(doc, section);
+    case 'CODE':
+      return [...childrenOf(section)]
+        .filter(({ node }) => node.kind === K.Function || node.kind === K.EventHandler)
+        .map((place) => routineItem(doc, place));
+    default: {
+      const nested = childrenOfKind(section, K.Section).flatMap((inner) => sectionItems(doc, inner, objectType));
+      const children = [...nested, ...entryItems(doc, section, name, objectType)];
+      return children.length ? [createItem({ kind: 'section', name }, section, nameAt, children)] : [];
     }
-    return;
-  }
-  const item = make('section', name, '', place, parts[0]);
-  for (const p of parts) {
-    if (p.node.kind === K.Section) {
-      section(doc, p, type, item.children);
-    }
-  }
-  entries(doc, parts, name, type, item.children);
-  if (item.children.length) {
-    into.push(item);
   }
 }
 
 /** Triggers, and the actions of a page. */
-function properties(doc: CalDocument, parts: Placed[], into: OutlineItem[]) {
-  for (const p of parts) {
-    if (p.node.kind !== K.Property) {
-      continue;
+function propertyItems(doc: CalDocument, owner: Placed): OutlineItem[] {
+  return childrenOfKind(owner, K.Property).flatMap((property) => {
+    const [nameAt, ...rest] = childrenOf(property);
+    const body = rest.find(({ node }) => node.kind === K.TriggerBody || node.kind === K.ActionList);
+    if (!body) {
+      return [];
     }
-    const inside = [...childrenOf(p)];
-    const body = inside.find((i) => i.node.kind === K.TriggerBody || i.node.kind === K.ActionList);
-    if (body?.node.kind === K.TriggerBody) {
-      into.push(make('trigger', doc.slice(inside[0]), '', p, inside[0]));
-    } else if (body) {
-      const item = make('section', 'ACTIONS', '', p, inside[0]);
-      entries(doc, [...childrenOf(body)], 'ACTIONS', '', item.children);
-      if (item.children.length) {
-        into.push(item);
-      }
+    if (body.node.kind === K.TriggerBody) {
+      return [createItem({ kind: 'trigger', name: doc.slice(nameAt) }, property, nameAt)];
     }
-  }
+    const actions = entryItems(doc, body, 'ACTIONS', '');
+    return actions.length ? [createItem({ kind: 'section', name: 'ACTIONS' }, property, nameAt, actions)] : [];
+  });
 }
 
-function routine(doc: CalDocument, place: Placed): OutlineItem {
-  let name = '';
-  let at: Placed = place;
+function routineItem(doc: CalDocument, place: Placed): OutlineItem {
+  const names: string[] = [];
+  let nameAt = place;
   let detail = '';
-  for (const p of childrenOf(place)) {
-    if (p.node.kind === K.Ident || p.node.kind === K.QuotedIdent) {
-      name += (name ? '::' : '') + unquote(doc.slice(p));
-      at = p;
-    } else if (p.node.kind === K.Local) {
-      detail = 'local';
-    } else if (p.node.kind === K.Parameters) {
+  for (const child of childrenOf(place)) {
+    if (child.node.kind === K.Parameters) {
       break;
     }
-  }
-  return make(place.node.kind === K.EventHandler ? 'event' : 'function', name, detail, place, at);
-}
-const unquote = (s: string) => (s.startsWith('"') ? s.replace(/^"|"$/g, '') : s);
-
-/** The text in the development language, or else the first (DCL-010, DCL-011). */
-function caption(doc: CalDocument, languages: Placed): string {
-  let first = '';
-  for (const l of childrenOf(languages)) {
-    const parts = [...childrenOf(l)];
-    const text = parts.find((p) => p.node.kind === K.Text);
-    const code = parts.find((p) => p.node.kind === K.LangCode);
-    if (!text) {
-      continue;
+    if (child.node.kind === K.Ident || child.node.kind === K.QuotedIdent) {
+      names.push(unquote(doc.slice(child)));
+      nameAt = child;
+    } else if (child.node.kind === K.Local) {
+      detail = 'local';
     }
-    const raw = doc.slice(text).trim();
-    const plain = (/^".*"$/s.test(raw) ? raw.slice(1, -1).replace(/""/g, '"') : raw).replace(/\s+/g, ' ').slice(0, 60);
-    if (code && doc.slice(code) === 'ENU') {
-      return plain;
-    }
-    first ||= plain;
   }
-  return first;
+  const kind = place.node.kind === K.EventHandler ? 'event' : 'function';
+  return createItem({ kind, name: names.join('::'), detail }, place, nameAt);
 }
+const unquote = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g, '') : text);
 
-function entries(doc: CalDocument, parts: Placed[], sectionName: string, type: string, into: OutlineItem[]) {
+function entryItems(doc: CalDocument, owner: Placed, section: string, objectType: string): OutlineItem[] {
+  const top: OutlineItem[] = [];
   const open: { indent: number; item: OutlineItem }[] = [];
-  for (const p of parts) {
-    if (p.node.kind !== K.Entry) {
-      continue;
-    }
-    const inside = [...childrenOf(p)];
-    const columns: Placed[] = [];
-    let last: Placed | undefined;
-    for (const i of inside) {
-      if (i.node.kind === K.Column || i.node.kind === K.FieldList || i.node.kind === K.Missing) {
-        last = i;
-      } else if (i.node.kind === K.Semicolon || i.node.kind === K.RBrace) {
-        if (last) {
-          columns.push(last);
-        }
-        last = undefined;
-      } else if (i.node.kind === K.Property) {
-        break;
-      }
-    }
-    if (last) {
-      columns.push(last); // its ';' is missing
-    }
-    const text = (n: number) => (columns[n] ? doc.slice(columns[n]) : '');
-    const property = (name: string) => {
-      for (const i of inside) {
-        if (i.node.kind !== K.Property) {
-          continue;
-        }
-        const [n, , ...value] = [...childrenOf(i)];
-        if (doc.slice(n).toLowerCase() !== name) {
-          continue;
-        }
-        const languages = value.find((v) => v.node.kind === K.LanguageList);
-        if (languages) {
-          return caption(doc, languages);
-        }
-        return value
-          .filter((v) => v.node.kind !== K.Semicolon)
-          .map((v) => doc.slice(v))
-          .join('')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 60);
-      }
-      return '';
-    };
-    let kind: OutlineKind = 'control';
-    let name = '';
-    let detail = '';
-    let at = 0;
-    let indent = 0;
-    switch (sectionName) {
-      case 'FIELDS':
-        kind = 'field';
-        name = text(2);
-        detail = `${text(0)} ${text(3)}`;
-        at = 2;
-        break;
-      case 'KEYS':
-        kind = 'key';
-        name = text(1).replace(/\s+/g, ' ');
-        at = 1;
-        break;
-      case 'FIELDGROUPS':
-        kind = 'group';
-        name = text(1);
-        detail = text(2);
-        at = 1;
-        break;
-      case 'LABELS':
-        kind = 'label';
-        name = text(1);
-        at = 1;
-        break;
-      case 'DATASET':
-        kind = text(2) === 'DataItem' ? 'dataItem' : 'column';
-        name = text(3) || property('dataitemtable') || property('sourceexpr');
-        detail = text(2);
-        at = text(3) ? 3 : 2;
-        indent = Number(text(1));
-        break;
-      case 'ELEMENTS':
-        if (type === 'query') {
-          kind = text(2) === 'DataItem' ? 'dataItem' : 'column';
-          name = text(3) || property('dataitemtable') || property('datasource');
-          detail = text(2);
-          at = text(3) ? 3 : 2;
-        } else {
-          kind = 'element';
-          name = text(2);
-          detail = `${text(3)} ${text(4)}`;
-          at = 2;
-        }
-        indent = Number(text(1));
-        break;
-      case 'MENUNODES':
-        kind = 'menu';
-        name = property('captionml') || property('name') || text(0);
-        detail = text(0);
-        at = 0;
-        break;
-      default:
-        kind = sectionName === 'ACTIONS' ? 'action' : 'control';
-        name =
-          property('name') ||
-          property('captionml') ||
-          property('sourceexpr') ||
-          property('pagepartid') ||
-          property('actioncontainertype') ||
-          property('containertype') ||
-          text(2);
-        detail = text(2);
-        at = 2;
-        indent = Number(text(1));
-    }
-    const item = make(kind, name, detail, p, columns[at]?.node.width ? columns[at] : { node: p.node, start: p.start });
-    if (item.nameEnd > item.end) {
-      item.nameEnd = item.end;
-    }
-    properties(doc, inside, item.children);
+  for (const entry of childrenOfKind(owner, K.Entry)) {
+    const { nameColumn, indent, ...text } = describeEntry(doc, entry, section, objectType);
+    const nameAt = nameColumn?.node.width ? nameColumn : entry;
+    const item = createItem(text, entry, nameAt, propertyItems(doc, entry));
     while (open.length && open[open.length - 1].indent >= indent) {
       open.pop();
     }
-    (open.length ? open[open.length - 1].item.children : into).push(item);
+    const siblings = open.at(-1)?.item.children ?? top;
+    siblings.push(item);
     open.push({ indent: Number.isNaN(indent) ? 0 : indent, item });
   }
-  if (
-    sectionName === 'FIELDS' ||
-    sectionName === 'KEYS' ||
-    sectionName === 'FIELDGROUPS' ||
-    sectionName === 'LABELS' ||
-    sectionName === 'MENUNODES'
-  ) {
-    return;
+  top.forEach(widen);
+  return top;
+}
+
+/** A parent covers what is nested in it; editors rely on that. */
+function widen(item: OutlineItem): number {
+  for (const child of item.children) {
+    item.end = Math.max(item.end, widen(child));
   }
-  // A parent covers what is nested in it; editors rely on that.
-  const widen = (i: OutlineItem): number => {
-    for (const c of i.children) {
-      i.end = Math.max(i.end, widen(c));
-    }
-    return i.end;
-  };
-  into.forEach(widen);
+  return item.end;
 }

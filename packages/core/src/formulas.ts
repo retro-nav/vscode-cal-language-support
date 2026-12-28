@@ -1,96 +1,114 @@
 import { unquoted } from './declarations.ts';
 import { CalDocument, type Placed, childrenOf } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { K } from './kinds.ts';
+import { childrenOfKind, firstOfKind, solidChildrenOf } from './placed.ts';
 
 /** `CalcFormula` and `TableRelation` in words that need no knowledge of their grammar (F-HOV-2). Each line is one sentence. */
 export function formulaInWords(property: 'CalcFormula' | 'TableRelation', value: string): string[] {
   const doc = new CalDocument(
     `OBJECT Table 1 x\n{\n  FIELDS\n  {\n    { 1 ; ;x ;Code10 ;${property}=${value} }\n  }\n}\n`,
   );
-  const wanted = property === 'CalcFormula' ? K.CalcFormula : K.TableRelation;
-  const find = (p: Placed): Placed | undefined => {
-    if (p.node.kind === wanted) {
-      return p;
-    }
-    if (p.node.children) {
-      for (const c of childrenOf(p)) {
-        const f = find(c);
-        if (f) {
-          return f;
-        }
-      }
-    }
-    return undefined;
-  };
-  const root = find({ node: doc.root, start: 0 });
-  if (!root || doc.problems().length) {
+  const root = { node: doc.root, start: 0 };
+  const place = findKind(root, property === 'CalcFormula' ? K.CalcFormula : K.TableRelation);
+  if (!place || doc.problems().length) {
     return [];
   }
-  const name = (p: Placed) => unquoted(doc.slice(p).trim());
-  const solid = (p: Placed) => [...childrenOf(p)].filter((c) => !isTrivia(c.node.kind));
+  return property === 'CalcFormula' ? calcFormula(doc, place) : tableRelation(doc, place);
+}
 
-  function filter(p: Placed): string {
-    const parts = solid(p);
-    const [left] = parts;
-    const words = parts.filter((c) => c.node.kind === K.Word).map((c) => doc.slice(c).toUpperCase());
-    const text = parts.find((c) => c.node.kind === K.Text);
-    const right = parts.filter((c) => c.node.kind === K.FieldReference)[1];
-    if (words[0] === 'FIELD' && words[1] === 'UPPERLIMIT') {
-      return `${name(left)} up to the upper limit of this record's ${right ? name(right) : '?'}`; // PRP-017
-    }
-    if (words[0] === 'FIELD') {
-      return `${name(left)} = ${words[1] === 'FILTER' ? 'the filter in ' : ''}this record's ${right ? name(right) : '?'}`;
-    }
-    const value = text ? doc.slice(text).trim() : '';
-    return words[0] === 'CONST' ? `${name(left)} is ${value || 'empty'}` : `${name(left)} matches ${value || "''"}`;
+function findKind(place: Placed, kind: number): Placed | undefined {
+  if (place.node.kind === kind) {
+    return place;
   }
-  function target(p: Placed) {
-    const parts = solid(p);
-    const table = parts.find((c) => c.node.kind === K.TableReference);
-    const field = parts.find((c) => c.node.kind === K.FieldReference);
-    const filters = parts.filter((c) => c.node.kind === K.Filter);
-    return {
-      table: table ? name(table) : '?',
-      field: field && name(field),
-      where: filters.length ? `, where ${filters.map(filter).join(', ')}` : '',
-    };
+  for (const child of childrenOf(place)) {
+    const found = findKind(child, kind);
+    if (found) {
+      return found;
+    }
   }
+  return undefined;
+}
 
-  if (property === 'CalcFormula') {
-    const parts = solid(root);
-    const kind = parts.find((c) => c.node.kind === K.Word);
-    const at = parts.find((c) => c.node.kind === K.RelationTarget);
-    if (!kind || !at) {
-      return [];
-    }
-    const { table, field, where } = target(at);
-    const of = field ? `${field} in ${table}` : table;
-    const words: Record<string, string> = {
-      sum: `Sum of ${of}`,
-      average: `Average of ${of}`,
-      min: `Smallest ${of}`,
-      max: `Largest ${of}`,
-      lookup: `${of}, of the first record found`,
-      count: `Number of records in ${table}`,
-      exist: `Yes if there is a record in ${table}`,
-    };
-    const negative = parts[0].node.kind === K.Minus ? ' (with the opposite sign)' : '';
-    return [`${words[doc.slice(kind).toLowerCase()] ?? of}${where}${negative}`];
+function calcFormula(doc: CalDocument, formula: Placed): string[] {
+  const method = firstOfKind(formula, K.Word);
+  const target = firstOfKind(formula, K.RelationTarget);
+  if (!method || !target) {
+    return [];
   }
+  const isNegative = solidChildrenOf(formula)[0].node.kind === K.Minus;
+  const { table, value, where } = targetInWords(doc, target);
+  const result = methodInWords(doc.slice(method), value, table);
+  return [`${result}${where}${isNegative ? ' (with the opposite sign)' : ''}`];
+}
+function methodInWords(method: string, value: string, table: string): string {
+  switch (method.toLowerCase()) {
+    case 'sum':
+      return `Sum of ${value}`;
+    case 'average':
+      return `Average of ${value}`;
+    case 'min':
+      return `Smallest ${value}`;
+    case 'max':
+      return `Largest ${value}`;
+    case 'lookup':
+      return `${value}, of the first record found`;
+    case 'count':
+      return `Number of records in ${table}`;
+    case 'exist':
+      return `Yes if there is a record in ${table}`;
+    default:
+      return value;
+  }
+}
+
+function tableRelation(doc: CalDocument, relation: Placed): string[] {
   const lines: string[] = [];
-  let when: string[] = [];
-  let seen = false;
-  for (const p of solid(root)) {
-    if (p.node.kind === K.Filter) {
-      when.push(filter(p));
-    } else if (p.node.kind === K.RelationTarget) {
-      const { table, field, where } = target(p);
-      lines.push(
-        `${field ? `${field} in ${table}` : table}${where}${when.length ? ` — if ${when.join(', ')}` : seen ? ' — otherwise' : ''}`,
-      );
-      when = [];
-      seen = true;
+  let conditions: string[] = [];
+  for (const part of childrenOf(relation)) {
+    if (part.node.kind === K.Filter) {
+      conditions.push(filterInWords(doc, part));
+    } else if (part.node.kind === K.RelationTarget) {
+      const { value, where } = targetInWords(doc, part);
+      lines.push(`${value}${where}${conditionInWords(conditions, lines.length === 0)}`);
+      conditions = [];
     }
   }
   return lines;
 }
+function conditionInWords(conditions: string[], isFirst: boolean): string {
+  if (conditions.length) {
+    return ` — if ${conditions.join(', ')}`;
+  }
+  return isFirst ? '' : ' — otherwise';
+}
+
+/** `value` is the field with its table, or the table alone. */
+function targetInWords(doc: CalDocument, target: Placed): { table: string; value: string; where: string } {
+  const table = nameOf(doc, firstOfKind(target, K.TableReference));
+  const field = firstOfKind(target, K.FieldReference);
+  const filters = childrenOfKind(target, K.Filter).map((filter) => filterInWords(doc, filter));
+  const fieldName = field ? nameOf(doc, field) : '';
+  return {
+    table,
+    value: fieldName ? `${fieldName} in ${table}` : table,
+    where: filters.length ? `, where ${filters.join(', ')}` : '',
+  };
+}
+
+function filterInWords(doc: CalDocument, filter: Placed): string {
+  const field = nameOf(doc, solidChildrenOf(filter)[0]);
+  const [word, modifier] = childrenOfKind(filter, K.Word).map((place) => doc.slice(place).toUpperCase());
+  if (word === 'FIELD') {
+    const other = nameOf(doc, childrenOfKind(filter, K.FieldReference)[1]);
+    if (modifier === 'UPPERLIMIT') {
+      return `${field} up to the upper limit of this record's ${other}`; // PRP-017
+    }
+    return `${field} = ${modifier === 'FILTER' ? 'the filter in ' : ''}this record's ${other}`;
+  }
+  const text = firstOfKind(filter, K.Text);
+  const value = text ? doc.slice(text).trim() : '';
+  return word === 'CONST' ? `${field} is ${value || 'empty'}` : `${field} matches ${value || "''"}`;
+}
+
+const nameOf = (doc: CalDocument, place: Placed | undefined): string =>
+  place ? unquoted(doc.slice(place).trim()) : '?';

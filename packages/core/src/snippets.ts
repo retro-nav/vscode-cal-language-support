@@ -1,12 +1,13 @@
-import { inCode } from './completion.ts';
+import { inCode } from './code-names.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from './declarations.ts';
 import { typeWord } from './declaring.ts';
-import { triggerEvents } from './platform.ts';
+import { type TriggerEvent, triggerEvents } from './platform.ts';
 
 /** A piece of code with gaps, in the notation of editors: `$1`, `${1:name}`, `$0` for the end (F-CMP-7). */
 export interface Snippet {
   label: string;
   text: string;
+  /** What raises the event of a subscriber. */
   from?: string;
 }
 
@@ -23,7 +24,8 @@ export const STATEMENTS: Snippet[] = [
   { label: 'WITH … DO BEGIN … END', text: 'WITH $1 DO BEGIN\n\t$0\nEND;' },
   { label: 'BEGIN … END', text: 'BEGIN\n\t$0\nEND;' },
 ];
-const safe = (s: string) => s.replace(/[\\$}]/g, '\\$&');
+/** Signs that mean something in the notation. */
+const escaped = (text: string) => text.replace(/[\\$}]/g, '\\$&');
 const BODY = 'BEGIN\n\t$0\nEND;\n';
 /** Names of the parameters are free (DCL-048). */
 const HANDLERS: [attribute: string, signature: string][] = [
@@ -40,13 +42,15 @@ const HANDLERS: [attribute: string, signature: string][] = [
   ['RecallNotificationHandler', '(VAR TheNotification@1000 : Notification) : Boolean'],
   ['SessionSettingsHandler', '(VAR TheSessionSettings@1000 : SessionSettings) : Boolean'],
 ];
-interface Given {
+interface Parameter {
   name: string;
   byReference?: boolean;
   type: string;
 }
-const signature = (params: Given[]) =>
-  `(${params.map((p, i) => `${p.byReference ? 'VAR ' : ''}${inCode(p.name)}@${1000 + i} : ${p.type}`).join(';')})`;
+/** C/SIDE numbers parameters and local variables from here (DCL-004). */
+const FIRST_NUMBER = 1000;
+const signature = (params: Parameter[]) =>
+  `(${params.map(({ name, byReference, type }, i) => `${byReference ? 'VAR ' : ''}${inCode(name)}@${FIRST_NUMBER + i} : ${type}`).join(';')})`;
 
 /** What can stand between the functions of an object; `number` is free. */
 export function* functionSnippets(object: string, number: number): Generator<Snippet> {
@@ -64,32 +68,47 @@ export function* functionSnippets(object: string, number: number): Generator<Sni
   for (const [name, params] of HANDLERS) {
     yield { label: `[${name}]`, text: `[${name}]\nPROCEDURE \${1:${name}}@${number}${params};\n${BODY}` };
   }
-  for (const e of triggerEvents()) {
-    const element = /ValidateEvent$/.test(e.name) ? ',${2:Field}' : /ActionEvent$/.test(e.name) ? ',${2:Action}' : '';
-    const table = e.publisher === 'Table' ? '${1:18}' : '${3:18}';
-    const params = signature(
-      e.params.map((p) => ({
-        name: p.name,
-        byReference: p.byRef,
-        type: p.type === 'Record' ? `Record ${table}` : (p.type ?? ''),
-      })),
-    );
-    yield {
-      label: `[EventSubscriber] ${e.name}`,
-      from: `every ${e.publisher.toLowerCase()}`,
-      text: `[EventSubscriber(${e.publisher},\${1:${e.publisher === 'Table' ? 18 : 21}},${e.name}${element})]\nLOCAL PROCEDURE \${4:${e.name}}@${number}${params};\n${BODY}`,
-    };
+  for (const event of triggerEvents()) {
+    yield triggerSubscriber(event, number);
   }
 }
+
+/** A subscriber to an event that tables or pages raise by themselves (DCL-043). */
+function triggerSubscriber({ name, publisher, params }: TriggerEvent, number: number): Snippet {
+  const isTable = publisher === 'Table';
+  // The first gap is the publisher; on a page the record is another object, with a gap of its own.
+  const record = isTable ? 'Record ${1:18}' : 'Record ${3:18}';
+  const parameters = signature(
+    params.map(({ name, byRef, type = '' }) => ({
+      name,
+      byReference: byRef,
+      type: type === 'Record' ? record : type,
+    })),
+  );
+  return {
+    label: `[EventSubscriber] ${name}`,
+    from: `every ${publisher.toLowerCase()}`,
+    text: `[EventSubscriber(${publisher},\${1:${isTable ? 18 : 21}},${name}${elementGap(name)})]\nLOCAL PROCEDURE \${4:${name}}@${number}${parameters};\n${BODY}`,
+  };
+}
+/** The field or action that some events are about. */
+function elementGap(event: string): string {
+  if (event.endsWith('ValidateEvent')) {
+    return ',${2:Field}';
+  }
+  return event.endsWith('ActionEvent') ? ',${2:Action}' : '';
+}
+
 /** A subscriber with exactly the parameters of its publisher (DCL-041), and the publisher itself where it sends that (DCL-042). */
 export function subscriber(publisher: ObjectDeclaration, event: FunctionDeclaration, number: number): Snippet {
-  const params: Given[] = event.parameters.map((p) => ({ name: p.name, byReference: p.byReference, type: p.type }));
+  const params: Parameter[] = [...event.parameters];
   if (event.publishes?.sender) {
     params.unshift({ name: 'Sender', byReference: true, type: `${typeWord(publisher)} ${publisher.id}` });
   }
+  const name = escaped(inCode(event.name));
   return {
     label: `[EventSubscriber] ${event.name}`,
     from: `${publisher.type} ${publisher.id} ${publisher.name}`,
-    text: `[EventSubscriber(${publisher.type},${publisher.id},${safe(inCode(event.name))})]\nLOCAL PROCEDURE \${1:${safe(inCode(event.name))}}@${number}${safe(signature(params))};\n${BODY}`,
+    text: `[EventSubscriber(${publisher.type},${publisher.id},${name})]\nLOCAL PROCEDURE \${1:${name}}@${number}${escaped(signature(params))};\n${BODY}`,
   };
 }

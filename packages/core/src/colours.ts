@@ -22,23 +22,23 @@ export interface Colour {
 }
 
 /** How a name is coloured, or undefined to leave it as the grammar has it: what is not known never looks like an error. */
-export function colour(b: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
-  const own = meaningColour(b.meaning, text);
+export function colour(name: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
+  const own = meaningColour(name.meaning, text);
   if (!own) {
     return undefined;
   }
   const shades = [...own.shades];
-  if (b.declares) {
+  if (name.declares) {
     shades.push('declaration');
   }
-  if (b.writes) {
+  if (name.writes) {
     shades.push('modification');
   }
-  if (isOutside(b.meaning, ranges)) {
+  if (isOutside(name.meaning, ranges)) {
     shades.push('outside');
   }
-  if (b.meaning.is === 'variable') {
-    shades.push(...variableShades(b.meaning.variable));
+  if (name.meaning.is === 'variable') {
+    shades.push(...variableShades(name.meaning.variable));
   }
   return { type: own.type, shades };
 }

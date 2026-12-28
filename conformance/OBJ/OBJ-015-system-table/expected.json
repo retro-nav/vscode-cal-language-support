@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Numbers.SETRANGE(Number,1);": ["global Numbers", "platform SETRANGE", "field Integer.Number"],
+    "Numbers.Nummer := 1;": ["global Numbers", "nothing"]
+  }
+}

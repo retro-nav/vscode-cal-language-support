@@ -1,0 +1,82 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Christen@1();
+    BEGIN
+      Name := 'in table';
+      Rec.Name := 'a';
+      Rec."Name" := 'b';
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50004 Boat Card
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    OnOpenPage=BEGIN
+                 Name := 'on page';
+                 xRec.Name := 'before';
+                 CurrPage.Lines.PAGE.UPDATE;
+                 CurrPage.UPDATE;
+               END;
+
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                SourceExpr=Name }
+    { 3   ;1   ;Part      ;
+                Name=Lines;
+                PagePartID=Page50004 }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Run
+{
+  PROPERTIES
+  {
+    TableNo=50000;
+    OnRun=BEGIN
+            Name := 'in OnRun';
+          END;
+
+  }
+  CODE
+  {
+    PROCEDURE Other@1();
+    VAR
+      Boat@3 : Record 50000;
+    BEGIN
+      Boat.Name := 'c';
+      Boat.Christen;
+    END;
+
+    BEGIN
+    END.
+  }
+}

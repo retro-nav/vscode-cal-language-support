@@ -1,0 +1,27 @@
+OBJECT Codeunit 50002 Prefix
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    PROCEDURE Ask@1();
+    BEGIN
+      DIALOG.CONFIRM('Go?');
+      FILE.EXISTS('a');
+    END;
+
+    PROCEDURE Write@2();
+    VAR
+      File@3 : File;
+    BEGIN
+      File.CREATE('b');
+    END;
+
+    BEGIN
+    END.
+  }
+}

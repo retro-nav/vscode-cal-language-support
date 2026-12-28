@@ -2,14 +2,21 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { CalDocument, Lines, K, childrenOf, decode, detectEncoding, encode, folds, kindName, outline, textConstant } from '../src/index.ts';
+import { CalDocument, Lines, K, type Bound, type Workspace, bindings, childrenOf, declarations, decode, detectEncoding, encode, fold, folds, kindName, outline, textConstant } from '../src/index.ts';
 import { outlineLines, shape, walk } from './shape.ts';
 
 interface Expected {
   assumes?: string; encoding?: string; problems?: string[]; gaps?: number; shapes?: Record<string, string>; nodes?: string[]; absent?: string[];
-  outline?: string[]; folds?: string[]; constants?: Record<string, string[]>; rename?: { from: string; to: string };
+  outline?: string[]; folds?: string[]; constants?: Record<string, string[]>; rename?: { from: string; to: string }; names?: Record<string, string[]>;
 }
-const KEYS = new Set(['assumes', 'encoding', 'problems', 'gaps', 'shapes', 'nodes', 'absent', 'outline', 'folds', 'constants', 'rename']);
+const KEYS = new Set(['assumes', 'encoding', 'problems', 'gaps', 'shapes', 'nodes', 'absent', 'outline', 'folds', 'constants', 'names', 'rename']);
+/** What a name means, in the words of conformance/README.md. */
+function meaning({ meaning: m, hides, unsure }: Bound, last = false): string {
+  const words = m.is === 'variable' ? `${m.variable.scope} ${m.variable.name}` : m.is === 'field' ? `field ${m.table.name}.${m.field.name}` : m.is === 'function' ? `function ${m.object.name}.${m.function.name}`
+    : m.is === 'platform function' ? `platform ${m.function.name}` : m.is === 'option' ? `option ${m.name}=${m.ordinal}` : m.is === 'object' ? `object ${m.type} ${m.object?.id ?? '?'}`
+    : m.is === 'column' || m.is === 'control' ? `${m.is} ${m.name}` : m.is === 'unknown' ? `unknown ${m.why}` : m.is === 'no member' ? 'nothing' : m.is;
+  return last ? words : words + (hides ? `, hides ${meaning(hides, true)}` : '') + (unsure ? ', unsure' : '');
+}
 const root = 'conformance';
 const cases = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory())
   .flatMap(d => readdirSync(join(root, d.name)).map(n => join(root, d.name, n)));
@@ -50,6 +57,16 @@ describe('conformance', () => {
       const declared = all.find(p => p.node.kind === K.VarDecl && doc.slice(p).startsWith(`${name}@`));
       const constant = declared && [...childrenOf(declared)].find(p => p.node.kind === K.TextConst);
       expect(constant && textConstant(doc, constant).map(t => `${t.language}=${t.text}`), name).toEqual(wanted);
+    }
+    if (expected.names) {
+      const objects = declarations(doc), places = [...childrenOf({ node: doc.root, start: 0 })].filter(p => p.node.kind === K.ObjectDecl);
+      const workspace: Workspace = { object: (type, id) => objects.find(o => o.type === type && o.id === id), named: (type, name) => objects.find(o => o.type === type && fold(o.name) === fold(name)) };
+      const found = Map.groupBy(places.flatMap((p, i) => bindings(doc, p, objects[i], workspace)), b => line(b.start)), rows = text.split(/\r\n|\r|\n/);
+      for (const [source, wanted] of Object.entries(expected.names)) {
+        const at = rows.flatMap((r, i) => (r.trim() === source ? [i + 1] : []));
+        expect(at.length, `missing: ${source}`).toBeGreaterThan(0);
+        for (const n of at) expect((found.get(n) ?? []).sort((a, b) => a.start - b.start).map(b => meaning(b)), source).toEqual(wanted);
+      }
     }
     if (expected.rename) { // an edit changes these characters and no others (FMT-060)
       const { from, to } = expected.rename, at = text.indexOf(from);

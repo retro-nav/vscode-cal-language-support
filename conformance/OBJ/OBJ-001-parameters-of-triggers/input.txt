@@ -1,0 +1,50 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Text                ;Text30         }
+    { 3   ;   ;Port                ;Code10        ;
+                                                OnLookup=BEGIN
+                                                         Text := 'table';
+                                                       END;
+                                                       }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50004 Boat Card
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                SourceExpr=Port;
+                OnLookup=BEGIN
+                           Text := 'page';
+                         END;
+                          }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,23 @@
+OBJECT Codeunit 50002 System
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Numbers@1 : Record 2000000026;
+
+    PROCEDURE Go@2();
+    BEGIN
+      Numbers.SETRANGE(Number,1);
+      Numbers.Nummer := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,105 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Crew
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;Boat No.            ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+  }
+  KEYS
+  {
+    {    ;Boat No.                                ;Clustered=Yes }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Report 50006 Boats
+{
+  PROPERTIES
+  {
+  }
+  DATASET
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50000;
+               OnAfterGetRecord=BEGIN
+                                  Name := 'outer';
+                                END;
+                                 }
+
+    { 2   ;1   ;DataItem;Sailor              ;
+               DataItemTable=Table50001;
+               OnAfterGetRecord=BEGIN
+                                  Name := 'inner';
+                                  Boat.Name := 'named';
+                                  Length := 1;
+                                  CurrReport.SKIP;
+                                END;
+                                 }
+
+    { 3   ;2   ;Column  ;SailorName          ;
+               SourceExpr=Name }
+
+    { 4   ;1   ;Column  ;BoatLength          ;
+               SourceExpr=Length }
+
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+      SourceTable=Table50000;
+    }
+    CONTROLS
+    {
+    }
+  }
+  LABELS
+  {
+  }
+  CODE
+  {
+    PROCEDURE Reset@1();
+    BEGIN
+      Sailor.Name := 'far';
+      Name := 'none';
+    END;
+
+    BEGIN
+    END.
+  }
+}

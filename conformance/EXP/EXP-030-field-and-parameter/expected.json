@@ -1,0 +1,7 @@
+{
+  "names": {
+    "Boat.SETRANGE(Name,Name);": ["parameter Boat", "platform SETRANGE", "field Boat.Name", "parameter Name"],
+    "Boat.SETCURRENTKEY(Name,Length);": ["parameter Boat", "platform SETCURRENTKEY", "field Boat.Name", "field Boat.Length"],
+    "Boat.VALIDATE(Name,Name);": ["parameter Boat", "platform VALIDATE", "field Boat.Name", "parameter Name"]
+  }
+}

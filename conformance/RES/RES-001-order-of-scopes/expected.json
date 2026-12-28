@@ -1,0 +1,10 @@
+{
+  "assumes": "OQ-14",
+  "names": {
+    "Name := 'a';": ["parameter Name, hides global Name"],
+    "Name := 'b';": ["field Crew.Name, hides parameter Name"],
+    "Name += 1;": ["global Name"],
+    "Length := 2;": ["local Length"],
+    "Length := 3;": ["field Boat.Length"]
+  }
+}

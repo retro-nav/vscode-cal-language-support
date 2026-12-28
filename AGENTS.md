@@ -26,6 +26,8 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Install packages (network, once) | `docker compose --profile tools run --rm install` |
 | Test, check types, lint | `test`, `typecheck`, `lint` |
 | Read real C/AL without an error (CRONUS is local only) | `corpus-library`, `corpus-samples` (first `samples-fetch`: network, once), `corpus-exports`, `corpus-cronus`, `corpus-properties` |
+| Check what names mean: declarations; every name in real files; every field against NAV's compiler (local only) | `corpus-declarations`, `corpus-names`, `product-binding` |
+| Measure the first index of 300 MB | `speed-index` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |
 | Rebuild the colour grammar and code pages; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
 | Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |
@@ -57,6 +59,7 @@ The order is always the same: evidence, rule, case, code, check, review. In Clau
 - `AND` and `OR` do not short-circuit (EXP-050). `Rec` exists only in a codeunit's `OnRun` (OBJ-003). Triggers run on temporary records too (OBJ-016).
 - Fewer `GET` values than key fields is legal (SEM-053).
 - Keywords inside names and captions open no blocks, and brackets in names need not balance (PRP-006, PRP-007).
+- The second field of `COPYFILTER` belongs to the surrounding record, not to the receiver (EXP-032); `SETRANGE` on a query takes its columns (EXP-033).
 - Before parsing or binding anything, read its cases in `conformance/README.md`.
 - Date literals are not always month first (LEX-027).
 - A user function hides a platform function of the same name (RES-002).

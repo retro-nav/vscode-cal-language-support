@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The first audit said **not ready**; its blockers are removed, and the second audit says **ready**, once CI has passed on the newest commits: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. Milestone 2 (meaning) is in progress on the branch `milestone-2`: steps 1 to 3 of its [work order](../specs/002-meaning.md#work-order) are done, and nothing of it is visible in the editor yet. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,9 +12,10 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md), the second as a [draft](../specs/002-meaning.md) |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md), the second in [002](../specs/002-meaning.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
-| Test cases | [`conformance/`](../conformance/README.md) | 165 cases written; `conformance-check` fails when a rule of milestone 1 has none |
+| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts` | code and expressions in properties; not yet formulas, relations, links and views; not used by the server yet |
+| Test cases | [`conformance/`](../conformance/README.md) | 192 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -41,7 +42,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| Access to C/SIDE on Windows | milestone 4 | settles most of the 12 [open questions](language/open-questions.md) and tests edited files |
+| Access to C/SIDE on Windows | milestone 4 | settles most of the 14 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
 
@@ -53,6 +54,9 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
+| Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
+| 72,099 names in the code of `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
+| First index: 290 MB in 10,000 files (`speed-index`) | 9.6 s with one thread, 3.9 s and 982 MB with three workers; budget 15 s, 1.5 GB (Q-PER-3) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
 | The same in a table with fields of 1.2 MB: name of a field; caption, property, documentation | p95 27 to 35 ms; 3 to 7 ms |
 | Replace All, 3,276 changes at once | 133 to 159 ms |
@@ -92,9 +96,9 @@ Accepted, or for the owner to decide:
 
 ## Next steps
 
-1. Push, see CI pass, merge the pull request (the owner).
-2. The owner decides on the [draft for milestone 2](../specs/002-meaning.md) and its open decisions.
-3. Then its first step: measure the index.
+1. Step 4 of [milestone 2](../specs/002-meaning.md#work-order): the index, with files that change, and progress.
+2. Step 5: names in formulas, relations, links and views.
+3. The owner answers the [open questions](../specs/002-meaning.md#for-the-owner-to-decide), before step 7, and decides about a release.
 
 ## Local data
 
@@ -116,14 +120,14 @@ The best source for "what does this C/AL mean?". Find the function in `objects/<
 | --- | --- |
 | `GetFieldValueSafe(5, …)`, `SetFieldValueSafe(5, …)` | field number 5 of the record before it. This shows which record a bare name was bound to |
 | `base.Parent.x` | a global of the object; `x` alone is a local or a parameter |
-| `base.Parent.Rec` | the implicit `Rec` of a table or page |
+| `base.Parent.Rec` | the implicit `Rec` of a table or page, or of a report whose request page has a table (OBJ-036) |
 | `DataError.ThrowError`, `TrapError` | result ignored, so failure stops the code; result used, so it does not |
 | `&`, `\|` | `AND`, `OR`: both sides are evaluated |
 | `InList…`, `__candidate`, with `&&` and `\|\|` | a list in `IN` or `CASE`, **not** an `AND` or `OR` |
 | `new NavRecordHandle(this, 36, true, …)` | a record variable on table 36; `true` means temporary |
 | `new ByRef<…>(…)` | an argument passed to a `VAR` parameter |
 | `Target.Invoke(19, …)` | a call to function number 19 of another object |
-| `_a45_` in a name | the character with code 45, here `-` |
+| `_a45_` in a name | a space, the character with code 45 (`-`), a space: a space becomes `_`, any other sign `a` and its code |
 
 Traps we fell into:
 
@@ -136,7 +140,6 @@ Traps we fell into:
 `product-evidence` repeats 14 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
 
 - how often Microsoft's code triggers each check ([chapter 10](language/10-compile-time-rules.md#how-often-microsoft-does-it)); a text search, so approximate;
-- data items: the inner one wins (OBJ-032);
 - parameters named like a field of `Rec`, about 60 functions (RES-001); one of them is in `product-evidence`;
 - counts of the forms of translator's notes (DCL-016).
 

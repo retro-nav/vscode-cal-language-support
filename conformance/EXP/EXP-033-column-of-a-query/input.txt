@@ -1,0 +1,54 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Look@1();
+    VAR
+      List@2 : Query 50005;
+    BEGIN
+      List.SETRANGE(Name,Name);
+      List.OPEN;
+      Name := List.Name;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Query 50005 Boat List
+{
+  PROPERTIES
+  {
+    OnBeforeOpen=BEGIN
+                   SETRANGE(Name,'own');
+                 END;
+
+  }
+  ELEMENTS
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50000 }
+
+    { 2   ;1   ;Column  ;Name                ;
+               DataSource=Name }
+
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

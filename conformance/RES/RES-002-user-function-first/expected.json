@@ -1,0 +1,7 @@
+{
+  "names": {
+    "Evaluate(1);": ["function Hiding.Evaluate, hides platform EVALUATE"],
+    "SYSTEM.EVALUATE(Value,'2');": ["word", "platform EVALUATE", "parameter Value"],
+    "STRLEN('abc');": ["platform STRLEN"]
+  }
+}

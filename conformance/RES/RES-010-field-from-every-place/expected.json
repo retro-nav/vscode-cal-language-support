@@ -1,0 +1,15 @@
+{
+  "names": {
+    "Name := 'in table';": ["field Boat.Name"],
+    "Rec.Name := 'a';": ["system Rec", "field Boat.Name"],
+    "Rec.\"Name\" := 'b';": ["system Rec", "field Boat.Name"],
+    "Name := 'on page';": ["field Boat.Name"],
+    "xRec.Name := 'before';": ["system xRec", "field Boat.Name"],
+    "Name := 'in OnRun';": ["field Boat.Name"],
+    "SourceExpr=Name }": ["field Boat.Name"],
+    "Boat.Name := 'c';": ["local Boat", "field Boat.Name"],
+    "Boat.Christen;": ["local Boat", "function Boat.Christen"],
+    "CurrPage.Lines.PAGE.UPDATE;": ["system CurrPage", "control Lines", "word", "platform UPDATE"],
+    "CurrPage.UPDATE;": ["system CurrPage", "platform UPDATE"]
+  }
+}

@@ -151,6 +151,20 @@ services:
     network_mode: none
     command: node packages/core/check-declarations.ts corpus/cal-open-library conformance
 
+  # Every name in the code of real files must be found or unknown, never "not there" (B11)
+  corpus-names:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check-names.ts corpus/cal-open-library
+
+  # Every field in the code of CRONUS must be the one that NAV's compiler used (B12)
+  product-binding:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check-binding.ts
+
   # Generated files: the colour grammar and the code pages
   generate:
     <<: *node

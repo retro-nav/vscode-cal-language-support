@@ -1,0 +1,13 @@
+{
+  "names": {
+    "Name := 'outer';": ["field Boat.Name"],
+    "Name := 'inner';": ["field Crew.Name"],
+    "Boat.Name := 'named';": ["data item Boat", "field Boat.Name"],
+    "Length := 1;": ["nothing"],
+    "CurrReport.SKIP;": ["system CurrReport", "platform SKIP"],
+    "SourceExpr=Name }": ["field Crew.Name"],
+    "SourceExpr=Length }": ["field Boat.Length"],
+    "Sailor.Name := 'far';": ["data item Sailor", "field Crew.Name"],
+    "Name := 'none';": ["nothing"]
+  }
+}

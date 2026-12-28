@@ -1,0 +1,51 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Fleet
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Boats@1 : ARRAY [3] OF Record 50000;
+
+    PROCEDURE Go@2();
+    BEGIN
+      Boats[2].Name := 'x';
+      Boats[1].SETRANGE(Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

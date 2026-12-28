@@ -1011,7 +1011,7 @@
    ]
   },
   {
-   "form": "method",
+   "form": "global",
    "owners": [
     "Media"
    ],

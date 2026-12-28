@@ -112,8 +112,8 @@ export function declarations(doc: CalDocument, names = new Names()): ObjectDecla
           const options = property('OptionString'), fieldClass = property('FieldClass');
           o.fields.push({ id: Number(doc.slice(id)), name: name(called), at: called.start, type: typed ? text(typed) : '', class: fieldClass ? text(fieldClass) : 'Normal', options: options ? text(options) : '', caption: caption(property('CaptionML')) });
         } else if (kind === K.Entry && section === 'ELEMENTS' && o.type === 'Query') {
-          const { columns: [, , , called] } = entry(p);
-          if (called) o.columns.push({ name: name(called), at: called.start });
+          const { columns: [, , kind, called] } = entry(p);
+          if (called && !/^dataitem$/i.test(kind ? doc.slice(kind).trim() : '')) o.columns.push({ name: name(called), at: called.start });
         }
       }
     }

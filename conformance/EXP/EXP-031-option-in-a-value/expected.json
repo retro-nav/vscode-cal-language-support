@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Boat.SETRANGE(Kind,Boat.Kind::Motor);": ["parameter Boat", "platform SETRANGE", "field Boat.Kind", "parameter Boat", "field Boat.Kind", "option Motor=1"],
+    "Boat.SETFILTER(Kind,'%1',Kind::Steel);": ["parameter Boat", "platform SETFILTER", "field Boat.Kind", "parameter Kind", "option Steel=1"]
+  }
+}

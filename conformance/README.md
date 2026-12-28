@@ -19,6 +19,7 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `outline` | the complete outline, one line for each item |
 | `folds` | lines that fold, counted from 1 |
 | `constants` | variable → its texts, as `ENU=…` (DCL-010 to 013) |
+| `names` | a whole line of source → what each name in it means, in order: `parameter Name`, `field Boat.Name`, `function Boat.Repaint`, `platform SETRANGE`, `option Motor=1`, `object Table 50000`, `word` for one that only introduces the next, `unknown table` when we cannot see enough, `unknown rule` when the rules leave it open, `nothing` when we can and it is not there. `, hides …` is what it would mean otherwise, `, unsure` that an earlier scope could not be seen (RES-004) |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Written, but not the whole row

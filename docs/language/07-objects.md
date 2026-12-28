@@ -8,7 +8,7 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 
 | Name | Where | Type |
 | --- | --- | --- |
-| `Rec` | table code; pages with `SourceTable`; codeunits with `TableNo` (in `OnRun`) | record of that table |
+| `Rec` | table code; pages with `SourceTable`; codeunits with `TableNo` (in `OnRun`); reports whose request page has `SourceTable` (OBJ-036) | record of that table |
 | `xRec` | table and page triggers | the record before the change |
 | `CurrPage` | pages and request pages | the page |
 | `CurrReport` | reports | the report |
@@ -46,6 +46,7 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 - **OBJ-034** `[PRODUCT]` The RDL layout refers back to the dataset: `Fields!Name` is a column, `Parameters!Name` a label. The platform adds names that no section declares: a column with its caption included also gives `Parameters!NameCaption` (1,141 uses in the CRONUS reports), and a number may give `Fields!NameFormat` `[OBS]`. Column names are therefore used outside C/AL: a rename that ignores the layout breaks the report.
 - **OBJ-035** `[OBS]` An RDL layout can contain Visual Basic in a `Code` element, written from column 1. Fold and indent by XML element, never by indentation.
 - **OBJ-033** `[MS]` `REQUESTPAGE` is a page inside the report, with its own controls and triggers but the report's globals.
+- **OBJ-036** `[PRODUCT]` A request page can have a `SourceTable`. Its record is then `Rec` in the whole report. In the request page and in every function of the report, names without a record mean its fields. In the triggers of a data item they mean the data item: `COPY(Rec)` copies the one into the other. `[OPEN]` [OQ-22](open-questions.md) Whether a field that only `Rec` has can be named alone there is not known, so it is unknown. Three CRONUS reports do this (742, 7314, 8621).
 
 ## XMLport
 
@@ -56,6 +57,7 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 
 - **OBJ-050** `[MS]` Data items, columns and filters. Columns are members of a query variable: `Q.OPEN; WHILE Q.READ DO x := Q.ColumnName;`.
 - **OBJ-051** `[MS]` The only trigger is `OnBeforeOpen`, and it may use local variables only. Queries are read-only.
+- **OBJ-052** `[PRODUCT]` Inside a query, its columns and functions need no name in front of them: `SETRANGE(User_ID,USERID)` in `OnBeforeOpen` filters the query itself.
 
 ## Codeunit
 

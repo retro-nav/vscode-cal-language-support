@@ -1,21 +1,13 @@
 // References, implementations and lenses (specs/003-writing.md, C1 to C4, C12; RES-020, RES-023, RES-024, DCL-046).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import {
-  StreamMessageReader,
-  StreamMessageWriter,
-  createConnection,
-  createProtocolConnection,
-} from 'vscode-languageserver/node';
 import { CalDocument, Meanings, identity } from '@cal/core';
 import { LARGE } from '../src/disk.ts';
 import { Index } from '../src/index.ts';
-import { serve } from '../src/main.ts';
 import { usesInFiles } from '../src/uses.ts';
+import { SEEKER, WORKER, connectEditor, newFolder, withCrLf, workspaceRead } from './editor.ts';
 
 const body = (code = '') => `  CODE\n  {\n${code}    BEGIN\n    END.\n  }\n}\n`;
 /** `«` stands before every use of the field `Name` of table Boat; `»` before its declaration. Nothing else in these files may be found. */
@@ -217,16 +209,10 @@ FILES['jetty.txt'] = `OBJECT Table 50005 Jetty
   }
 ${body()}`;
 const clean = (s: string) => s.replace(/[«»¤]/g, '');
-const crlf = (s: string) => clean(s).replaceAll('\n', '\r\n');
-const dir = mkdtempSync(join(tmpdir(), 'cal-'));
+const crlf = (s: string) => withCrLf(clean(s));
+const dir = newFolder();
 const uri = (name: string) => pathToFileURL(join(dir, name)).href;
-const [up, down] = [new PassThrough(), new PassThrough()];
-serve(
-  createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-  resolve('packages/server/src/worker.ts'),
-  resolve('packages/server/src/seeker.ts'),
-);
-const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const editor = connectEditor();
 const said: string[] = [];
 editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => {
   said.push(message);
@@ -285,12 +271,7 @@ beforeAll(async () => {
     workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }],
   });
   await editor.sendNotification('initialized', {});
-  // On a busy computer reading takes longer than a search waits; what it says then is no part of these tests.
-  for (let state = ''; state !== 'ready'; await new Promise((next) => setTimeout(next, 20))) {
-    ({
-      index: { state },
-    } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
-  }
+  await workspaceRead(editor);
 });
 afterAll(() => {
   editor.dispose();
@@ -340,18 +321,11 @@ test('C16: whoever types during a search still gets the whole list', async () =>
   await close('boat.txt');
 });
 test('C16: a search shows its progress, and can be stopped', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'cal-'));
-  const [up, down] = [new PassThrough(), new PassThrough()];
+  const folder = newFolder();
   const progress: { kind: string; title?: string; cancellable?: boolean }[] = [];
   const messages: string[] = [];
   const files = 400;
-  serve(
-    createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-    resolve('packages/server/src/worker.ts'),
-    resolve('packages/server/src/seeker.ts'),
-    0,
-  );
-  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  const editor = connectEditor(SEEKER, 0);
   let stop = false;
   editor.onRequest('window/workDoneProgress/create', () => null);
   editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => {
@@ -386,11 +360,7 @@ test('C16: a search shows its progress, and can be stopped', async () => {
       workspaceFolders: [{ uri: pathToFileURL(folder).href, name: 'x' }],
     });
     await editor.sendNotification('initialized', {});
-    for (let state = ''; state !== 'ready'; await new Promise((next) => setTimeout(next, 20))) {
-      ({
-        index: { state },
-      } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
-    }
+    await workspaceRead(editor);
     await editor.sendNotification('textDocument/didOpen', {
       textDocument: { uri: address, languageId: 'cal', version: 1, text: table },
     });
@@ -419,16 +389,10 @@ test('C16: a search shows its progress, and can be stopped', async () => {
   }
 });
 test('RES-020: a list says that something could not be read', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'cal-'));
-  const [up, down] = [new PassThrough(), new PassThrough()];
+  const folder = newFolder();
   const messages: string[] = [];
   const address = pathToFileURL(join(folder, 'boat.txt')).href;
-  serve(
-    createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-    resolve('packages/server/src/worker.ts'),
-    resolve('packages/server/src/seeker.ts'),
-  );
-  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  const editor = connectEditor();
   editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => {
     messages.push(message);
     return null;
@@ -443,11 +407,7 @@ test('RES-020: a list says that something could not be read', async () => {
       workspaceFolders: [folder, join(folder, 'gone')].map((f) => ({ uri: pathToFileURL(f).href, name: 'x' })),
     });
     await editor.sendNotification('initialized', {});
-    for (let state = ''; state !== 'ready'; await new Promise((next) => setTimeout(next, 20))) {
-      ({
-        index: { state },
-      } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
-    }
+    await workspaceRead(editor);
     await editor.sendNotification('textDocument/didOpen', {
       textDocument: { uri: address, languageId: 'cal', version: 1, text: crlf(FILES['boat.txt']) },
     });
@@ -539,9 +499,9 @@ test('F-LNS-2, C12: how many subscribe, and to whose event; off when switched of
   expect(await lenses('boat.txt')).toEqual([]);
 });
 test('RES-020: uses in a file of 16 MB and more, which several threads share, have the right lines', async () => {
-  const folder = mkdtempSync(join(tmpdir(), 'cal-'));
+  const folder = newFolder();
   const path = join(folder, 'all.txt');
-  const index = new Index(resolve('packages/server/src/worker.ts'));
+  const index = new Index(WORKER);
   try {
     const one = (i: number) =>
       crlf(
@@ -560,7 +520,7 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
     };
     const { uses, failed } = await usesInFiles(
       index,
-      resolve('packages/server/src/seeker.ts'),
+      SEEKER,
       search,
       () => false,
       () => {},

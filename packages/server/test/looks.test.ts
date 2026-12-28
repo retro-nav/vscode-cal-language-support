@@ -1,17 +1,10 @@
 // Colours, hints and occurrences through the protocol (specs/002-meaning.md: B1, B6, B8, B15; F-HL-2, F-INL-1, F-INL-4, F-NAV-5).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import {
-  StreamMessageReader,
-  StreamMessageWriter,
-  createConnection,
-  createProtocolConnection,
-} from 'vscode-languageserver/node';
-import { serve } from '../src/main.ts';
+import { DocumentHighlightKind } from 'vscode-languageserver/node';
+import { connectEditor, newFolder, withCrLf } from './editor.ts';
 
 const TABLE = `OBJECT Table 50000 Boat Of Mine
 {
@@ -108,18 +101,11 @@ const UNIT = `OBJECT Codeunit 50001 Yard
   }
 }
 `;
-const crlf = (s: string) => s.replaceAll('\n', '\r\n');
 const rows = UNIT.split('\n');
-const dir = mkdtempSync(join(tmpdir(), 'cal-'));
+const dir = newFolder();
 const uri = pathToFileURL(join(dir, 'unit.cal')).href;
 const textDocument = { uri };
-const [up, down] = [new PassThrough(), new PassThrough()];
-serve(
-  createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-  resolve('packages/server/src/worker.ts'),
-  resolve('packages/server/src/seeker.ts'),
-);
-const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const editor = connectEditor();
 let refreshed = 0;
 let legend: { tokenTypes: string[]; tokenModifiers: string[] };
 editor.onRequest('workspace/semanticTokens/refresh', () => {
@@ -187,11 +173,15 @@ async function marked(row: string, word: string, nth = 0) {
     ?.sort((a, b) => a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character)
     .map(
       ({ range: { start, end }, kind }) =>
-        `${start.line + 1 - line - 1} ${rows[start.line].slice(start.character, end.character)}${kind === 3 ? '=' : kind === 1 ? ':' : ''}`,
+        `${start.line - line} ${rows[start.line].slice(start.character, end.character)}${KIND_SIGNS.get(kind) ?? ''}`,
     );
 }
+const KIND_SIGNS = new Map<number, string>([
+  [DocumentHighlightKind.Write, '='],
+  [DocumentHighlightKind.Text, ':'],
+]);
 beforeAll(async () => {
-  writeFileSync(join(dir, 'table.txt'), crlf(TABLE));
+  writeFileSync(join(dir, 'table.txt'), withCrLf(TABLE));
   const { capabilities } = await editor.sendRequest<{
     capabilities: { semanticTokensProvider: { legend: typeof legend } };
   }>('initialize', {
@@ -202,7 +192,7 @@ beforeAll(async () => {
   });
   legend = capabilities.semanticTokensProvider.legend;
   await editor.sendNotification('textDocument/didOpen', {
-    textDocument: { uri, languageId: 'cal', version: 1, text: crlf(UNIT) },
+    textDocument: { uri, languageId: 'cal', version: 1, text: withCrLf(UNIT) },
   });
   await editor.sendNotification('initialized', {});
 });

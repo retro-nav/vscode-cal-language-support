@@ -1,21 +1,10 @@
 // Completion through the protocol (specs/003-writing.md: C5, C6, C7; F-CMP-1 to 4).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import {
-  type CompletionItem,
-  type CompletionList,
-  type InitializeResult,
-  type SignatureHelp,
-  StreamMessageReader,
-  StreamMessageWriter,
-  createConnection,
-  createProtocolConnection,
-} from 'vscode-languageserver/node';
-import { serve } from '../src/main.ts';
+import type { CompletionItem, CompletionList, InitializeResult, SignatureHelp } from 'vscode-languageserver/node';
+import { connectEditor, newFolder, withCrLf, workspaceRead } from './editor.ts';
 
 const TABLES = `OBJECT Table 50000 Boat
 {
@@ -122,16 +111,9 @@ const unit = (line: string, run = '') => `OBJECT Codeunit 50020 Yard
   }
 }
 `;
-const crlf = (s: string) => s.replaceAll('\n', '\r\n');
-const dir = mkdtempSync(join(tmpdir(), 'cal-'));
+const dir = newFolder();
 const textDocument = { uri: pathToFileURL(join(dir, 'unit.cal')).href };
-const [up, down] = [new PassThrough(), new PassThrough()];
-serve(
-  createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-  resolve('packages/server/src/worker.ts'),
-  resolve('packages/server/src/seeker.ts'),
-);
-const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const editor = connectEditor();
 editor.listen();
 let version = 1;
 let triggers: string[] = [];
@@ -173,7 +155,7 @@ async function accept(line: string, label: string) {
 }
 
 beforeAll(async () => {
-  writeFileSync(join(dir, 'tables.txt'), crlf(TABLES));
+  writeFileSync(join(dir, 'tables.txt'), withCrLf(TABLES));
   const many = Array.from({ length: 5000 }, (_, i) => `OBJECT Table ${60000 + i} Thing ${i}\r\n{\r\n}\r\n`).join('');
   writeFileSync(join(dir, 'many.txt'), many);
   const { capabilities } = await editor.sendRequest<InitializeResult>('initialize', {
@@ -187,12 +169,7 @@ beforeAll(async () => {
   await editor.sendNotification('textDocument/didOpen', {
     textDocument: { ...textDocument, languageId: 'cal', version, text: unit('') },
   });
-  // On a busy computer reading takes longer than an answer waits; what is said then is no part of these tests.
-  for (let state = ''; state !== 'ready'; await new Promise((next) => setTimeout(next, 20))) {
-    ({
-      index: { state },
-    } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
-  }
+  await workspaceRead(editor);
 });
 afterAll(() => {
   editor.dispose();

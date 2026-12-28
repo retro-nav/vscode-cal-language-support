@@ -2,7 +2,6 @@
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -11,14 +10,14 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 import { CalDocument, declarations, unpack } from '@cal/core';
 import { load, save } from '../src/cache.ts';
 import { LARGE } from '../src/disk.ts';
 import { Index, fileOf } from '../src/index.ts';
+import { WORKER, newFolder } from './editor.ts';
 
 /** A test can hold back the loading of the cache, which takes a second or two in a large workspace. */
 const gate = vi.hoisted(() => ({ open: Promise.resolve() }));
@@ -33,7 +32,6 @@ vi.mock('../src/cache.ts', async (original) => {
   };
 });
 
-const worker = resolve('packages/server/src/worker.ts');
 const made: { index: Index; dir: string }[] = [];
 afterEach(() => {
   for (const { index, dir } of made.splice(0)) {
@@ -43,8 +41,8 @@ afterEach(() => {
 });
 const table = (id: number, name: string, ...fields: string[]) =>
   `OBJECT Table ${id} ${name}\r\n{\r\n  FIELDS\r\n  {\r\n${fields.map((f, i) => `    { ${i + 1}   ;   ;${f} ;Code20 }\r\n`).join('')}  }\r\n}\r\n`;
-function folder(files: Record<string, string | Uint8Array>, program = worker) {
-  const dir = mkdtempSync(join(tmpdir(), 'cal-'));
+function folder(files: Record<string, string | Uint8Array>, program = WORKER) {
+  const dir = newFolder();
   const index = new Index(program);
   const uri = (name: string) => pathToFileURL(join(dir, name)).href;
   made.push({ index, dir });
@@ -301,7 +299,7 @@ async function twoSessions(
   const f = folder(files);
   const cache = join(f.dir, '.kept', 'declarations.bin');
   const session = async () => {
-    const index = new Index(worker, () => {}, cache);
+    const index = new Index(WORKER, () => {}, cache);
     made.push({ index, dir: f.dir });
     await index.start([f.dir]);
     expect(await index.ready(20_000)).toBe(true);
@@ -366,7 +364,7 @@ test.each<[string, (cache: string) => void]>([
 });
 test('C14: a file that changes while the cache is loaded is read again', async () => {
   const s = await twoSessions({ 'a.txt': table(1, 'Old'), 'b.txt': table(2, 'Same') }, () => {});
-  const index = new Index(worker, () => {}, s.cache);
+  const index = new Index(WORKER, () => {}, s.cache);
   made.push({ index, dir: s.dir });
   let release = () => {};
   gate.open = new Promise((done) => {

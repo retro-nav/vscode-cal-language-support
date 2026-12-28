@@ -1,0 +1,6 @@
+{
+  "assumes": "OQ-03",
+  "shapes": {
+    "Mėnuo := 1": "Set<Mėnuo:=1>"
+  }
+}

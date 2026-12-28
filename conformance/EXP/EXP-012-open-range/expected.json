@@ -1,0 +1,7 @@
+{
+  "assumes": "OQ-09",
+  "nodes": [
+    "Range 5..",
+    "Range ..5"
+  ]
+}

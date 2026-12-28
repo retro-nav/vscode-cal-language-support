@@ -1,0 +1,12 @@
+{
+  "outline": [
+    "object Page 50000 Case",
+    "  section CONTROLS",
+    "    control Main | Container",
+    "      control One | Group",
+    "        control A | Field",
+    "        control B | Field",
+    "      control Two | Group",
+    "    control Side | Container"
+  ]
+}

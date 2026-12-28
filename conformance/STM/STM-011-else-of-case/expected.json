@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "1: IF b THEN c": "Line<1:If<IF b THEN Call<c>>>",
+    "ELSE d; e;": "CaseElse<ELSE Call<d>;Call<e>;>"
+  }
+}

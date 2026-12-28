@@ -1,0 +1,28 @@
+OBJECT Query 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table32;
+               DataItemLink=Code=Item.Code }
+
+    { 2   ;1   ;Column  ;                    ;
+               DataSource=Quantity }
+
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

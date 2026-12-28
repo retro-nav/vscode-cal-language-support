@@ -1,0 +1,21 @@
+{
+  "nodes": [
+    "Attribute [EventSubscriber(Codeunit,80,OnAfterPost,,Skip)]",
+    "AttributeArgument OnAfterPost",
+    "Attribute [Test]",
+    "Attribute [External]"
+  ],
+  "shapes": {
+    "x[1] := y[2]": "Set<x[1]:=y[2]>",
+    "[EventSubscriber(Codeunit,80,OnAfterPost,,Skip)]": "[EventSubscriber(A<Codeunit>,A<80>,A<OnAfterPost>,A<¤>,A<Skip>)]"
+  },
+  "folds": [
+    "15-17"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A | local",
+    "  function B",
+    "  function C"
+  ]
+}

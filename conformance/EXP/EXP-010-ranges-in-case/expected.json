@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "Range 1..3",
+    "Range b..c"
+  ],
+  "shapes": {
+    "1..3,5: x := 1": "Line<1..3,5:Set<x:=1>>",
+    "b..c: x := 2": "Line<b..c:Set<x:=2>>"
+  }
+}

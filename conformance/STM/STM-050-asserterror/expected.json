@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "AssertErrorStatement ASSERTERROR Rec.INSERT(TRUE)",
+    "Call Rec.INSERT(TRUE)",
+    "AssertErrorStatement ASSERTERROR ERROR('x')"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  }
+}

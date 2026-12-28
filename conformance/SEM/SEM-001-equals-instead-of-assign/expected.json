@@ -1,0 +1,8 @@
+{
+  "problems": [
+    "16 assign-with-equals"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  }
+}

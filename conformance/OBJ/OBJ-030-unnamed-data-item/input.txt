@@ -1,0 +1,31 @@
+OBJECT Report 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  DATASET
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table18;
+               OnAfterGetRecord=BEGIN
+                                  x := 1;
+                                END;
+                                 }
+
+    { 2   ;1   ;Column  ;Balance             ;
+               SourceExpr=Customer."Balance (LCY)" }
+
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

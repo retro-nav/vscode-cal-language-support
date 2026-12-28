@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Item WHERE (Code=FIELD(Code),Customer No.=FIELD(Customer Filter))": "To<T<Item> WHERE (Where<F<Code>= FIELD (F<Code>)>,Where<F<Customer No.>= FIELD (F<Customer Filter>)>)>"
+  }
+}

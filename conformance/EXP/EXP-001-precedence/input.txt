@@ -1,0 +1,34 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      x := NOT a AND b;
+      x := a OR b AND c;
+      x := x DIV 10 MOD 3;
+      x := -x * 2;
+      x := NOT a IN [1,2];
+      x := NOT (a IN [1,2]);
+      x := a - b - c;
+      x := NOT -a;
+      x := a AND b * c;
+      x := a OR b + c;
+      x := a XOR b AND c;
+      x := a XOR b OR c;
+      x := a = b XOR c;
+    END;
+
+    BEGIN
+    END.
+  }
+}

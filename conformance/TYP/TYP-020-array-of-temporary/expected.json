@@ -1,0 +1,8 @@
+{
+  "shapes": {
+    "ARRAY [2] OF TEMPORARY Record 18": "Type<ARRAY [2] OF TEMPORARY Record18>",
+    "ARRAY [2,3] OF Text[30]": "Type<ARRAY [2,3] OF Text[30]>",
+    "Record 18 SECURITYFILTERING(Filtered)": "Type<Record18Mod<SECURITYFILTERING(Filtered)>>",
+    "Boolean INDATASET": "Type<BooleanMod<INDATASET>>"
+  }
+}

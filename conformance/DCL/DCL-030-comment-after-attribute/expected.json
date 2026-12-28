@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "Attribute [External]",
+    "BlockComment { why }"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "shapes": {
+    "Sum(Table32.Field12 WHERE (Field2=FIELD(Field1)))": "SUM (To<T<Table32>.F<Field12> WHERE (Where<F<Field2>= FIELD (F<Field1>)>)>)"
+  }
+}

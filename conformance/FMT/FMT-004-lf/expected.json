@@ -1,0 +1,9 @@
+{
+  "problems": [
+    "21 missing-expression"
+  ],
+  "rename": {
+    "from": "x := 1",
+    "to": "xx := 12"
+  }
+}

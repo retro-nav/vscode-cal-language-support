@@ -1,0 +1,22 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      X.SETRANGE(Name,Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

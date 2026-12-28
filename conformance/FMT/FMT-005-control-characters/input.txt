@@ -1,0 +1,32 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;Code                ;Code20        ;CaptionML=ENU=abc }
+    { 2   ;   ;Bad                 ;Code20        ;OnValidate=BEGIN
+                                                                x := ;
+                                                              END;
+                                                               }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

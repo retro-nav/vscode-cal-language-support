@@ -1,0 +1,31 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;End Date            ;Code20        ;CaptionML=ENU=Begin-Total }
+    { 2   ;   ;Depr. until FA Date ;Code20        }
+    { 3   ;   ;Var. Code           ;Code20        ;CaptionML=ENU=Var. Phys. Inventory }
+    { 4   ;   ;Kind                ;Code20        ;OptionString=[ ,Title Case,End] }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

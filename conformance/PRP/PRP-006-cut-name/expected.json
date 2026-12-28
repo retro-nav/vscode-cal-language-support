@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "Column Default Shipping Address (Exte",
+    "Column B",
+    "Column C"
+  ],
+  "shapes": {
+    "Ship WHERE (Default Shipping Address (Exte=FIELD(Default Shipping Address (Exte),No.=FIELD(No.))": "To<T<Ship> WHERE (Where<F<Default Shipping Address (Exte>= FIELD (F<Default Shipping Address (Exte>)>,Where<F<No.>= FIELD (F<No.>)>)>"
+  }
+}

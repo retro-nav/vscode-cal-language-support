@@ -1,0 +1,39 @@
+OBJECT Page 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                Name=Main }
+
+    { 2   ;1   ;Group     ;
+                Name=One }
+
+    { 3   ;2   ;Field     ;
+                Name=A }
+
+    { 4   ;2   ;Field     ;
+                Name=B }
+
+    { 5   ;1   ;Group     ;
+                Name=Two }
+
+    { 6   ;0   ;Container ;
+                Name=Side }
+
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

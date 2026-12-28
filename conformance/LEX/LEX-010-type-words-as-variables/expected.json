@@ -1,0 +1,9 @@
+{
+  "shapes": {
+    "Text := Key": "Set<Text:=Key>",
+    "Field.Key := InStream": "Set<Field.Key:=InStream>"
+  },
+  "nodes": [
+    "VarDecl Field@1002 : Record 2000000041;"
+  ]
+}

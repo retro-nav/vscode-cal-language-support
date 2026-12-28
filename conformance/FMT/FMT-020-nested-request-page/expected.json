@@ -1,0 +1,12 @@
+{
+  "outline": [
+    "object Report 50000 Case",
+    "  section DATASET",
+    "    dataItem Items | DataItem",
+    "  section REQUESTPAGE",
+    "    section CONTROLS",
+    "      control ContentArea | Container",
+    "  section LABELS",
+    "    label TotalLabel"
+  ]
+}

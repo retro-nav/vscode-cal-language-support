@@ -89,10 +89,10 @@ Fields belong to the table the view applies to: the page's or data item's own ta
 | `DataItemLink` (report) `[MS]` | this data item | the parent named by `DataItemLinkReference` |
 | `DataItemLink` (query) `[MS]` | this data item | `DataItem.Field` of an upper item |
 | `LinkFields` (XMLport) `[CORPUS]` | this element's table | the element named by `LinkTable` |
-| `SubPageLink` `[MS]` | the **sub-page's** table | the enclosing page's table |
-| `RunPageLink` `[MS]` | the **target page's** table | the current page's table |
+| `SubPageLink` `[PRODUCT]` | the **sub-page's** table | the enclosing page's table |
+| `RunPageLink` `[PRODUCT]` | the **target page's** table | the current page's table |
 
-The last two read the opposite way from the first. Getting this backwards resolves names to the wrong table.
+The last two read the opposite way from the first. For them CRONUS proves the left side; `[OBS]` what stands inside `FIELD()` follows from use. Getting this backwards resolves names to the wrong table.
 
 - **PRP-031** `[OBS]` A link can name any enclosing data item directly: `Item No.=Item."No."`. `DataItemLinkReference` and `LinkTable` name it by its *data item or element* name, not by table.
 - **PRP-032** `[OBS]` `PagePartID` does not change what `Rec` means on its own control: only the left side of `SubPageLink` belongs to the sub-page.

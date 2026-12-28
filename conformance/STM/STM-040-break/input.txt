@@ -1,0 +1,24 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      CurrReport.BREAK;
+      WHILE a DO BREAK;
+      REPEAT BREAK UNTIL b;
+    END;
+
+    BEGIN
+    END.
+  }
+}

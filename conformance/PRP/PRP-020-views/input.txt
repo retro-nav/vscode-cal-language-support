@@ -1,0 +1,29 @@
+OBJECT Page 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Part      ;
+                SubPageView=SORTING(Date,No.) }
+
+    { 2   ;0   ;Part      ;
+                SubPageView=WHERE(Open=CONST(Yes)) }
+
+    { 3   ;0   ;Part      ;
+                SubPageView=SORTING(Date) ORDER(Descending) WHERE(Open=CONST(Yes),Amount=FILTER(>0)) }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

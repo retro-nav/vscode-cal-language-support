@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    "BreakStatement BREAK"
+  ],
+  "shapes": {
+    "CurrReport.BREAK": "Call<CurrReport.BREAK>",
+    "REPEAT BREAK UNTIL b": "Repeat<REPEAT Break<BREAK> UNTIL b>"
+  }
+}

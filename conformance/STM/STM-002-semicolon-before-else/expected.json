@@ -1,0 +1,9 @@
+{
+  "problems": [
+    "16 semicolon-before-else"
+  ],
+  "shapes": {
+    "IF x THEN y; ELSE z": "If<IF x THEN Call<y>; ELSE Call<z>>",
+    "w := 1": "Set<w:=1>"
+  }
+}

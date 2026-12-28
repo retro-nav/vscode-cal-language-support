@@ -1,0 +1,5 @@
+{
+  "nodes": [
+    "WithStatement WITH Rec[1] DO BEGIN x := 1; END"
+  ]
+}

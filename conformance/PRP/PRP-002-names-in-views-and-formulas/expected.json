@@ -1,0 +1,10 @@
+{
+  "shapes": {
+    "Sum(X.G/L Account No. WHERE (G/L Account No.=CONST(1)))": "SUM (To<T<X>.F<G/L Account No.> WHERE (Where<F<G/L Account No.>= CONST (1)>)>)",
+    "Sum(X.Ship-to Address WHERE (Ship-to Address=CONST(1)))": "SUM (To<T<X>.F<Ship-to Address> WHERE (Where<F<Ship-to Address>= CONST (1)>)>)",
+    "Sum(X.Discount % WHERE (Discount %=CONST(1)))": "SUM (To<T<X>.F<Discount %> WHERE (Where<F<Discount %>= CONST (1)>)>)",
+    "Sum(X.Mix & Match No. WHERE (Mix & Match No.=CONST(1)))": "SUM (To<T<X>.F<Mix & Match No.> WHERE (Where<F<Mix & Match No.>= CONST (1)>)>)",
+    "Sum(X.Amount (LCY) WHERE (Amount (LCY)=CONST(1)))": "SUM (To<T<X>.F<Amount (LCY)> WHERE (Where<F<Amount (LCY)>= CONST (1)>)>)",
+    "Sum(X.Tolerance (+) WHERE (Tolerance (+)=CONST(1)))": "SUM (To<T<X>.F<Tolerance (+)> WHERE (Where<F<Tolerance (+)>= CONST (1)>)>)"
+  }
+}

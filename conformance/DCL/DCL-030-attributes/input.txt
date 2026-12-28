@@ -1,0 +1,33 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    [EventSubscriber(Codeunit,80,OnAfterPost,,Skip)]
+    LOCAL PROCEDURE A@1();
+    BEGIN
+      x[1] := y[2];
+    END;
+
+    [Test] PROCEDURE B@2();
+    BEGIN
+    END;
+
+    [Integration(TRUE)]
+    [External]
+    PROCEDURE C@3();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "shapes": {
+    "Result@1000 : Boolean": "Ret<Result#<@1000>:Type<Boolean>>",
+    "Name : Text[30]": "Ret<Name:Type<Text[30]>>",
+    ": Decimal": "Ret<:Type<Decimal>>"
+  }
+}

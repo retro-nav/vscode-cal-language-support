@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "VarDecl b@1001 : Integer;"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function Run",
+    "  function Two"
+  ]
+}

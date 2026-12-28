@@ -4,4 +4,8 @@ node_modules/
 dist/
 out/
 *.vsix
-/corpus/
+# Only Microsoft's MIT-licensed library. Never NAV or CRONUS (ADR 0004).
+/corpus/*
+!/corpus/cal-open-library/
+/samples/
+packages/client/LICENSE

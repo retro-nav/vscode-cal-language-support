@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = '.cache/nav2018-product/database';
 const al = (o: string) => readFileSync(`${DIR}/objects/${o}.code`, 'utf8');
 const cs = (o: string) => readFileSync(`${DIR}/csharp/${o}.cs`, 'utf8');
+const xml = (o: string) => readFileSync(`${DIR}/objects/${o}.xml`, 'utf8');
 /** The compiled body of one function or trigger. */
 const body = (o: string, name: string) => {
   const s = cs(o), i = s.search(new RegExp(`class ${name}_Scope\\w* :`));
@@ -28,7 +29,7 @@ for (const f of readdirSync(`${DIR}/csharp`)) {
   sum.byRef += [...s.matchAll(/new ByRef<\w+>\(delegate\(\)\{[^}]*GetFieldValueSafe/g)].length;
   for (const m of s.matchAll(/(?:NavTextConstant|NavText|NavCode|Decimal18|Int32|Boolean) (\w+)(?= =|;)/g)) sum.longest = Math.max(sum.longest, m[1].length);
   if (/NavCodeunitOptions\(\d+, [1-9]/.test(s))
-    for (const m of s.matchAll(/\n    (?:private|public) (?:sealed )?class (\w+?)_Scope\w* :([\s\S]*?)\n    \}/g)) {
+    for (const m of s.matchAll(/\n {4}(?:private|public) (?:sealed )?class (\w+?)_Scope\w* :([\s\S]*?)\n {4}\}/g)) {
       if (!/\brec\.Target\./.test(m[2])) continue;
       if (m[1] === 'OnRun') sum.recInOnRun++;
       else if (!/NavRecordHandle rec;/.test(m[2])) sum.recElsewhere++;
@@ -43,10 +44,14 @@ const checks: [rule: string, what: string, ok: boolean][] = [
   ['RES-001', 'a WITH field wins over a global with the same name', /Decimal18 adjAmount/.test(cs('report-595')) && /adjExchRateBuffer\.Target\.GetFieldValueSafe\(5, NavType\.Decimal\)\.ToDecimal\(\)!=0/.test(body('report-595', 'HandlePostAdjmt'))],
   ['RES-001', 'a parameter wins over a field of Rec', /ALLowercase\(code\)/.test(body('table-348', 'UpdateText')) && !/Rec\./.test(body('table-348', 'UpdateText'))],
   ['RES-002', 'a table function wins over the platform function GETURL', /IF GetURL <> ''/.test(al('table-130')) && /Parent\.Rec\.Invoke\(1, new Object\[\]\{\}\)\)!=@""/.test(cs('table-130')) && !/ALGetUrl/i.test(cs('table-130'))],
-  ['OBJ-001', `a codeunit's Rec exists only in OnRun: used in ${sum.recInOnRun} OnRun triggers and ${sum.recElsewhere} other functions`, sum.recInOnRun > 200 && sum.recElsewhere === 0],
+  ['OBJ-003', `a codeunit's Rec exists only in OnRun: used in ${sum.recInOnRun} OnRun triggers and ${sum.recElsewhere} other functions`, sum.recInOnRun > 200 && sum.recElsewhere === 0],
   ['OBJ-016', 'INSERT(TRUE) runs OnInsert on a temporary record: the value it sets is required two lines later',
     /TempDimensionSetEntry\.INSERT\(TRUE\)/.test(source('codeunit-5468', 'GetDimensionSetFromJSON')) && !/Value ID/.test(source('codeunit-5468', 'GetDimensionSetFromJSON')) &&
     /"Dimension Value ID" :=/.test(source('table-480', 'OnInsert')) && /TESTFIELD\("Dimension Value ID"\)/.test(source('table-480', 'GetDimensionSetID'))],
+  ['PRP-030', 'SubPageLink and RunPageLink name the target page\'s field first: field 1 is set to 36 on page 42 and to 18 on page 21, which only the target table can hold',
+    /<SubFormLink [^>]*FieldID="1" FilterType="CONST" FilterValue="36"/.test(xml('page-42')) && /<Field ID="1" Datatype="Option"/.test(xml('table-36')) &&
+    /<RunFormLink>\s*<TableFilters [^>]*FieldID="1" FilterType="CONST" FilterValue="18"/.test(xml('page-21')) && /<Field ID="1" Datatype="Integer"[^>]*Name="Table ID"/.test(xml('table-352'))],
+  ['RES-003', 'a field wins over a platform function without parameters: TableName on a page of table Field', /\bTableName\b/.test(al('page-6218')) && /Rec\.GetFieldValueSafe\(3, NavType\.Text\)/.test(cs('page-6218')) && !/ALTableName/.test(cs('page-6218'))],
   ['EXP-022', `a record field may be passed by reference: ${sum.byRef} times`, sum.byRef > 1000],
   ['DCL-012', `the translator's note is stored as language 1: ${sum.notes} times`, sum.notes > 1000],
   ['LEX-004', `the longest name has ${sum.longest} characters`, sum.longest === 128],

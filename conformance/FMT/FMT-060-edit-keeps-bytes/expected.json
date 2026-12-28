@@ -1,0 +1,7 @@
+{
+  "encoding": "cp850",
+  "rename": {
+    "from": "Total",
+    "to": "Sum"
+  }
+}

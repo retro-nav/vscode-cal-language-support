@@ -49,7 +49,7 @@ Name        = Identifier | QuotedIdentifier ;
 
 - **EXP-020** `[MS]` A call without arguments may omit the parentheses: `Customer.FINDSET`, `Customer.FINDSET()`. So `X.Y` alone may be a field, a variable or a call; only binding tells.
 - **EXP-021** `[MS]` Optional arguments are dropped from the right only. `F(,2)` is an error. ([Function Calls](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-function-calls))
-- **EXP-022** `[MS]` A `VAR` parameter needs an argument that is a variable: not a literal, a call or a compound expression. `[PRODUCT]` A record field is allowed and written back; CRONUS does it 2,730 times.
+- **EXP-022** `[MS]` A `VAR` parameter receives a reference to the variable that is passed, and can change it. `[OBS]` So a literal, a call or a compound expression is rejected; the help does not say so (SEM-009). `[PRODUCT]` A record field is allowed and written back; CRONUS does it 2,730 times.
 - **EXP-023** `[MS]` Many built-ins return a `Boolean` whose *use changes behaviour*: `Rec.GET(x);` stops with an error when nothing is found, `IF Rec.GET(x) THEN` does not. In the catalog these have `returns.optional`. Hover must say so.
 - **EXP-024** `[MS]` The same holds for functions marked `TryFunction`: errors are caught only when the result is used.
 - **EXP-025** `[MS]` Some built-ins read and write through one name: `x := Rec.FILTERGROUP` and `Rec.FILTERGROUP(2)`. The help also *assigns* to them: `MyNotification.MESSAGE := 'text'`. A platform function without arguments may therefore be an assignment target.

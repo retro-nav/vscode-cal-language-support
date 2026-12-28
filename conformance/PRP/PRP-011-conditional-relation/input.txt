@@ -1,0 +1,28 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;A                   ;Code20        ;TableRelation=IF (Type=CONST(G/L Account)) "G/L Account" ELSE IF (Type=CONST(Bank)) "Bank Account".No. WHERE (Blocked=CONST(No)) }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

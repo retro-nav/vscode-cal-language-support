@@ -1,0 +1,23 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      IF a = 1 AND b = 2 THEN;
+      IF (a = 1) AND (b = 2) THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

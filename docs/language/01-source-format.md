@@ -5,7 +5,7 @@ C/AL source lives in the NAV database. Text files are *exports* of it, so the la
 ## Files
 
 - **FMT-001** `[MS]` A file holds one or more objects, one after another. ([Working with Application Objects as Text Files](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/working-with-application-objects-as-text-files))
-- **FMT-002** `[CORPUS]` Extensions are `.txt`, `.TXT` and by team convention `.cal`; compare them case-insensitively. `.txt` is not ours by default: claim it only when the first non-blank line matches FMT-010.
+- **FMT-002** `[CORPUS]` Extensions are `.txt`, `.TXT` and by team convention `.cal`; compare them case-insensitively. We accept `.nav` as well, by the owner's decision. `.txt` and `.nav` are not ours by default: claim them only when the first non-blank line matches FMT-010.
 - **FMT-003** `[PRODUCT]` Encoding is not declared in the file. The exports Microsoft ships with NAV 2018 are code page 850 (`Almacén` with `é` as `0x82`). `[OPEN]` [OQ-01](open-questions.md) Other machines use their own OEM code page (437, 775, 852, 866 …), and some toolchains re-save as UTF-8 or Windows-1252. A file must be decoded, edited and saved **in its original encoding** or captions are corrupted.
 - **FMT-004** `[CORPUS]` Line endings are CRLF from C/SIDE and LF after some Git setups. Preserve what is there.
 - **FMT-005** `[OBS]` Only CR LF, LF and CR end a line. Text can contain other control characters (`0x1C` occurs in MenuSuites) that some string libraries treat as line breaks; that shifts every later line number.

@@ -1,0 +1,10 @@
+{
+  "shapes": {
+    "Kind IN [Kind::A,Kind::B..Kind::D]": "(Kind IN [Kind::A,Kind::B..Kind::D])",
+    "ok := Kind IN [Kind::A,Kind::B..Kind::D]": "Set<ok:=(Kind IN [Kind::A,Kind::B..Kind::D])>",
+    "Kind IN [Kind::A,Kind::B..Kind::D]: x := 1": "Line<(Kind IN [Kind::A,Kind::B..Kind::D]):Set<x:=1>>"
+  },
+  "nodes": [
+    "Range Kind::B..Kind::D"
+  ]
+}

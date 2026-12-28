@@ -1,0 +1,29 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Text@1000 : Text;
+      Field@1002 : Record 2000000041;
+      Key@1003 : Code[20];
+      InStream@1005 : InStream;
+
+    PROCEDURE Run@1();
+    BEGIN
+      Text := Key;
+      Field.Key := InStream;
+    END;
+
+    BEGIN
+    END.
+  }
+}

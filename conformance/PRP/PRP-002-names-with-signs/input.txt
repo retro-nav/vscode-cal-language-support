@@ -1,0 +1,36 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    DataCaptionFields=G/L Account No.,Ship-to Address,Discount %,Mix & Match No.,Amount (LCY),Tolerance (+);
+  }
+  FIELDS
+  {
+    { 1   ;   ;G/L Account No.     ;Code20        ;TableRelation=X WHERE (G/L Account No.=FIELD(G/L Account No.)) }
+    { 2   ;   ;Ship-to Address     ;Code20        ;TableRelation=X WHERE (Ship-to Address=FIELD(Ship-to Address)) }
+    { 3   ;   ;Discount %          ;Code20        ;TableRelation=X WHERE (Discount %=FIELD(Discount %)) }
+    { 4   ;   ;Mix & Match No.     ;Code20        ;TableRelation=X WHERE (Mix & Match No.=FIELD(Mix & Match No.)) }
+    { 5   ;   ;Amount (LCY)        ;Code20        ;TableRelation=X WHERE (Amount (LCY)=FIELD(Amount (LCY))) }
+    { 6   ;   ;Tolerance (+)       ;Code20        ;TableRelation=X WHERE (Tolerance (+)=FIELD(Tolerance (+))) }
+  }
+  KEYS
+  {
+    {    ;G/L Account No.,Ship-to Address,Discount %,Mix & Match No.,Amount (LCY),Tolerance (+) ;SumIndexFields=G/L Account No.,Ship-to Address,Discount %,Mix & Match No.,Amount (LCY),Tolerance (+);
+                                                   Clustered=Yes }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

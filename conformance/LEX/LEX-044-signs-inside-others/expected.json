@@ -1,0 +1,11 @@
+{
+  "nodes": [
+    "BlockComment { don't \"stop // here }",
+    "String '{'",
+    "QuotedIdent \"a{\"",
+    "LineComment // {"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  }
+}

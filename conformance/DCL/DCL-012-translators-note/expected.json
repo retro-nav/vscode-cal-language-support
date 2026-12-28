@@ -1,0 +1,8 @@
+{
+  "constants": {
+    "A": [
+      "@@@=%1=customer name",
+      "ENU=Hello %1"
+    ]
+  }
+}

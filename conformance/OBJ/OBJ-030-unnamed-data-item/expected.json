@@ -1,0 +1,12 @@
+{
+  "shapes": {
+    "Customer.\"Balance (LCY)\"": "Customer.\"Balance (LCY)\""
+  },
+  "outline": [
+    "object Report 50000 Case",
+    "  section DATASET",
+    "    dataItem Table18 | DataItem",
+    "      trigger OnAfterGetRecord",
+    "      column Balance | Column"
+  ]
+}

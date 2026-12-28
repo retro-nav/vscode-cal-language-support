@@ -1,0 +1,15 @@
+{
+  "assumes": "OQ-06",
+  "problems": [
+    "16 unclosed-comment"
+  ],
+  "outline": [
+    "object Codeunit 50000 Case",
+    "  function A",
+    "  function B",
+    "  function C"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  }
+}

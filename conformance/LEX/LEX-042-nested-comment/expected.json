@@ -1,0 +1,9 @@
+{
+  "assumes": "OQ-06",
+  "nodes": [
+    "BlockComment { a { b } c }"
+  ],
+  "shapes": {
+    "x := 1": "Set<x:=1>"
+  }
+}

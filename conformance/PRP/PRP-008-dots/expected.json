@@ -1,0 +1,9 @@
+{
+  "shapes": {
+    "\"Item Vendor\".\"Vendor Item No.\"": "To<T<\"Item Vendor\">.F<\"Vendor Item No.\">>",
+    "Bin.Code": "To<T<Bin>.F<Code>>",
+    "Store.No.": "To<T<Store>.F<No.>>",
+    "\"Fixed Asset\".No.2": "To<T<\"Fixed Asset\">.F<No.2>>",
+    "X WHERE (Lot No. Filter=FIELD(Lot No.))": "To<T<X> WHERE (Where<F<Lot No. Filter>= FIELD (F<Lot No.>)>)>"
+  }
+}

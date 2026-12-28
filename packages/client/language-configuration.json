@@ -1,0 +1,18 @@
+{
+  "comments": { "lineComment": "//", "blockComment": ["{", "}"] },
+  "brackets": [["(", ")"], ["[", "]"], ["{", "}"], ["BEGIN", "END"], ["CASE", "END"], ["REPEAT", "UNTIL"]],
+  "colorizedBracketPairs": [["(", ")"], ["[", "]"]],
+  "autoClosingPairs": [
+    { "open": "(", "close": ")", "notIn": ["string", "comment"] },
+    { "open": "[", "close": "]", "notIn": ["string", "comment"] },
+    { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] }
+  ],
+  "surroundingPairs": [["(", ")"], ["[", "]"], ["{", "}"], ["'", "'"], ["\"", "\""]],
+  "wordPattern": { "pattern": "\"[^\"\\r\\n]*\"|[A-Za-z_\\u0080-\\uffff][\\w\\u0080-\\uffff]*|\\d+", "flags": "" },
+  "indentationRules": {
+    "increaseIndentPattern": { "pattern": "^(?!\\s*//).*\\b(BEGIN|THEN|ELSE|DO|REPEAT|VAR|CASE\\b.*\\bOF)\\s*(//.*)?$", "flags": "i" },
+    "decreaseIndentPattern": { "pattern": "^\\s*(END|UNTIL)\\b.*$", "flags": "i" }
+  },
+  "folding": { "markers": { "start": "^\\s*//\\s*#region\\b", "end": "^\\s*//\\s*#endregion\\b" } }
+}

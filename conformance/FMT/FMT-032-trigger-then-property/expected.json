@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    "PropertyName CaptionML",
+    "Column Name"
+  ],
+  "shapes": {
+    "y := 2": "Set<y:=2>"
+  },
+  "outline": [
+    "object Table 50000 Case",
+    "  section FIELDS",
+    "    field Code | 1 Code20",
+    "      trigger OnValidate",
+    "    field Name | 2 Code20"
+  ]
+}

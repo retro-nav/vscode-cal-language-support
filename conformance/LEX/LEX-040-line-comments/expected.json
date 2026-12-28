@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    "LineComment // don't { stop",
+    "LineComment // y := 2;"
+  ],
+  "absent": [
+    "BlockComment",
+    "Assignment y := 2"
+  ],
+  "shapes": {
+    "z := 3": "Set<z:=3>"
+  }
+}

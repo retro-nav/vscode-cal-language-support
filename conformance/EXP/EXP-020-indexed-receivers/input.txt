@@ -1,0 +1,26 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      Names[i] := 'a';
+      Lines[i].Amount := 1;
+      Handlers[i](1);
+      X.FINDSET;
+      A[1,2] := A[1][2];
+    END;
+
+    BEGIN
+    END.
+  }
+}

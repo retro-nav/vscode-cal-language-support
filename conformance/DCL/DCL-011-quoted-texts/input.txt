@@ -1,0 +1,27 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      A@1000 : TextConst 'ENU="A: %1; B: %2";DEU=It''s';
+      B@1001 : TextConst 'ENU="say ""no"""';
+      C@1002 : TextConst 'ENU=one; two';
+
+    PROCEDURE Run@1();
+    BEGIN
+      x := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

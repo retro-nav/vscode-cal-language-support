@@ -1,0 +1,8 @@
+{
+  "shapes": {
+    "Field3=FIELD(Field7)": "Where<F<Field3>= FIELD (F<Field7>)>"
+  },
+  "nodes": [
+    "ElementReference Sales Header"
+  ]
+}

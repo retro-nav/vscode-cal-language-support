@@ -1,0 +1,19 @@
+OBJECT MenuSuite 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  MENUNODES
+  {
+    { MenuItem        ;[{11111111-0000-0000-0000-000000000000}] ;Name=One;
+                                                                  MemberOfMenu=[{99999999-0000-0000-0000-000000000000}]
+    { MenuItem        ;[{22222222-0000-0000-0000-000000000000}] ;Name=Two;
+                                                                  MemberOfMenu=[{99999999-0000-0000-0000-000000000000}] }
+  }
+}

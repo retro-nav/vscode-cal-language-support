@@ -1,0 +1,8 @@
+{
+  "nodes": [
+    "Text a\u001cb\u001dc"
+  ],
+  "problems": [
+    "16 missing-expression"
+  ]
+}

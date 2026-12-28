@@ -1,0 +1,12 @@
+{
+  "problems": [
+    "14 missing-token"
+  ],
+  "outline": [
+    "object Page 50000 Case",
+    "  section CONTROLS",
+    "    control First | Field",
+    "      trigger OnValidate",
+    "    control Second | Field"
+  ]
+}

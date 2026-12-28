@@ -1,0 +1,12 @@
+{
+  "nodes": [
+    "Modifier INDATASET",
+    "Modifier RUNONCLIENT",
+    "Modifier SUPPRESSDISPOSE",
+    "Modifier WITHEVENTS",
+    "Modifier SECURITYFILTERING(Filtered)"
+  ],
+  "shapes": {
+    "Where := Filter": "Set<Where:=Filter>"
+  }
+}

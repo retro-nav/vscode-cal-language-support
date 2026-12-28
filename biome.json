@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["packages/**/*.ts", "tools/**/*.ts", "tools/**/*.cjs", "!**/dist", "!tools/spikes", "!packages/core/src/codepages.ts"] },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "recommended": true,
+      "style": { "noNonNullAssertion": "off" },
+      "suspicious": { "noControlCharactersInRegex": "off", "noAssignInExpressions": "off" }
+    }
+  }
+}

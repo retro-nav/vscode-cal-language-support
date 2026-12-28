@@ -1,0 +1,14 @@
+{
+  "problems": [
+    "16 unexpected"
+  ],
+  "gaps": 1,
+  "nodes": [
+    "DotDot ..",
+    "NotEq <>",
+    "Assign :="
+  ],
+  "shapes": {
+    "x+=1": "Set<x+=1>"
+  }
+}

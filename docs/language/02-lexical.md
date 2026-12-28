@@ -25,6 +25,7 @@ TRUE UNTIL VAR WHILE WITH XOR
 - **LEX-011** `[CORPUS]` So a type word is a name or a type **by position**: `Date@1000 : Date` declares a variable, and `GetMonth(Date)` uses it. The lexer emits identifiers; the parser decides.
 - **LEX-012** `[MS]` `BREAK` is a statement in a loop and a function on `CurrReport`/`currXMLport`. Treat it as an identifier with a contextual meaning (STM-040).
 - **LEX-013** `[CORPUS]` Contextual words, reserved nowhere else: `INDATASET`, `RUNONCLIENT`, `WITHEVENTS`, `SECURITYFILTERING`, `SUPPRESSDISPOSE` after a type; `WHERE`, `CONST`, `FIELD`, `FILTER`, `SORTING`, `ORDER`, `UPPERLIMIT` in property values.
+- **LEX-014** `[CORPUS]` Directly after `.` a reserved word is a name: a .NET member can be called `Local`, as in `DotNetDateTimeKind.Local` (table 370). CRONUS shows this for `Local` and `Array` only; that it holds for every reserved word is our reading, so that code is not misread.
 
 ## Literals
 
@@ -55,7 +56,7 @@ Not lexical, but features need them: `%1`–`%10` placeholders (`STRSUBSTNO`, `M
 
 - **LEX-040** `[MS]` `//` to the end of the line.
 - **LEX-041** `[MS]` `{ … }` across lines, inside code only (FMT-021).
-- **LEX-042** `[OPEN]` [OQ-06](open-questions.md) The help says block comments nest and run "from the first comment start to the last comment end". Implement nesting; if the file ends inside a comment, re-scan as non-nesting and report which `{` was unbalanced.
+- **LEX-042** `[OPEN]` [OQ-06](open-questions.md) The help says block comments nest and run "from the first comment start to the last comment end". Implement nesting. Where that takes in lines that cannot stand in a comment (the next function, `END.`, the next entry) or finds no end, the comment ends at its first `}` instead, and nothing is reported: `{ a { b }` may be correct. If even that takes in such a line, the comment was never closed: report its `{`, and go on reading at that line.
 - **LEX-043** `[OPEN]` [OQ-07](open-questions.md) `/* … */` is claimed by third parties; the help lists only the two forms above, and it does not occur in the CRONUS code.
 - **LEX-044** `[CORPUS]` `'`, `"` and `//` have no meaning inside a block comment. `{` has none inside a string, a quoted name or a line comment.
 

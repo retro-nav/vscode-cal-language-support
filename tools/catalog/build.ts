@@ -125,7 +125,7 @@ function returnType(p: Page): string | undefined {
 function signature(statement: string, types: Map<string, string | undefined>, byRef: Set<string>, returned?: string): Signature | undefined {
   let rest = statement.replace(/;\s*$/, '').replace(/=:/, ':=').replace(/\[\(([^()]*)\)\]/, '([$1])').trim();
   let returns: Signature['returns'];
-  const assign = /^(\[?)\s*([^\[\]():=]+?)\s*(\]?)\s*:?=\s*(\]?)\s*(?=\S)/.exec(rest);
+  const assign = /^(\[?)\s*([^[\]():=]+?)\s*(\]?)\s*:?=\s*(\]?)\s*(?=\S)/.exec(rest);
   if (assign && rest.includes('=') && (/:=/.test(assign[0]) || /\] ?=/.test(assign[0]))) {
     returns = compact({ type: returned, optional: assign[1] === '[' ? true as const : undefined });
     rest = rest.slice(assign[0].length).trim();

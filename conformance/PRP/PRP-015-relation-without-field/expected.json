@@ -1,0 +1,8 @@
+{
+  "shapes": {
+    "Customer": "To<T<Customer>>"
+  },
+  "absent": [
+    "FieldReference"
+  ]
+}

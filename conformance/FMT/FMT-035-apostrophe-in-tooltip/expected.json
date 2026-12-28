@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    "Text The company's name. For example, Inc.",
+    "Text Der Name",
+    "Column B"
+  ],
+  "absent": [
+    "String"
+  ]
+}

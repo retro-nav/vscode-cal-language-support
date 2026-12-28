@@ -1,0 +1,41 @@
+OBJECT XMLport 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { [{11111111-0000-0000-0000-000000000000}];  ;Root                ;Element ;Text     }
+
+    { [{22222222-0000-0000-0000-000000000000}];1 ;Header              ;Element ;Table   ;
+                                                  SourceTable=Table36;
+                                                  VariableName=Sales Header }
+
+    { [{33333333-0000-0000-0000-000000000000}];2 ;No                  ;Element ;Field   ;
+                                                  SourceField=Sales Header::Sell-to Customer No. }
+  }
+  EVENTS
+  {
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

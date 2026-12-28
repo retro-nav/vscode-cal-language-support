@@ -1,0 +1,8 @@
+{
+  "shapes": {
+    "Sales Header::Sell-to Customer No.": "E<Sales Header>::F<Sell-to Customer No.>"
+  },
+  "absent": [
+    "TableReference"
+  ]
+}

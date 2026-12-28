@@ -1,0 +1,25 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    procedure Run@1();
+    begin
+      If a And b Then
+        x := True
+      Else
+        Exit;
+    end;
+
+    BEGIN
+    END.
+  }
+}

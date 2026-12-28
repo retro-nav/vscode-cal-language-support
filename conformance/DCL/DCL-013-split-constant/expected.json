@@ -1,0 +1,15 @@
+{
+  "nodes": [
+    "String 'ENU=One;'",
+    "String 'DEU=Eins;'",
+    "String 'FRA=Un'",
+    "VarDecl x@1001 : Integer;"
+  ],
+  "constants": {
+    "A": [
+      "ENU=One",
+      "DEU=Eins",
+      "FRA=Un"
+    ]
+  }
+}

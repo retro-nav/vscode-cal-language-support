@@ -1,0 +1,33 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;F0                  ;Code20        ;CalcFormula=Sum(X.G/L Account No. WHERE (G/L Account No.=CONST(1))) }
+    { 2   ;   ;F1                  ;Code20        ;CalcFormula=Sum(X.Ship-to Address WHERE (Ship-to Address=CONST(1))) }
+    { 3   ;   ;F2                  ;Code20        ;CalcFormula=Sum(X.Discount % WHERE (Discount %=CONST(1))) }
+    { 4   ;   ;F3                  ;Code20        ;CalcFormula=Sum(X.Mix & Match No. WHERE (Mix & Match No.=CONST(1))) }
+    { 5   ;   ;F4                  ;Code20        ;CalcFormula=Sum(X.Amount (LCY) WHERE (Amount (LCY)=CONST(1))) }
+    { 6   ;   ;F5                  ;Code20        ;CalcFormula=Sum(X.Tolerance (+) WHERE (Tolerance (+)=CONST(1))) }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

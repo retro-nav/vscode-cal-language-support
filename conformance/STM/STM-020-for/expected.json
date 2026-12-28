@@ -1,0 +1,6 @@
+{
+  "shapes": {
+    "FOR i := a TO b DO x := i": "For<FOR i:=a TO b DO Set<x:=i>>",
+    "FOR i := 9 DOWNTO 1 DO": "For<FOR i:=9 DOWNTO 1 DO>"
+  }
+}

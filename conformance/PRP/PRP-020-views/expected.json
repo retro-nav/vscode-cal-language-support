@@ -1,0 +1,7 @@
+{
+  "shapes": {
+    "SORTING(Date,No.)": "Sort<SORTING (F<Date>,F<No.>)>",
+    "WHERE(Open=CONST(Yes))": "WHERE (Where<F<Open>= CONST (Yes)>)",
+    "SORTING(Date) ORDER(Descending) WHERE(Open=CONST(Yes),Amount=FILTER(>0))": "Sort<SORTING (F<Date>)>Order<ORDER ( DESCENDING )> WHERE (Where<F<Open>= CONST (Yes)>,Where<F<Amount>= FILTER (>0)>)"
+  }
+}

@@ -1,0 +1,30 @@
+OBJECT Table 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;Default Shipping Address (Exte;Code20        }
+    { 2   ;   ;B                   ;Code20        ;TableRelation=Ship WHERE (Default Shipping Address (Exte=FIELD(Default Shipping Address (Exte),No.=FIELD(No.)) }
+    { 3   ;   ;C                   ;Code20        }
+  }
+  KEYS
+  {
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

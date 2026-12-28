@@ -1,20 +1,21 @@
 # Open questions
 
-Points where the evidence is missing or contradictory. CRONUS and its compiled C# have already answered six; the rest are about code C/SIDE would *reject* or what the platform does at run time. They need the C/SIDE client, which runs only on Windows; [how to get one](../../tools/product/README.md). Import, compile, note the result, and commit a fixture. Until settled, use the stated behaviour.
+Points where the evidence is missing or contradictory. CRONUS and its compiled C# have already answered eight; the rest are about code C/SIDE would *reject* or what the platform does at run time. They need the C/SIDE client, which runs only on Windows; [how to get one](../../tools/product/README.md). Import, compile, note the result, and commit a fixture. Until settled, use the stated behaviour.
 
 | ID | Question | Why open | Until settled | How to settle |
 | --- | --- | --- | --- | --- |
-| **OQ-01** | Which encoding does an export use outside Western Europe, and is it ever UTF-8? | Microsoft's own samples are 850; third parties report others, and UTF-8 with BOM from NAV 2015 | detect BOM, then valid UTF-8, then the configured code page (default 850; prefer 1252 if no byte lies in `0x80`–`0x9F`); never re-encode | export one object with ÄŁŠ on machines with two OEM code pages |
+| **OQ-01** | Which encoding does an export use outside Western Europe, and is it ever UTF-8? | Microsoft's own samples are 850; third parties report others, and UTF-8 with BOM from NAV 2015 | detect BOM, then valid UTF-8, then the configured code page (default 850; of 850 and 1252 the one in which the accents are letters and not signs; if both fit, 1252 when no byte lies in `0x80`–`0x9F`, without a warning); never re-encode | export one object with ÄŁŠ on machines with two OEM code pages |
 | **OQ-03** | May letters such as `Ä` or `š` be unquoted? | help says a–z only; reported in use in Baltic code; none in CRONUS | accept | compile |
 | **OQ-05** | Are hexadecimal literals valid? | third-party claim only | lex, mark unknown | compile |
-| **OQ-06** | Do `{ }` comments nest? | help says yes, in a loosely worded example | nest, with recovery | compile `{ a { b } c }` |
+| **OQ-06** | Do `{ }` comments nest? | help says yes, in a loosely worded example | nest, with recovery; report only what is wrong either way (LEX-042) | compile `{ a { b } c }` |
 | **OQ-07** | Is `/* */` a comment? | third-party claim only | not a comment | compile |
 | **OQ-09** | Is `[5..]` valid in a set? | not in the help, not used in CRONUS | parse, no diagnostic | compile |
 | **OQ-10** | Is `Status::2`, or an unknown member, a compile error? | not in the help. `X::"9"` past the end of the list is reported to exist in compiled code; the digits CRONUS uses this way (`Indent::"0"`) look like member names | no diagnostic | compile |
 | **OQ-14** | Do `WITH` members win over locals? Does the implicit `Rec` win over globals? | documented only for AL; CRONUS has no such clash. The other steps are proven (RES-001) | order in RES-001; when both exist, hover shows both | compile with clashing names of different types |
 | **OQ-15** | Which type mismatches are compile errors, and which only fail at run time? | help mentions only run-time failure | no error diagnostics from SEM-005, 006, 007, 009, 012 | compile one wrong line per rule and record the message |
-| **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run`? | RES-002 says the user's function wins, but that was seen for global functions only | show both; no diagnostic on the arguments | compile and run |
+| **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run`? | RES-002 says the user's function wins, but for functions of a record it was seen only where the number of arguments differs too | show both; no diagnostic on the arguments | compile and run |
 | **OQ-19** | Does `SETFILTER` replace `%1` when the text also has `*`, `?` or `@`? | reported not to. Microsoft joins `*` and `%1` through `STRSUBSTNO`, but passes `'@%1'` directly, so at least `@` works | no diagnostic | run each combination |
+| **OQ-20** | Does `COUNT()` reach the platform function when the table has a field `Count`? | RES-003 is proven for bare names only | show both; no diagnostic | compile with such a field |
 
 ## Settled
 

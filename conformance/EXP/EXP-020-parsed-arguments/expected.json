@@ -1,0 +1,7 @@
+{
+  "shapes": {
+    "Names[i + 1]": "Names[(i + 1)]",
+    "Lines[i + 1].Post(a = b)": "Call<Lines[(i + 1)].Post((a = b))>",
+    "Rec.Run(F(a AND b))": "Call<Rec.Run(F((a AND b)))>"
+  }
+}

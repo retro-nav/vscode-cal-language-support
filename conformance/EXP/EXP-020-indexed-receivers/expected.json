@@ -1,0 +1,9 @@
+{
+  "shapes": {
+    "Names[i] := 'a'": "Set<Names[i]:='a'>",
+    "Lines[i].Amount := 1": "Set<Lines[i].Amount:=1>",
+    "Handlers[i](1)": "Call<Handlers[i](1)>",
+    "X.FINDSET": "Call<X.FINDSET>",
+    "A[1,2] := A[1][2]": "Set<A[1,2]:=A[1][2]>"
+  }
+}

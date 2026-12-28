@@ -1,0 +1,7 @@
+{
+  "outline": [
+    "object Table 50000 First",
+    "object Codeunit 50001 Second",
+    "object Table 50000 First"
+  ]
+}

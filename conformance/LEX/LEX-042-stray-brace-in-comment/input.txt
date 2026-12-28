@@ -1,0 +1,23 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Run@1();
+    BEGIN
+      { a { b }
+      x := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

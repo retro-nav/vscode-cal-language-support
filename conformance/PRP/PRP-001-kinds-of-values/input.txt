@@ -1,0 +1,35 @@
+OBJECT Page 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    SourceTable=Table18;
+    SourceTableView=SORTING(No.);
+    DataCaptionFields=No.,Name;
+    Permissions=TableData 17=rm;
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Field     ;
+                CaptionML=ENU=Begin or End;
+                Description=IF x THEN;
+                Importance=Promoted;
+                OptionCaptionML=ENU=A,B;
+                SourceExpr=a + 1;
+                Visible=NOT b;
+                Editable=No;
+                LookupPageID=Page22;
+                CardPageID=Page 21 }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,30 @@
+OBJECT Codeunit 50000 Case
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Date@1000 : Date;
+      Text@1001 : Text[30];
+      Code@1002 : Code[10];
+
+    PROCEDURE Run@1();
+    BEGIN
+      Date := TODAY;
+      F(Text,Code);
+      x := Rec.Type;
+      x := FORMAT(TIME);
+    END;
+
+    BEGIN
+    END.
+  }
+}

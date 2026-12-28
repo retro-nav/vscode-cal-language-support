@@ -22,4 +22,4 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 
 If something does not work, run **C/AL: Report a Problem**. It collects versions and settings, never source code. Nothing is ever sent by the extension.
 
-Free and open source under [AGPL 3.0 or later](LICENSE); the C/AL you edit stays yours. Not affiliated with Microsoft.
+Free and open source under [AGPL 3.0 or later](https://www.gnu.org/licenses/agpl-3.0.html); the C/AL you edit stays yours. Not affiliated with Microsoft.

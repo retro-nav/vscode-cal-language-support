@@ -8,4 +8,5 @@ export function numberRanges(written: unknown): NumberRanges {
     return m ? [[Number(m[1]), Number(m[2] ?? m[1])]] : [];
   });
 }
-export const isOurs = (ranges: NumberRanges, id: number | undefined) => !ranges.length || id === undefined || ranges.some(([from, to]) => id >= from && id <= to);
+export const isOurs = (ranges: NumberRanges, id: number | undefined) =>
+  !ranges.length || id === undefined || ranges.some(([from, to]) => id >= from && id <= to);

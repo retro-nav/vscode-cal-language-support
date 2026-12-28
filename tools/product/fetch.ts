@@ -16,7 +16,9 @@ const DATABASE: [RegExp, string][] = [[/\.bak$/i, 'database']];
 
 async function range(url: string, from: number, to: number): Promise<Buffer> {
   const r = await fetch(url, { headers: { Range: `bytes=${from}-${to}` } });
-  if (r.status !== 206) throw new Error(`${url}: expected a partial response, got ${r.status}`);
+  if (r.status !== 206) {
+    throw new Error(`${url}: expected a partial response, got ${r.status}`);
+  }
   return Buffer.from(await r.arrayBuffer());
 }
 
@@ -25,19 +27,36 @@ async function extract(url: string, wanted: [RegExp, string][]) {
   const tailAt = Math.max(0, size - 66_000);
   const tail = await range(url, tailAt, size - 1);
   const end = tail.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
-  if (end < 0) throw new Error(`${url}: no zip directory`);
+  if (end < 0) {
+    throw new Error(`${url}: no zip directory`);
+  }
   const at = tail.readUInt32LE(end + 16);
   const directory = await range(url, at, at + tail.readUInt32LE(end + 12) - 1);
-  for (let p = 0; p + 46 <= directory.length;) {
-    const [packed, nameLength, extraLength, commentLength, offset] = [directory.readUInt32LE(p + 20), directory.readUInt16LE(p + 28), directory.readUInt16LE(p + 30), directory.readUInt16LE(p + 32), directory.readUInt32LE(p + 42)];
+  for (let p = 0; p + 46 <= directory.length; ) {
+    const [packed, nameLength, extraLength, commentLength, offset] = [
+      directory.readUInt32LE(p + 20),
+      directory.readUInt16LE(p + 28),
+      directory.readUInt16LE(p + 30),
+      directory.readUInt16LE(p + 32),
+      directory.readUInt32LE(p + 42),
+    ];
     const method = directory.readUInt16LE(p + 10);
     const name = directory.toString('utf8', p + 46, p + 46 + nameLength).replaceAll('\\', '/');
     p += 46 + nameLength + extraLength + commentLength;
     const match = wanted.find(([pattern]) => pattern.test(name));
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const group = /demodata\/(\w+)\//i.exec(name)?.[1];
-    const target = join(OUT, match[1], ...(group ? [group.toLowerCase()] : []), match[1] === 'database' ? 'cronus.bak' : basename(name));
-    if (existsSync(target)) continue;
+    const target = join(
+      OUT,
+      match[1],
+      ...(group ? [group.toLowerCase()] : []),
+      match[1] === 'database' ? 'cronus.bak' : basename(name),
+    );
+    if (existsSync(target)) {
+      continue;
+    }
     const local = await range(url, offset, offset + 29);
     const start = offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
     const data = await range(url, start, start + packed - 1);

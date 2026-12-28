@@ -1,12 +1,28 @@
 /** Which small language a property value is written in (PRP-001). Names are compared in lower case. */
-export type ValueKind = 'plain' | 'languages' | 'options' | 'expression' | 'object' | 'fields' | 'formula' | 'relation' | 'view' | 'filters'
-  | 'link' | 'permissions' | 'sourceField' | 'element';
+export type ValueKind =
+  | 'plain'
+  | 'languages'
+  | 'options'
+  | 'expression'
+  | 'object'
+  | 'fields'
+  | 'formula'
+  | 'relation'
+  | 'view'
+  | 'filters'
+  | 'link'
+  | 'permissions'
+  | 'sourceField'
+  | 'element';
 
 const table: Record<Exclude<ValueKind, 'plain'>, string> = {
-  languages: 'CaptionML ToolTipML OptionCaptionML InstructionalTextML RequestFilterHeadingML AbbreviatedCaptionML PromotedActionCategoriesML AdditionalSearchTermsML',
+  languages:
+    'CaptionML ToolTipML OptionCaptionML InstructionalTextML RequestFilterHeadingML AbbreviatedCaptionML PromotedActionCategoriesML AdditionalSearchTermsML',
   options: 'OptionString',
-  expression: 'SourceExpr StyleExpr CaptionClass AutoFormatExpr DataCaptionExpr TableIDExpr Visible Enabled Editable HideValue ShowMandatory QuickEntry FreezeColumnID',
-  object: 'SourceTable DataItemTable PagePartID RunObject TableNo CardPageID CardFormID LookupPageID DrillDownPageID LookupFormID DrillDownFormID',
+  expression:
+    'SourceExpr StyleExpr CaptionClass AutoFormatExpr DataCaptionExpr TableIDExpr Visible Enabled Editable HideValue ShowMandatory QuickEntry FreezeColumnID',
+  object:
+    'SourceTable DataItemTable PagePartID RunObject TableNo CardPageID CardFormID LookupPageID DrillDownPageID LookupFormID DrillDownFormID',
   fields: 'SumIndexFields ReqFilterFields DataCaptionFields SQLIndex CalcFields LinkTableForceInsert',
   formula: 'CalcFormula',
   relation: 'TableRelation',
@@ -18,7 +34,11 @@ const table: Record<Exclude<ValueKind, 'plain'>, string> = {
   element: 'DataItemLinkReference LinkTable',
 };
 const kinds = new Map<string, ValueKind>();
-for (const [kind, names] of Object.entries(table)) for (const n of names.split(' ')) kinds.set(n.toLowerCase(), kind as ValueKind);
+for (const [kind, names] of Object.entries(table)) {
+  for (const n of names.split(' ')) {
+    kinds.set(n.toLowerCase(), kind as ValueKind);
+  }
+}
 kinds.delete('linktableforceinsert');
 kinds.delete('freezecolumnid');
 

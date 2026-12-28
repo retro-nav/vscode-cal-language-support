@@ -80,6 +80,13 @@ services:
     network_mode: none
     command: node_modules/.bin/biome check --error-on-warnings .
 
+  # Formats every file, and applies the lint fixes that cannot change behaviour
+  format:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node_modules/.bin/biome check --write .
+
   test:
     <<: *node
     profiles: [tools]

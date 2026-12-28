@@ -2,10 +2,11 @@
 // braces are structure outside code and comments inside it (FMT-021).
 import { writeFileSync } from 'node:fs';
 
-const cap = (...names: string[]) =>
+/** Scope names for the groups of a pattern, in their order; an empty one leaves its group as it is. */
+const captures = (...names: string[]) =>
   Object.fromEntries(names.flatMap((name, i) => (name ? [[String(i + 1), { name: `${name}.cal` }]] : [])));
 const NAME = '[A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*';
-const words = (s: string) => `(?i)(?<![\\w.])(${s.split(' ').join('|')})(?!\\w)`;
+const words = (list: string) => `(?i)(?<![\\w.])(${list.split(' ').join('|')})(?!\\w)`;
 const VALUE_END = '(?=;[ \\t]*$)|(?=[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)';
 /** `: ARRAY [2] OF TEMPORARY Record 18` after a declared name; a CASE line also has a colon, but no number before it. */
 const TYPE = `(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?(${NAME}))?`;
@@ -18,7 +19,7 @@ const grammar = {
   patterns: [
     {
       match: '^(OBJECT)[ \\t]+(\\[?)[ \\t]*([A-Za-z]+)[ \\t]+(\\d+)[ \\t]*(.*?)[ \\t]*$',
-      captures: cap(
+      captures: captures(
         'keyword.other.object',
         'punctuation.definition.object',
         'storage.type.object',
@@ -38,11 +39,11 @@ const grammar = {
     'code-section': {
       name: 'meta.section.code.cal',
       begin: '^([ \\t]*)(CODE)[ \\t]*$',
-      beginCaptures: cap('', 'keyword.control.section'),
+      beginCaptures: captures('', 'keyword.control.section'),
       end: '^\\1(\\})[ \\t]*$',
-      endCaptures: cap('punctuation.section.block.end'),
+      endCaptures: captures('punctuation.section.block.end'),
       patterns: [
-        { match: '^[ \\t]{0,2}(\\{)[ \\t]*$', captures: cap('punctuation.section.block.begin') },
+        { match: '^[ \\t]{0,2}(\\{)[ \\t]*$', captures: captures('punctuation.section.block.begin') },
         // The documentation is prose: its braces need not balance (FMT-051).
         { begin: '^    \\{[ \\t]*$', end: '^    \\}', name: 'comment.block.documentation.cal' },
         { include: '#code' },
@@ -51,28 +52,28 @@ const grammar = {
     layout: {
       name: 'meta.embedded.block.xml',
       begin: '^[ \\t]*(RDLDATA|WORDLAYOUT)[ \\t]*$',
-      beginCaptures: cap('keyword.control.section'),
+      beginCaptures: captures('keyword.control.section'),
       end: '^[ \\t]*(END_OF_(?:RDLDATA|WORDLAYOUT))[ \\t]*$|^(?=\\})',
-      endCaptures: cap('keyword.control.section'),
+      endCaptures: captures('keyword.control.section'),
       patterns: [{ match: '^[ \\t]*\\{[ \\t]*$' }, { include: 'text.xml' }],
     },
     'section-name': {
       match:
         '^[ \\t]*(OBJECT-PROPERTIES|PROPERTIES|FIELDS|KEYS|FIELDGROUPS|CONTROLS|DATASET|REQUESTPAGE|LABELS|ELEMENTS|EVENTS|MENUNODES)[ \\t]*$',
-      captures: cap('keyword.control.section'),
+      captures: captures('keyword.control.section'),
     },
     trigger: {
       name: 'meta.trigger.cal',
       begin: `${TRIGGER}(?=\\s*(?i:VAR|BEGIN)\\b)`,
-      beginCaptures: cap('entity.name.function.trigger', 'keyword.operator.assignment.property'),
+      beginCaptures: captures('entity.name.function.trigger', 'keyword.operator.assignment.property'),
       end: '(?i)(?<=\\bEND);|(?=^\\s*\\}[ \\t]*$)',
       patterns: [{ include: '#block' }, { include: '#code' }],
     },
     block: {
       begin: '(?i)(?<![\\w.])(BEGIN|CASE)(?!\\w)',
-      beginCaptures: cap('keyword.control'),
+      beginCaptures: captures('keyword.control'),
       end: '(?i)(?<![\\w.])(END)(?!\\w)',
-      endCaptures: cap('keyword.control'),
+      endCaptures: captures('keyword.control'),
       patterns: [{ include: '#block' }, { include: '#code' }],
     },
     // Captions and tooltips contain words that look like keywords (PRP-007), brackets and apostrophes (FMT-035).
@@ -80,19 +81,19 @@ const grammar = {
       patterns: [
         {
           begin: '\\b(\\w+ML)(=)(\\[)',
-          beginCaptures: cap(
+          beginCaptures: captures(
             'variable.other.property',
             'keyword.operator.assignment.property',
             'punctuation.definition.string.begin',
           ),
           end: '(\\])(?=[ \\t]*;[ \\t]*$|[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)',
-          endCaptures: cap('punctuation.definition.string.end'),
+          endCaptures: captures('punctuation.definition.string.end'),
           contentName: 'string.unquoted.text.cal',
           patterns: [{ include: '#language' }, { include: '#placeholder' }],
         },
         {
           begin: '\\b(\\w+ML|OptionString|Description|Version List|Name)(=)',
-          beginCaptures: cap('variable.other.property', 'keyword.operator.assignment.property'),
+          beginCaptures: captures('variable.other.property', 'keyword.operator.assignment.property'),
           end: VALUE_END,
           contentName: 'string.unquoted.text.cal',
           patterns: [{ include: '#language' }, { include: '#placeholder' }],
@@ -101,13 +102,13 @@ const grammar = {
     },
     language: {
       match: '(?:(?<=[=\\[;])|^\\s*)([A-Z]{3}|@@@)(=)',
-      captures: cap('constant.language.locale', 'keyword.operator.assignment.property'),
+      captures: captures('constant.language.locale', 'keyword.operator.assignment.property'),
     },
     placeholder: { match: '%\\d+|#\\d+#*|@\\d+@+|\\\\', name: 'constant.other.placeholder.cal' },
     entry: {
       match:
         '^[ \\t]*(\\{)[ \\t]*([^;{}]*|\\[\\{[0-9A-Fa-f-]+\\}\\])(;)([^;=}]*)(;)([^;=}]*|\\[\\{[0-9A-Fa-f-]+\\}\\][ \\t]*)(?:(;)([^;=}]*)(?=;|[ \\t]*\\}|$))?',
-      captures: cap(
+      captures: captures(
         'punctuation.section.entry.begin',
         'constant.numeric.id',
         'punctuation.separator',
@@ -123,7 +124,7 @@ const grammar = {
         {
           begin:
             '\\b(SourceExpr|StyleExpr|CaptionClass|AutoFormatExpr|DataCaptionExpr|TableIDExpr|Visible|Enabled|Editable|HideValue|ShowMandatory|QuickEntry)(=)',
-          beginCaptures: cap('variable.other.property', 'keyword.operator.assignment.property'),
+          beginCaptures: captures('variable.other.property', 'keyword.operator.assignment.property'),
           end: VALUE_END,
           patterns: [
             { match: '(?<==)(?:Yes|No)(?=;|[ \\t]*\\}|$)', name: 'constant.language.boolean.cal' },
@@ -132,7 +133,7 @@ const grammar = {
         },
         {
           begin: '\\b(CalcFormula|TableRelation|\\w+View|\\w+Link|LinkFields|DataItemTableFilter|ColumnFilter)(=)',
-          beginCaptures: cap('variable.other.property', 'keyword.operator.assignment.property'),
+          beginCaptures: captures('variable.other.property', 'keyword.operator.assignment.property'),
           end: VALUE_END,
           patterns: [
             {
@@ -145,7 +146,11 @@ const grammar = {
         },
         {
           match: '(?<![^\\s;])([A-Za-z][A-Za-z0-9 /&.:_-]*)(=)(?:(Yes|No)(?=;|[ \\t]*\\}))?',
-          captures: cap('variable.other.property', 'keyword.operator.assignment.property', 'constant.language.boolean'),
+          captures: captures(
+            'variable.other.property',
+            'keyword.operator.assignment.property',
+            'constant.language.boolean',
+          ),
         },
       ],
     },
@@ -154,15 +159,15 @@ const grammar = {
         { include: '#comments' },
         {
           match: `(?i)(?<![\\w.])(PROCEDURE|EVENT)[ \\t]+("[^"]*"|${NAME})`,
-          captures: cap('storage.type.function', 'entity.name.function'),
+          captures: captures('storage.type.function', 'entity.name.function'),
         },
         {
           match: '^[ \\t]*(\\[)([A-Za-z]+)(?=\\(.*\\)\\]|\\])',
-          captures: cap('punctuation.definition.attribute', 'entity.name.function.decorator'),
+          captures: captures('punctuation.definition.attribute', 'entity.name.function.decorator'),
         },
         {
           match: `(@)(-?\\d+)${TYPE}`,
-          captures: cap(
+          captures: captures(
             'punctuation.definition.number',
             'comment.line.declaration-number',
             'punctuation.separator.type',
@@ -173,7 +178,7 @@ const grammar = {
         },
         {
           match: `\\)${TYPE.slice(0, -1)}`,
-          captures: cap('punctuation.separator.type', 'storage.modifier', 'storage.modifier', 'support.type'),
+          captures: captures('punctuation.separator.type', 'storage.modifier', 'storage.modifier', 'support.type'),
         },
         {
           match: words(
@@ -202,8 +207,8 @@ const grammar = {
         { match: words('AND OR XOR NOT DIV MOD IN'), name: 'keyword.operator.word.cal' },
         { match: words('TRUE FALSE'), name: 'constant.language.boolean.cal' },
         { match: '(?i)(?<![\\w"])\\d+(?:\\.\\d+)?(?:DT|D|T|L)?(?!\\w)', name: 'constant.numeric.cal' },
-        { match: `(::)[ \\t]*(${NAME})`, captures: cap('punctuation.accessor', 'variable.other.enummember') },
-        { match: `(${NAME})(?=\\()`, captures: cap('entity.name.function.call') },
+        { match: `(::)[ \\t]*(${NAME})`, captures: captures('punctuation.accessor', 'variable.other.enummember') },
+        { match: `(${NAME})(?=\\()`, captures: captures('entity.name.function.call') },
         { match: ':=|\\+=|-=|\\*=|/=|<>|<=|>=|=|<|>|\\+|-|\\*|/', name: 'keyword.operator.cal' },
         { match: NAME, name: 'variable.other.cal' },
       ],

@@ -5,13 +5,15 @@ const fs = require('node:fs');
 
 const folder = () => vscode.workspace.workspaceFolders[0].uri;
 const file = (name) => vscode.Uri.joinPath(folder(), name);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(what, f) {
-  const end = Date.now() + 60000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const LONGEST_WAIT_MS = 60_000;
+/** Asks until there is an answer that counts as true, and returns it. */
+async function until(what, probe) {
+  const end = Date.now() + LONGEST_WAIT_MS;
   for (;;) {
-    const v = await f();
-    if (v) {
-      return v;
+    const result = await probe();
+    if (result) {
+      return result;
     }
     if (Date.now() > end) {
       throw new Error(`never happened: ${what}`);
@@ -21,10 +23,10 @@ async function until(what, f) {
 }
 const symbols = (uri) =>
   until('outline', async () => {
-    const s = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', uri);
-    return s?.length && s;
+    const found = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', uri);
+    return found?.length && found;
   });
-const names = (list) => list.flatMap((s) => [s.name, ...names(s.children)]);
+const names = (list) => list.flatMap((symbol) => [symbol.name, ...names(symbol.children)]);
 
 const tests = {
   'the extension is installed from its package'() {
@@ -82,8 +84,8 @@ const tests = {
     };
     const reach = (files) =>
       until(`${files} files`, async () => {
-        const s = await state();
-        return s.state === 'ready' && s.files === files && s;
+        const index = await state();
+        return index.state === 'ready' && index.files === files && index;
       });
     const files = 5; // the letter is no C/AL
     assert.ok((await reach(files)).objects >= files);
@@ -122,14 +124,14 @@ const tests = {
   async 'F-DIA-1: one error at the semicolon, gone when it is removed'() {
     const uri = file('else.cal');
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
-    const [d] = await until('error', () => {
-      const l = vscode.languages.getDiagnostics(uri);
-      return l.length && l;
+    const [error] = await until('error', () => {
+      const found = vscode.languages.getDiagnostics(uri);
+      return found.length && found;
     });
     assert.equal(vscode.languages.getDiagnostics(uri).length, 1);
-    assert.equal(d.code.value, 'semicolon-before-else');
-    assert.equal(editor.document.getText(d.range), ';');
-    await editor.edit((e) => e.delete(d.range));
+    assert.equal(error.code.value, 'semicolon-before-else');
+    assert.equal(editor.document.getText(error.range), ';');
+    await editor.edit((edit) => edit.delete(error.range));
     await until('no error', () => vscode.languages.getDiagnostics(uri).length === 0);
     await vscode.commands.executeCommand('undo');
     await until('error again', () => vscode.languages.getDiagnostics(uri).length === 1);
@@ -138,12 +140,12 @@ const tests = {
   async 'F-EDT-1, F-EDT-2: folding and selection'() {
     const uri = file('page.txt');
     const folds = await vscode.commands.executeCommand('vscode.executeFoldingRangeProvider', uri);
-    assert.ok(folds.some((f) => f.start === 0) && folds.length > 4);
+    assert.ok(folds.some((fold) => fold.start === 0) && folds.length > 4);
     const doc = await vscode.workspace.openTextDocument(uri);
     const at = doc.positionAt(doc.getText().indexOf('x := 1'));
-    const [s] = await vscode.commands.executeCommand('vscode.executeSelectionRangeProvider', uri, [at]);
-    assert.equal(doc.getText(s.range), 'x');
-    assert.equal(doc.getText(s.parent.range), 'x := 1');
+    const [selection] = await vscode.commands.executeCommand('vscode.executeSelectionRangeProvider', uri, [at]);
+    assert.equal(doc.getText(selection.range), 'x');
+    assert.equal(doc.getText(selection.parent.range), 'x := 1');
   },
   async 'A10: a file in code page 850 is shown right, and saving an edit changes only that edit'() {
     const uri = file('cp850.cal');
@@ -152,8 +154,8 @@ const tests = {
     assert.equal(editor.document.encoding, 'cp850');
     assert.ok(editor.document.getText().includes('Größe Åse'));
     const at = editor.document.getText().indexOf('Code20');
-    const pos = editor.document.positionAt(at);
-    await editor.edit((e) => e.replace(new vscode.Range(pos, pos.translate(0, 6)), 'Code30'));
+    const position = editor.document.positionAt(at);
+    await editor.edit((edit) => edit.replace(new vscode.Range(position, position.translate(0, 6)), 'Code30'));
     assert.ok(await editor.document.save());
     const wanted = Buffer.from(before);
     wanted.write('Code30', at, 'latin1');
@@ -182,7 +184,7 @@ const tests = {
   async 'F-WSP-2: VS Code knows every code page that the setting offers'() {
     const offered = vscode.extensions
       .getExtension('retro-nav.cal-language')
-      .packageJSON.contributes.configuration.properties['cal.encoding'].enum.filter((e) => e !== 'auto');
+      .packageJSON.contributes.configuration.properties['cal.encoding'].enum.filter((encoding) => encoding !== 'auto');
     const unknown = [];
     for (const encoding of offered) {
       const name = file(`page-${encoding}.cal`);
@@ -199,7 +201,7 @@ const tests = {
     const line = editor.document
       .getText()
       .split('\n')
-      .findIndex((l) => l.includes('w := 1'));
+      .findIndex((text) => text.includes('w := 1'));
     editor.selection = new vscode.Selection(line, 6, line, 6);
     await vscode.commands.executeCommand('editor.action.commentLine');
     assert.match(editor.document.lineAt(line).text, /^ {6}\/\/ w := 1;/);
@@ -231,8 +233,8 @@ const tests = {
       await vscode.workspace.openTextDocument({ language: 'cal', content: '' }),
     );
     const type = async (text) => {
-      for (const c of text) {
-        await vscode.commands.executeCommand('type', { text: c });
+      for (const character of text) {
+        await vscode.commands.executeCommand('type', { text: character });
       }
     };
     const text = () => editor.document.getText().replace(/\r/g, '');
@@ -250,41 +252,41 @@ const tests = {
     const uri = file('names.cal');
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
     const doc = editor.document;
-    const ask = (what, ...more) => vscode.commands.executeCommand(`vscode.${what}`, uri, ...more);
+    const request = (what, ...more) => vscode.commands.executeCommand(`vscode.${what}`, uri, ...more);
     const all = new vscode.Range(0, 0, doc.lineCount, 0);
     const on = (row, word) => doc.positionAt(doc.getText().indexOf(row) + row.indexOf(word) + 1);
     const at = on('Owner.SETRANGE(Name', 'Name');
     const [hover] = await until('hover', async () => {
-      const h = await ask('executeHoverProvider', at);
-      return h.length && h;
+      const found = await request('executeHoverProvider', at);
+      return found.length && found;
     });
     assert.match(hover.contents[0].value, /Field 1 of table 50003 \*\*Owner\*\*/);
-    const [to] = await ask('executeDefinitionProvider', at);
-    assert.equal(doc.getText(to.range ?? to.targetSelectionRange), 'Name');
-    const hints = await ask('executeInlayHintProvider', all);
+    const [definition] = await request('executeDefinitionProvider', at);
+    assert.equal(doc.getText(definition.range ?? definition.targetSelectionRange), 'Name');
+    const hints = await request('executeInlayHintProvider', all);
     assert.ok(
       hints.some(
-        (h) =>
-          (typeof h.label === 'string' ? h.label : h.label[0].value) === 'Owner' &&
-          h.position.line === on('Owner@1', 'Owner').line,
+        (hint) =>
+          (typeof hint.label === 'string' ? hint.label : hint.label[0].value) === 'Owner' &&
+          hint.position.line === on('Owner@1', 'Owner').line,
       ),
     );
-    const { data } = await ask('provideDocumentRangeSemanticTokens', all);
+    const { data } = await request('provideDocumentRangeSemanticTokens', all);
     assert.ok(data.length > 50);
     assert.equal(vscode.workspace.getConfiguration('editor', doc).get('semanticHighlighting.enabled'), true);
-    const marks = await ask('executeDocumentHighlights', on('Owner@1', 'Owner'));
+    const marks = await request('executeDocumentHighlights', on('Owner@1', 'Owner'));
     assert.deepEqual(
-      marks.map((m) => doc.getText(m.range)),
+      marks.map((mark) => doc.getText(mark.range)),
       ['Owner', 'Owner'],
     );
-    const uses = await ask('executeReferenceProvider', at);
+    const uses = await request('executeReferenceProvider', at);
     assert.deepEqual(
-      uses.map((u) => doc.getText(u.range)),
+      uses.map((use) => doc.getText(use.range)),
       ['Name', 'Name'],
     ); // the declaration and the call
-    const list = await ask('executeCompletionItemProvider', at);
+    const list = await request('executeCompletionItemProvider', at);
     assert.deepEqual(
-      list.items.map((i) => i.label.label ?? i.label),
+      list.items.map((item) => item.label.label ?? item.label),
       ['Name'],
     ); // the only field of the table
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
@@ -295,10 +297,10 @@ const tests = {
     await vscode.commands.executeCommand('cal.goToObject', 't50002');
     await until('the object in the editor', async () => {
       await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
-      const { activeTextEditor: e } = vscode.window;
+      const { activeTextEditor: editor } = vscode.window;
       return (
-        e?.document.uri.path.endsWith('/names.cal') &&
-        e.document.lineAt(e.selection.active.line).text.trim() === 'OBJECT Table 50002 Harbour'
+        editor?.document.uri.path.endsWith('/names.cal') &&
+        editor.document.lineAt(editor.selection.active.line).text.trim() === 'OBJECT Table 50002 Harbour'
       );
     });
   },
@@ -320,13 +322,13 @@ exports.run = async () => {
     try {
       await test();
       console.log(`ok   ${name}`);
-    } catch (e) {
+    } catch (error) {
       failed++;
       console.log(
-        `FAIL ${name}\n${String(e.stack)
+        `FAIL ${name}\n${String(error.stack)
           .split('\n')
           .slice(0, 8)
-          .map((l) => `   | ${l}`)
+          .map((line) => `   | ${line}`)
           .join('\n')}`,
       );
     }

@@ -8,6 +8,7 @@ const compiled = countCompiled();
 const links = countLinks();
 const columnNames = countColumnsNamedByField();
 const countingColumns = countCountingColumns();
+
 /** How often a formula of this field takes the upper end of a filter only (PRP-017). */
 function upperLimitsIn(field: string): number {
   const definition = new RegExp(`<Field [^>]*Name="${field}"[\\s\\S]*?</Field>`).exec(metadataOf('table-15'))?.[0];

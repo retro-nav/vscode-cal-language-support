@@ -35,6 +35,7 @@ if (failed.length > 0) {
 
 async function download(slug: string): Promise<string | undefined> {
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    // No answer is no error yet: the server is asked again.
     const response = await fetch(`${BASE}${slug}?accept=text/markdown`).catch(() => undefined);
     if (response?.ok) {
       return response.text();

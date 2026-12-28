@@ -14,7 +14,19 @@ const TYPES: Record<string, string> = {
   9: 'query',
 };
 const SOURCES = { 'objects.hex': ['objects/code', 'objects/xml'], 'csharp.hex': ['csharp/cs'] };
-let n = 0;
+/** The first bytes of a compressed blob of NAV; behind them stands plain deflate data. */
+const BLOB_MARK = 0x02457d5b;
+const MARK_LENGTH = 4;
+
+function unpack(hex: string, object: string): Buffer {
+  const blob = Buffer.from(hex, 'hex');
+  if (blob.readUInt32BE(0) !== BLOB_MARK) {
+    throw new Error(`${object}: unknown blob format`);
+  }
+  return inflateRawSync(blob.subarray(MARK_LENGTH));
+}
+
+let written = 0;
 for (const folder of ['objects', 'csharp']) {
   rmSync(`${DIR}/${folder}`, { recursive: true, force: true });
   mkdirSync(`${DIR}/${folder}`, { recursive: true });
@@ -25,18 +37,13 @@ for (const [file, targets] of Object.entries(SOURCES)) {
     if (blobs.length !== targets.length) {
       continue;
     }
-    blobs.forEach((hex, i) => {
-      if (!hex) {
-        return;
+    for (const [i, hex] of blobs.entries()) {
+      if (hex) {
+        const [folder, extension] = targets[i].split('/');
+        writeFileSync(`${DIR}/${folder}/${TYPES[type]}-${id}.${extension}`, unpack(hex, `${type} ${id}`));
+        written++;
       }
-      const blob = Buffer.from(hex, 'hex');
-      if (blob.readUInt32BE(0) !== 0x02457d5b) {
-        throw new Error(`${type} ${id}: unknown blob format`);
-      }
-      const [folder, extension] = targets[i].split('/');
-      writeFileSync(`${DIR}/${folder}/${TYPES[type]}-${id}.${extension}`, inflateRawSync(blob.subarray(4)));
-      n++;
-    });
+    }
   }
 }
-console.log(`${n} files`);
+console.log(`${written} files`);

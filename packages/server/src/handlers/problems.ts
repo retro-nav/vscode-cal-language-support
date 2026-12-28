@@ -1,5 +1,5 @@
 import { type CalDocument, type CodeProblem, problems, reportedProblems } from '@cal/core';
-import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
+import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 
@@ -15,7 +15,10 @@ const CHAPTERS: Record<string, string> = {
   SEM: '10-compile-time-rules',
 };
 
-const RULES: Record<string, { rule: string; message: string; isWarning?: true }> = { ...problems, ...reportedProblems };
+type Look = 'warning' | 'faded';
+const SEVERITY = { warning: DiagnosticSeverity.Warning, faded: DiagnosticSeverity.Hint };
+
+const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
 
 type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
 
@@ -30,10 +33,11 @@ export function publishProblems({ connection, settings }: Session, document: Ope
 }
 
 function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }: CodeProblem): Diagnostic {
-  const { rule, message, isWarning } = RULES[code];
+  const { rule, message, look } = RULES[code];
   return {
     range: document.range(start, end),
-    severity: isWarning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+    severity: look ? SEVERITY[look] : DiagnosticSeverity.Error,
+    ...(look === 'faded' && { tags: [DiagnosticTag.Unnecessary] }),
     source: 'C/AL',
     code,
     codeDescription: { href: `${RULES_URL}${CHAPTERS[rule.slice(0, 3)]}.md` },

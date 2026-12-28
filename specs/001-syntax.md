@@ -53,7 +53,6 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | DCL-015 | 4 | comparing texts between languages (F-TRN-2) |
 | DCL-022 | 4 | semantic errors |
 | DCL-026 | 4 | the flow of values |
-| DCL-032 | 4 | unused code (F-DIA-3) |
 | LEX-004 | 4 | checking a new name (F-REF-1) |
 | PRP-016 | 4 | types |
 | PRP-040 | 4 | reading filter texts |

@@ -21,6 +21,7 @@ import {
   encode,
   foldCase,
   folds,
+  isFaded,
   kindName,
   outline,
   problemsToReport,
@@ -48,6 +49,7 @@ interface Expected {
   uses?: Record<string, number[]>;
   semantic?: string[];
   shown?: string[];
+  faded?: string[];
   types?: Record<string, string>;
   impossible?: string[];
 }
@@ -68,6 +70,7 @@ const KEYS = new Set([
   'rename',
   'semantic',
   'shown',
+  'faded',
   'types',
   'impossible',
 ]);
@@ -262,14 +265,18 @@ class Case {
   /** What the user sees beside the errors of syntax. */
   checkShownProblems() {
     const { doc, text, expected } = this;
-    if (!expected.shown) {
+    if (!expected.shown && !expected.faded) {
       return;
     }
-    const found = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))]
-      .flat()
-      .sort((a, b) => a.start - b.start)
-      .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
-    expect(found).toEqual(expected.shown);
+    const all = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))].flat();
+    const inWords = (problems: typeof all) =>
+      problems
+        .sort((a, b) => a.start - b.start)
+        .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+    expect(inWords(all.filter(({ code }) => !isFaded(code)))).toEqual(expected.shown ?? []);
+    if (expected.faded) {
+      expect(inWords(all.filter(({ code }) => isFaded(code)))).toEqual(expected.faded);
+    }
   }
   /** The types of expressions, and what does not go together. */
   checkTypes() {

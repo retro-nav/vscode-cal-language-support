@@ -1,4 +1,4 @@
-import type { Binding, Scope, Workspace } from './binding/binder.ts';
+import type { Binding, Scope, Variable, Workspace } from './binding/binder.ts';
 import { type ObjectDeclaration, declarations } from '../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
@@ -19,6 +19,8 @@ export interface Part {
 export interface CodeWithNames {
   place: Placed;
   names: Binding[];
+  /** By their names, in small letters. */
+  locals: ReadonlyMap<string, Variable>;
 }
 
 /** A function or field, or what stands outside of them: the names that are given there, and its code. */
@@ -97,7 +99,14 @@ export class Meanings {
   }
   private namesIn({ declared, units }: Pieces): Piece {
     const code = units.filter((unit) => 'scope' in unit);
-    return { declared, code: code.map((unit) => ({ place: unit.place, names: this.bindingsOf(unit) })) };
+    return {
+      declared,
+      code: code.map((unit) => ({
+        place: unit.place,
+        names: this.bindingsOf(unit),
+        locals: unit.scope.locals,
+      })),
+    };
   }
 
   /** The smallest piece of code around a place, with what it can see. */

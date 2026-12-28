@@ -1,0 +1,59 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Timer@1000 : DotNet "'System'.System.Timers.Timer" WITHEVENTS;
+
+    [Integration]
+    PROCEDURE OnMoored@1(Pier@1000 : Integer);
+    BEGIN
+    END;
+
+    [EventSubscriber(Codeunit,50000,OnMoored)]
+    PROCEDURE Paint@2(Pier@1000 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE OnBeforeTestRun@3(CodeunitID@1000 : Integer;CodeunitName@1001 : Text[30];FunctionName@1002 : Text[128];Permissions@1003 : TestPermissions) : Boolean;
+    BEGIN
+    END;
+
+    PROCEDURE ShowHelp@5(Clicked@1000 : Notification);
+    BEGIN
+    END;
+
+    EVENT Timer@1000::Elapsed@4(Sender@1000 : Variant);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Harbour Test
+{
+  PROPERTIES
+  {
+    Subtype=Test;
+  }
+  CODE
+  {
+
+    [MessageHandler]
+    PROCEDURE Accept@1(Message@1000 : Text[1024]);
+    BEGIN
+    END;
+
+    PROCEDURE Helper@2(Pier@1000 : Integer);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

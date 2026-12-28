@@ -72,6 +72,16 @@ Rules tagged `[OBS]` must be confirmed before they become a warning. None applie
 | **SEM-082** | `FINDSET` for loops, `FINDFIRST` for one record. `FINDFIRST` followed by `NEXT`, or `FINDSET` without one, is suspicious. The `NEXT` may stand anywhere later in the function | `[MS]` |
 | **SEM-083** | no `SumIndexFields` on a unique key: every total covers one record | `[OBS]` |
 
+### Without effect
+
+C/SIDE accepts these, and they are no mistakes. The editor only fades them.
+
+| Rule | What | Evidence |
+| --- | --- | --- |
+| **SEM-090** | a local variable that nothing in its function names. In doubt it is used (RES-033) | follows from DCL-001 |
+| **SEM-091** | a parameter that nothing in its function names, unless somebody else decides which parameters there are (DCL-032). Callers may still pass it | follows from DCL-001 |
+| **SEM-092** | code behind a statement that always ends the function, the trigger or the round of the loop (STM-043) | follows from STM-043 |
+
 ### How often Microsoft does it
 
 Counted in the 57,900 functions of CRONUS by text search, so approximate. A check that fires often on code that has worked for years is a matter of style, whatever its reasoning. **Off by default** if this column is large.

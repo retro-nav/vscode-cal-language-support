@@ -120,7 +120,7 @@ function* publisherProblems(place: Placed): Generator<RoutineProblem> {
 const BODY_WITHOUT_CODE = new Set<number>([SyntaxKind.Begin, SyntaxKind.End, SyntaxKind.Semicolon]);
 const isEmpty = (kind: number) => isTrivia(kind) || kind === SyntaxKind.Semicolon;
 
-const attributesOf = (doc: CalDocument, place: Placed): string[] =>
+export const attributesOf = (doc: CalDocument, place: Placed): string[] =>
   childrenOfKind(place, SyntaxKind.Attribute).map((attribute) => foldCase(attributeParts(doc, attribute).name));
 
 const problemAt = (code: RoutineProblemCode, place: Placed): RoutineProblem => ({

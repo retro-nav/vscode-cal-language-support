@@ -9,12 +9,14 @@ import { ROUTINES, routineProblems, routinesIn } from './routine-problems.ts';
 import { nameProblems } from './semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
 import { typeProblems } from './type-problems.ts';
+import { unreachableCode } from './unreachable-code.ts';
+import { unusedNames } from './unused-names.ts';
 
 interface ReportedProblem {
   rule: string;
   message: string;
-  /** C/SIDE accepts it. */
-  isWarning?: true;
+  /** An error, unless it says otherwise: C/SIDE accepts these. */
+  look?: 'warning' | 'faded';
 }
 
 /** What is shown to users beside the errors of syntax. What other checks find is only measured, until it is proven that C/SIDE rejects it (OQ-15). */
@@ -38,12 +40,19 @@ export const reportedProblems = {
   'case-on-record': { rule: 'SEM-014', message: "CASE cannot compare the record '{0}'; name one of its fields." },
   'array-too-large': { rule: 'SEM-015', message: 'An array has at most 10 dimensions and 1,000,000 elements.' },
   'subscriber-with-return-value': { rule: 'SEM-017', message: 'An event subscriber cannot have a return value.' },
+  'unused-variable': { rule: 'SEM-090', message: "The variable '{0}' is never used.", look: 'faded' },
+  'unused-parameter': {
+    rule: 'SEM-091',
+    message: "The parameter '{0}' is never used in this function.",
+    look: 'faded',
+  },
+  'unreachable-code': { rule: 'SEM-092', message: 'This code never runs.', look: 'faded' },
   'incomplete-silencing': {
     rule: 'FMT-061',
     message: 'To silence a problem here, write its code and the reason: // cal-off unknown-name: why',
-    isWarning: true,
+    look: 'warning',
   },
-  'cannot-be-silenced': { rule: 'FMT-061', message: "A comment cannot silence '{0}'.", isWarning: true },
+  'cannot-be-silenced': { rule: 'FMT-061', message: "A comment cannot silence '{0}'.", look: 'warning' },
 } satisfies Record<string, ReportedProblem>;
 
 export type ReportedProblemCode = keyof typeof reportedProblems;
@@ -73,8 +82,13 @@ function* meaningProblems(doc: CalDocument, piece: Piece): Generator<CodeProblem
   for (const { start, end, code, details = [] } of nameProblems(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
+  for (const { code, start, end } of unusedNames(doc, piece)) {
+    yield { code, start, end, details: [doc.text.slice(start, end)] };
+  }
   for (const { place, names } of piece.code) {
-    for (const { start, end, code, types } of typeProblems(place, new ExpressionTypes(doc.text, names))) {
+    const known = new ExpressionTypes(doc.text, names);
+    yield* unreachableCode(place, known);
+    for (const { start, end, code, types } of typeProblems(place, known)) {
       yield { code, start, end, details: [doc.text.slice(start, end), ...types.map(({ kind }) => kind)] };
     }
   }
@@ -111,8 +125,12 @@ function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodePr
   }
 }
 
-const canBeSilenced = (code: string) => {
+/** What C/SIDE accepts, and what is no mistake either: it only has no effect. */
+export const isFaded = (code: string): boolean => {
   const problem: ReportedProblem | undefined = isKnownCode(code) ? reportedProblems[code] : undefined;
-  return problem !== undefined && !problem.isWarning;
+  return problem?.look === 'faded';
 };
+
+const SILENCINGS = new Set(['incomplete-silencing', 'cannot-be-silenced']);
+const canBeSilenced = (code: string) => isKnownCode(code) && !SILENCINGS.has(code);
 const isKnownCode = (code: string): code is ReportedProblemCode => Object.hasOwn(reportedProblems, code);

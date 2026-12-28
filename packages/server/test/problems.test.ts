@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { DiagnosticSeverity, type PublishDiagnosticsParams } from 'vscode-languageserver/node';
+import {
+  type Diagnostic,
+  DiagnosticSeverity,
+  DiagnosticTag,
+  type PublishDiagnosticsParams,
+} from 'vscode-languageserver/node';
 import { connectEditor, initialize, lineWith, makeTemporaryFolder, openDocument, waitUntilRead } from './editor.ts';
 
 const folder = makeTemporaryFolder();
@@ -45,7 +50,10 @@ ${lines.map((line) => `      ${line}\n`).join('')}    END;
 }
 `;
 const uriOf = (name: string) => pathToFileURL(join(folder, name)).href;
-const codesOf = (uri: string) => (published.get(uri)?.diagnostics ?? []).map(({ code }) => code);
+const diagnosticsOf = (uri: string) => published.get(uri)?.diagnostics ?? [];
+const isFaded = ({ severity }: Diagnostic) => severity === DiagnosticSeverity.Hint;
+const errorsOf = (uri: string) => diagnosticsOf(uri).filter((diagnostic) => !isFaded(diagnostic));
+const codesOf = (uri: string) => errorsOf(uri).map(({ code }) => code);
 /** Longer than the search waits for a pause in typing. */
 const untilSearched = () => delay(700);
 const waitFor = (uri: string, codes: string[]) => expect.poll(() => codesOf(uri), { timeout: 5000 }).toEqual(codes);
@@ -71,7 +79,7 @@ test('F-DIA-2, SEM-003, SEM-008: an error says what is wrong, on the right words
   const text = harbour('Totl := 1;', 'Pier.Moor;');
   await openDocument(editor, uri, text);
   await waitFor(uri, ['unknown-name', 'too-few-arguments']);
-  const [name, call] = published.get(uri)!.diagnostics;
+  const [name, call] = errorsOf(uri);
   const line = lineWith(text.split('\n'), 'Totl');
   expect(name).toMatchObject({
     severity: DiagnosticSeverity.Error,
@@ -91,7 +99,7 @@ test('Q-PER-1: while the user types, what was found stays and moves with the tex
   await change(uri, 2, line, '\n');
   await editor.sendRequest('cal/state', {});
   expect(published.get(uri)).toMatchObject({ version: 2 });
-  expect(published.get(uri)!.diagnostics.map(({ range }) => range.start.line)).toEqual([line + 1, line + 2]);
+  expect(errorsOf(uri).map(({ range }) => range.start.line)).toEqual([line + 1, line + 2]);
   await editor.sendNotification('textDocument/didChange', {
     textDocument: { uri, version: 3 },
     contentChanges: [
@@ -99,7 +107,7 @@ test('Q-PER-1: while the user types, what was found stays and moves with the tex
     ],
   });
   await editor.sendRequest('cal/state', {});
-  expect(published.get(uri)!.diagnostics.map(({ range }) => range.start.line)).toEqual([line + 2]);
+  expect(errorsOf(uri).map(({ range }) => range.start.line)).toEqual([line + 2]);
   await untilSearched();
   expect(codesOf(uri)).toEqual(['unknown-name']);
 });
@@ -120,12 +128,23 @@ test('F-DIA-7, FMT-061: a comment with a reason silences; without one it is mark
   const uri = uriOf('silent.txt');
   await openDocument(editor, uri, harbour('// cal-off unknown-name', 'Totl := 1;'));
   await waitFor(uri, ['incomplete-silencing', 'unknown-name']);
-  expect(published.get(uri)!.diagnostics[0].severity).toBe(DiagnosticSeverity.Warning);
+  expect(errorsOf(uri)[0].severity).toBe(DiagnosticSeverity.Warning);
   await editor.sendNotification('textDocument/didChange', {
     textDocument: { uri, version: 2 },
     contentChanges: [{ text: harbour('// cal-off unknown-name: comes with an add-in', 'Totl := 1;', 'Pier.Moor;') }],
   });
   await waitFor(uri, ['too-few-arguments']); // so it was searched
+});
+
+test('D5, D6, F-DIA-3: what has no effect is faded, and is no error', async () => {
+  const uri = uriOf('faded.txt');
+  await openDocument(editor, uri, harbour('Pier.Moor(1);', 'EXIT;', 'Pier.Moor(2);'));
+  const faded = () => diagnosticsOf(uri).filter(isFaded);
+  await expect
+    .poll(() => faded().map(({ code }) => code), { timeout: 5000 })
+    .toEqual(['unused-variable', 'unreachable-code']);
+  expect(faded().every(({ tags }) => tags?.includes(DiagnosticTag.Unnecessary))).toBe(true);
+  expect(codesOf(uri)).toEqual([]);
 });
 
 test('SEM-101: the old side of a comparison is not judged by what is true now', async () => {

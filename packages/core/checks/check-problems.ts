@@ -6,6 +6,7 @@ import {
   ExpressionTypes,
   Meanings,
   declarations,
+  isFaded,
   looksLikeCal,
   problemsToReport,
   semanticProblems,
@@ -39,6 +40,8 @@ function* measuredProblems(text: string, meanings: Meanings): Generator<CodeProb
 }
 
 const problems = new Map<string, number>();
+/** Without effect, and no mistakes. */
+const faded = new Map<string, number>();
 let known = 0;
 for (const { file, doc } of documents) {
   for (const { code, start, end } of problemsIn(doc)) {
@@ -47,11 +50,13 @@ for (const { file, doc } of documents) {
       known++;
       continue;
     }
-    count(problems, code);
+    count(isFaded(code) ? faded : problems, code);
     if (process.env.NAMES) {
       console.log(`${place} ${code} ${doc.text.slice(start, end)}`);
     }
   }
 }
-console.log(JSON.stringify({ files: documents.length, known, ...Object.fromEntries(problems) }));
+console.log(
+  JSON.stringify({ files: documents.length, known, ...Object.fromEntries(problems), faded: Object.fromEntries(faded) }),
+);
 process.exit(documents.length && !problems.size ? 0 : 1);

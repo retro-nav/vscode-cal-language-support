@@ -14,6 +14,7 @@ export * from './features/checks/code-problem.ts';
 export * from './features/checks/reported-problems.ts';
 export * from './features/checks/semantic-problems.ts';
 export * from './features/checks/type-problems.ts';
+export * from './features/checks/unreachable-code.ts';
 export * from './meaning/typing/expression-types.ts';
 export * from './features/completion/completion.ts';
 export * from './features/completion/declaring.ts';

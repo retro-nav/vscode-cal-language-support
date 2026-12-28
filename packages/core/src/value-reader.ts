@@ -1,10 +1,9 @@
 import type { Workspace } from './binder.ts';
-import { pathTo } from './declaring.ts';
 import { type ObjectDeclaration, declarations } from './declarations.ts';
 import { CalDocument } from './document.ts';
 import { SyntaxKind, isTrivia } from './kinds.ts';
 import { type Skeleton, objectSkeleton } from './object-skeleton.ts';
-import { covers, endOf, firstOfKind } from './place-queries.ts';
+import { covers, endOf, firstOfKind, pathTo } from './place-queries.ts';
 import type { PropertyValueAt } from './property-position.ts';
 import { units } from './scopes.ts';
 import { matchLength } from './text-match.ts';

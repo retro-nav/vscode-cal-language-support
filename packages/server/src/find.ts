@@ -4,7 +4,7 @@ import { type FoundFunction, type Index, fileOf } from './index.ts';
 import { type NamedPlace, locationOf } from './location.ts';
 
 export { uriOf } from './location.ts';
-export { type Hit, SLICE_MS, search, symbolInformation, titleOf } from './symbol-search.ts';
+export { type Hit, search, symbolInformation, titleOf } from './symbol-search.ts';
 
 /** A document that asks: its address, and where an offset of its text stands. */
 export interface Asker {

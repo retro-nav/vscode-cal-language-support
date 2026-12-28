@@ -1,6 +1,6 @@
 import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
-import { SLICE_MS } from './find.ts';
+import { SLICE_MS } from './time-slice.ts';
 import { Index, fileOf } from './index.ts';
 import type { OpenDocument } from './open-document.ts';
 import { showProgress } from './progress.ts';

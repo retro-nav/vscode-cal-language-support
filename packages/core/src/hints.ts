@@ -3,7 +3,7 @@ import { textConstant } from './constant.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { SyntaxKind, isTrivia } from './kinds.ts';
 import type { Meanings } from './meanings.ts';
-import type { TextRange } from './option-member.ts';
+import type { TextRange } from './text-range.ts';
 import { endOf, solidChildrenOf } from './place-queries.ts';
 import type { PlatformParameter } from './platform.ts';
 import { shownText } from './text-constants.ts';

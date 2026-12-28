@@ -1,7 +1,8 @@
 import type { Workspace } from './binder.ts';
 import type { ObjectDeclaration } from './declarations.ts';
 import type { CalDocument } from './document.ts';
-import { OptionMemberFinder, type TextRange } from './option-member.ts';
+import { OptionMemberFinder } from './option-member.ts';
+import type { TextRange } from './text-range.ts';
 import { foldCase } from './platform.ts';
 import { valuesOf } from './property-catalog.ts';
 import { type ValueKind, valueKind } from './property-kinds.ts';

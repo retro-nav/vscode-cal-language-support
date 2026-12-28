@@ -1,11 +1,7 @@
 import { foldCase } from './platform.ts';
 import { matchLength } from './text-match.ts';
+import type { TextRange } from './text-range.ts';
 import { balanced } from './value-text.ts';
-
-export interface TextRange {
-  start: number;
-  end: number;
-}
 
 const FOLLOWS_MEMBER = /^\s*(?:$|\.\.|[|<>=()&])/;
 const SIGN = /^(?:\.\.|[|<>=()&\s])/;

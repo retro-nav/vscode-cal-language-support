@@ -1,4 +1,4 @@
-import { type Placed, childrenOf } from './document.ts';
+import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { SyntaxKind, isTrivia } from './kinds.ts';
 
 export const isName = ({ node }: Placed) => node.kind === SyntaxKind.Ident || node.kind === SyntaxKind.QuotedIdent;
@@ -38,4 +38,24 @@ export const solidChildrenOf = (parent: Placed): Placed[] =>
 export function propertyParts(property: Placed): { name: Placed; content: Placed | undefined } {
   const [name, , ...value] = childrenOf(property);
   return { name, content: value.find(({ node }) => !isTrivia(node.kind) && node.kind !== SyntaxKind.LBracket) };
+}
+
+/** From the whole text down to the character before the cursor. */
+export function pathTo(doc: CalDocument, offset: number): Placed[] {
+  const path: Placed[] = [];
+  let inner: Placed | undefined = { node: doc.root, start: 0 };
+  while (inner) {
+    path.push(inner);
+    inner = childBefore(inner, offset);
+  }
+  return path;
+}
+
+function childBefore(place: Placed, offset: number): Placed | undefined {
+  for (const child of childrenOf(place)) {
+    if (child.start < offset && endOf(child) >= offset) {
+      return child;
+    }
+  }
+  return undefined;
 }

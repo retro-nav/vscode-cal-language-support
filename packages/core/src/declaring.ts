@@ -2,31 +2,11 @@ import type { ObjectDeclaration } from './declarations.ts';
 import { type CalDocument, type Edit, type Placed, childrenOf } from './document.ts';
 import { SyntaxKind } from './kinds.ts';
 import { kindOfObject } from './object-lookup.ts';
-import { eachOfKind, endOf, firstOfKind } from './place-queries.ts';
+import { eachOfKind, endOf, firstOfKind, pathTo } from './place-queries.ts';
 import { foldCase } from './platform.ts';
 import { OBJECT_KINDS } from './types.ts';
 
 // ---- where the cursor is
-
-/** From the whole text down to the character before the cursor. */
-export function pathTo(doc: CalDocument, offset: number): Placed[] {
-  const path: Placed[] = [];
-  let inner: Placed | undefined = { node: doc.root, start: 0 };
-  while (inner) {
-    path.push(inner);
-    inner = childBefore(inner, offset);
-  }
-  return path;
-}
-
-function childBefore(place: Placed, offset: number): Placed | undefined {
-  for (const child of childrenOf(place)) {
-    if (child.start < offset && endOf(child) >= offset) {
-      return child;
-    }
-  }
-  return undefined;
-}
 
 const isInside = (path: Placed[], ...kinds: number[]) => path.some(({ node }) => kinds.includes(node.kind));
 

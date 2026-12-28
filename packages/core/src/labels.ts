@@ -1,7 +1,6 @@
-import { pathTo } from './declaring.ts';
 import type { CalDocument, Placed } from './document.ts';
 import { SyntaxKind } from './kinds.ts';
-import { covers, endOf, firstOfKind } from './place-queries.ts';
+import { covers, endOf, firstOfKind, pathTo } from './place-queries.ts';
 import { type PlatformTrigger, foldCase } from './platform.ts';
 import { type PlatformProperty, platformProperty, triggerOf, valuesOf } from './property-catalog.ts';
 import { propertyAt } from './property-position.ts';

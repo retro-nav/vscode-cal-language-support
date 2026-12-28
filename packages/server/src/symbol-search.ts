@@ -2,9 +2,8 @@ import { type SymbolInformation, SymbolKind } from 'vscode-languageserver/node';
 import { type ObjectDeclaration, foldCase } from '@cal/core';
 import type { Found, Index } from './index.ts';
 import { locationOf } from './location.ts';
+import { SLICE_MS } from './time-slice.ts';
 
-/** Work that may be long is done in pieces of so many milliseconds, so that a key never waits for it (Q-PER-4). */
-export const SLICE_MS = 10;
 const MAX_HITS = 200;
 /** Shorter words before a name are more likely a part of it. */
 const MIN_TYPE_LETTERS = 3;

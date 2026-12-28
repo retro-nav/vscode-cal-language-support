@@ -1,18 +1,29 @@
-import { type Binding, type Bound, type Workspace, bound, findObject, named } from './binder.ts';
-import { type ObjectDeclaration, attributeParts, unquoted } from './declarations.ts';
+import { type Binding, type Bound, type Meaning, type Workspace, bound, findObject, named } from './binder.ts';
+import { type AttributeParts, attributeParts } from './attributes.ts';
+import { type ObjectDeclaration, unquoted } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
-import { fold, triggerEvent } from './platform.ts';
-import { typeOf } from './types.ts';
+import { kindOfObject } from './object-lookup.ts';
+import { type TriggerEvent, fold, triggerEvent } from './platform.ts';
+import { type Type, typeOf } from './types.ts';
+import { wordTable } from './word-table.ts';
 
-const TYPES: Record<string, string | undefined> = {
-  __proto__: null!,
+const PUBLISHER_TYPES = wordTable({
   table: 'Table',
   page: 'Page',
   codeunit: 'Codeunit',
   report: 'Report',
   query: 'Query',
   xmlport: 'XMLport',
-};
+});
+
+/** The object that a subscriber names, as far as it is known. */
+interface Publisher {
+  objectType: string;
+  type: Type;
+  written: string;
+  id?: number;
+  object?: ObjectDeclaration;
+}
 
 /** The names in the arguments of an attribute: handlers of a test (DCL-031), and the publisher of a subscriber (DCL-041, DCL-043). */
 export function attributeBindings(
@@ -21,65 +32,112 @@ export function attributeBindings(
   self: ObjectDeclaration,
   workspace: Workspace,
 ): Binding[] {
-  const found: Binding[] = [];
   const { name, arguments: given } = attributeParts(doc, attribute);
-  /** Without the space around it. */
-  const put = (n: number, b: Bound) => {
-    const { place, text } = given[n];
-    const start = place.start + doc.slice(place).indexOf(text);
+  switch (fold(name)) {
+    case 'handlerfunctions':
+      return bindingsOf(doc, given, handlerMeanings(given, self));
+    case 'eventsubscriber':
+      return bindingsOf(doc, given, subscriberMeanings(given, self, workspace));
+    default:
+      return [];
+  }
+}
+
+/** One meaning for each argument from the first on. The space around an argument does not belong to its name. */
+function bindingsOf(doc: CalDocument, given: AttributeParts['arguments'], meanings: Bound[]): Binding[] {
+  const found: Binding[] = [];
+  meanings.forEach((meant, index) => {
+    const { place, text } = given[index];
     if (text && text !== '""') {
-      found.push({ ...b, start, end: start + text.length });
+      const start = place.start + doc.slice(place).indexOf(text);
+      found.push({ ...meant, start, end: start + text.length });
     }
-  };
-  if (/^handlerfunctions$/i.test(name)) {
-    given.forEach(({ text }, n) => {
-      const f = named(self).functions.get(fold(unquoted(text)));
-      put(
-        n,
-        f
-          ? bound({ is: 'function', object: self, function: f }, 'global', typeOf(f.returns))
-          : bound({ is: 'no member', of: '' }, 'global'),
-      );
-    });
-  }
-  if (!/^eventsubscriber$/i.test(name) || given.length < 3) {
-    return found;
-  }
-  const [type, which, event, element] = given.map((g) => unquoted(g.text));
-  const kind = TYPES[fold(type)];
-  if (!kind) {
-    return found;
-  }
-  put(0, bound({ is: 'word' }, 'platform'));
-  const id = /^\d+$/.test(which) ? Number(which) : undefined;
-  const of = { kind: kind === 'Table' ? 'Record' : kind, id, object: id === undefined ? which : undefined };
-  const object = findObject(workspace, self, of);
-  put(
-    1,
-    bound({ is: 'object', type: kind, object, name: object?.name ?? which, id: id ?? object?.id }, 'argument', of),
-  );
-  const f = object && named(object).functions.get(fold(event));
-  const trigger = f ? undefined : triggerEvent(kind, event);
-  if (f) {
-    put(2, bound({ is: 'function', object, function: f }, 'argument', typeOf(f.returns)));
-  } else if (trigger) {
-    put(2, bound({ is: 'trigger event', event: trigger, type: kind, id: id ?? object?.id, object }, 'argument'));
-  } else {
-    put(2, bound(object ? { is: 'no member', of: kind } : { is: 'unknown', why: 'object', missing: of }, 'argument'));
-  }
-  if (!element) {
-    return found;
-  }
-  const validates = trigger && /ValidateEvent$/i.test(trigger.name) && kind === 'Table';
-  const field = validates && object && named(object).fields.get(fold(element));
-  // Actions and controls of other pages are not in the index.
-  put(
-    3,
-    field
-      ? bound({ is: 'field', table: object, field }, 'argument', typeOf(field.type, field.options))
-      : !validates
-        ? bound({ is: 'unknown', why: 'type' }, 'argument')
-        : bound(object ? { is: 'no member', of: 'Record' } : { is: 'unknown', why: 'table', missing: of }, 'argument'),
-  );
+  });
   return found;
+}
+
+const handlerMeanings = (given: AttributeParts['arguments'], self: ObjectDeclaration): Bound[] =>
+  given.map(({ text }) => {
+    const handler = named(self).functions.get(fold(unquoted(text)));
+    return handler
+      ? bound({ is: 'function', object: self, function: handler }, 'global', typeOf(handler.returns))
+      : bound({ is: 'no member', of: '' }, 'global');
+  });
+
+/** `[EventSubscriber(Table,18,OnAfterValidateEvent,Name)]` */
+function subscriberMeanings(
+  given: AttributeParts['arguments'],
+  self: ObjectDeclaration,
+  workspace: Workspace,
+): Bound[] {
+  if (given.length < 3) {
+    return [];
+  }
+  const [typeWord, objectName, event, element] = given.map(({ text }) => unquoted(text));
+  const objectType = PUBLISHER_TYPES[fold(typeWord)];
+  if (!objectType) {
+    return [];
+  }
+  const publisher = findPublisher(objectType, objectName, (type) => findObject(workspace, self, type));
+  const trigger = publishedFunction(publisher, event) ? undefined : triggerEvent(objectType, event);
+  const meanings = [
+    bound({ is: 'word' }, 'platform'),
+    publisherMeaning(publisher),
+    eventMeaning(publisher, event, trigger),
+  ];
+  if (element) {
+    meanings.push(elementMeaning(publisher, element, trigger));
+  }
+  return meanings;
+}
+
+function findPublisher(
+  objectType: string,
+  written: string,
+  find: (type: Type) => ObjectDeclaration | undefined,
+): Publisher {
+  const number = /^\d+$/.test(written) ? Number(written) : undefined;
+  const type: Type = {
+    kind: kindOfObject(objectType),
+    id: number,
+    object: number === undefined ? written : undefined,
+  };
+  const object = find(type);
+  return { objectType, type, written, id: number ?? object?.id, object };
+}
+
+const publishedFunction = ({ object }: Publisher, event: string) => object && named(object).functions.get(fold(event));
+
+function publisherMeaning({ objectType, type, written, id, object }: Publisher): Bound {
+  return bound({ is: 'object', type: objectType, object, name: object?.name ?? written, id }, 'argument', type);
+}
+
+function eventMeaning(publisher: Publisher, event: string, trigger: TriggerEvent | undefined): Bound {
+  const { objectType, type, id, object } = publisher;
+  const declared = publishedFunction(publisher, event);
+  if (object && declared) {
+    return bound({ is: 'function', object, function: declared }, 'argument', typeOf(declared.returns));
+  }
+  if (trigger) {
+    return bound({ is: 'trigger event', event: trigger, type: objectType, id, object }, 'argument');
+  }
+  const missing: Meaning = object
+    ? { is: 'no member', of: objectType }
+    : { is: 'unknown', why: 'object', missing: type };
+  return bound(missing, 'argument');
+}
+
+function elementMeaning({ objectType, type, object }: Publisher, element: string, trigger?: TriggerEvent): Bound {
+  const isField = objectType === 'Table' && trigger !== undefined && /ValidateEvent$/i.test(trigger.name);
+  if (!isField) {
+    // Actions and controls of other pages are not in the index.
+    return bound({ is: 'unknown', why: 'type' }, 'argument');
+  }
+  if (!object) {
+    return bound({ is: 'unknown', why: 'table', missing: type }, 'argument');
+  }
+  const field = named(object).fields.get(fold(element));
+  return field
+    ? bound({ is: 'field', table: object, field }, 'argument', typeOf(field.type, field.options))
+    : bound({ is: 'no member', of: 'Record' }, 'argument');
 }

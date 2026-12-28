@@ -5,6 +5,11 @@ import tableCatalog from '../../../catalog/system-tables.json' with { type: 'jso
 import eventCatalog from '../../../catalog/trigger-events.json' with { type: 'json' };
 import type { ObjectDeclaration } from './declarations.ts';
 
+/** Names are compared without case (LEX-003). */
+export const fold = (name: string) => name.toLowerCase();
+
+// ---- functions
+
 export interface PlatformParameter {
   name: string;
   type?: string;
@@ -24,90 +29,106 @@ export interface PlatformFunction {
   /** When its result is not used, a failure stops the code (EXP-023). */
   stops?: boolean;
 }
+/** `Rec.FIND` is a method, `PAGE.RUN(21)` is static. */
+type OwnedForm = 'method' | 'static';
 
-/** Names are compared without case (LEX-003). */
-export const fold = (name: string) => name.toLowerCase();
+const STATIC_PREFIX = 'static ';
+const ownerKey = (form: string, owner: string) => `${form} ${fold(owner)}`;
 
-const byOwner = new Map<string, Map<string, PlatformFunction>>();
-const globals = new Map<string, PlatformFunction>();
-for (const f of functionCatalog.items as unknown as PlatformFunction[]) {
-  if (f.form === 'global') {
-    globals.set(fold(f.name), f);
+const globalFunctions = new Map<string, PlatformFunction>();
+const functionsByOwner = new Map<string, Map<string, PlatformFunction>>();
+
+function functionsOf(key: string): Map<string, PlatformFunction> {
+  const known = functionsByOwner.get(key);
+  if (known) {
+    return known;
+  }
+  const functions = new Map<string, PlatformFunction>();
+  functionsByOwner.set(key, functions);
+  return functions;
+}
+// TypeScript infers one exact shape per entry of the catalog, and these do not overlap enough for a plain cast.
+for (const platformFunction of functionCatalog.items as unknown as PlatformFunction[]) {
+  const name = fold(platformFunction.name);
+  if (platformFunction.form === 'global') {
+    globalFunctions.set(name, platformFunction);
     continue;
   }
-  for (const owner of f.owners) {
-    const key = `${f.form} ${fold(owner)}`;
-    let of = byOwner.get(key);
-    if (!of) {
-      byOwner.set(key, (of = new Map()));
-    }
-    of.set(fold(f.name), f);
+  for (const owner of platformFunction.owners) {
+    functionsOf(ownerKey(platformFunction.form, owner)).set(name, platformFunction);
   }
 }
+
 /** `STRLEN(x)` */
-export const platformFunction = (name: string) => globals.get(fold(name));
-/** `Rec.FIND`, or with `static` as in `PAGE.RUN(21)`. */
-export const platformMethod = (owner: string, name: string, form: 'method' | 'static' = 'method') =>
-  byOwner.get(`${form} ${fold(owner)}`)?.get(fold(name));
+export const platformFunction = (name: string) => globalFunctions.get(fold(name));
+export const platformMethod = (owner: string, name: string, form: OwnedForm = 'method') =>
+  functionsByOwner.get(ownerKey(form, owner))?.get(fold(name));
+
 /** Their names as Microsoft writes them. */
 export function* platformFunctions() {
-  for (const f of globals.values()) {
-    yield f.name;
+  for (const { name } of globalFunctions.values()) {
+    yield name;
   }
 }
-export function* platformMethods(owner: string, form: 'method' | 'static' = 'method') {
-  for (const f of byOwner.get(`${form} ${fold(owner)}`)?.values() ?? []) {
-    yield f.name;
+export function* platformMethods(owner: string, form: OwnedForm = 'method') {
+  for (const { name } of functionsByOwner.get(ownerKey(form, owner))?.values() ?? []) {
+    yield name;
   }
 }
 export function* staticOwners() {
-  for (const key of byOwner.keys()) {
-    if (key.startsWith('static ')) {
-      yield key.slice(7).toUpperCase();
+  for (const key of functionsByOwner.keys()) {
+    if (key.startsWith(STATIC_PREFIX)) {
+      yield key.slice(STATIC_PREFIX.length).toUpperCase();
     }
   }
 }
+export const hasStatics = (name: string) => functionsByOwner.has(ownerKey('static', name));
+
+// ---- option types
+
+const optionTypesByName = new Map(optionCatalog.items.map((optionType) => [fold(optionType.name), optionType]));
+/** `TEXTENCODING::UTF8` (EXP-042) */
+export const platformOption = (name: string) => optionTypesByName.get(fold(name));
 export function* optionTypes() {
-  for (const o of options.values()) {
-    yield o.name;
+  for (const { name } of optionTypesByName.values()) {
+    yield name;
   }
 }
-export const hasStatics = (name: string) => byOwner.has(`static ${fold(name)}`);
 
-const options = new Map((optionCatalog.items as { name: string; values: string[] }[]).map((o) => [fold(o.name), o]));
-/** `TEXTENCODING::UTF8` (EXP-042) */
-export const platformOption = (name: string) => options.get(fold(name));
+// ---- tables
 
-const tables = new Map<number, ObjectDeclaration>();
-for (const t of tableCatalog.items as {
+interface CatalogTable {
   id: number;
   name: string;
   fields: { id: number; name: string; type: string; length?: number; options?: string[] }[];
-}[]) {
-  tables.set(t.id, {
-    type: 'Table',
-    id: t.id,
-    name: t.name,
-    at: -1,
-    table: t.id,
-    functions: [],
-    columns: [],
-    fields: t.fields.map((f) => ({
-      id: f.id,
-      name: f.name,
-      at: -1,
-      type: `${f.type}${f.length ?? ''}`,
-      class: 'Normal',
-      options: f.options?.join(',') ?? '',
-      caption: '',
-    })),
-  });
 }
+const declarationOf = ({ id, name, fields }: CatalogTable): ObjectDeclaration => ({
+  type: 'Table',
+  id,
+  name,
+  at: -1,
+  table: id,
+  functions: [],
+  columns: [],
+  fields: fields.map((field) => ({
+    id: field.id,
+    name: field.name,
+    at: -1,
+    type: `${field.type}${field.length ?? ''}`,
+    class: 'Normal',
+    options: field.options?.join(',') ?? '',
+    caption: '',
+  })),
+});
+const tablesById = new Map((tableCatalog.items as CatalogTable[]).map((table) => [table.id, declarationOf(table)]));
+const tablesByName = new Map([...tablesById.values()].map((table) => [fold(table.name), table]));
+
 /** Tables of the platform, which exports do not contain (OBJ-015). */
-export const systemTable = (id: number) => tables.get(id);
-const tableNames = new Map([...tables.values()].map((t) => [fold(t.name), t]));
-export const systemTableNamed = (name: string) => tableNames.get(fold(name));
-export const systemTables = () => tables.values();
+export const systemTable = (id: number) => tablesById.get(id);
+export const systemTableNamed = (name: string) => tablesByName.get(fold(name));
+export const systemTables = () => tablesById.values();
+
+// ---- events and triggers
 
 /** An event that tables or pages publish without any source text (DCL-043). */
 export interface TriggerEvent {
@@ -115,9 +136,12 @@ export interface TriggerEvent {
   publisher: string;
   params: PlatformParameter[];
 }
-const events = new Map((eventCatalog.items as TriggerEvent[]).map((e) => [`${fold(e.publisher)} ${fold(e.name)}`, e]));
-export const triggerEvent = (publisher: string, name: string) => events.get(`${fold(publisher)} ${fold(name)}`);
-export const triggerEvents = () => events.values();
+const eventKey = (publisher: string, name: string) => `${fold(publisher)} ${fold(name)}`;
+const eventsByKey = new Map(
+  (eventCatalog.items as TriggerEvent[]).map((event) => [eventKey(event.publisher, event.name), event]),
+);
+export const triggerEvent = (publisher: string, name: string) => eventsByKey.get(eventKey(publisher, name));
+export const triggerEvents = () => eventsByKey.values();
 
 export interface PlatformTrigger {
   name: string;
@@ -125,11 +149,12 @@ export interface PlatformTrigger {
   params?: PlatformParameter[];
   docs?: string;
 }
-const triggers = Map.groupBy(triggerCatalog.items as PlatformTrigger[], (t) => fold(t.name));
+const triggersByName = Map.groupBy(triggerCatalog.items as PlatformTrigger[], (trigger) => fold(trigger.name));
+
 /** A trigger with its parameters, which the text of an object never shows. */
 export function platformTrigger(name: string, inTable: boolean): PlatformTrigger | undefined {
+  const sameName = triggersByName.get(fold(name)) ?? [];
   // `OnLookup` has a parameter on pages and none in tables.
-  const all = triggers.get(fold(name)) ?? [];
-  const of = (place: string) => all.find((t) => t.appliesTo.includes(place));
-  return (inTable ? of('Fields') : of('Fields on pages')) ?? all[0];
+  const place = inTable ? 'Fields' : 'Fields on pages';
+  return sameName.find((trigger) => trigger.appliesTo.includes(place)) ?? sameName[0];
 }

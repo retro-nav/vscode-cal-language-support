@@ -1,5 +1,6 @@
-import { unquoted } from './declarations.ts';
+import { unquoted } from './names.ts';
 import { fold } from './platform.ts';
+import { wordTable } from './word-table.ts';
 
 /** A type as far as names depend on it. `kind` is written as in the catalog: `Record`, `Codeunit`, `Text` … */
 export interface Type {
@@ -14,8 +15,7 @@ export interface Type {
 export const UNKNOWN: Type = { kind: '' };
 
 /** Types that name an object. Numbers behind other types are lengths (OBJ-082). */
-export const OBJECT_KINDS: Record<string, string | undefined> = {
-  __proto__: null!,
+export const OBJECT_KINDS = wordTable({
   record: 'Table',
   codeunit: 'Codeunit',
   page: 'Page',
@@ -24,9 +24,8 @@ export const OBJECT_KINDS: Record<string, string | undefined> = {
   testrequestpage: 'Report',
   query: 'Query',
   xmlport: 'XMLport',
-};
-const KINDS: Record<string, string | undefined> = {
-  __proto__: null!, // any word can be typed, `constructor` too
+});
+const CATALOG_SPELLING = wordTable({
   record: 'Record',
   codeunit: 'Codeunit',
   page: 'Page',
@@ -44,22 +43,27 @@ const KINDS: Record<string, string | undefined> = {
   outstream: 'OutStream',
   dotnet: 'DotNet',
   blob: 'BLOB',
-};
-const known = new Map<string, Type>();
+});
+
+const MOST_TYPES = 50_000;
+const typesAsWritten = new Map<string, Type>();
 
 /** Reads a type as it is written in a declaration (TYP-010 to TYP-020) or in the column of a field (TYP-011). */
 export function typeOf(written: string, options = ''): Type {
   const key = options ? `${written}\n${options}` : written;
-  let type = known.get(key);
-  if (!type) {
-    if (known.size > 50_000) {
-      known.clear(); // half-typed types would stay for ever
-    }
-    known.set(key, (type = read(written, options)));
+  const known = typesAsWritten.get(key);
+  if (known) {
+    return known;
   }
+  if (typesAsWritten.size > MOST_TYPES) {
+    typesAsWritten.clear(); // half-typed types would stay for ever
+  }
+  const type = readType(written, options);
+  typesAsWritten.set(key, type);
   return type;
 }
-function read(written: string, options: string): Type {
+
+function readType(written: string, options: string): Type {
   let rest = written.trim();
   const type: Type = { kind: '' };
   const array = /^ARRAY\s*\[[^\]]*\]\s*OF\s+/i.exec(rest);
@@ -78,36 +82,47 @@ function read(written: string, options: string): Type {
     return type;
   }
   const word = /^[A-Za-z]+/.exec(rest)?.[0] ?? '';
-  type.kind = KINDS[fold(word)] ?? word;
+  type.kind = CATALOG_SPELLING[fold(word)] ?? word;
   if (type.kind === 'Option' && options) {
     type.options = members(options); // without a list nothing is known of its members
   }
   if (OBJECT_KINDS[fold(word)]) {
-    const which = rest.slice(word.length).trim();
-    const id = /^\d+/.exec(which);
-    if (id) {
-      type.id = Number(id[0]);
-    } else if (which) {
-      type.object = unquoted(which);
-    }
+    readObjectReference(rest.slice(word.length).trim(), type);
   }
   return type;
 }
+
+function readObjectReference(reference: string, type: Type) {
+  const number = /^\d+/.exec(reference);
+  if (number) {
+    type.id = Number(number[0]);
+  } else if (reference) {
+    type.object = unquoted(reference);
+  }
+}
+
+const QUOTE = 0x22;
+const COMMA = 0x2c;
+
 /** Every comma counts, and blanks are names (PRP-054). */
 export function members(list: string): string[] {
   const found: string[] = [];
   let end = list.length;
-  let quoted = false;
+  let isQuoted = false;
+  const addFrom = (start: number) => {
+    const member = list.slice(start, end);
+    found.push(unquoted(member.trim()) || member);
+  };
   // From the end, so that a quote without a partner spoils only what stands before it.
-  for (let i = list.length - 1; i >= -1; i--) {
-    const c = i < 0 ? 44 : list.charCodeAt(i);
-    if (c === 34) {
-      quoted = !quoted;
-    } else if (c === 44 && (!quoted || i < 0)) {
-      const m = list.slice(i + 1, end);
-      found.push(unquoted(m.trim()) || m);
+  for (let i = list.length - 1; i >= 0; i--) {
+    const character = list.charCodeAt(i);
+    if (character === QUOTE) {
+      isQuoted = !isQuoted;
+    } else if (character === COMMA && !isQuoted) {
+      addFrom(i + 1);
       end = i;
     }
   }
+  addFrom(0);
   return found.reverse();
 }

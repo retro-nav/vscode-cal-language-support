@@ -100,7 +100,7 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   expect(readFileSync(d.codeDescription.href.slice(root.length), 'utf8')).toContain(
     `**${problems['semicolon-before-else'].rule}**`,
   );
-  const chapters = readFileSync('packages/server/src/main.ts', 'utf8');
+  const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
   for (const [code, { rule }] of Object.entries(problems)) {
     const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
     expect(readFileSync(`docs/language/${file}.md`, 'utf8'), code).toContain(`**${rule}**`);

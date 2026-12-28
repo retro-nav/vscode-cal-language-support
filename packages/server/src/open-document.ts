@@ -1,0 +1,141 @@
+import {
+  CalDocument,
+  type Edit,
+  Lines,
+  Meanings,
+  type ObjectDeclaration,
+  type Workspace,
+  applyEdits,
+  declarations,
+} from '@cal/core';
+import type { Position, Range, TextDocumentContentChangeEvent } from 'vscode-languageserver/node';
+
+/** Up to this many typed characters the table of lines is corrected in place; above, it is made again. */
+const MAX_TYPED_IN_PLACE = 10_000;
+
+/** What was derived from the text, and from which state of it. */
+interface Derived<T> {
+  value: T;
+  doc: CalDocument;
+  edits: number;
+  generation: number;
+}
+type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
+
+/** The index with a number that grows whenever other files declare something else. */
+export interface VersionedWorkspace extends Workspace {
+  now(): number;
+}
+
+/** A document as the editor shows it: unsaved text counts, never the file. */
+export class OpenDocument {
+  readonly uri: string;
+  version: number;
+  doc: CalDocument;
+  lines: Lines;
+  /** Grows with every change of the text. */
+  edits = 0;
+  /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
+  private text: string;
+  private derivedMeanings?: Derived<Meanings>;
+  private derivedObjects?: Derived<ObjectDeclaration[]>;
+
+  constructor(uri: string, text: string, version: number) {
+    this.uri = uri;
+    this.version = version;
+    this.text = text;
+    this.doc = new CalDocument(text);
+    this.lines = new Lines(text);
+  }
+
+  offset(position: Position): number {
+    const start = this.lines.start(position.line);
+    let end = position.line + 1 < this.lines.count ? this.lines.start(position.line + 1) : this.text.length;
+    while (end > start && /[\r\n]/.test(this.text[end - 1])) {
+      end--;
+    }
+    // LSP: a column behind the end of a line means its end.
+    return Math.min(start + position.character, end);
+  }
+
+  range(start: number, end: number): Range {
+    return { start: this.lines.position(start), end: this.lines.position(end) };
+  }
+
+  objects(): ObjectDeclaration[] {
+    if (!this.isFresh(this.derivedObjects, 0)) {
+      this.derivedObjects = this.derive(declarations(this.doc), 0);
+    }
+    return this.derivedObjects.value;
+  }
+
+  meanings(workspace: VersionedWorkspace): Meanings {
+    const generation = workspace.now();
+    if (!this.isFresh(this.derivedMeanings, generation)) {
+      this.derivedMeanings = this.derive(new Meanings(this.doc, workspace), generation);
+    }
+    return this.derivedMeanings.value;
+  }
+
+  /** Replace All and several cursors send many changes, from the last in the text to the first. Those are read together. */
+  apply(changes: readonly TextDocumentContentChangeEvent[], version: number) {
+    let batch: Edit[] = [];
+    let mustReadAll = false;
+    for (const change of changes) {
+      if (!('range' in change)) {
+        batch = [];
+        this.show(change.text);
+        mustReadAll = true;
+        continue;
+      }
+      let edit = this.toEdit(change);
+      const previous = batch.at(-1);
+      if (previous && edit.end > previous.start) {
+        this.show(applyEdits(this.text, batch));
+        batch = [];
+        mustReadAll = true;
+        edit = this.toEdit(change);
+      }
+      batch.push(edit);
+    }
+    if (mustReadAll) {
+      if (batch.length) {
+        this.show(applyEdits(this.text, batch));
+      }
+      this.doc = new CalDocument(this.text);
+    } else {
+      this.editInPlace(batch);
+    }
+    this.version = version;
+    this.edits++;
+  }
+
+  private editInPlace(batch: Edit[]) {
+    this.doc.editAll(batch);
+    this.text = this.doc.text;
+    const [first] = batch;
+    if (batch.length === 1 && first.text.length < MAX_TYPED_IN_PLACE) {
+      this.lines.edit(first.start, first.end, first.text.length, this.text);
+    } else if (batch.length) {
+      this.lines = new Lines(this.text);
+    }
+  }
+
+  private toEdit({ range, text }: PartialChange): Edit {
+    const start = this.offset(range.start);
+    return { start, end: Math.max(start, this.offset(range.end)), text };
+  }
+
+  private show(text: string) {
+    this.text = text;
+    this.lines = new Lines(text);
+  }
+
+  private derive<T>(value: T, generation: number): Derived<T> {
+    return { value, doc: this.doc, edits: this.edits, generation };
+  }
+
+  private isFresh<T>(derived: Derived<T> | undefined, generation: number): derived is Derived<T> {
+    return derived?.doc === this.doc && derived.edits === this.edits && derived.generation === generation;
+  }
+}

@@ -5,11 +5,8 @@ import type { OpenDocument } from './open-document.ts';
 import { longWork } from './progress.ts';
 import type { Uses } from './seeker.ts';
 import { MAX_WAIT_MS, type Session } from './session.ts';
-import { type Search, usesInFiles } from './uses.ts';
-
-/** Bits of the fourth number of a place in `Uses`. */
-const DECLARES = 1;
-const TEMPORARY = 4;
+import { DECLARED, TEMPORARY } from './use-flags.ts';
+import { type Search, findUsesInFiles } from './uses.ts';
 
 export interface WorkspaceUse {
   location: Location;
@@ -39,12 +36,11 @@ export async function findInWorkspace(
   const open = new Map([...openFiles].map(([file, document]) => [file, document.doc.text]));
   const isIndexReady = await index.ready(MAX_WAIT_MS);
   const progress = longWork(connection, title, session.support.progress, session.patience);
-  const { uses, failed } = await usesInFiles(
+  const { uses, failed } = await findUsesInFiles(
     index,
     programs.seeker,
     { ...search, open },
-    () => token.isCancellationRequested || progress.stopped(),
-    progress.report,
+    { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
   );
   progress.done();
   const gap = describeGap({
@@ -82,7 +78,7 @@ function toWorkspaceUse(file: string, uri: string, place: Uses['places'][number]
   return {
     location: { uri, range: { start: { line, character }, end: { line, character: character + length } } },
     file,
-    declares: (flags & DECLARES) !== 0,
+    declares: (flags & DECLARED) !== 0,
     isTemporary: (flags & TEMPORARY) !== 0,
     word,
     row,

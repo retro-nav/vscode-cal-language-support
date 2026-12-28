@@ -1,6 +1,6 @@
 import { COLOURS, type Hint, SHADES, colour, hints } from '@cal/core';
 import { type InlayHint, type Range, type SemanticTokens, SemanticTokensBuilder } from 'vscode-languageserver/node';
-import { places } from '../find.ts';
+import { declarationLocations } from '../find.ts';
 import type { Index } from '../index.ts';
 import type { OpenDocument } from '../open-document.ts';
 import type { Session } from '../session.ts';
@@ -48,7 +48,7 @@ function colourNames({ index, settings }: Session, document: OpenDocument, range
 const bitsOf = (shades: readonly Shade[]) => shades.reduce((bits, shade) => bits | (1 << SHADES.indexOf(shade)), 0);
 
 function toInlayHint(index: Index, document: OpenDocument, { at, text, of: explained, before }: Hint): InlayHint {
-  const [location] = explained?.meaning.is === 'object' ? places(explained.meaning, index, document) : [];
+  const [location] = explained?.meaning.is === 'object' ? declarationLocations(explained.meaning, index, document) : [];
   return {
     position: document.lines.position(at),
     label: location ? [{ value: text, location }] : text,

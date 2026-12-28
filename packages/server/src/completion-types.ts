@@ -25,7 +25,7 @@ const INCOMPLETE = new Set([
 ]);
 
 /** Types, and objects by their name, which are written as numbers (F-CMP-6). */
-export function types(at: TypeAt, index: Index): EntryList {
+export function typeEntries(at: TypeAt, index: Index): EntryList {
   const list = at.objects ? [] : VARIABLE_TYPES.map(typeEntry);
   if (at.objects || at.typed.length >= MIN_LETTERS) {
     list.push(...objectEntries(at, index));

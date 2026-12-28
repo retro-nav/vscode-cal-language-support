@@ -2,7 +2,7 @@ import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { decode, detectEncoding, looksLikeCal } from '@cal/core';
 
 /** From this size on, a file is read in parts. */
-export const LARGE = 1 << 24;
+export const LARGE_FILE_BYTES = 1 << 24;
 /** So many bytes at the beginning say whether a file is C/AL. */
 const HEAD = 4096;
 type Reader = (from: number, to: number) => Uint8Array;

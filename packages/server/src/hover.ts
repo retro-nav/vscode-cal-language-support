@@ -1,11 +1,11 @@
 import { type Binding, type Bound, type Labelled, unproven } from '@cal/core';
-import { type About, describe, missingObject, shortName } from './hover-names.ts';
+import { type HoverContext, describe, missingObject, shortName } from './hover-names.ts';
 import { calBlock, documentationLink, escapeMarkdown, listValues } from './markdown.ts';
 
-export type { About } from './hover-names.ts';
+export type { HoverContext } from './hover-names.ts';
 
 /** The text of a hover, or nothing when there is nothing to say. */
-export function hover(binding: Binding, about: About): string | undefined {
+export function hoverText(binding: Binding, about: HoverContext): string | undefined {
   const parts = describe(binding, about);
   if (!parts) {
     return undefined;
@@ -30,7 +30,7 @@ export function hover(binding: Binding, about: About): string | undefined {
   return parts.join('\n\n');
 }
 
-const isCalled = ({ end }: Binding, { doc }: About) => /^\s*\(/.test(doc.text.slice(end, end + 20));
+const isCalled = ({ end }: Binding, { doc }: HoverContext) => /^\s*\(/.test(doc.text.slice(end, end + 20));
 
 /** Why the name means this and not something else (F-HOV-4). */
 function reasonText({ reason, meaning }: Bound): string | undefined {

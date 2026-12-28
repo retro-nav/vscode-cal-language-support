@@ -1,6 +1,6 @@
 import type { Worker } from 'node:worker_threads';
 import type { ObjectDeclaration, Section } from '@cal/core';
-import { LARGE } from './disk.ts';
+import { LARGE_FILE_BYTES } from './disk.ts';
 import type { Index } from './index.ts';
 import type { FromSeeker, Key, Seek, ToSeeker, Uses } from './seeker.ts';
 import { sectionsOf, startThread, threadCount } from './threads.ts';
@@ -50,17 +50,6 @@ export function findUsesInFiles(
   control: SearchControl,
 ): Promise<SearchResult> {
   return new UseSearch(index, program, search, control).run();
-}
-
-/** The old form of `findUsesInFiles`, until its caller uses the new one. */
-export function usesInFiles(
-  index: Index,
-  program: string,
-  search: Search,
-  stopped: () => boolean,
-  progress: (done: number, all: number) => void,
-): Promise<SearchResult> {
-  return findUsesInFiles(index, program, search, { stopped, progress });
 }
 
 class UseSearch {
@@ -165,7 +154,7 @@ class UseSearch {
         continue;
       }
       const size = this.index.size(file);
-      if (size < LARGE) {
+      if (size < LARGE_FILE_BYTES) {
         small.push(file);
         continue;
       }

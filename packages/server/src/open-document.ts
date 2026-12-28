@@ -24,7 +24,7 @@ type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
 /** The index with a number that grows whenever other files declare something else. */
 export interface VersionedWorkspace extends Workspace {
-  now(): number;
+  currentGeneration(): number;
 }
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
@@ -70,7 +70,7 @@ export class OpenDocument {
   }
 
   meanings(workspace: VersionedWorkspace): Meanings {
-    const generation = workspace.now();
+    const generation = workspace.currentGeneration();
     if (!this.isFresh(this.derivedMeanings, generation)) {
       this.derivedMeanings = this.derive(new Meanings(this.doc, workspace), generation);
     }

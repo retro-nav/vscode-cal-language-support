@@ -2,7 +2,7 @@ import type { Connection, WorkDoneProgressServerReporter } from 'vscode-language
 import type { Index } from './index.ts';
 
 /** Reading that is over sooner is not worth a message, in milliseconds. */
-export const PATIENCE = 500;
+export const PATIENCE_MS = 500;
 /** So often the numbers are brought up to date, in milliseconds. */
 const INTERVAL = 200;
 const TITLE = 'C/AL';
@@ -42,7 +42,7 @@ class ReadingProgress {
   startSoon() {
     const isUnderway = this.reporter || this.timer || this.isAsking;
     if (!isUnderway && !this.isRefused && this.index.busy) {
-      this.updateAfter(PATIENCE);
+      this.updateAfter(PATIENCE_MS);
     }
   }
   private updateAfter(milliseconds: number) {

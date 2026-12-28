@@ -33,7 +33,11 @@ function versionOf(program: string, encoding: string | undefined): string | unde
 /** Lets a key be answered between two records (Q-PER-4). */
 const pause = () => new Promise(setImmediate);
 
-export async function load(file: string, program: string, encoding: string | undefined): Promise<Map<string, Kept>> {
+export async function loadCache(
+  file: string,
+  program: string,
+  encoding: string | undefined,
+): Promise<Map<string, Kept>> {
   let input: fs.FileHandle | undefined;
   try {
     input = await fs.open(file, 'r');
@@ -109,7 +113,7 @@ async function readExactly(input: fs.FileHandle, at: number, into: Buffer): Prom
 }
 
 /** Written beside the old one, which it replaces when it is complete. In pieces, so that no key waits for it (Q-PER-4). */
-export async function save(
+export async function saveCache(
   file: string,
   program: string,
   encoding: string | undefined,

@@ -13,18 +13,11 @@ import {
   valuesOf,
 } from '@cal/core';
 import type { CancellationToken, CompletionItem, CompletionList } from 'vscode-languageserver/node';
-import {
-  type Entry,
-  asBinding,
-  entries,
-  functions,
-  item,
-  propertyEntries,
-  statements,
-  types,
-  undeclared,
-  valueEntries,
-} from '../complete.ts';
+import { type Entry, asBinding, completionItem } from '../completion-entry.ts';
+import { nameEntries, undeclaredEntries } from '../completion-names.ts';
+import { propertyEntries, valueEntries } from '../completion-properties.ts';
+import { functionEntries, statementEntries } from '../completion-snippets.ts';
+import { typeEntries } from '../completion-types.ts';
 import { propertyText } from '../hover.ts';
 import type { OpenDocument } from '../open-document.ts';
 import { MAX_WAIT_MS, type Session, type TextPlace } from '../session.ts';
@@ -131,11 +124,11 @@ class CompletionHandler {
     }
     const { type, routine } = cursor;
     if (type && !opensArguments(trigger)) {
-      const { list } = types(type, this.session.index);
+      const { list } = typeEntries(type, this.session.index);
       return this.show(cursor, { entries: list, start: type.start, end: type.end, isIncomplete: true });
     }
     if (routine) {
-      const { list, more } = functions(routine, this.session.index);
+      const { list, more } = functionEntries(routine, this.session.index);
       const { start, end } = routine;
       return this.show(cursor, { entries: list, start, end, isIncomplete: more || !isReady });
     }
@@ -220,7 +213,7 @@ class CompletionHandler {
       return null;
     }
     const constants = valuesOf(property.property, property.element).map((name): Entry => ({ name }));
-    const { list, more } = entries(names, index);
+    const { list, more } = nameEntries(names, index);
     return this.show(cursor, {
       entries: [...constants, ...list.filter(({ name }) => name !== 'TRUE' && name !== 'FALSE')],
       start: offset,
@@ -247,10 +240,14 @@ class CompletionHandler {
     }
     const { document, offset, names } = cursor;
     const { index } = this.session;
-    const { list, more } = entries(names, index);
+    const { list, more } = nameEntries(names, index);
     const dependsOnIndex = !!names.unseen || names.objects !== undefined;
     return this.show(cursor, {
-      entries: [...list, ...statements(document.doc, names), ...undeclared(document.doc, names, index, offset)],
+      entries: [
+        ...list,
+        ...statementEntries(document.doc, names),
+        ...undeclaredEntries(document.doc, names, index, offset),
+      ],
       start: names.start,
       end: names.end,
       isQuoted: names.quoted,
@@ -283,7 +280,7 @@ class CompletionHandler {
         return [];
       }
       const range = entry.at ? document.range(entry.at.start, entry.at.end) : replaced;
-      const shown = item(entry, order, offered.isQuoted === true, range, [id, order]);
+      const shown = completionItem(entry, { order, quoted: offered.isQuoted === true, range, data: [id, order] });
       const { also } = entry;
       return also
         ? [{ ...shown, additionalTextEdits: [{ range: document.range(also.start, also.end), newText: also.text }] }]

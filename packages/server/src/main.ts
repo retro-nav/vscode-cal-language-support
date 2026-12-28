@@ -11,10 +11,10 @@ import { registerSignature } from './handlers/signature.ts';
 import { registerState } from './handlers/state.ts';
 import { registerStructure } from './handlers/structure.ts';
 import { registerUses } from './handlers/uses.ts';
-import { PATIENCE } from './progress.ts';
+import { PATIENCE_MS } from './progress.ts';
 import { Session } from './session.ts';
 
-export function serve(connection: Connection, worker: string, seeker: string, patience = PATIENCE) {
+export function serve(connection: Connection, worker: string, seeker: string, patience = PATIENCE_MS) {
   const session = new Session(connection, { worker, seeker }, patience);
   registerLifecycle(session);
   registerDocuments(session);

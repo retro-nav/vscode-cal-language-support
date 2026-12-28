@@ -4,7 +4,7 @@ import { type FoundFunction, type Index, fileOf } from './index.ts';
 import { type NamedPlace, locationOf } from './location.ts';
 
 export { uriOf } from './location.ts';
-export { type Hit, SLICE, search, symbol, titleOf } from './symbol-search.ts';
+export { type Hit, SLICE_MS, search, symbolInformation, titleOf } from './symbol-search.ts';
 
 /** A document that asks: its address, and where an offset of its text stands. */
 export interface Asker {
@@ -13,14 +13,14 @@ export interface Asker {
 }
 
 /** Where a function is that the index knows. */
-export const functionAt = (found: FoundFunction) => locationOf(found, found.function);
+export const functionLocation = (found: FoundFunction) => locationOf(found, found.function);
 
 /** A place in the document that asks; none when `at` is negative, as nothing there declares the name. */
 const locationsInAsker = (asker: Asker, { at, name }: NamedPlace): Location[] =>
   at < 0 ? [] : [{ uri: asker.uri, range: asker.range(at, at + name.length) }];
 
 /** Where the thing behind a name is declared. Two files may have the same object: both are offered (OBJ-080). */
-export function places(meaning: Meaning, index: Index, asker: Asker): Location[] {
+export function declarationLocations(meaning: Meaning, index: Index, asker: Asker): Location[] {
   const inEveryFile = (
     object: ObjectDeclaration | undefined,
     member: (object: ObjectDeclaration) => NamedPlace | undefined,
@@ -87,7 +87,7 @@ function memberLocations(
 }
 
 /** Where the type of a name is declared: the table of a record, the page of a part (F-NAV-2). */
-export function typePlaces(
+export function typeLocations(
   { meaning, type }: Binding,
   part: ObjectDeclaration,
   index: Index,
@@ -98,12 +98,16 @@ export function typePlaces(
       ? meaning.object
       : findObject(index, part, type.kind === 'Part' ? { ...type, kind: 'Page' } : type);
   return target
-    ? places({ is: 'object', type: target.type, object: target, name: target.name, id: target.id }, index, asker)
+    ? declarationLocations(
+        { is: 'object', type: target.type, object: target, name: target.name, id: target.id },
+        index,
+        asker,
+      )
     : [];
 }
 
 /** The table that somebody means who asks at this name: that of the record, of the field, or of the object around it (F-NAV-11). */
-export function tableAt(
+export function tableMeantAt(
   name: Binding | undefined,
   part: ObjectDeclaration | undefined,
   index: Index,

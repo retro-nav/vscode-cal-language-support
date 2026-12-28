@@ -20,7 +20,7 @@ import { platformFunctionText } from './hover-platform.ts';
 import { calBlock, escapeMarkdown, listOptions } from './markdown.ts';
 
 /** What a hover needs to know besides the name. */
-export interface About {
+export interface HoverContext {
   doc: CalDocument;
   /** False while the workspace is being read, or after the user stopped it (Q-PER-5). */
   complete: boolean;
@@ -70,7 +70,7 @@ export function shortName(meaning: Meaning): string {
 }
 
 /** The paragraphs about what a name means; undefined when there is nothing to say. */
-export function describe(binding: Binding, about: About): string[] | undefined {
+export function describe(binding: Binding, about: HoverContext): string[] | undefined {
   const { meaning } = binding;
   switch (meaning.is) {
     case 'word':
@@ -102,7 +102,7 @@ export function describe(binding: Binding, about: About): string[] | undefined {
   }
 }
 
-function describeVariable(variable: Variable, about: About): string[] {
+function describeVariable(variable: Variable, about: HoverContext): string[] {
   if (variable.constant) {
     return [calBlock(`${inCode(variable.name)} : TextConst`), ...constantTexts(about.doc, variable.constant)];
   }
@@ -145,7 +145,7 @@ function typeAsWritten({ kind, id, object, temporary }: Type): string {
   return `${prefix}${kind}${object ? ` "${object}"` : ''}`;
 }
 
-function typeText(type: Type, about: About): string | undefined {
+function typeText(type: Type, about: HoverContext): string | undefined {
   if (!type.id && !type.object) {
     return type.options?.some((option) => option.trim()) ? listOptions(type.options) : undefined;
   }
@@ -277,7 +277,7 @@ function columnOwner({ object, label }: MeaningOf<'column' | 'control'>): string
   return label ? 'Label of this report' : 'Column of this report';
 }
 
-function describeUnknown({ why, missing }: MeaningOf<'unknown'>, about: About): string[] | undefined {
+function describeUnknown({ why, missing }: MeaningOf<'unknown'>, about: HoverContext): string[] | undefined {
   switch (why) {
     case 'table':
     case 'object':
@@ -289,7 +289,7 @@ function describeUnknown({ why, missing }: MeaningOf<'unknown'>, about: About): 
   }
 }
 
-const nameAsWritten = ({ start, end }: Binding, { doc }: About) =>
+const nameAsWritten = ({ start, end }: Binding, { doc }: HoverContext) =>
   unquoted(doc.text.slice(start, end)).replaceAll('`', "'");
 
 function missingMemberText(owner: string): string {
@@ -300,7 +300,7 @@ function missingMemberText(owner: string): string {
 }
 
 /** Why something cannot be explained: it lies outside, and that is no mistake (F-HOV-7, RES-004, OBJ-081). */
-export function missingObject(type: Type | undefined, { whole, complete }: About): string {
+export function missingObject(type: Type | undefined, { whole, complete }: HoverContext): string {
   if (!type || (!type.id && !type.object)) {
     return 'What this belongs to is not known, because an object it depends on is not in this workspace.';
   }

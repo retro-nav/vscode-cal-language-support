@@ -1,6 +1,6 @@
 import { type FunctionDeclaration, type ObjectDeclaration, fold, objectWord } from '@cal/core';
 import type { CodeLens, Location } from 'vscode-languageserver/node';
-import { functionAt, places, titleOf } from '../find.ts';
+import { functionLocation, declarationLocations, titleOf } from '../find.ts';
 import type { Index } from '../index.ts';
 import type { OpenDocument } from '../open-document.ts';
 import type { Session } from '../session.ts';
@@ -45,7 +45,7 @@ interface Link {
 }
 
 function linkToSubscribers(index: Index, object: ObjectDeclaration, event: FunctionDeclaration): Link {
-  const targets = index.subscribers(object.type, object.id, object.name, event.name).map(functionAt);
+  const targets = index.subscribers(object.type, object.id, object.name, event.name).map(functionLocation);
   const title = targets.length === 1 ? '1 subscriber' : `${targets.length} subscribers`;
   return { title, command: 'cal.showPlaces', targets };
 }
@@ -73,8 +73,8 @@ function findPublisher(index: Index, { type, object }: Subscription): ObjectDecl
 function placesOfEvent(index: Index, document: OpenDocument, publisher: ObjectDeclaration, event: string): Location[] {
   const declared = publisher.functions.find(({ name }) => fold(name) === fold(event));
   if (declared) {
-    return places({ is: 'function', object: publisher, function: declared }, index, document);
+    return declarationLocations({ is: 'function', object: publisher, function: declared }, index, document);
   }
   const { type, name, id } = publisher;
-  return places({ is: 'object', type, object: publisher, name, id }, index, document);
+  return declarationLocations({ is: 'object', type, object: publisher, name, id }, index, document);
 }

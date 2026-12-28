@@ -26,7 +26,7 @@ const snippetEntry = ({ label, text, from }: Snippet): Entry => ({
   description: from,
 });
 
-export function statements(doc: CalDocument, { statement, end }: Completion): Entry[] {
+export function statementEntries(doc: CalDocument, { statement, end }: Completion): Entry[] {
   if (!statement) {
     return [];
   }
@@ -38,7 +38,7 @@ export function statements(doc: CalDocument, { statement, end }: Completion): En
 }
 
 /** New functions, and subscribers of every event that is published (F-CMP-7). */
-export function functions(at: FunctionAt, index: Index): EntryList {
+export function functionEntries(at: FunctionAt, index: Index): EntryList {
   const typed = fold(at.typed.replace('[', ''));
   const subscribers = at.object === 'Codeunit' ? subscriberSnippets(index, at.number) : [];
   const all = [...functionSnippets(at.object, at.number), ...subscribers];

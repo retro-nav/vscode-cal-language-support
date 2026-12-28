@@ -1,6 +1,6 @@
 import type { Worker } from 'node:worker_threads';
 import { type ObjectDeclaration, moveDown } from '@cal/core';
-import { LARGE } from './disk.ts';
+import { LARGE_FILE_BYTES } from './disk.ts';
 import { sectionsOf, startThread, threadCount } from './threads.ts';
 import type { Answer, FileToRead, Job, Part, Stamp } from './worker.ts';
 
@@ -66,7 +66,7 @@ export class FileReader {
     return this.wanted.has(file);
   }
   want(file: string, size = 0) {
-    if (size >= LARGE) {
+    if (size >= LARGE_FILE_BYTES) {
       this.largeSizes.set(file, size);
     } else {
       this.largeSizes.delete(file);

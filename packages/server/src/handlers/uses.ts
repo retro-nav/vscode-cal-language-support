@@ -7,7 +7,7 @@ import {
   type Position,
   type ReferenceParams,
 } from 'vscode-languageserver/node';
-import { tableAt, titleOf } from '../find.ts';
+import { tableMeantAt, titleOf } from '../find.ts';
 import type { Session, TextPlace } from '../session.ts';
 import { type WorkspaceUse, findInWorkspace } from '../workspace-search.ts';
 
@@ -95,7 +95,7 @@ async function findRecordCalls(session: Session, place: TextPlace, token: Cancel
     return null;
   }
   const { index } = session;
-  const table = tableAt(named?.name, session.objectAt(document, document.offset(place.position)), index);
+  const table = tableMeantAt(named?.name, session.objectAt(document, document.offset(place.position)), index);
   if (!table) {
     return null;
   }

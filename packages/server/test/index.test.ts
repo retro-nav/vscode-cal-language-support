@@ -14,8 +14,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 import { CalDocument, declarations, unpack } from '@cal/core';
-import { load, save } from '../src/cache.ts';
-import { LARGE } from '../src/disk.ts';
+import { loadCache, saveCache } from '../src/cache.ts';
+import { LARGE_FILE_BYTES } from '../src/disk.ts';
 import { Index, fileOf } from '../src/index.ts';
 import { WORKER, newFolder } from './editor.ts';
 
@@ -25,9 +25,9 @@ vi.mock('../src/cache.ts', async (original) => {
   const real = await original<typeof import('../src/cache.ts')>();
   return {
     ...real,
-    load: async (...given: Parameters<typeof real.load>) => {
+    loadCache: async (...given: Parameters<typeof real.loadCache>) => {
       await gate.open;
-      return real.load(...given);
+      return real.loadCache(...given);
     },
   };
 });
@@ -406,16 +406,16 @@ test('F-WSP-5: a cache of another build or code page is not used, and a long fil
   const objects = declarations(
     new CalDocument(Array.from({ length: 900 }, (_, i) => table(i + 1, `T${i}`, 'A', 'B', 'C')).join('')),
   );
-  await save(cache, program, 'cp850', [
+  await saveCache(cache, program, 'cp850', [
     ['/a.txt', { size: 1, time: 2.5, objects }],
     ['/b.txt', { size: 3, time: 4 }],
   ]);
-  const back = await load(cache, program, 'cp850');
+  const back = await loadCache(cache, program, 'cp850');
   expect(back.get('/a.txt')).toEqual({ size: 1, time: 2.5, objects });
   expect(back.get('/b.txt')).toEqual({ size: 3, time: 4, objects: undefined });
-  expect((await load(cache, program, 'windows1252')).size).toBe(0);
+  expect((await loadCache(cache, program, 'windows1252')).size).toBe(0);
   workspace.write('program.ts', 'another');
-  expect((await load(cache, program, 'cp850')).size).toBe(0);
+  expect((await loadCache(cache, program, 'cp850')).size).toBe(0);
 });
 test('F-WSP-5: 2,000 files that change at once, as when a branch is switched', async () => {
   const n = 2000;
@@ -435,7 +435,7 @@ test('Q-PER-3: a file of 16 MB and more is shared by the threads', async () => {
   const pad = `// ${'x'.repeat(200)}\r\n`;
   const one = (i: number) =>
     `OBJECT Codeunit ${i} C${i}\r\n{\r\n  CODE\r\n  {\r\n    PROCEDURE P${i}@1();\r\n    BEGIN\r\n${pad.repeat(400)}    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
-  const n = Math.ceil(LARGE / one(1).length) + 5;
+  const n = Math.ceil(LARGE_FILE_BYTES / one(1).length) + 5;
   const workspace = folder({ 'all.txt': Array.from({ length: n }, (_, i) => one(i + 1)).join('') });
   await workspace.read();
   const objects = [...workspace.index.all()].map((o) => o.object);

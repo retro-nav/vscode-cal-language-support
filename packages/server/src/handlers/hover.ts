@@ -1,6 +1,6 @@
 import { type Binding, findObject, labelAt } from '@cal/core';
 import { type Hover, type MarkupContent, MarkupKind } from 'vscode-languageserver/node';
-import { hover, labelHover } from '../hover.ts';
+import { hoverText, labelHover } from '../hover.ts';
 import type { OpenDocument } from '../open-document.ts';
 import type { Session, TextPlace } from '../session.ts';
 
@@ -13,7 +13,7 @@ export function describeName(
   { document, offset, isComplete }: { document: OpenDocument; offset: number; isComplete: boolean },
 ): string | undefined {
   const declared = session.objectAt(document, offset);
-  return hover(name, {
+  return hoverText(name, {
     doc: document.doc,
     complete: isComplete,
     whole: session.settings.isWorkspaceComplete,

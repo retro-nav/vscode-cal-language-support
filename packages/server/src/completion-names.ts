@@ -14,7 +14,7 @@ import type { Index } from './index.ts';
 
 const MAX_UNDECLARED = 50;
 
-export function entries(completion: Completion, index: Index): EntryList {
+export function nameEntries(completion: Completion, index: Index): EntryList {
   const names = completion.names.map(({ name, ...bound }) => ({ name, bound }));
   const objects = completion.objects ? objectsOfType(completion.objects, index) : [];
   const words = completion.words.map((name) => ({ name }));
@@ -37,7 +37,7 @@ function objectsOfType(type: string, index: Index): Entry[] {
 }
 
 /** Objects that no variable names yet, each with the variable it needs (F-CMP-6). */
-export function undeclared(doc: CalDocument, completion: Completion, index: Index, offset: number): Entry[] {
+export function undeclaredEntries(doc: CalDocument, completion: Completion, index: Index, offset: number): Entry[] {
   const { after, quoted, names } = completion;
   if (after !== 'nothing' || quoted || !names.length || completion.typed.length < MIN_LETTERS) {
     return [];

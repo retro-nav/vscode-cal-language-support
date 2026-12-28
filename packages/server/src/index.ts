@@ -1,7 +1,7 @@
 import { type Stats, promises as fs } from 'node:fs';
 import { sep } from 'node:path';
 import type { FunctionDeclaration, ObjectDeclaration, Workspace } from '@cal/core';
-import { type Kept, load, save } from './cache.ts';
+import { type Kept, loadCache, saveCache } from './cache.ts';
 import { FileReader, type ReadFile } from './file-reader.ts';
 import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
 import { listFiles } from './folders.ts';
@@ -157,7 +157,7 @@ export class Index implements Workspace {
   // ---- documents in the editor
 
   /** Anything new in the documents is taken in, so that `generation` is right. */
-  now() {
+  currentGeneration() {
     this.refresh();
     return this.generation;
   }
@@ -211,7 +211,7 @@ export class Index implements Workspace {
     this.unreadable.clear();
     this.walks++;
     try {
-      const kept = this.cache && !this.isCacheUsed && !anew ? load(this.cache, this.program, encoding) : undefined;
+      const kept = this.cache && !this.isCacheUsed && !anew ? loadCache(this.cache, this.program, encoding) : undefined;
       this.isCacheUsed = true;
       for (const folder of folders) {
         await this.walk(folder, run, kept);
@@ -420,7 +420,7 @@ export class Index implements Workspace {
       { ...stamp, objects: this.files.get(file) },
     ]);
     try {
-      await save(this.cache, this.program, this.encoding, all);
+      await saveCache(this.cache, this.program, this.encoding, all);
     } catch {
       /* the next session reads everything */
     } finally {

@@ -4,7 +4,7 @@ import type { Found, Index } from './index.ts';
 import { locationOf } from './location.ts';
 
 /** Work that may be long is done in pieces of so many milliseconds, so that a key never waits for it (Q-PER-4). */
-export const SLICE = 10;
+export const SLICE_MS = 10;
 const MAX_HITS = 200;
 /** Shorter words before a name are more likely a part of it. */
 const MIN_TYPE_LETTERS = 3;
@@ -166,7 +166,7 @@ export async function search(
   let since = performance.now();
   // In pieces, because every letter that is typed asks again (Q-PER-4). A list of its own: the index may change in between.
   for (const found of [...index.all()]) {
-    if (performance.now() - since > SLICE) {
+    if (performance.now() - since > SLICE_MS) {
       await new Promise(setImmediate);
       if (stopped()) {
         return [];
@@ -196,7 +196,7 @@ function symbolKind({ kind, object }: Hit): SymbolKind {
   }
 }
 
-export function symbol(hit: Hit): SymbolInformation {
+export function symbolInformation(hit: Hit): SymbolInformation {
   const { object, member } = hit;
   return {
     name: member?.name ?? titleOf(object),

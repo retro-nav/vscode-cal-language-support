@@ -1,6 +1,6 @@
 import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
-import { SLICE } from './find.ts';
+import { SLICE_MS } from './find.ts';
 import { Index, fileOf } from './index.ts';
 import type { OpenDocument } from './open-document.ts';
 import { showProgress } from './progress.ts';
@@ -47,7 +47,7 @@ export class Session {
     this.refresher = new Refresher(
       connection,
       () => this.support,
-      () => (this.documents.size ? this.index.now() : undefined),
+      () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
   }
 
@@ -112,7 +112,7 @@ export class Session {
     let sliceStart = performance.now();
     for (const piece of pieces) {
       found.push(...piece);
-      if (performance.now() - sliceStart < SLICE) {
+      if (performance.now() - sliceStart < SLICE_MS) {
         continue;
       }
       await new Promise(setImmediate);

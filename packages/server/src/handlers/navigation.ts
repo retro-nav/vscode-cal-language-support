@@ -1,6 +1,14 @@
 import { findObject } from '@cal/core';
 import type { CancellationToken } from 'vscode-languageserver/node';
-import { functionAt, places, search, subscribers, symbol, titleOf, typePlaces } from '../find.ts';
+import {
+  functionLocation,
+  declarationLocations,
+  search,
+  subscribers,
+  symbolInformation,
+  titleOf,
+  typeLocations,
+} from '../find.ts';
 import { MAX_WAIT_MS, type Session } from '../session.ts';
 
 /** The message that the workspace is still being read comes at most this often. */
@@ -22,7 +30,7 @@ function registerDefinition(session: Session) {
     if (!found) {
       return null;
     }
-    const declared = places(found.name.meaning, session.index, found.document);
+    const declared = declarationLocations(found.name.meaning, session.index, found.document);
     const mayAppearLater = !declared.length && !found.isComplete && session.index.busy;
     if (mayAppearLater && Date.now() - lastMessageAt > MESSAGE_PAUSE_MS) {
       lastMessageAt = Date.now();
@@ -42,7 +50,7 @@ function registerTypeDefinition(session: Session) {
     if (!found.isComplete && !findObject(session.index, declared, found.name.type)) {
       await session.index.ready(MAX_WAIT_MS);
     }
-    return typePlaces(found.name, declared, session.index, found.document);
+    return typeLocations(found.name, declared, session.index, found.document);
   });
 }
 
@@ -54,7 +62,7 @@ function registerSubscribers(session: Session) {
       return null;
     }
     await session.index.ready(MAX_WAIT_MS);
-    return subscribers(found.name.meaning, session.index).map(functionAt);
+    return subscribers(found.name.meaning, session.index).map(functionLocation);
   });
 }
 
@@ -64,12 +72,15 @@ function registerSearch(session: Session) {
     search(session.index, query, withMembers, () => token.isCancellationRequested);
   connection.onWorkspaceSymbol(async ({ query }, token) => {
     await session.index.ready(MAX_WAIT_MS);
-    return token.isCancellationRequested ? [] : (await find(query, true, token)).map(symbol);
+    return token.isCancellationRequested ? [] : (await find(query, true, token)).map(symbolInformation);
   });
   /** For *Go to object* (F-WSP-6). */
   connection.onRequest('cal/objects', async ({ query }: { query: string }, token) => {
     const complete = await session.index.ready(0);
     const hits = await find(query, false, token);
-    return { complete, objects: hits.map((hit) => ({ title: titleOf(hit.object), location: symbol(hit).location })) };
+    return {
+      complete,
+      objects: hits.map((hit) => ({ title: titleOf(hit.object), location: symbolInformation(hit).location })),
+    };
   });
 }

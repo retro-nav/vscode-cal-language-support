@@ -13,7 +13,8 @@ import {
   fold,
   largeTexts,
 } from '@cal/core';
-import { LARGE, withFile } from './disk.ts';
+import { DECLARED, TEMPORARY, WRITTEN } from './use-flags.ts';
+import { LARGE_FILE_BYTES, withFile } from './disk.ts';
 import { portToParent } from './threads.ts';
 
 export interface Seek {
@@ -58,9 +59,6 @@ interface TextToSearch {
 /** An object names others, those name others again; no code goes deeper than this. */
 const MAX_ROUNDS = 12;
 const MAX_ROW = 200;
-const DECLARED = 1;
-const WRITTEN = 2;
-const TEMPORARY = 4;
 
 const port = portToParent();
 
@@ -157,7 +155,7 @@ function textsOf(file: string, { texts, section, encoding }: Seek): Iterable<Tex
     return [{ text: open, line: 0 }];
   }
   const read = withFile<TextToSearch>(file, (size, readBytes) => {
-    if (size >= LARGE || section) {
+    if (size >= LARGE_FILE_BYTES || section) {
       return { later: largeTexts(size, readBytes, encoding, undefined, section) };
     }
     const bytes = readBytes(0, size);

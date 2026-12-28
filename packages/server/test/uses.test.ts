@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { CalDocument, Meanings, identity } from '@cal/core';
-import { LARGE } from '../src/disk.ts';
+import { LARGE_FILE_BYTES } from '../src/disk.ts';
 import { Index } from '../src/index.ts';
-import { usesInFiles } from '../src/uses.ts';
+import { findUsesInFiles } from '../src/uses.ts';
 import { SEEKER, WORKER, connectEditor, newFolder, withCrLf, workspaceRead } from './editor.ts';
 
 const body = (code = '') => `  CODE\n  {\n${code}    BEGIN\n    END.\n  }\n}\n`;
@@ -508,7 +508,7 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
         `OBJECT Codeunit ${i} C${i}\n{\n${body(`    PROCEDURE P@1();\n    VAR\n      T@1 : Record 50000;\n    BEGIN\n${`      // ${'x'.repeat(200)}\n`.repeat(400)}      T.Go;\n    END;\n\n`)}`,
       );
     const table = crlf(`OBJECT Table 50000 T\n{\n${body('    PROCEDURE Go@1();\n    BEGIN\n    END;\n\n')}`);
-    const n = Math.ceil(LARGE / one(1).length) + 5;
+    const n = Math.ceil(LARGE_FILE_BYTES / one(1).length) + 5;
     const text = table + Array.from({ length: n }, (_, i) => one(i + 1)).join('');
     writeFileSync(path, text);
     await index.start([folder]);
@@ -518,13 +518,7 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
       words: ['go'],
       open: new Map<string, string>(),
     };
-    const { uses, failed } = await usesInFiles(
-      index,
-      SEEKER,
-      search,
-      () => false,
-      () => {},
-    );
+    const { uses, failed } = await findUsesInFiles(index, SEEKER, search, { stopped: () => false, progress: () => {} });
     expect(failed).toBe(0);
     expect(uses.map((u) => u.file)).toEqual([path]);
     expect(uses[0].places.filter((p) => p[3] !== 1).map((p) => p[0])).toEqual(

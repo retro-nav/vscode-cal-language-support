@@ -3,7 +3,7 @@
 Milestone 3. Next after [002](002-meaning.md). Helps while code is written, and shows everything that uses a name.
 
 **Requirements:** F-CMP-1 to 7, F-SIG-1, F-SIG-2, F-NAV-2 to 4, F-NAV-10, F-NAV-11, F-HOV-6, F-INL-2, F-INL-3, F-INL-5, F-INL-6, F-LNS-2, F-WSP-5, F-WSP-12, Q-PER-2 (completion), Q-PER-3 (from the cache).
-**Rules:** `RES-020`, `RES-021`, `DCL-004`, `DCL-031`, `DCL-041`, `DCL-043`, `DCL-046`, `OBJ-034`, `STM-001`.
+**Rules:** `RES-020`, `RES-021`, `DCL-004`, `DCL-031`, `DCL-041`, `DCL-043`, `DCL-046`, `DCL-048`, `OBJ-034`, `STM-001`.
 
 ## Behaviour
 
@@ -49,7 +49,7 @@ Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4
 1. References: *done* (`uses.test.ts`, RES-020). Three threads read, search and bind (`seeker.ts`) and ask the editor's thread only for declarations. In 300 MB, 125,864 uses of `ERROR` take 16.5 s and 5,027 of `GETLASTERRORTEXT` 4.1 s, on a computer busy with other work; a key meanwhile p95 13 ms. Menu items (`RunObjectID`) are missing: no export shows how they are written.
 2. Events: *done*; C4. Elements that are actions or controls of pages stay unknown, because the index has no controls.
 3. Completion: *done*; C5 to C7 in `complete.test.ts`. C17: `corpus-completion` puts the cursor before 28,936 names of `cal-open-library` and our cases, and 61,167 names of all local C/AL; every one is proposed (a record repeated in a field argument, `Boat.SETRANGE(Boat."No.",…)`, is left out by F-CMP-4). C15: p95 23 ms in 3.5 MB directly after a key, on a busy computer.
-4. Objects in declarations, and adding a variable; C8, C9.
+4. Objects in declarations, adding a variable, and snippets: *done*; C8, C9 in `complete.test.ts`. Behind a type, objects are found by name or number; in code, from two letters on, objects that no variable names yet are offered with a variable of their own. Subscribers take the parameters of their publisher (DCL-041, DCL-042), handlers those of DCL-048.
 5. Signatures, with placeholders; C10.
 6. Hints F-INL-2, 3, 5, 6; type definition; record calls (F-NAV-11); properties in hover and completion; C11, C12.
 7. Report layouts; C13.

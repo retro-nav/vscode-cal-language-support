@@ -63,6 +63,20 @@ One per line, above the function. Property names in C/SIDE differ from attribute
 - **DCL-031** `[CORPUS]` `HandlerFunctions` arguments are references to functions of the same codeunit.
 - **DCL-032** A function with an event, test, handler or upgrade attribute is called by the platform. "Never called" and "unused parameter" do not apply. The same holds for `EVENT` functions, for everything in codeunits with a `Subtype`, and for the reserved names `OnBeforeTestRun` and `OnAfterTestRun`, which have no attribute.
 
+- **DCL-048** Each kind of handler has fixed parameters; only their names are free. `[MS]` for the first nine ([handler functions](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/how-to--create-handler-functions)), `[PRODUCT]` for the return values and the last two rows, which C/SIDE states in its messages.
+
+| Handler | Parameters |
+| --- | --- |
+| `MessageHandler`, `HyperlinkHandler` | `Message : Text[1024]` |
+| `ConfirmHandler` | `Question : Text[1024]`, `VAR Reply : Boolean` |
+| `StrMenuHandler` | `Options : Text[1024]`, `VAR Choice : Integer`, `Instruction : Text[1024]` |
+| `PageHandler` | `VAR P : Page n` or `VAR P : TestPage n` |
+| `ModalPageHandler` | `VAR P : Page n` and `VAR Response : Action`, or `VAR P : TestPage n` |
+| `ReportHandler`, `RequestPageHandler` | `VAR R : Report n`; `VAR R : TestRequestPage n` |
+| `FilterPageHandler` | one or more `VAR R : RecordRef`; returns a Boolean |
+| `SendNotificationHandler`, `RecallNotificationHandler` | `VAR N : Notification`; returns a Boolean |
+| `SessionSettingsHandler` | `VAR S : SessionSettings`; returns a Boolean |
+
 ## Events
 
 ([Event types](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/event-types), [Publishing](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/publishing-events), [Subscribing](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/subscribing-to-events))

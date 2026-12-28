@@ -39,6 +39,19 @@ OBJECT Table 50001 Harbour Master
     { 1   ;   ;Code                ;Code10         }
   }
 }
+OBJECT Codeunit 50002 Boat-Post
+{
+  CODE
+  {
+    [Integration(TRUE)]
+    LOCAL PROCEDURE OnAfterPost@1(VAR Boat@1000 : Record 50000;"To Date"@1001 : Date);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
 OBJECT Page 50010 Boat Card
 {
   PROPERTIES
@@ -119,7 +132,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'tables.txt'), crlf(TABLES));
   const many = Array.from({ length: 5000 }, (_, i) => `OBJECT Table ${60000 + i} Thing ${i}\r\n{\r\n}\r\n`).join('');
   writeFileSync(join(dir, 'many.txt'), many);
-  const { capabilities } = await editor.sendRequest<InitializeResult>('initialize', { processId: null, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }] });
+  const { capabilities } = await editor.sendRequest<InitializeResult>('initialize', { processId: null, rootUri: null, capabilities: { textDocument: { completion: { completionItem: { snippetSupport: true } } } }, workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }] });
   triggers = capabilities.completionProvider!.triggerCharacters!;
   await editor.sendNotification('initialized', {});
   await editor.sendNotification('textDocument/didOpen', { textDocument: { ...textDocument, languageId: 'cal', version, text: unit('') } });
@@ -223,4 +236,61 @@ test('what stands behind the cursor changes nothing', async () => {
 test('the text beside the list is that of a hover', async () => {
   const [first] = await items('Boat.│'), full = await editor.sendRequest<CompletionItem>('completionItem/resolve', first);
   expect((full.documentation as { value: string }).value).toContain('Field 1 of table 50000 **Boat**');
+});
+
+/** Everything after `label` was accepted, with the lines that changed: `+` new, `-` gone. */
+async function changed(marked: string, label: string) {
+  const one = (await list(marked))?.items.find(i => i.label === label), edit = one?.textEdit;
+  if (!edit || !('range' in edit)) return [`no ${label}`];
+  const lines = text.split('\n'), offset = (p: { line: number; character: number }) => lines.slice(0, p.line).reduce((n, l) => n + l.length + 1, 0) + p.character;
+  let out = text;
+  for (const e of [edit, ...(one.additionalTextEdits ?? [])].sort((a, b) => offset(b.range.start) - offset(a.range.start))) out = out.slice(0, offset(e.range.start)) + e.newText + out.slice(offset(e.range.end));
+  const before = text.split('\n'), after = out.split('\n');
+  return [...before.filter(l => !after.includes(l)).map(l => `-${l}`), ...after.filter(l => !before.includes(l)).map(l => `+${l}`)];
+}
+const declared = (row: string, by: string) => unit('').replace(row, by);
+test('C8, F-CMP-6, TYP-012: an object by its name, written as its number', async () => {
+  const at = declared('Ghost@1002 : Record 50099;', 'Ghost@1002 : Record harb│;');
+  expect(await changed(at, 'Harbour Master')).toEqual(['-      Ghost@1002 : Record harb;', '+      Ghost@1002 : Record 50001;']);
+  expect((await list(at))!.items.map(i => i.label)).toEqual(['Harbour Master']);
+  expect((await list(declared('Ghost@1002 : Record 50099;', 'Ghost@1002 : Record 5000│;')))!.items.map(i => i.label)).toEqual(['Boat', 'Harbour Master']);
+  expect(await changed(declared('Ghost@1002 : Record 50099;', 'Ghost@1002 : harb│'), 'Harbour Master')).toEqual(['-      Ghost@1002 : harb', '+      Ghost@1002 : Record 50001']);
+  expect((await list(declared('Ghost@1002 : Record 50099;', 'Ghost@1002 : Codeunit boat│')))!.items.map(i => i.label)).toEqual(['Boat-Post']);
+});
+test('F-CMP-6: types behind a colon, in every kind of declaration, and nowhere else', async () => {
+  for (const [row, by] of [['Total@2 : Decimal', 'Total@2 : │'], ['Depth@1001 : Integer', 'Depth@1001 : │'], [' : Boolean;', ' : │;'], ['Speed@1000 : Integer', 'Speed@1000 : │'], ['Boats@1003 : ARRAY [3] OF Record 50000', 'Boats@1003 : ARRAY [3] OF │']] as const) {
+    const labels = (await list(declared(row, by)))?.items.map(i => i.label);
+    expect(labels, by).toContain('Decimal');
+    expect(labels, by).toContain('Record');
+  }
+  expect(names(await items('Boat.Kind:│'))).not.toContain('Decimal');
+  expect(names(await items('CASE Depth OF\n        1:│'))).not.toContain('Decimal');
+});
+test('C9, DCL-004, FMT-060: a new variable gets a free number at the end of its section, and nothing else changes', async () => {
+  expect(await changed(unit('harb│'), 'HarbourMaster')).toEqual(['-        harb', '+      HarbourMaster@1004 : Record 50001;', '+        HarbourMaster']);
+  expect(await changed(unit('boatp│'), 'BoatPost')).toEqual(['-        boatp', '+      BoatPost@1004 : Codeunit 50002;', '+        BoatPost']);
+  expect(names(await items('Boat│'))).not.toContain('Boat2'); // a variable of this table is there already
+});
+test('C9: in a trigger, and where there is no section yet', async () => {
+  expect(await changed(unit('', 'harb│'), 'HarbourMaster')).toEqual(['-            harb', '+            HarbourMaster@1001 : Record 50001;', '+            HarbourMaster']);
+  const other = unit('').replace('(Elsewhere@1000 : Integer);\n    BEGIN\n', '(Elsewhere@1000 : Integer);\n    BEGIN\n      harb│\n');
+  expect(await changed(other, 'HarbourMaster')).toEqual(['-      harb', '+      HarbourMaster@1001 : Record 50001;', '+      HarbourMaster']);
+  const bare = unit('').replace(/OnRun=VAR[\s\S]*?BEGIN\n/, 'OnRun=BEGIN\n            harb│\n');
+  expect(await changed(bare, 'HarbourMaster')).toEqual(['-    OnRun=BEGIN', '-            harb', '+    OnRun=VAR', '+            HarbourMaster@1000 : Record 50001;', '+          BEGIN', '+            HarbourMaster']);
+});
+test('F-CMP-7: statements only where one can begin', async () => {
+  const snippets = async (line: string) => (await items(line)).filter(i => i.insertTextFormat === 2).map(i => i.label);
+  expect(await snippets('│')).toContain('CASE … OF');
+  expect(await snippets('IF TRUE THEN │')).toContain('CASE … OF');
+  expect(await snippets('Total := │')).toEqual([]);
+  expect(await snippets('Boat.│')).toEqual([]);
+});
+test('F-CMP-7, DCL-041, DCL-042: a subscriber has the parameters of its publisher, and a free number', async () => {
+  const between = unit('; END;').replace('    LOCAL PROCEDURE Other@2', '    even│\n\n    LOCAL PROCEDURE Other@2'), all = (await list(between))!.items;
+  const one = all.find(i => i.label === '[EventSubscriber] OnAfterPost')!;
+  expect(from(one)).toBe('Codeunit 50002 Boat-Post');
+  expect((one.textEdit as { newText: string }).newText).toBe('[EventSubscriber(Codeunit,50002,OnAfterPost)]\nLOCAL PROCEDURE ${1:OnAfterPost}@3(VAR Sender@1000 : Codeunit 50002;VAR Boat@1001 : Record 50000;"To Date"@1002 : Date);\nBEGIN\n\t$0\nEND;\n');
+  expect(names(all)).toContain('[EventSubscriber] OnAfterInsertEvent');
+  expect(all.map(i => i.filterText)).not.toContain('PROCEDURE');
+  expect(names((await list(between.replace('even│', '[Conf│')))!.items)).toContain('[ConfirmHandler]');
 });

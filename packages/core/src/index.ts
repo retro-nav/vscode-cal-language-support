@@ -11,6 +11,8 @@ export { Parser } from './structure.ts';
 export * from './binder.ts';
 export * from './colours.ts';
 export * from './completion.ts';
+export * from './declaring.ts';
+export * from './snippets.ts';
 export * from './events.ts';
 export * from './files.ts';
 export * from './formulas.ts';

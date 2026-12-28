@@ -7,7 +7,7 @@
     "rules": {
       "recommended": true,
       "style": { "noNonNullAssertion": "off" },
-      "suspicious": { "noControlCharactersInRegex": "off", "noAssignInExpressions": "off" }
+      "suspicious": { "noControlCharactersInRegex": "off", "noAssignInExpressions": "off", "noTemplateCurlyInString": "off" }
     }
   }
 }

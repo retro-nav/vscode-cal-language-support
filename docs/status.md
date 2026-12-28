@@ -16,7 +16,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion; tested as a package in VS Code |
 | Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins |
-| Test cases | [`conformance/`](../conformance/README.md) | 216 cases written; `conformance-check` fails when a rule of milestone 1 has none |
+| Test cases | [`conformance/`](../conformance/README.md) | 217 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -33,7 +33,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | When sources disagree, CRONUS decides | it shows what NAV's compiler really did | [evidence](language/README.md#cronus-decides) |
 | Written specs for the language, light ones for features | C/AL no longer changes, and mistakes in it are silent | [`specs/`](../specs/README.md) |
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
-| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry no private e-mail address | |
+| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
 | No style rules in the core | taste mixed with errors costs trust | [inventory](research/tooling-inventory.md#checks) |
 
 ## Open
@@ -98,12 +98,12 @@ Accepted, or for the owner to decide:
 - The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
 - The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
-- F-REF-2 is met for what exists: no feature edits yet. Valid `@` numbers (DCL-004) are tested with the first feature that adds a declaration.
+- F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `complete.test.ts`).
 - `textConstant` in the core is used only by the cases; hover and hints use it since milestone 2.
 
 ## Next steps
 
-1. [Milestone 3](../specs/003-writing.md#work-order): references, events and completion are built; next is adding objects and variables (step 4).
+1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables and snippets are built; next are signatures (step 5).
 2. Milestones 4 and 5, each with a detailed spec first.
 3. Then the owner decides about a release.
 

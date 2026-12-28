@@ -1,5 +1,5 @@
-import { type CompletionItem, CompletionItemKind, CompletionItemTag, type Range } from 'vscode-languageserver/node';
-import { type Binding, type Bound, type Completion, type ObjectDeclaration, fold, inCode, systemTables } from '@cal/core';
+import { type CompletionItem, CompletionItemKind, CompletionItemTag, InsertTextFormat, type Range } from 'vscode-languageserver/node';
+import { STATEMENTS, type Snippet, type TypeAt, VARIABLE_TYPES, functionSnippets, newLocal, subscriber, typeWord, variableName, type functionAt, type CalDocument, type Edit, type Binding, type Bound, type Completion, type ObjectDeclaration, fold, inCode, systemTables } from '@cal/core';
 import type { Index } from './index.ts';
 
 /** More than this helps nobody; the rest comes when more is typed. */
@@ -42,7 +42,9 @@ function holds(name: string, typed: string): boolean {
 const rank = (name: string, typed: string) => { const at = name.indexOf(typed); return at === 0 ? 0 : at > 0 ? 1 : 2; };
 
 /** One line of the list, and what is behind it. */
-export interface Entry { name: string; bound?: Bound; object?: ObjectDeclaration }
+export interface Entry { name: string; bound?: Bound; object?: ObjectDeclaration;
+  /** What is written instead of the name, and what is compared with the typed letters. */ insert?: string; filter?: string; description?: string; detail?: string;
+  snippet?: boolean; /** Another change that comes with it. */ also?: Edit; /** The next list is wanted at once. */ next?: boolean }
 export function entries(c: Completion, index: Index): { list: Entry[]; more: boolean } {
   const typed = fold(c.typed);
   let all: Entry[] = c.names.map(({ name, ...bound }) => ({ name, bound }));
@@ -58,16 +60,78 @@ export function entries(c: Completion, index: Index): { list: Entry[]; more: boo
   return { list: all.slice(0, MOST), more: true };
 }
 
-export function item({ name, bound, object }: Entry, n: number, c: Completion, range: Range, data: unknown): CompletionItem {
-  const written = bound || object ? inCode(name.trim() ? name.trim() : name) : name, label = name.trim() ? name : '" "';
+/** Letters that must be typed before objects without a variable are offered: with fewer there would be hundreds. */
+const LETTERS = 2, MOST_NEW = 50;
+/** Objects that no variable names yet, each with the variable it needs (F-CMP-6). */
+export function undeclared(doc: CalDocument, c: Completion, index: Index, offset: number): Entry[] {
+  if (c.after !== 'nothing' || c.quoted || !c.names.length || c.typed.length < LETTERS) return [];
+  const add = newLocal(doc, offset), typed = fold(c.typed);
+  if (!add) return [];
+  const taken = new Set(c.names.map(n => fold(n.name))), has = new Set<string>(), seen = new Set<string>();
+  for (const { meaning: m } of c.names) if (m.is === 'variable' && m.variable.scope !== 'system') has.add(`${m.variable.type.kind} ${m.variable.type.id}`);
+  const found: (Entry & { r: number })[] = [];
+  const look = (o: ObjectDeclaration) => {
+    const type = `${typeWord(o)} ${o.id}`;
+    if (!NAMED.has(o.type) || has.has(type) || seen.has(type)) return;
+    const r = rank(fold(o.name.replace(/[^\p{L}\p{N}]+/gu, '')), typed);
+    if (r === 2) return;
+    seen.add(type);
+    const name = variableName(o.name, n => taken.has(fold(n)) || inCode(n) !== n);
+    // Letters outside a–z would need quotes; such a name is the author's own business.
+    if (name.length > 128) return;
+    found.push({ name, object: o, insert: name, detail: ` : ${type}`, description: 'new variable', also: add(name, type), r });
+  };
+  for (const { object } of index.all()) look(object);
+  for (const o of systemTables()) look(o);
+  return found.sort((a, b) => a.r - b.r || a.name.length - b.name.length).slice(0, MOST_NEW);
+}
+const NAMED = new Set(['Table', 'Codeunit', 'Page', 'Report', 'XMLport', 'Query']);
+
+const ofSnippet = (s: Snippet): Entry => ({ name: s.label, insert: s.text, snippet: true, description: s.from });
+export const statements = (c: Completion): Entry[] => (c.statement ? STATEMENTS.map(ofSnippet) : []);
+
+/** Types, and objects by their name, which are written as numbers (F-CMP-6). */
+export function types(at: TypeAt, index: Index): { list: Entry[]; more: boolean } {
+  const typed = fold(at.typed.replace(/^"/, '')), number = /^\d+$/.test(typed), found: (Entry & { r: number })[] = [], seen = new Set<string>();
+  const list: Entry[] = at.objects ? [] : VARIABLE_TYPES.map(name => ({ name, insert: name === 'ARRAY' ? 'ARRAY [${1:10}] OF ' : name === 'TextConst' ? "TextConst 'ENU=$1'" : name in WITH_OBJECT || name === 'TEMPORARY' ? `${name} ` : name, snippet: name === 'ARRAY' || name === 'TextConst', next: name in WITH_OBJECT || name === 'TEMPORARY' }));
+  const look = (o: ObjectDeclaration) => {
+    if (at.objects ? o.type !== at.objects : !NAMED.has(o.type)) return;
+    const key = `${o.type} ${o.id}`, name = fold(o.name), r = number ? (`${o.id}`.startsWith(typed) ? 0 : 2) : rank(name, typed);
+    if (seen.has(key) || (typed && r === 2 && (number || !holds(name, typed)))) return;
+    seen.add(key);
+    found.push({ name: o.name, object: o, r, insert: at.objects ? `${o.id}` : `${typeWord(o)} ${o.id}`, filter: `${at.typed.startsWith('"') ? '"' : ''}${number ? `${o.id} ` : ''}${o.name}` });
+  };
+  if (at.objects || at.typed.length >= LETTERS) {
+    for (const { object } of index.all()) look(object);
+    if (!at.objects || at.objects === 'Table') for (const o of systemTables()) look(o);
+  }
+  found.sort((a, b) => a.r - b.r || (typed ? a.name.length - b.name.length : 0) || a.object!.id - b.object!.id);
+  return { list: [...list, ...found.slice(0, MOST)], more: true };
+}
+const WITH_OBJECT: Record<string, true> = { Record: true, Codeunit: true, Page: true, Report: true, XMLport: true, Query: true, TestPage: true, TestRequestPage: true };
+
+/** New functions, and subscribers of every event that is published (F-CMP-7). */
+export function functions(at: NonNullable<ReturnType<typeof functionAt>>, index: Index): { list: Entry[]; more: boolean } {
+  const typed = fold(at.typed.replace('[', '')), all = [...functionSnippets(at.object, at.number)], seen = new Set<string>();
+  if (at.object === 'Codeunit') for (const { object } of index.all()) for (const f of object.functions) {
+    const key = `${object.type} ${object.id} ${fold(f.name)}`;
+    if (f.publishes && !seen.has(key)) { seen.add(key); all.push(subscriber(object, f, at.number)); }
+  }
+  const fits = all.filter(s => holds(fold(s.label), typed));
+  return { list: fits.slice(0, MOST).map(s => ({ ...ofSnippet(s), filter: at.typed.startsWith('[') ? `[${s.label.replace('[', '')}` : s.label.replace(/[[\]]/g, '') })), more: fits.length > MOST };
+}
+
+export function item({ name, bound, object, insert, filter, description, detail: more, snippet, next }: Entry, n: number, quoted: boolean, range: Range, data: unknown): CompletionItem {
+  const written = insert ?? (bound || object ? inCode(name.trim() ? name.trim() : name) : name), label = name.trim() ? name : '" "';
   const gone = bound?.meaning.is === 'field' && bound.meaning.field.obsolete;
   return {
-    label, kind: object ? CompletionItemKind.Module : bound ? KINDS[bound.meaning.is] : CompletionItemKind.Keyword, data,
-    labelDetails: { detail: bound && detail(bound), description: object ? `${object.type} ${object.id}` : bound && origin(bound) },
+    label, kind: snippet ? CompletionItemKind.Snippet : object ? CompletionItemKind.Module : bound ? KINDS[bound.meaning.is] : CompletionItemKind.Keyword, data,
+    labelDetails: { detail: more ?? (bound && detail(bound)), description: description ?? (object ? `${object.type} ${object.id}` : bound && origin(bound)) },
     // The editor compares with what is typed, and that begins with the quote.
-    filterText: c.quoted ? `"${name}"` : name, sortText: String(n).padStart(5, '0'),
-    textEdit: { range, newText: c.quoted && !written.startsWith('"') ? `"${written}"` : written },
-    ...(gone && { tags: [CompletionItemTag.Deprecated] }),
+    filterText: filter ?? (quoted ? `"${name}"` : name), sortText: String(n).padStart(5, '0'),
+    textEdit: { range, newText: quoted && !written.startsWith('"') ? `"${written}"` : written },
+    ...(gone && { tags: [CompletionItemTag.Deprecated] }), ...(snippet && { insertTextFormat: InsertTextFormat.Snippet }),
+    ...(next && { command: { title: '', command: 'editor.action.triggerSuggest' } }),
   };
 }
 /** An entry as a name in the text, for the words of a hover. */

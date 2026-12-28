@@ -15,6 +15,8 @@ export interface Completion extends Offer {
   quoted: boolean;
   /** Reserved words that may follow. */
   words: string[];
+  /** A statement can begin here. */
+  statement: boolean;
 }
 
 /** C/SIDE writes quotes around these too (LEX-010). */
@@ -75,13 +77,14 @@ export function completion(doc: CalDocument, meanings: Meanings, workspace: Work
   const block = code.place.node.kind === K.Block, words = (list: string[]) => (word.quoted ? [] : block ? list : list.filter(w => VALUES.has(w)));
   // On the next line a new statement may begin, although its ';' is missing.
   const follows = endsValue(before);
-  if (follows && sameLine) return { ...found, after: 'nothing', names: [], words: words(BETWEEN) };
+  if (follows && sameLine) return { ...found, after: 'nothing', names: [], words: words(BETWEEN), statement: false };
   const binder = new Binder(workspace, text, code.scope);
   binder.wanted = wanted;
   binder.code({ node: new Parser(text).fragment(code.place.node.kind), start: 0 });
   const { offer } = binder;
   // Behind a dot that could not be read, nothing is known.
   if (!offer || (offer.after === 'nothing' && (before === K.Dot || before === K.ColonColon))) return undefined;
-  return { ...found, ...offer, names: word.quoted ? offer.names.filter(n => n.meaning.is !== 'word') : offer.names, words: offer.after === 'nothing' ? words(follows ? [...BEFORE, ...BETWEEN.filter(w => !BEFORE.includes(w))] : BEFORE) : [] };
+  return { ...found, ...offer, statement: block && offer.after === 'nothing' && !word.quoted && (follows || STARTS.has(before)), names: word.quoted ? offer.names.filter(n => n.meaning.is !== 'word') : offer.names, words: offer.after === 'nothing' ? words(follows ? [...BEFORE, ...BETWEEN.filter(w => !BEFORE.includes(w))] : BEFORE) : [] };
 }
+const STARTS = new Set<number>([K.Semicolon, K.Begin, K.Then, K.Else, K.Do, K.Repeat, K.Colon]);
 const VALUES = new Set(['AND', 'DIV', 'IN', 'MOD', 'OR', 'XOR', 'NOT', 'TRUE', 'FALSE']);

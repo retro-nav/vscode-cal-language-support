@@ -1,0 +1,55 @@
+OBJECT Codeunit 50000 Harbour Tests
+{
+  PROPERTIES
+  {
+    Subtype=Test;
+  }
+  CODE
+  {
+
+    [MessageHandler]
+    PROCEDURE Answer1@1(Note@1000 : Text[1024]);
+    BEGIN
+    END;
+
+    [ConfirmHandler]
+    PROCEDURE Answer2@2(Question@1000 : Text[1024];VAR Agreed@1001 : Boolean);
+    BEGIN
+      Agreed := TRUE;
+    END;
+
+    [StrMenuHandler]
+    PROCEDURE Answer3@3(Choices@1000 : Text[1024];VAR Chosen@1001 : Integer;Heading@1002 : Text[1024]);
+    BEGIN
+      Chosen := 2;
+    END;
+
+    [ModalPageHandler]
+    PROCEDURE Answer4@4(VAR Card@1000 : TestPage 50010);
+    BEGIN
+    END;
+
+    [RequestPageHandler]
+    PROCEDURE Answer5@5(VAR Options@1000 : TestRequestPage 50011);
+    BEGIN
+    END;
+
+    [FilterPageHandler]
+    PROCEDURE Answer6@6(VAR First@1000 : RecordRef;VAR Second@1001 : RecordRef) : Boolean;
+    BEGIN
+    END;
+
+    [RecallNotificationHandler]
+    PROCEDURE Answer7@7(VAR Gone@1000 : Notification) : Boolean;
+    BEGIN
+    END;
+
+    [SessionSettingsHandler]
+    PROCEDURE Answer8@8(VAR Wanted@1000 : SessionSettings) : Boolean;
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

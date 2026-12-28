@@ -2,9 +2,9 @@ import { dirname, join } from 'node:path';
 import {
   type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
-import { type Entry, asBinding, entries, item } from './complete.ts';
-import { SLICE, functionAt, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, functionAt, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Entry, asBinding, entries, functions, item, statements, types, undeclared } from './complete.ts';
+import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
 import { hover } from './hover.ts';
 import { Index, fileOf } from './index.ts';
 import { longWork, showProgress } from './progress.ts';
@@ -59,7 +59,7 @@ const symbolKinds: Record<OutlineKind, SymbolKind> = {
 /** `worker` is the program of the threads that read the workspace. */
 export function serve(connection: Connection, worker: string, seeker: string) {
   const open = new Map<string, Open>();
-  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false, canCountAgain = false;
+  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false, canCountAgain = false, canFill = false;
   let lenses = { events: true };
   const lensesFrom = (s?: { events?: boolean }) => ({ events: s?.events !== false });
   let wanted: HintKinds = { objectNames: true, textConstants: true };
@@ -69,12 +69,13 @@ export function serve(connection: Connection, worker: string, seeker: string) {
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
   const local = () => [...new Set(folders.filter(f => fileOf(f) !== f).map(fileOf))];
 
-  connection.onInitialize(({ initializationOptions, workspaceFolders, capabilities: { window, workspace } }) => {
+  connection.onInitialize(({ initializationOptions, workspaceFolders, capabilities: { window, workspace, textDocument } }) => {
     off = new Set(initializationOptions?.problemsOff ?? []);
     encoding = chosen(initializationOptions?.encoding);
     whole = initializationOptions?.completeWorkspace === true;
     wanted = hintsFrom(initializationOptions?.hints);
     lenses = lensesFrom(initializationOptions?.lenses);
+    canFill = textDocument?.completion?.completionItem?.snippetSupport === true;
     canCountAgain = workspace?.codeLens?.refreshSupport === true;
     canRecolour = workspace?.semanticTokens?.refreshSupport === true;
     canHintAgain = workspace?.inlayHint?.refreshSupport === true;
@@ -221,19 +222,39 @@ export function serve(connection: Connection, worker: string, seeker: string) {
   /** The list shown last, for the text beside it. */
   let offered: { list: Entry[]; uri: string; at: number; id: number } = { list: [], uri: '', at: 0, id: 0 };
   connection.onCompletion(async ({ textDocument: { uri }, position, context }, token): Promise<CompletionList | null> => {
+    const by = context?.triggerCharacter;
     const ask = () => { const o = open.get(uri), at = o?.offset(position), found = o && completion(o.doc, o.meanings(index), index, at!); return o && found && { o, at: at!, found }; };
+    const offers = (o: Open, at: number, list: Entry[], start: number, end: number, quoted: boolean, isIncomplete: boolean): CompletionList => {
+      const id = offered.id + 1, range = o.range(start, end);
+      offered = { list, uri, at, id };
+      return { isIncomplete, items: list.flatMap((e, n) => {
+        if (e.snippet && !canFill) return [];
+        const one = item(e, n, quoted, range, [id, n]);
+        return e.also ? { ...one, additionalTextEdits: [{ range: o.range(e.also.start, e.also.end), newText: e.also.text }] } : one;
+      }) };
+    };
     let now = ask();
+    if (!now) { // not in code: a declaration, or a new function
+      const wants = (o: Open | undefined) => { const at = o?.offset(position) ?? 0; return o && { o, at, type: typeAt(o.doc, at), routine: by ? undefined : functionAt(o.doc, at) }; };
+      let place = wants(open.get(uri));
+      if (place?.type || place?.routine) {
+        const ready = await index.ready(WAIT);
+        if (token.isCancellationRequested) return null;
+        place = wants(open.get(uri));
+        if (place?.type && by !== '(' && by !== ',') { const { list } = types(place.type, index); return offers(place.o, place.at, list, place.type.start, place.at, false, true); }
+        if (place?.routine) { const { list, more } = functions(place.routine, index); return offers(place.o, place.at, list, place.routine.start, place.at, false, more || !ready); }
+        return null;
+      }
+    }
     // Nothing to show may only mean that the object has not been read yet (Q-PER-5).
     const wait = now && !now.found.objects && !now.found.unseen ? 0 : WAIT, edits = now?.o.edits, ready = await index.ready(wait);
     if (token.isCancellationRequested) return null;
     if (wait || !now || now.o.edits !== edits) now = ask();
     // A bracket or a comma opens the list only where a field must stand; one colon says nothing.
-    const by = context?.triggerCharacter;
     if (!now || ((by === '(' || by === ',') && now.found.after !== 'argument') || (by === ':' && now.found.after !== 'colons')) return null;
-    const { o, found, at } = now, { list, more } = entries(found, index), id = offered.id + 1;
-    offered = { list, uri, at, id };
-    const range = o.range(found.start, found.end);
-    return { isIncomplete: more || (!ready && (found.unseen || found.objects !== undefined)), items: list.map((e, n) => item(e, n, found, range, [id, n])) };
+    const { o, found, at } = now, { list, more } = entries(found, index);
+    list.push(...statements(found), ...undeclared(o.doc, found, index, at));
+    return offers(o, at, list, found.start, found.end, found.quoted, more || found.after === 'nothing' || (!ready && (found.unseen || found.objects !== undefined)));
   });
   connection.onCompletionResolve(chosen => {
     const [id, n] = chosen.data as [number, number], o = open.get(offered.uri), name = id === offered.id ? asBinding(offered.list[n]) : undefined;
@@ -284,7 +305,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const found = await nameAt(uri, position, () => token.isCancellationRequested);
     if (!found) return null;
     await index.ready(WAIT);
-    return subscribers(found.name.meaning, index).map(functionAt);
+    return subscribers(found.name.meaning, index).map(whereIs);
   });
   /** Events are linked in the attribute only, so nothing in the publisher's text shows who listens (DCL-046, F-LNS-2). */
   connection.onCodeLens(({ textDocument: { uri } }) => {
@@ -294,7 +315,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     for (const object of o.declared()) for (const f of object.functions) {
       const range = o.range(f.at, f.at + f.name.length);
       if (f.publishes) {
-        const to = index.subscribers(object.type, object.id, object.name, f.name).map(functionAt);
+        const to = index.subscribers(object.type, object.id, object.name, f.name).map(whereIs);
         found.push({ range, command: { title: to.length === 1 ? '1 subscriber' : `${to.length} subscribers`, command: 'cal.showPlaces', arguments: [uri, range.start, to] } });
       } else if (f.subscribes) {
         const { type, object: which, event } = f.subscribes, kind = objectWord(type), publisher = !kind ? undefined : /^\d+$/.test(which) ? index.object(kind, Number(which)) : index.named(kind, which), declared = publisher?.functions.find(p => fold(p.name) === fold(event));

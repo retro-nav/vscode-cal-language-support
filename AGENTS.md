@@ -24,7 +24,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Rebuild catalogs | `docker compose --profile tools run --rm catalog-build` |
 | Check docs: links, IDs, catalog counts | `docker compose --profile tools run --rm docs-check` |
 | Install packages (network, once) | `docker compose --profile tools run --rm install` |
-| Test, check types, lint | `test`, `typecheck`, `lint` |
+| Test, check types, lint; format, and apply safe lint fixes | `test`, `typecheck`, `lint`; `format` |
 | Read real C/AL without an error (CRONUS is local only) | `corpus-library`, `corpus-samples` (first `samples-fetch`: network, once), `corpus-exports`, `corpus-cronus`, `corpus-properties` |
 | Check what names mean: declarations; every name in real files; every field against NAV's compiler (local only) | `corpus-declarations`, `corpus-names`, `product-binding` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |

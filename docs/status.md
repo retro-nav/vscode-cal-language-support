@@ -14,8 +14,9 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 265 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
-| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
-| Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
+| Meaning of names | `packages/core`: `declaration-reader.ts` (what objects declare), `scopes.ts` (what each piece of code sees), `binder.ts` and `name-lookup.ts` (code), `value-binder.ts` (properties); `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
+| Index of the workspace | `packages/server`: `index.ts`, `file-reader.ts`, `worker.ts`, `object-lookup.ts` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
+| Requests of the editor | `packages/server`: `session.ts`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
 | Test cases | [`conformance/`](../conformance/README.md) | 239 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
@@ -34,6 +35,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Written specs for the language, light ones for features | C/AL no longer changes, and mistakes in it are silent | [`specs/`](../specs/README.md) |
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
 | Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
+| Formatter and strict lint limits for our own code | functions of at most 60 lines, 4 parameters and a complexity of 15; no nested conditional expressions, no unchecked `!` | `biome.json`; `format` applies what can be applied |
 | No style rules in the core | taste mixed with errors costs trust | [inventory](research/tooling-inventory.md#checks) |
 
 ## Open

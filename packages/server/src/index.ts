@@ -3,11 +3,13 @@ import { availableParallelism } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { type ObjectDeclaration, type Workspace, fold } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold } from '@cal/core';
 import type { Job, Part } from './worker.ts';
 
 /** An object and where it is: the path of its file, or the address of a document that has none. */
 export interface Found { file: string; object: ObjectDeclaration }
+/** A function, the object that has it, and its file. */
+export interface FoundFunction extends Found { function: FunctionDeclaration }
 export interface IndexState {
   /** `none` without a folder on this computer; `stopped` by the user: then answers stay incomplete (Q-PER-5). */
   state: 'none' | 'reading' | 'ready' | 'stopped';
@@ -33,6 +35,7 @@ export class Index implements Workspace {
   private readonly shown = new Map<string, ObjectDeclaration[]>();
   private readonly byId = new Map<string, Found[]>();
   private readonly byName = new Map<string, Found[]>();
+  private readonly byEvent = new Map<string, FoundFunction[]>();
   /** Files and folders that could not be read. */
   private readonly unreadable = new Set<string>();
   /** While everything is read again: the files that have not been seen yet. */
@@ -69,6 +72,15 @@ export class Index implements Workspace {
     return found.length < 2 ? found : [...found].sort((a, b) => Number(this.open.has(b.file)) - Number(this.open.has(a.file)) || (a.file < b.file ? -1 : 1));
   }
   *all(): Generator<Found> { this.refresh(); for (const [file, objects] of this.shown) for (const object of objects) yield { file, object }; }
+  /** The files that hold C/AL. */
+  paths() { return [...this.files.keys()]; }
+  get codePage() { return this.encoding; }
+  /** The functions that subscribe to an event (DCL-041), wherever they are. */
+  subscribers(type: string, id: number | undefined, name: string, event: string): FoundFunction[] {
+    this.refresh();
+    const found = [id, fold(name)].flatMap(which => this.byEvent.get(`${fold(type)} ${which} ${fold(event)}`) ?? []);
+    return found.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.function.at - b.function.at));
+  }
   /** Files that are still to be read. */
   get waiting() { return this.wanted.size; }
   get status(): IndexState {
@@ -262,11 +274,16 @@ export class Index implements Workspace {
       const left = map.get(key)?.filter(f => f.file !== file);
       if (left?.length) map.set(key, left); else map.delete(key);
     }
+    for (const o of this.shown.get(file) ?? []) for (const [key] of events(o)) { const left = this.byEvent.get(key)?.filter(f => f.file !== file); if (left?.length) this.byEvent.set(key, left); else this.byEvent.delete(key); }
     const objects = this.open.get(file)?.() ?? this.files.get(file);
     if (!objects) { this.shown.delete(file); return; }
     this.shown.set(file, objects);
+    for (const object of objects) for (const [key, f] of events(object)) { const one = { file, object, function: f }, all = this.byEvent.get(key); if (all) all.push(one); else this.byEvent.set(key, [one]); }
     for (const object of objects) for (const [map, key] of this.keys(object)) { const all = map.get(key); if (all) all.push({ file, object }); else map.set(key, [{ file, object }]); }
   }
   private keys(o: ObjectDeclaration): [Map<string, Found[]>, string][] { const type = fold(o.type); return [[this.byId, `${type} ${o.id}`], [this.byName, `${type} ${fold(o.name)}`]]; }
+}
+function* events(o: ObjectDeclaration): Generator<[string, FunctionDeclaration]> {
+  if (o.type === 'Codeunit') for (const f of o.functions) if (f.subscribes) yield [`${fold(f.subscribes.type)} ${fold(f.subscribes.object)} ${fold(f.subscribes.event)}`, f];
 }
 const hidden = (name: string) => name.startsWith('.') || name === 'node_modules';

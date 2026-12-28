@@ -74,7 +74,7 @@ const UNIT = `OBJECT Codeunit 50001 Yard
 const crlf = (s: string) => s.replaceAll('\n', '\r\n'), rows = UNIT.split('\n');
 const dir = mkdtempSync(join(tmpdir(), 'cal-')), uri = pathToFileURL(join(dir, 'unit.cal')).href, textDocument = { uri };
 const [up, down] = [new PassThrough(), new PassThrough()];
-serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
+serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
 const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
 let refreshed = 0, legend: { tokenTypes: string[]; tokenModifiers: string[] };
 editor.onRequest('workspace/semanticTokens/refresh', () => { refreshed++; return null; });

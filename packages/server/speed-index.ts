@@ -68,8 +68,19 @@ async function measure(what: string, folder: string): Promise<boolean> {
   } while (index.state !== 'ready');
   const seconds = (performance.now() - start) / 1000, megabytes = memory(server), most = Math.max(...keys), usual = p95(keys);
   console.log(`${what}: ${index.objects} objects in ${seconds.toFixed(1)} s, at most ${megabytes.toFixed(0)} MB; a key meanwhile p95 ${usual.toFixed(0)} ms, longest ${most.toFixed(0)} ms (${keys.length}); ${index.failed} files failed`);
+  // C16: uses of a name that every file has, and of one that few have, while somebody types.
+  let kept = true;
+  for (const word of ['ERROR', 'GETLASTERRORTEXT']) {
+    const rows = text.split(/\r\n|\n|\r/), at = rows.findIndex(l => new RegExp(`\\b${word}\\b`).test(l)), typed: number[] = [], from = performance.now();
+    let answer: unknown[] | undefined;
+    void ask('textDocument/references', { textDocument, position: { line: at, character: rows[at].search(new RegExp(`\\b${word}\\b`)) + 1 }, context: { includeDeclaration: false } }).then(r => { answer = r as unknown as unknown[]; });
+    do { if (performance.now() - from > 300) typed.push(await type()); await new Promise(r => setTimeout(r, 30)); } while (!answer);
+    const usual = p95(typed);
+    console.log(`  uses of ${word}: ${answer.length} in ${((performance.now() - from) / 1000).toFixed(1)} s; a key meanwhile p95 ${usual.toFixed(0)} ms (${typed.length}); at most ${memory(server).toFixed(0)} MB in all`);
+    kept &&= usual < KEY && answer.length > 0;
+  }
   server.kill();
-  return seconds < SECONDS && megabytes < MEGABYTES && usual < KEY && !index.failed;
+  return kept && seconds < SECONDS && megabytes < MEGABYTES && usual < KEY && !index.failed;
 }
 console.log(`${(make() / 1e6).toFixed(0)} MB`);
 let good = await measure('10,000 files', dir);

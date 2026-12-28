@@ -1,39 +1,19 @@
 // Reads files for the index, in a thread of its own: a key in the editor never waits for it (Q-PER-4).
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
 import { parentPort } from 'node:worker_threads';
-import { Names, type ObjectDeclaration, decode, detectEncoding, fileDeclarations, largeDeclarations, looksLikeCal } from '@cal/core';
+import { Names, type ObjectDeclaration, fileDeclarations, largeDeclarations } from '@cal/core';
+import { LARGE, withFile } from './disk.ts';
 
 export interface Job { encoding?: string; files: { path: string; seq: number }[] }
 /** A part of what a file declares. `state` is there with its last part. */
 export interface Part { path: string; seq: number; objects: ObjectDeclaration[]; state?: 'read' | 'other' | 'gone' | 'failed' }
 
 /** The other side unpacks a message at once, so it must stay small: about this many declarations. */
-const PORTION = 2000, HEAD = 4096;
-/** From this size on, a file is read in parts. */
-const LARGE = 1 << 24;
+const PORTION = 2000;
 /** Portions on their way. More would pile up at the other side; with one, this thread would wait for every answer. */
 const AHEAD = 4;
 
 const port = parentPort!, names = new Names();
-/** Nothing when the file is not C/AL: `.cal` always is, for others the beginning decides (FMT-002). */
-function load(path: string, encoding: string | undefined): Iterable<ObjectDeclaration> | undefined {
-  const file = openSync(path, 'r');
-  let later = false;
-  const close = () => closeSync(file);
-  try {
-    const { size } = fstatSync(file);
-    const read = (from: number, to: number) => {
-      const bytes = Buffer.allocUnsafeSlow(to - from);
-      let at = 0;
-      while (at < bytes.length) { const n = readSync(file, bytes, at, bytes.length - at, from + at); if (!n) break; at += n; }
-      return bytes.subarray(0, at);
-    };
-    if (!/\.cal$/i.test(path)) { const head = read(0, Math.min(size, HEAD)); if (!looksLikeCal(decode(head, detectEncoding(head).encoding))) return undefined; }
-    if (size < LARGE) return fileDeclarations(read(0, size), encoding, names);
-    later = true;
-    return (function* () { try { yield* largeDeclarations(size, read, encoding, names); } finally { close(); } })();
-  } finally { if (!later) close(); }
-}
+const load = (path: string, encoding: string | undefined) => withFile(path, (size, read) => (size < LARGE ? { now: fileDeclarations(read(0, size), encoding, names) } : { later: largeDeclarations(size, read, encoding, names) }));
 
 let underway = 0, taken = () => {};
 async function read({ files, encoding }: Job) {

@@ -2,6 +2,7 @@ import functionCatalog from '../../../catalog/functions.json' with { type: 'json
 import optionCatalog from '../../../catalog/option-types.json' with { type: 'json' };
 import triggerCatalog from '../../../catalog/triggers.json' with { type: 'json' };
 import tableCatalog from '../../../catalog/system-tables.json' with { type: 'json' };
+import eventCatalog from '../../../catalog/trigger-events.json' with { type: 'json' };
 import type { ObjectDeclaration } from './declarations.ts';
 
 export interface PlatformParameter { name: string; type?: string; optional?: boolean; byRef?: boolean; repeats?: boolean }
@@ -48,6 +49,12 @@ export const systemTable = (id: number) => tables.get(id);
 const tableNames = new Map([...tables.values()].map(t => [fold(t.name), t]));
 export const systemTableNamed = (name: string) => tableNames.get(fold(name));
 export const systemTables = () => tables.values();
+
+/** An event that tables or pages publish without any source text (DCL-043). */
+export interface TriggerEvent { name: string; publisher: string; params: PlatformParameter[] }
+const events = new Map((eventCatalog.items as TriggerEvent[]).map(e => [`${fold(e.publisher)} ${fold(e.name)}`, e]));
+export const triggerEvent = (publisher: string, name: string) => events.get(`${fold(publisher)} ${fold(name)}`);
+export const triggerEvents = () => events.values();
 
 interface PlatformTrigger { name: string; appliesTo: string[]; params?: PlatformParameter[]; docs?: string }
 const triggers = Map.groupBy(triggerCatalog.items as PlatformTrigger[], t => fold(t.name));

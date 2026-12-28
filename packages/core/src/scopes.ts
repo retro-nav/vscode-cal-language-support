@@ -1,6 +1,7 @@
 import { Binder, type Binding, type Meaning, type Scope, type Variable, type Workspace, bound, findObject, named } from './binder.ts';
 import { type ObjectDeclaration, identifier, unquoted } from './declarations.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
+import { attributeBindings } from './events.ts';
 import { K, isTrivia } from './kinds.ts';
 import { fold, platformTrigger } from './platform.ts';
 import { type Type, UNKNOWN, typeOf } from './types.ts';
@@ -132,7 +133,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
       const source = properties.get('DataSource'), column = columns.get((called?.node.width ? called : source)?.start ?? -1);
       const f = source && parent && findObject(workspace, declared, parent), field = f && named(f).fields.get(fold(doc.slice(source)));
       if (called && type === 'Report') declare(called, { is: 'column', name: name(called), at: called.start, type: UNKNOWN });
-      else if (called && column) declare(called, { is: 'column', name: column.name, at: column.at, type: UNKNOWN });
+      else if (called && column) declare(called, { is: 'column', name: column.name, at: column.at, type: UNKNOWN, object: declared });
       sides.set(e.start, () => ({ left: parent, column: column && { ...column, field: source ? doc.slice(source) : '', type: field ? typeOf(field.type, field.options) : UNKNOWN } }));
     }
     if (type === 'Report') dataset.set(e.start, open[open.length - 1]?.record);
@@ -232,6 +233,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
       let here = around;
       if (type === 'Codeunit' && property === 'OnRun' && rec) { system('Rec', rec, own); here = { ...around, implicit: rec }; }
       for (const p of childrenOf(place)) if (p.node.kind === K.Block) unit(p, own, here);
+        else if (p.node.kind === K.Attribute) given.push(...attributeBindings(doc, p, declared, workspace));
         else if (isName(p)) { const f = functions.get(p.start); if (f) declare(p, { is: 'function', object: declared, function: f }, typeOf(f.returns)); }
       return;
     }

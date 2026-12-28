@@ -13,7 +13,7 @@ interface Range { start: { line: number; character: number }; end: { line: numbe
 interface Problem { code: string; range: Range; codeDescription: { href: string }; message: string }
 
 const [up, down] = [new PassThrough(), new PassThrough()];
-serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
+serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), '');
 const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
 const published = new Map<string, { version?: number; diagnostics: Problem[] }>();
 editor.onNotification('textDocument/publishDiagnostics', (p: { uri: string; version?: number; diagnostics: Problem[] }) => { published.set(p.uri, p); });
@@ -114,7 +114,7 @@ test('Q-PER-1: Replace All, several cursors and changes in any order give the te
 
 test('F-WSP-4: the workspace is read in the background with progress, watched, and read again on request', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cal-')), [up, down] = [new PassThrough(), new PassThrough()], watched: { globPattern: string; kind: number }[] = [], progress: { kind: string }[] = [];
-  serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
+  serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), '');
   const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
   editor.onRequest('client/registerCapability', ({ registrations }: { registrations: { method: string; registerOptions: { watchers: typeof watched } }[] }) => { for (const r of registrations) if (r.method === 'workspace/didChangeWatchedFiles') watched.push(...r.registerOptions.watchers); });
   let made = 0;

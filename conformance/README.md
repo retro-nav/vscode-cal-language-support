@@ -21,6 +21,7 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `constants` | variable → its texts, as `ENU=…` (DCL-010 to 013) |
 | `names` | a whole line of source → what each name in it means, in order: `parameter Name`, `VAR parameter Name`, `field Boat.Name`, `function Boat.Repaint`, `platform SETRANGE`, `option Motor=1`, `object Table 50000`, `word` for one that only introduces the next, `unknown table` when we cannot see enough, `unknown rule` when the rules leave it open, `nothing` when we can and it is not there. `, hides …` is what it would mean otherwise, `declares …` that the name is given here, `, unsure` that an earlier scope could not be seen (RES-004) |
 | `writes` | a whole line of source → the names in it that get a new value |
+| `uses` | a name in the same words → the lines of all its uses, and of no others |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Written, but not the whole row
@@ -129,7 +130,6 @@ Every case asks the same question from **each** position where the name occurs. 
 | RES-010 | `Rec.Code`, `Rec."Code"`, `Code` in the table, on its page, in a codeunit with `TableNo` | the unquoted field is recorded as a function |
 | RES-014 | `Buffer[1].Amount := 0;` | no answer for arrays of records |
 | RES-015 | `"G/L Account"."Income/Balance"` in a column outside that data item | only the part after the dot resolves |
-| RES-020 | one field used in all the places listed there, counted by hand | an incomplete list gets a field renamed or deleted |
 | RES-022 | `CreatePer::Location` beside `DATABASE::Location` | |
 | RES-023 | each position listed there | |
 | RES-004 | `X.SETRANGE("No.")` where the table is missing | invents an error |

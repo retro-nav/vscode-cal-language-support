@@ -22,7 +22,7 @@ export function colour(b: Binding, text: string): Colour | undefined {
     case 'field': return m.field.obsolete || m.table.obsolete ? as('property', 'deprecated') : as('property');
     case 'column': case 'control': return as('property');
     case 'function': return as('function');
-    case 'platform function': return as('function', 'defaultLibrary');
+    case 'platform function': case 'trigger event': return as('function', 'defaultLibrary');
     // A number stays a number, whatever stands behind it.
     case 'option': return /^\d+$/.test(text) ? undefined : as('enumMember');
     case 'object': return /^(?:\w+\s*)?\d+$/.test(text) && text !== m.object?.name ? undefined : m.object?.obsolete ? as('class', 'deprecated') : as('class');

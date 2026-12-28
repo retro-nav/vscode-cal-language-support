@@ -63,17 +63,17 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
     return v?.type;
   }
   /** `CONST(Item)` and `FILTER(Order|Invoice)`: members of the option on the left (PRP-055). */
-  function constant(place: Placed, type: Type) {
+  function constant(place: Placed, type: Type, of?: Meaning) {
     if (type.kind !== 'Option' || !type.options) return;
     const written = slice(place), options = type.options.map(o => fold(o.trim()));
     const one = (from: number, to: number) => {
       while (from < to && written[from] === ' ') from++;
       while (to > from && written[to - 1] === ' ') to--;
       const ordinal = to > from ? options.indexOf(fold(unquoted(written.slice(from, to)))) : -1;
-      if (ordinal >= 0) found.push({ ...bound({ is: 'option', name: type.options![ordinal], ordinal }, 'member', type), start: place.start + from, end: place.start + to });
+      if (ordinal >= 0) found.push({ ...bound({ is: 'option', name: type.options![ordinal], ordinal, of }, 'member', type), start: place.start + from, end: place.start + to });
       return ordinal >= 0;
     };
-    if (!written.trim() && options.includes('')) { found.push({ ...bound({ is: 'option', name: type.options[options.indexOf('')], ordinal: options.indexOf('') }, 'member', type), start: place.start, end: place.start + written.length }); return; }
+    if (!written.trim() && options.includes('')) { found.push({ ...bound({ is: 'option', name: type.options[options.indexOf('')], ordinal: options.indexOf(''), of }, 'member', type), start: place.start, end: place.start + written.length }); return; }
     if (one(0, written.length)) return;
     // A name may hold `&` itself: `Sail & Oar`.
     for (const part of written.matchAll(/\.\.|[|<>=()]|((?:(?!\.\.)[^|<>=()])+)/g)) if (part[1] && !one(part.index, part.index + part[0].length))
@@ -82,7 +82,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
 
   /** `Field=FIELD(Field)`, `Field=CONST(…)`, `Field=Element.Field`; the fields on the left are those of `left`. */
   function filter(place: Placed, left: Type | undefined, right: Type | undefined) {
-    let seen = false, other = right, known: Type | undefined;
+    let seen = false, other = right, known: Type | undefined, of: Meaning | undefined;
     for (const c of childrenOf(place)) {
       if (c.node.kind === K.FieldReference) {
         const name = leaf(c);
@@ -91,10 +91,10 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
           const { column } = sides, mine = [column.name, column.field].some(n => fold(n) === fold(slice(name)));
           known = column.type;
           put(name, bound(mine ? { is: 'column', name: column.name, at: column.at, type: column.type } : { is: 'unknown', why: 'rule' }, 'member', known));
-        } else { field(name, left); known = found[found.length - 1]?.type; }
+        } else { field(name, left); known = found[found.length - 1]?.type; of = found[found.length - 1]?.meaning; }
         seen = true;
       } else if (c.node.kind === K.ElementReference) other = element(c);
-      else if (c.node.kind === K.Text && known) constant(c, known);
+      else if (c.node.kind === K.Text && known) constant(c, known, of);
     }
   }
   function filters(place: Placed, left: Type | undefined, right: Type | undefined) { for (const c of childrenOf(place)) if (c.node.kind === K.Filter) filter(c, left, right); }

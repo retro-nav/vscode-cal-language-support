@@ -56,6 +56,10 @@
           "type": "boolean", "default": true,
           "markdownDescription": "Show what a text constant says where it is used: `ERROR(Text001` ‹%1 is blocked.›`)`."
         },
+        "cal.lenses.events": {
+          "type": "boolean", "default": true,
+          "description": "Show above a publisher how many functions subscribe to its event, and above a subscriber whose event it is."
+        },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,
           "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep"] },

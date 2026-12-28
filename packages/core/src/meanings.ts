@@ -1,4 +1,4 @@
-import type { Binding, Meaning, Workspace } from './binder.ts';
+import type { Binding, Workspace } from './binder.ts';
 import { type ObjectDeclaration, declarations, identifier } from './declarations.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
@@ -46,10 +46,13 @@ export class Meanings {
     return found;
   }
   /** Every place that names the same thing, piece by piece: between two pieces the caller may do something else, or stop. */
-  *same(as: Binding): Generator<Binding[]> {
+  same(as: Binding): Generator<Binding[]> {
     const wanted = identity(as);
-    if (!wanted) return;
-    const words = spellings(as.meaning), is = (b: Binding) => identity(b) === wanted && (as.meaning.is !== 'option' || b.start === as.start || !/^\d/.test(this.doc.text[b.start]));
+    return wanted === undefined ? [].values() as Generator<Binding[]> : this.uses(wanted, spellings(as), b => as.meaning.is !== 'option' || b.start === as.start || !/^\d/.test(this.doc.text[b.start]));
+  }
+  *uses(wanted: unknown, words: string[], also: (b: Binding) => boolean = () => true): Generator<Binding[]> {
+    // An object is declared once, although both its number and its name say so.
+    const is = (b: Binding) => identity(b) === wanted && also(b) && !(b.declares && b.meaning.is === 'object' && /^\d+$/.test(this.doc.text.slice(b.start, b.end)));
     for (const { units: u } of this.parts(0, this.doc.text.length)) {
       // Reading for the word is much faster than finding out what each name means.
       const has = (p: Placed) => { const text = fold(this.doc.slice(p)); return words.some(w => text.includes(w)); };
@@ -68,25 +71,38 @@ export class Meanings {
 }
 const touches = (p: Placed, start: number, end: number) => p.start <= end && p.start + p.node.width >= start;
 
-/** Equal for two names of the same thing; undefined for what is not known. Members of two options with the same list are taken for the same. */
-export function identity({ meaning: m, type }: Binding): unknown {
+/** Equal for two names of the same thing, also in two files; undefined for what is not known. Only what the platform adds to one piece of code has no text. */
+export function identity({ meaning: m, type }: Pick<Binding, 'meaning' | 'type'>): unknown {
   switch (m.is) {
-    case 'variable': return m.variable.at < 0 ? m.variable : `variable ${m.variable.at}`; // what the platform adds has no place
+    case 'variable': return m.variable.at < 0 ? m.variable : `variable ${m.variable.at}`;
     case 'field': return `field ${m.table.id} ${m.field.id}`;
     case 'function': return `function ${m.object.type} ${m.object.id} ${fold(m.function.name)}`;
-    case 'platform function': return m.function;
-    case 'option': return `option ${m.ordinal} ${type.options?.join()}`;
+    case 'platform function': return `platform ${m.function.form} ${m.function.owners.join()} ${m.function.name}`;
+    case 'trigger event': return `event ${m.type} ${m.id} ${m.event.name}`;
+    case 'option': { const of = m.of && identity({ meaning: m.of, type }); return typeof of === 'string' ? `option ${m.ordinal} of ${of}` : `option ${m.ordinal} ${type.options?.join()}`; }
     case 'object': return `object ${m.type} ${m.id ?? fold(m.name)}`;
-    case 'column': case 'control': return `${m.is} ${m.object?.id} ${m.at}`;
+    case 'column': return m.object ? `column ${m.object.id} ${fold(m.name)}` : `column ${m.at}`;
+    case 'control': return `control ${m.at}`;
     default: return undefined;
   }
 }
+/** Can other files name it? */
+export function isShared({ meaning: m, type }: Pick<Binding, 'meaning' | 'type'>): boolean {
+  switch (m.is) {
+    case 'variable': case 'control': return false;
+    case 'column': return m.object !== undefined;
+    case 'function': return !m.function.local || m.function.publishes !== undefined; // subscribers may name a local publisher
+    case 'option': return m.of ? isShared({ meaning: m.of, type }) : true;
+    default: return true;
+  }
+}
 /** One of these stands wherever the thing is named. */
-function spellings(m: Meaning): string[] {
+export function spellings({ meaning: m }: Pick<Binding, 'meaning'>): string[] {
   switch (m.is) {
     case 'variable': return [fold(m.variable.name), fold(identifier(m.variable.name))]; // OBJ-053
     case 'field': return [fold(m.field.name), `field${m.field.id}`]; // PRP-004
     case 'function': case 'platform function': return [fold(m.function.name)];
+    case 'trigger event': return [fold(m.event.name)];
     case 'object': return [fold(m.object?.name || m.name), ...(m.id === undefined ? [] : [String(m.id)])];
     case 'option': return [fold(m.name.trim())];
     case 'column': case 'control': return [fold(m.name)];

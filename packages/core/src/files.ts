@@ -17,7 +17,12 @@ export function fileDeclarations(bytes: Uint8Array, configured?: Encoding, names
  * begin (FMT-010): a header at column 1, after a `}` alone at column 1. Inside a comment, a text or a layout this can find objects that are
  * none, so it is only for files that no editor opens. Places are those in the whole file.
  */
-export function* largeDeclarations(size: number, read: (from: number, to: number) => Uint8Array, configured?: Encoding, names = new Names(), window = 1 << 24): Generator<ObjectDeclaration> {
+export function* largeDeclarations(size: number, read: Reader, configured?: Encoding, names = new Names(), window = 1 << 24): Generator<ObjectDeclaration> {
+  for (const { text, lines, line } of largeTexts(size, read, configured, window)) yield* pack(declarations(CalDocument.declarations(text), names), lines, line);
+}
+type Reader = (from: number, to: number) => Uint8Array;
+/** The objects of such a file, each with the line it begins on. */
+export function* largeTexts(size: number, read: Reader, configured?: Encoding, window = 1 << 24): Generator<{ text: string; lines: Lines; line: number }> {
   const encoding = encodingOf(size, read, configured, window);
   let from = 0, line = 0, length = window;
   while (from < size) {
@@ -27,7 +32,7 @@ export function* largeDeclarations(size: number, read: (from: number, to: number
     else if (cuts.length === 1) { length *= 2; continue; } // an object larger than the window
     for (let i = 0; i + 1 < cuts.length; i++) {
       const text = decode(bytes.subarray(cuts[i], cuts[i + 1]), encoding), lines = new Lines(text);
-      yield* pack(declarations(CalDocument.declarations(text), names), lines, line);
+      yield { text, lines, line };
       line += lines.count - 1; // every cut is the beginning of a line
     }
     from += cuts[cuts.length - 1];
@@ -36,7 +41,7 @@ export function* largeDeclarations(size: number, read: (from: number, to: number
 }
 
 /** Every window has its say; a single one that is no UTF-8 decides against it. */
-function encodingOf(size: number, read: (from: number, to: number) => Uint8Array, configured: Encoding | undefined, window: number): Encoding {
+function encodingOf(size: number, read: Reader, configured: Encoding | undefined, window: number): Encoding {
   let best: Encoding | undefined, sure = false;
   for (let from = 0; from < size;) {
     let bytes = read(from, Math.min(size, from + window));

@@ -3,7 +3,7 @@
 Milestone 3. Next after [002](002-meaning.md). Helps while code is written, and shows everything that uses a name.
 
 **Requirements:** F-CMP-1 to 7, F-SIG-1, F-SIG-2, F-NAV-2 to 4, F-NAV-10, F-NAV-11, F-HOV-6, F-INL-2, F-INL-3, F-INL-5, F-INL-6, F-LNS-2, F-WSP-5, F-WSP-12, Q-PER-2 (completion), Q-PER-3 (from the cache).
-**Rules:** `RES-020`, `RES-021`, `DCL-004`, `DCL-031`, `DCL-040` to `044`, `DCL-046`, `DCL-047`, `OBJ-034`, `STM-001`.
+**Rules:** `RES-020`, `RES-021`, `DCL-004`, `DCL-031`, `DCL-041`, `DCL-043`, `DCL-046`, `OBJ-034`, `STM-001`.
 
 ## Behaviour
 
@@ -37,7 +37,7 @@ Milestone 3. Next after [002](002-meaning.md). Helps while code is written, and 
 | C13 | `Fields!Amount.Value` in a layout | leads to the column of the dataset and counts as its use |
 | C14 | restart with 290 MB in 10,000 files, unchanged | ready in under 3 s; a file changed meanwhile is read again |
 | C15 | completion in an object of 3.5 MB, directly after a key | 100 ms at p95 through the packaged server |
-| C16 | references to a common field in 290 MB | the first results within 1 s; a key meanwhile within 100 ms |
+| C16 | references to a common field in 290 MB | progress is shown and the search can be stopped; a key meanwhile within 100 ms. VS Code takes only complete lists, so there are no first results |
 | C17 | compiled objects of `cal-open-library`: the cursor before each member name | the name that stands there is among the proposals |
 
 ## Not in this milestone
@@ -46,8 +46,8 @@ Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4
 
 ## Work order
 
-1. References: search, bind, group by object; C1 to C3, C16.
-2. Events: bind the attributes, both directions, lens; C4.
+1. References: *done* (`uses.test.ts`, RES-020). Three threads read, search and bind (`seeker.ts`) and ask the editor's thread only for declarations. In 300 MB, 125,864 uses of `ERROR` take 16.5 s and 5,027 of `GETLASTERRORTEXT` 4.1 s, on a computer busy with other work; a key meanwhile p95 13 ms. Menu items (`RunObjectID`) are missing: no export shows how they are written.
+2. Events: *done*; C4. Elements that are actions or controls of pages stay unknown, because the index has no controls.
 3. Completion after `.` and `::`, in arguments, and of bare names; C5 to C7, C15, C17.
 4. Objects in declarations, and adding a variable; C8, C9.
 5. Signatures, with placeholders; C10.

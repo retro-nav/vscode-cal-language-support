@@ -1,0 +1,76 @@
+OBJECT Codeunit 50000 Boatyard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    [Integration(TRUE)]
+    LOCAL PROCEDURE OnLaunch@1(VAR Boat@1000 : Record 50001);
+    BEGIN
+    END;
+
+    [Test]
+    [HandlerFunctions(Yes,No)]
+    PROCEDURE Launch@2();
+    BEGIN
+    END;
+
+    [ConfirmHandler]
+    PROCEDURE Yes@3(Question@1000 : Text;VAR Reply@1001 : Boolean);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Listener
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    [EventSubscriber(Codeunit,50000,OnLaunch,"",Skip,Skip)]
+    LOCAL PROCEDURE A@1(VAR Boat@1000 : Record 50001);
+    BEGIN
+    END;
+
+    [EventSubscriber(Table,50001,OnAfterValidateEvent,"Home Harbour",Skip,Skip)]
+    LOCAL PROCEDURE B@2(VAR Rec@1000 : Record 50001);
+    BEGIN
+    END;
+
+    [EventSubscriber(Table,50001,OnAfterInsertEvent)]
+    LOCAL PROCEDURE C@3(VAR Rec@1000 : Record 50001);
+    BEGIN
+    END;
+
+    [EventSubscriber(Codeunit,50000,OnSink)]
+    LOCAL PROCEDURE D@4();
+    BEGIN
+    END;
+
+    [EventSubscriber(Codeunit,50099,OnSink)]
+    LOCAL PROCEDURE E@5();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Home Harbour        ;Code10         }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

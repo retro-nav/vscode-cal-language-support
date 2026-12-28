@@ -7,14 +7,14 @@ import { outlineLines, shape, walk } from './shape.ts';
 
 interface Expected {
   assumes?: string; encoding?: string; problems?: string[]; gaps?: number; shapes?: Record<string, string>; nodes?: string[]; absent?: string[];
-  outline?: string[]; folds?: string[]; constants?: Record<string, string[]>; rename?: { from: string; to: string }; names?: Record<string, string[]>; writes?: Record<string, string[]>;
+  outline?: string[]; folds?: string[]; constants?: Record<string, string[]>; rename?: { from: string; to: string }; names?: Record<string, string[]>; writes?: Record<string, string[]>; uses?: Record<string, number[]>;
 }
-const KEYS = new Set(['assumes', 'encoding', 'problems', 'gaps', 'shapes', 'nodes', 'absent', 'outline', 'folds', 'constants', 'names', 'writes', 'rename']);
+const KEYS = new Set(['assumes', 'encoding', 'problems', 'gaps', 'shapes', 'nodes', 'absent', 'outline', 'folds', 'constants', 'names', 'writes', 'uses', 'rename']);
 /** What a name means, in the words of conformance/README.md. */
 function meaning({ meaning: m, hides, unsure, declares }: Bound & { declares?: boolean }, last = false): string {
   const words = m.is === 'variable' ? `${m.variable.scope === 'parameter' && m.variable.byReference ? 'VAR ' : ''}${m.variable.scope} ${m.variable.name}` : m.is === 'field' ? `field ${m.table.name}.${m.field.name}` : m.is === 'function' ? `function ${m.object.name}.${m.function.name}`
     : m.is === 'platform function' ? `platform ${m.function.name}` : m.is === 'option' ? `option ${m.name}=${m.ordinal}` : m.is === 'object' ? `object ${m.type} ${m.object?.id ?? '?'}`
-    : m.is === 'column' || m.is === 'control' ? `${m.is} ${m.name}` : m.is === 'unknown' ? `unknown ${m.why}` : m.is === 'no member' ? 'nothing' : m.is;
+    : m.is === 'column' || m.is === 'control' ? `${m.is} ${m.name}` : m.is === 'trigger event' ? `event ${m.type}.${m.event.name}` : m.is === 'unknown' ? `unknown ${m.why}` : m.is === 'no member' ? 'nothing' : m.is;
   return last ? words : (declares ? 'declares ' : '') + words + (hides ? `, hides ${meaning(hides, true)}` : '') + (unsure ? ', unsure' : '');
 }
 const root = 'conformance';
@@ -58,7 +58,7 @@ describe('conformance', () => {
       const constant = declared && [...childrenOf(declared)].find(p => p.node.kind === K.TextConst);
       expect(constant && textConstant(doc, constant).map(t => `${t.language}=${t.text}`), name).toEqual(wanted);
     }
-    if (expected.names || expected.writes) {
+    if (expected.names || expected.writes || expected.uses) {
       const objects = declarations(doc), places = [...childrenOf({ node: doc.root, start: 0 })].filter(p => p.node.kind === K.ObjectDecl);
       const workspace: Workspace = { object: (type, id) => objects.find(o => o.type === type && o.id === id), named: (type, name) => objects.find(o => o.type === type && fold(o.name) === fold(name)) };
       const found = Map.groupBy(places.flatMap((p, i) => bindings(doc, p, objects[i], workspace)), b => line(b.start)), rows = text.split(/\r\n|\r|\n/);
@@ -68,6 +68,7 @@ describe('conformance', () => {
         expect(at.length, `missing: ${source}`).toBeGreaterThan(0);
         for (const n of at) expect((found.get(n) ?? []).sort((a, b) => a.start - b.start).map(b => meaning(b)), source).toEqual(wanted);
       }
+      for (const [name, wanted] of Object.entries(expected.uses ?? {})) expect([...found.values()].flat().filter(b => !b.declares && meaning(b, true) === name).map(b => line(b.start)).sort((a, b) => a - b), name).toEqual(wanted);
       for (const [source, wanted] of Object.entries(expected.writes ?? {})) {
         const at = whole(source);
         expect(at.length, `missing: ${source}`).toBeGreaterThan(0);

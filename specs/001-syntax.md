@@ -44,14 +44,11 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | Rule | Milestone | Needs |
 | --- | :-: | --- |
 | DCL-004 | 3 | the first edit that adds a declaration (F-CMP-6) |
-| DCL-031 | 3 | references from attributes |
-| DCL-040 | 3 | publishers and subscribers (F-NAV-3) |
-| DCL-041 | 3 | the same |
-| DCL-042 | 3 | the same |
-| DCL-043 | 3 | the same, with the catalog of trigger events |
-| DCL-044 | 3 | the same |
-| DCL-046 | 3 | the same |
-| DCL-047 | 3 | the same |
+| DCL-040 | 4 | a check of the publisher's body |
+| DCL-042 | 4 | a check of the subscriber's parameters |
+| DCL-044 | 4 | the same |
+| DCL-046 | 3 | nothing: it is tested through the server (`uses.test.ts`), because it is about links and not about one file |
+| DCL-047 | 4 | the same |
 | DCL-002 | 4 | the flow of values |
 | DCL-015 | 4 | comparing texts between languages (F-TRN-2) |
 | DCL-022 | 4 | semantic errors |

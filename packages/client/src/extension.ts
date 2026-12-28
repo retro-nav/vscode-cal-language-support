@@ -11,7 +11,7 @@ export async function activate(context: vscode.ExtensionContext) {
   client = new LanguageClient('cal', 'C/AL', { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } }, {
     documentSelector: [{ language: 'cal' }],
     outputChannel: log,
-    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding'), completeWorkspace: vscode.workspace.getConfiguration('cal').get('completeWorkspace'), hints: vscode.workspace.getConfiguration('cal').get('hints') },
+    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding'), completeWorkspace: vscode.workspace.getConfiguration('cal').get('completeWorkspace'), hints: vscode.workspace.getConfiguration('cal').get('hints'), lenses: vscode.workspace.getConfiguration('cal').get('lenses') },
     synchronize: { configurationSection: 'cal' },
   });
   context.subscriptions.push(
@@ -19,6 +19,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidOpenTextDocument(d => void opened(d, log)),
     vscode.commands.registerCommand('cal.readWorkspace', () => client?.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', goToObject),
+    vscode.commands.registerCommand('cal.showPlaces', showPlaces),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => { const d = vscode.window.activeTextEditor?.document; if (d) { asked.delete(d.uri.toString()); await checkEncoding(d, true); } }),
   );
@@ -28,6 +29,12 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 export const deactivate = () => client?.stop();
 
+interface Place { uri: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } }
+/** What a lens leads to: one place is opened, several are listed. */
+async function showPlaces(uri: string, from: { line: number; character: number }, places: Place[]) {
+  const at = (p: { line: number; character: number }) => new vscode.Position(p.line, p.character);
+  await vscode.commands.executeCommand('editor.action.goToLocations', vscode.Uri.parse(uri), at(from), places.map(p => new vscode.Location(vscode.Uri.parse(p.uri), new vscode.Range(at(p.range.start), at(p.range.end)))), 'goto', 'Nothing in this workspace');
+}
 interface Target { title: string; location: { uri: string; range: { start: { line: number; character: number } } } }
 /** `t18`, `cod80`, `sales-post`: the server decides what fits, as it does for the symbol search (F-WSP-6). A key binding may bring the text along. */
 function goToObject(query?: string) {

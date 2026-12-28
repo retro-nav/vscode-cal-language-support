@@ -16,7 +16,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences; tested as a package in VS Code |
 | Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; not yet the arguments of attributes |
 | Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins |
-| Test cases | [`conformance/`](../conformance/README.md) | 212 cases written; `conformance-check` fails when a rule of milestone 1 has none |
+| Test cases | [`conformance/`](../conformance/README.md) | 216 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |

@@ -1,0 +1,190 @@
+// References, implementations and lenses (specs/003-writing.md, C1 to C4, C12; RES-020, RES-023, RES-024, DCL-046).
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { StreamMessageReader, StreamMessageWriter, createConnection, createProtocolConnection } from 'vscode-languageserver/node';
+import { serve } from '../src/main.ts';
+
+const body = (code = '') => `  CODE\n  {\n${code}    BEGIN\n    END.\n  }\n}\n`;
+/** `«` stands before every use of the field `Name` of table Boat; `»` before its declaration. Nothing else in these files may be found. */
+const FILES: Record<string, string> = {
+  'boat.txt': `OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+    DataCaptionFields=No.,«Name;
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;»Name                ;Text30        ;OnValidate=BEGIN
+                                                                «Name := UPPERCASE(«Name);
+                                                              END;
+                                                               }
+    { 3   ;   ;Twin                ;Code10        ;TableRelation=Boat.No. WHERE («Name=FIELD(«Name)) }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+    {    ;«Name                                     }
+  }
+  FIELDGROUPS
+  {
+    { 1   ;DropDown            ;No.,«Name                                }
+  }
+${body(`    PROCEDURE Rename@1(Name@1000 : Text);
+    BEGIN
+      Rec.«Name := Name;
+      SETRANGE(«Name,Name);
+    END;
+
+    [Integration]
+    LOCAL PROCEDURE OnSink@2();
+    BEGIN
+    END;
+
+`)}`,
+  'harbour.txt': `OBJECT Table 50001 Harbour
+{
+  FIELDS
+  {
+    { 1   ;   ;Name                ;Text30         }
+    { 2   ;   ;First               ;Text30        ;FieldClass=FlowField;
+                                                   CalcFormula=Lookup(Boat.«Name WHERE (No.=FIELD(Name))) }
+    { 3   ;   ;Second              ;Text30        ;TableRelation=IF (Name=CONST(x)) Harbour.Name ELSE Boat.«Field2 }
+  }
+${body()}`,
+  'page.txt': `OBJECT Page 50010 Boats
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    SourceTableView=SORTING(«Name);
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                Name=Name;
+                SourceExpr=«Name }
+    { 3   ;1   ;Part      ;
+                SubPageLink=«Name=FIELD(«Name);
+                PagePartID=Page50010 }
+  }
+${body()}`,
+  'code.txt': `OBJECT Codeunit 50020 Fleet
+{
+  PROPERTIES
+  {
+    TableNo=50000;
+    OnRun=BEGIN
+            «Name := '';
+            Rename('x');
+          END;
+
+  }
+${body(`    VAR
+      Name@1 : Text;
+      Harbour@2 : Record 50001;
+      Boats@3 : ARRAY [2] OF Record 50000;
+
+    PROCEDURE Go@1();
+    BEGIN
+      Name := Harbour.Name;
+      Boats[1].«"Name" := Name;
+      WITH Harbour DO
+        Name := Boats[2].«Name;
+      Boats[1].Rename(Name);
+    END;
+
+    PROCEDURE Rename@2(Name@1000 : Text);
+    BEGIN
+      Rename('Name');
+    END;
+
+    [EventSubscriber(Table,50000,OnAfterValidateEvent,«Name,Skip,Skip)]
+    LOCAL PROCEDURE A@3(VAR Rec@1000 : Record 50000);
+    BEGIN
+    END;
+
+    [EventSubscriber(Table,50000,OnSink)]
+    LOCAL PROCEDURE B@4();
+    BEGIN
+    END;
+
+    [EventSubscriber(Table,50000,OnSink)]
+    LOCAL PROCEDURE C@5();
+    BEGIN
+    END;
+
+`)}`,
+};
+const clean = (s: string) => s.replace(/[«»]/g, ''), crlf = (s: string) => clean(s).replaceAll('\n', '\r\n');
+const dir = mkdtempSync(join(tmpdir(), 'cal-')), uri = (name: string) => pathToFileURL(join(dir, name)).href;
+const [up, down] = [new PassThrough(), new PassThrough()];
+serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
+const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+editor.listen();
+interface Place { uri: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } }
+/** The places of the marks in a file. */
+const marks = (name: string, sign: string) => FILES[name].split('\n').flatMap((row, line) => [...row.matchAll(new RegExp(sign, 'g'))].map(m => `${name} ${line}:${clean(row.slice(0, m.index)).length}`));
+const all = (sign: string) => Object.keys(FILES).flatMap(f => marks(f, sign)).sort();
+const shown = (list: Place[] | null) => (list ?? []).map(l => `${l.uri.slice(l.uri.lastIndexOf('/') + 1)} ${l.range.start.line}:${l.range.start.character}`).sort();
+const open = (name: string) => editor.sendNotification('textDocument/didOpen', { textDocument: { uri: uri(name), languageId: 'cal', version: 1, text: crlf(FILES[name]) } });
+const close = (name: string) => editor.sendNotification('textDocument/didClose', { textDocument: { uri: uri(name) } });
+const at = (place: string) => { const [, name, line, character] = /^(\S+) (\d+):(\d+)$/.exec(place)!; return { textDocument: { uri: uri(name) }, position: { line: Number(line), character: Number(character) } }; };
+const uses = async (place: string, includeDeclaration = false) => shown(await editor.sendRequest('textDocument/references', { ...at(place), context: { includeDeclaration } }));
+const find = (name: string, row: string, word: string) => { const rows = clean(FILES[name]).split('\n'), line = rows.findIndex(r => r.includes(row)); return `${name} ${line}:${rows[line].indexOf(word, rows[line].indexOf(row))}`; };
+
+beforeAll(async () => {
+  for (const [name, text] of Object.entries(FILES)) writeFileSync(join(dir, name), crlf(text));
+  await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }] });
+  await editor.sendNotification('initialized', {});
+});
+afterAll(() => { editor.dispose(); rmSync(dir, { recursive: true, force: true }); });
+
+test('C1, RES-020, RES-023, RES-024: every use of a field in each kind of place, and no other', async () => {
+  expect(all('«').length).toBe(19);
+  await open('boat.txt');
+  expect(await uses(marks('boat.txt', '»')[0])).toEqual(all('«'));
+  expect(await uses(marks('boat.txt', '»')[0], true)).toEqual([...all('«'), ...all('»')].sort());
+  await close('boat.txt');
+});
+test('C2: the same list from each of these places', async () => {
+  for (const name of Object.keys(FILES)) {
+    await open(name);
+    for (const place of marks(name, '«')) expect(await uses(place), place).toEqual(all('«'));
+    await close(name);
+  }
+});
+test('C3: a function is not another one of the same name', async () => {
+  await open('code.txt');
+  expect(await uses(find('code.txt', 'Boats[1].Rename', 'Rename'))).toEqual([find('code.txt', 'Boats[1].Rename', 'Rename'), find('code.txt', "Rename('x')", 'Rename')].sort());
+  expect(await uses(find('code.txt', "Rename('Name')", 'Rename'), true)).toEqual([find('code.txt', 'PROCEDURE Rename', 'Rename'), find('code.txt', "Rename('Name')", 'Rename')].sort());
+});
+test('RES-020: an object by number and by name, declared once', async () => {
+  expect(await uses(find('code.txt', 'TableNo=', '50000'), true)).toEqual([
+    find('boat.txt', 'OBJECT Table', 'Boat'), find('boat.txt', 'TableRelation=Boat', 'Boat'), find('code.txt', 'TableNo=', '50000'), find('code.txt', 'Boats@3', 'Record'), find('code.txt', 'Rec@1000', 'Record'),
+    find('code.txt', '(Table,50000,OnAfterValidate', '50000'), find('code.txt', '(Table,50000,OnSink)', '50000'), `code.txt ${clean(FILES['code.txt']).split('\n').findLastIndex(r => r.includes('OnSink)'))}:27`,
+    find('harbour.txt', 'Lookup(Boat', 'Boat'), find('harbour.txt', 'ELSE Boat', 'Boat'), find('page.txt', 'SourceTable=', 'Table50000')].sort());
+});
+const listeners = () => { const rows = clean(FILES['code.txt']).split('\n'); return ['B@4', 'C@5'].map(n => { const line = rows.findIndex(r => r.includes(n)); return `code.txt ${line}:${rows[line].indexOf(n)}`; }).sort(); };
+test('C4, F-NAV-3, DCL-046: from a publisher to its subscribers, from a subscriber to its publisher', async () => {
+  await open('boat.txt');
+  expect(shown(await editor.sendRequest('textDocument/implementation', at(find('boat.txt', 'OnSink', 'OnSink'))))).toEqual(listeners());
+  expect(shown(await editor.sendRequest('textDocument/definition', at(find('code.txt', 'OnSink)', 'OnSink'))))).toEqual([find('boat.txt', 'OnSink', 'OnSink')]);
+  expect(shown(await editor.sendRequest('textDocument/implementation', at(find('code.txt', 'OnAfterValidate', 'OnAfterValidate'))))).toEqual([find('code.txt', 'A@3', 'A@3')]);
+});
+test('F-LNS-2, C12: how many subscribe, and to whose event; off when switched off', async () => {
+  const lenses = async (name: string) => (await editor.sendRequest<{ command: { title: string; arguments: [string, object, Place[]] } }[]>('textDocument/codeLens', { textDocument: { uri: uri(name) } })).map(l => l.command);
+  const [publisher] = await lenses('boat.txt');
+  expect(publisher.title).toBe('2 subscribers');
+  expect(shown(publisher.arguments[2])).toEqual(listeners());
+  expect((await lenses('code.txt')).map(l => l.title)).toEqual(['OnAfterValidateEvent of Table 50000 Boat', 'OnSink of Table 50000 Boat', 'OnSink of Table 50000 Boat']);
+  await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { lenses: { events: false } } } });
+  expect(await lenses('boat.txt')).toEqual([]);
+});

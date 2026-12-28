@@ -95,7 +95,7 @@ const PAGE = `OBJECT Page 50010 Boat Card
 const crlf = (s: string) => s.replaceAll('\n', '\r\n');
 const dir = mkdtempSync(join(tmpdir(), 'cal-')), uri = (name: string) => pathToFileURL(join(dir, name)).href;
 const [up, down] = [new PassThrough(), new PassThrough()];
-serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
+serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
 const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
 editor.listen();
 type Place = { uri: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } };

@@ -14,7 +14,10 @@ export interface ObjectDeclaration {
 }
 export interface FieldDeclaration { id: number; name: string; at: number; type: string; class: string; options: string; caption: string; /** `CalcFormula` and `TableRelation`, as they are written. */ formula?: string; relation?: string;
   /** `Pending` or `Removed` (OBJ-014). */ obsolete?: string; /** Its caption is made while the program runs (PRP-052). */ captionClass?: boolean }
-export interface FunctionDeclaration { name: string; at: number; local: boolean; parameters: ParameterDeclaration[]; returns: string }
+export interface FunctionDeclaration { name: string; at: number; local: boolean; parameters: ParameterDeclaration[]; returns: string;
+  /** The names of its attributes. */ attributes?: string[]; publishes?: { kind: 'Integration' | 'Business'; sender: boolean; globals: boolean }; subscribes?: Subscription }
+/** The publisher that a subscriber names (DCL-041): everything as it is written. */
+export interface Subscription { type: string; object: string; event: string; element: string }
 export interface ParameterDeclaration { name: string; byReference: boolean; type: string }
 export interface ColumnDeclaration { name: string; at: number }
 
@@ -47,6 +50,14 @@ export const identifier = (name: string) => name.replace(/[^\p{L}\p{N}]+/gu, '_'
 /** `"No."` and `No.` are the same name (LEX-002). */
 export const unquoted = (s: string) => (s.charCodeAt(0) === 34 ? s.slice(1, s.endsWith('"') && s.length > 1 ? -1 : undefined) : s);
 
+/** The name of an attribute and its arguments, by position; one that is empty has no text (DCL-030). */
+export function attributeParts(doc: CalDocument, attribute: Placed): { name: string; arguments: { place: Placed; text: string }[] } {
+  let name = '';
+  const given: { place: Placed; text: string }[] = [];
+  for (const p of childrenOf(attribute)) if (p.node.kind === K.AttributeArgument) given.push({ place: p, text: doc.slice(p).trim() }); else if (p.node.kind === K.Ident) name ||= doc.slice(p);
+  return { name, arguments: given };
+}
+
 /** For the documents in the editor: after a key nearly every name is known already. */
 const shared = new Names();
 
@@ -62,9 +73,16 @@ export function declarations(doc: CalDocument, names = shared): ObjectDeclaratio
     if (!known) { const found = read(place); derived.set(place.node, known = { found, at: found ? found.at - place.start : 0 }); }
     return known.found && { ...known.found, at: place.start + known.at };
   }
+  function attribute(place: Placed, f: FunctionDeclaration) {
+    const { name: called, arguments: given } = attributeParts(doc, place), is = (n: number) => /^true$/i.test(given[n]?.text ?? '');
+    (f.attributes ??= []).push(names.keep(called));
+    if (/^(?:integration|business)$/i.test(called)) f.publishes = { kind: /^i/i.test(called) ? 'Integration' : 'Business', sender: is(0), globals: is(1) };
+    else if (/^eventsubscriber$/i.test(called)) { const [type, object, event, element] = [0, 1, 2, 3].map(n => names.keep(unquoted(given[n]?.text ?? ''))); f.subscribes = { type, object, event, element }; }
+  }
   function readRoutine(place: Placed): FunctionDeclaration | undefined {
     const f: FunctionDeclaration = { name: '', at: -1, local: false, parameters: [], returns: '' };
     for (const p of childrenOf(place)) switch (p.node.kind) {
+      case K.Attribute: attribute(p, f); break;
       case K.Local: f.local = true; break;
       case K.Ident: case K.QuotedIdent: if (f.at < 0) { f.name = name(p); f.at = p.start; } break;
       case K.Parameters:

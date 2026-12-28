@@ -1,12 +1,13 @@
 import { dirname, join } from 'node:path';
 import {
-  type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
+  type CodeLens, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, SHADES, colour, hints, pairs, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
-import { SLICE, places, search, symbol, titleOf } from './find.ts';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { SLICE, functionAt, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
 import { hover } from './hover.ts';
 import { Index, fileOf } from './index.ts';
-import { showProgress } from './progress.ts';
+import { longWork, showProgress } from './progress.ts';
+import { usesInFiles } from './uses.ts';
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
 class Open {
@@ -26,6 +27,12 @@ class Open {
     let end = p.line + 1 < this.lines.count ? this.lines.start(p.line + 1) : this.text.length;
     while (end > start && /[\r\n]/.test(this.text[end - 1])) end--;
     return Math.min(start + p.character, end); // a column behind the end of a line means its end
+  }
+  private mine?: { objects: ObjectDeclaration[]; doc: CalDocument; edits: number };
+  /** Its objects, with places in this text. */
+  declared(): ObjectDeclaration[] {
+    if (this.mine?.doc !== this.doc || this.mine.edits !== this.edits) this.mine = { objects: declarations(this.doc), doc: this.doc, edits: this.edits };
+    return this.mine.objects;
   }
   meanings(index: Index): Meanings {
     const generation = index.now();
@@ -49,9 +56,11 @@ const symbolKinds: Record<OutlineKind, SymbolKind> = {
 };
 
 /** `worker` is the program of the threads that read the workspace. */
-export function serve(connection: Connection, worker: string) {
+export function serve(connection: Connection, worker: string, seeker: string) {
   const open = new Map<string, Open>();
-  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false;
+  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false, canCountAgain = false;
+  let lenses = { events: true };
+  const lensesFrom = (s?: { events?: boolean }) => ({ events: s?.events !== false });
   let wanted: HintKinds = { objectNames: true, textConstants: true };
   const hintsFrom = (s?: Partial<HintKinds>): HintKinds => ({ objectNames: s?.objectNames !== false, textConstants: s?.textConstants !== false });
   const index = new Index(worker, () => { progress(); if (!index.busy) again(); }), progress = showProgress(connection, index, () => canProgress);
@@ -64,6 +73,8 @@ export function serve(connection: Connection, worker: string) {
     encoding = chosen(initializationOptions?.encoding);
     whole = initializationOptions?.completeWorkspace === true;
     wanted = hintsFrom(initializationOptions?.hints);
+    lenses = lensesFrom(initializationOptions?.lenses);
+    canCountAgain = workspace?.codeLens?.refreshSupport === true;
     canRecolour = workspace?.semanticTokens?.refreshSupport === true;
     canHintAgain = workspace?.inlayHint?.refreshSupport === true;
     folders = (workspaceFolders ?? []).map(f => f.uri);
@@ -74,7 +85,7 @@ export function serve(connection: Connection, worker: string) {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
-        hoverProvider: true, definitionProvider: true, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
+        hoverProvider: true, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
         // Only what is on the screen: colouring 3.5 MB after every key would delay everything else.
         semanticTokensProvider: { legend: { tokenTypes: [...COLOURS], tokenModifiers: [...SHADES] }, range: true, full: false },
         workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
@@ -157,6 +168,8 @@ export function serve(connection: Connection, worker: string) {
     for (const uri of open.keys()) publish(uri);
     whole = settings?.cal?.completeWorkspace === true;
     wanted = hintsFrom(settings?.cal?.hints);
+    lenses = lensesFrom(settings?.cal?.lenses);
+    if (canCountAgain) void connection.sendRequest('workspace/codeLens/refresh');
     if (canHintAgain) void connection.languages.inlayHint.refresh();
     const now = chosen(settings?.cal?.encoding);
     if (now !== encoding) { encoding = now; void index.start(local(), encoding); }
@@ -204,6 +217,68 @@ export function serve(connection: Connection, worker: string) {
     const value = hover(name, { doc: o.doc, complete: complete || !local().length, whole, find: type => findObject(index, part.declared, type) });
     return value ? { contents: { kind: MarkupKind.Markdown, value }, range: o.range(name.start, name.end) } : null;
   });
+  /** Every use in this document, in pieces (Q-PER-4). Undefined when it is no longer wanted. */
+  async function usesIn(uri: string, wanted: unknown, words: string[], stopped: () => boolean): Promise<Binding[] | undefined> {
+    const o = open.get(uri), found: Binding[] = [];
+    if (!o) return found;
+    const { edits } = o;
+    let since = performance.now();
+    for (const some of o.meanings(index).uses(wanted, words)) {
+      found.push(...some);
+      if (performance.now() - since < SLICE) continue;
+      await new Promise(setImmediate);
+      if (stopped() || o.edits !== edits || open.get(uri) !== o) return undefined;
+      since = performance.now();
+    }
+    return found;
+  }
+  connection.onReferences(async ({ textDocument: { uri }, position, context: { includeDeclaration } }, token) => {
+    const stopped = () => token.isCancellationRequested, found = await nameAt(uri, position, stopped), wanted = found && identity(found.name);
+    if (!found || wanted === undefined) return [];
+    const words = spellings(found.name), shared = typeof wanted === 'string' && isShared(found.name), all: Location[] = [];
+    const documents = shared ? [uri, ...[...open.keys()].filter(u => u !== uri && u.startsWith('file:') && fileOf(u) !== fileOf(uri)).sort()] : [uri];
+    for (const u of documents) {
+      const o = open.get(u)!, uses = await usesIn(u, wanted, words, stopped);
+      if (!uses) return [];
+      for (const b of uses.sort((a, b) => a.start - b.start)) if (!b.declares || includeDeclaration) all.push({ uri: u, range: o.range(b.start, b.end) });
+    }
+    if (!shared) return all;
+    const complete = await index.ready(WAIT);
+    const progress = longWork(connection, 'Looking for uses', canProgress);
+    const { uses, failed } = await usesInFiles(index, seeker, { identity: wanted, words, without: new Set(documents.map(fileOf)) }, () => stopped() || progress.stopped(), progress.report);
+    progress.done();
+    for (const { file, places } of uses.sort((a, b) => (a.file < b.file ? -1 : 1))) for (const [line, character, length, how] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      if (how === 1 && !includeDeclaration) continue;
+      all.push({ uri: uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } });
+    }
+    if ((!complete && local().length) || failed || progress.stopped()) connection.window.showInformationMessage(`C/AL: This list is not complete: ${failed ? `${failed} files could not be read` : progress.stopped() ? 'the search was stopped' : 'the workspace has not been read completely'}.`);
+    return all;
+  });
+  /** From a publisher to its subscribers (F-NAV-3). */
+  connection.onImplementation(async ({ textDocument: { uri }, position }, token) => {
+    const found = await nameAt(uri, position, () => token.isCancellationRequested);
+    if (!found) return null;
+    await index.ready(WAIT);
+    return subscribers(found.name.meaning, index).map(functionAt);
+  });
+  /** Events are linked in the attribute only, so nothing in the publisher's text shows who listens (DCL-046, F-LNS-2). */
+  connection.onCodeLens(({ textDocument: { uri } }) => {
+    const o = open.get(uri);
+    if (!o || !lenses.events) return [];
+    const found: CodeLens[] = [];
+    for (const object of o.declared()) for (const f of object.functions) {
+      const range = o.range(f.at, f.at + f.name.length);
+      if (f.publishes) {
+        const to = index.subscribers(object.type, object.id, object.name, f.name).map(functionAt);
+        found.push({ range, command: { title: to.length === 1 ? '1 subscriber' : `${to.length} subscribers`, command: 'cal.showPlaces', arguments: [uri, range.start, to] } });
+      } else if (f.subscribes) {
+        const { type, object: which, event } = f.subscribes, kind = objectWord(type), publisher = !kind ? undefined : /^\d+$/.test(which) ? index.object(kind, Number(which)) : index.named(kind, which), declared = publisher?.functions.find(p => fold(p.name) === fold(event));
+        const to = declared && publisher ? places({ is: 'function', object: publisher, function: declared }, index, { uri, range: (a, b) => o.range(a, b) }) : publisher ? places({ is: 'object', type: publisher.type, object: publisher, name: publisher.name, id: publisher.id }, index, { uri, range: (a, b) => o.range(a, b) }) : [];
+        found.push({ range, command: { title: `${event} of ${publisher ? titleOf(publisher) : `${type} ${which}`}`, command: to.length ? 'cal.showPlaces' : '', arguments: [uri, range.start, to] } });
+      }
+    }
+    return found;
+  });
   let told = 0;
   connection.onDefinition(async ({ textDocument: { uri }, position }, token) => {
     const found = await nameAt(uri, position, () => token.isCancellationRequested);
@@ -224,7 +299,7 @@ export function serve(connection: Connection, worker: string) {
   let shown = -1, settling: NodeJS.Timeout | undefined;
   /** What other files say has changed, so names here may mean something else now. */
   function again() {
-    if (settling || !(canRecolour || canHintAgain)) return;
+    if (settling || !(canRecolour || canHintAgain || canCountAgain)) return;
     settling = setTimeout(() => {
       settling = undefined;
       const now = index.now();
@@ -232,6 +307,7 @@ export function serve(connection: Connection, worker: string) {
       shown = now;
       if (canRecolour) connection.languages.semanticTokens.refresh();
       if (canHintAgain) void connection.languages.inlayHint.refresh();
+      if (canCountAgain) void connection.sendRequest('workspace/codeLens/refresh');
     }, SETTLE);
   }
   connection.languages.semanticTokens.onRange(({ textDocument: { uri }, range }) => {
@@ -284,4 +360,4 @@ export function serve(connection: Connection, worker: string) {
   connection.listen();
 }
 
-if (process.env.VITEST === undefined) serve(createConnection(ProposedFeatures.all), join(dirname(process.argv[1]), 'worker.js'));
+if (process.env.VITEST === undefined) serve(createConnection(ProposedFeatures.all), join(dirname(process.argv[1]), 'worker.js'), join(dirname(process.argv[1]), 'seeker.js'));

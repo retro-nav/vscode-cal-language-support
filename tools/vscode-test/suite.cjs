@@ -171,6 +171,8 @@ const tests = {
     assert.equal(vscode.workspace.getConfiguration('editor', doc).get('semanticHighlighting.enabled'), true);
     const marks = await ask('executeDocumentHighlights', on('Owner@1', 'Owner'));
     assert.deepEqual(marks.map(m => doc.getText(m.range)), ['Owner', 'Owner']);
+    const uses = await ask('executeReferenceProvider', at);
+    assert.deepEqual(uses.map(u => doc.getText(u.range)), ['Name', 'Name']); // the declaration and the call
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
   },

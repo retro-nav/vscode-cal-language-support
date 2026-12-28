@@ -1,7 +1,7 @@
 import { type FieldDeclaration, type FunctionDeclaration, type ObjectDeclaration, unquoted } from './declarations.ts';
 import { type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
-import { type PlatformFunction, fold, hasStatics, platformFunction, platformMethod, platformOption, systemTable, systemTableNamed } from './platform.ts';
+import { type PlatformFunction, type TriggerEvent, fold, hasStatics, platformFunction, platformMethod, platformOption, systemTable, systemTableNamed } from './platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from './types.ts';
 
 /** The objects that are known. System tables need not be in it (OBJ-015). */
@@ -19,7 +19,8 @@ export type Meaning =
   | { is: 'field'; table: ObjectDeclaration; field: FieldDeclaration }
   | { is: 'function'; object: ObjectDeclaration; function: FunctionDeclaration }
   | { is: 'platform function'; function: PlatformFunction; owner: string }
-  | { is: 'option'; name: string; ordinal: number }
+  | { is: 'option'; name: string; ordinal: number; /** The field or variable whose option it is. */ of?: Meaning }
+  | { is: 'trigger event'; event: TriggerEvent; type: string; id?: number; object?: ObjectDeclaration }
   | { is: 'object'; type: string; object?: ObjectDeclaration; name: string; id?: number }
   | { is: 'column' | 'control'; name: string; at: number; type: Type; /** The query that has the column. */ object?: ObjectDeclaration }
   | { is: 'word' } // DATABASE, a platform option type and the like: they only introduce what follows
@@ -155,7 +156,7 @@ export class Binder {
   /** `Kind = 1`: the member behind the number (F-HOV-5). */
   private ordinal(place: Placed, type: Type) {
     const n = Number(this.slice(place));
-    if (type.kind === 'Option' && type.options && n < type.options.length) this.put(place, bound({ is: 'option', name: type.options[n], ordinal: n }, 'member', type));
+    if (type.kind === 'Option' && type.options && n < type.options.length) this.put(place, bound({ is: 'option', name: type.options[n], ordinal: n, of: this.last?.meaning }, 'member', type));
   }
   private with(place: Placed) {
     let opened = false;
@@ -195,7 +196,7 @@ export class Binder {
       if (p.node.kind === K.Member) {
         receiver = type;
         for (const c of childrenOf(p)) if (isName(c)) { type = this.memberAt(type, c); last = this.found[this.found.length - 1]; }
-      } else if (p.node.kind === K.OptionAccess) type = this.option(type, p);
+      } else if (p.node.kind === K.OptionAccess) type = this.option(type, p, last?.meaning);
       else if (p.node.kind === K.Index) { this.code(p); type = type.array ? { ...type, array: false } : { kind: 'Char' }; }
       else if (p.node.kind === K.Arguments) this.arguments(p, last, receiver);
       else this.code(p);
@@ -240,17 +241,17 @@ export class Binder {
     const f = PREFIXES.has(fold(word)) ? platformFunction(written) : platformMethod(word, written, 'static');
     return this.put(name, f ? bound({ is: 'platform function', function: f, owner: word }, 'member', typeOf(f.signatures[0]?.returns?.type ?? '')) : bound({ is: 'unknown', why: 'type' }, 'member'));
   }
-  private option(type: Type, place: Placed): Type {
+  private option(type: Type, place: Placed, of?: Meaning): Type {
     const name = [...childrenOf(place)].find(isName);
     if (!name) return type;
     if (!type.options) { this.put(name, bound({ is: 'unknown', why: 'type' }, 'member')); return type; }
-    this.member0(type.options, unquoted(this.slice(name)), name);
+    this.member0(type.options, unquoted(this.slice(name)), name, of);
     return type;
   }
-  private member0(values: string[], name: string, place: Placed): Type {
+  private member0(values: string[], name: string, place: Placed, of?: Meaning): Type {
     const ordinal = values.findIndex(v => fold(v.trim()) === fold(name.trim()));
     // A member that the list does not have may still compile (OQ-10).
-    return this.put(place, bound(ordinal < 0 ? { is: 'unknown', why: 'type' } : { is: 'option', name: values[ordinal], ordinal }, 'member', { kind: 'Option', options: values }));
+    return this.put(place, bound(ordinal < 0 ? { is: 'unknown', why: 'type' } : { is: 'option', name: values[ordinal], ordinal, of }, 'member', { kind: 'Option', options: values }));
   }
 
   /** Where a platform function takes a field, its name belongs to the record before the dot (EXP-030). */

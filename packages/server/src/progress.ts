@@ -26,3 +26,21 @@ export function showProgress(connection: Connection, index: Index, able: () => b
   };
   return () => { if (able() && !refused && !asking && !timer && !shown && index.busy) timer = setTimeout(tick, PATIENCE); };
 }
+
+/** Progress of one piece of work that somebody waits for; shown only when it takes a while. The user can stop it (Q-PER-4). */
+export function longWork(connection: Connection, title: string, able: boolean) {
+  let shown: WorkDoneProgressServerReporter | undefined, over = false, stopped = false;
+  const timer = able && setTimeout(async () => {
+    const made = await connection.window.createWorkDoneProgress().catch(() => undefined);
+    if (!made) return;
+    made.begin('C/AL', 0, title, true);
+    if (over) { made.done(); return; }
+    shown = made;
+    made.token.onCancellationRequested(() => { stopped = true; });
+  }, PATIENCE);
+  return {
+    report(done: number, all: number) { shown?.report(Math.floor(done / all * 100), `${title}: ${done.toLocaleString('en')} of ${all.toLocaleString('en')} files`); },
+    stopped: () => stopped,
+    done() { over = true; if (timer) clearTimeout(timer); shown?.done(); },
+  };
+}

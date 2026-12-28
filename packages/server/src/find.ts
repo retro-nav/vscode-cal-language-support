@@ -2,12 +2,12 @@ import { pathToFileURL } from 'node:url';
 import type { Location, SymbolInformation } from 'vscode-languageserver/node';
 import { SymbolKind } from 'vscode-languageserver/node';
 import { type Meaning, type ObjectDeclaration, fold, unpack } from '@cal/core';
-import { type Found, type Index, fileOf } from './index.ts';
+import { type Found, type FoundFunction, type Index, fileOf } from './index.ts';
 
 /** A document that asks: its address, and where an offset of its text stands. */
 export interface Asker { uri: string; range(start: number, end: number): Location['range'] }
 
-const uriOf = (file: string) => (/^[A-Za-z][\w+.-]+:/.test(file) ? file : pathToFileURL(file).href);
+export const uriOf = (file: string) => (/^[A-Za-z][\w+.-]+:/.test(file) ? file : pathToFileURL(file).href);
 function there(f: Found, at: number, name: string): Location {
   const start = unpack(at);
   return { uri: uriOf(f.file), range: { start, end: { line: start.line, character: start.character + name.length } } };
@@ -43,6 +43,14 @@ export function places(meaning: Meaning, index: Index, asker: Asker): Location[]
     case 'control': return here(meaning.at, meaning.name);
     default: return [];
   }
+}
+
+/** Where a function is that the index knows. */
+export const functionAt = (f: FoundFunction) => there(f, f.function.at, f.function.name);
+/** The subscribers of an event, whether it is published by a function or by the platform (F-NAV-3, DCL-046). */
+export function subscribers(m: Meaning, index: Index): FoundFunction[] {
+  if (m.is === 'trigger event') return index.subscribers(m.type, m.id, m.object?.name ?? '', m.event.name);
+  return m.is === 'function' && m.function.publishes ? index.subscribers(m.object.type, m.object.id, m.object.name, m.function.name) : [];
 }
 
 /** Work that may be long is done in pieces of so many milliseconds, so that a key never waits for it (Q-PER-4). */

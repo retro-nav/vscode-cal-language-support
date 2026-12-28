@@ -23,6 +23,7 @@ export * from './pairs.ts';
 export * from './ours.ts';
 export * from './platform.ts';
 export * from './properties.ts';
+export { valueKind } from './property-kinds.ts';
 export * from './scopes.ts';
 export * from './types.ts';
 export * from './values.ts';

@@ -5,7 +5,7 @@ import type { Workspace } from './binder.ts';
 import { pathTo } from './declaring.ts';
 import { type ObjectDeclaration, declarations } from './declarations.ts';
 import { CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { K, isTrivia } from './kinds.ts';
 import { type PlatformTrigger, fold, platformTrigger } from './platform.ts';
 import { valueKind } from './property-kinds.ts';
 import { units } from './scopes.ts';
@@ -22,8 +22,9 @@ export function platformProperty(name: string, element = ''): PlatformProperty |
   return all?.find(p => p.docs === topic) ?? all?.[0];
 }
 /** Properties that take `Yes` and `No` in tables, and an expression on the controls of a page (PRP-001). */
+const CONDITIONS = new Set(['visible', 'enabled', 'editable', 'hidevalue', 'showmandatory', 'quickentry']);
 export const valuesOf = (name: string, element: string): string[] => {
-  if (element.includes('/') && element.startsWith('page/') && valueKind(name) === 'expression') return ['TRUE', 'FALSE'];
+  if (element.startsWith('page/') && CONDITIONS.has(fold(name))) return ['TRUE', 'FALSE'];
   if (fold(name) === 'image') return element === 'page/Action' || element === 'page/ActionGroup' ? imageCatalog.items as string[] : [];
   return platformProperty(name, element)?.values ?? [];
 };
@@ -39,7 +40,8 @@ export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undef
   const sections = path.slice(0, at + 1).filter(isSection).map(p => sectionName(doc, p)), section = sections[sections.length - 1], type = sections.includes('REQUESTPAGE') || section === 'ACTIONS' ? 'Page' : typeOfObject(doc, object);
   const element = container.node.kind === K.Entry ? entryElement(doc, container, section, type, offset) : section === 'PROPERTIES' ? fold(type) : undefined;
   if (!element || !elements.has(fold(element))) return undefined;
-  const all = [...childrenOf(container)].filter(p => p.node.kind === K.Property), property = path.slice(at + 1).find(p => p.node.kind === K.Property), nameOf = (p: Placed) => [...childrenOf(p)][0];
+  const all = [...childrenOf(container)].filter(p => p.node.kind === K.Property), // Blanks behind a value belong to no property, but without a semicolon its next word is written there.
+    property = path.slice(at + 1).find(p => p.node.kind === K.Property) ?? all.findLast(p => p.start + p.node.width < offset && !doc.text.slice(p.start + p.node.width, offset).trim()), nameOf = (p: Placed) => [...childrenOf(p)][0];
   const present = new Set(all.filter(p => p.start !== property?.start).map(p => fold(doc.slice(nameOf(p))))), found = { element: elements.get(fold(element))!.element, present };
   if (property) {
     const [name, eq] = childrenOf(property), end = name.start + name.node.width;
@@ -47,6 +49,8 @@ export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undef
     if (path.some(p => p.node.kind === K.TriggerBody) || !eq || offset <= eq.start) return undefined;
     return { ...found, is: 'value', property: doc.slice(name), place: property, container, object, section, start: eq.start + eq.node.width, end: property.start + property.node.width };
   }
+  const braces = [...childrenOf(container)].filter(p => p.node.width && (p.node.kind === K.LBrace || p.node.kind === K.RBrace)), last = braces[braces.length - 1];
+  if (!braces.length || offset <= braces[0].start || (last.node.kind === K.RBrace && offset > last.start)) return undefined;
   // A name that is only half written is no property yet.
   const before = /(^|[;{}])\s*([A-Za-z][A-Za-z:]*)?$/.exec(doc.text.slice(Math.max(container.start, offset - 500), offset));
   if (!before || (before[1] === '{' && container.node.kind === K.Entry)) return undefined;
@@ -88,7 +92,8 @@ export function propertyNames({ element, present }: PropertyAt): { properties: P
 export const triggerOf = (name: string, element: string) => platformTrigger(name.slice(name.lastIndexOf(':') + 1), element.startsWith('field/'));
 
 /** What could stand at the cursor inside a value, and the part of the text that it replaces. */
-export interface ValueOffer { start: number; end: number; typed: string; values: string[]; /** Words with parentheses: `CONST(…)`. */ words: string[];
+export interface ValueOffer { start: number; end: number; typed: string; values: string[];
+  /** Words such as `CONST` and `WHERE`; they replace letters only, not the name that may also begin further left. */ words: string[]; wordStart: number; wordEnd: number;
   fields?: ObjectDeclaration; records?: string[]; /** Objects of these types, written in this way. */ objects?: { types: string[]; as: 'joined' | 'spaced' | 'number' | 'name' | 'permission' }; unseen?: true }
 const FORMULAS = ['Sum', 'Average', 'Exist', 'Count', 'Min', 'Max', 'Lookup'], RUNS = ['Page', 'Report', 'Codeunit', 'XMLport', 'Query'];
 /** Behind these a name can begin, and it may also hold most of them itself (PRP-002, PRP-006). */
@@ -98,55 +103,113 @@ const TRIES = 8;
 
 export function valueOffer(doc: CalDocument, offset: number, at: PropertyAt & { is: 'value' }, workspace: Workspace, declared: ObjectDeclaration): ValueOffer | undefined {
   const { property, element } = at, from = at.start + /^[ \t]*\[?/.exec(doc.text.slice(at.start, offset))![0].length, before = doc.text.slice(from, offset), kind = valueKind(property);
-  const behind = (pattern: RegExp) => offset + pattern.exec(doc.text.slice(offset, offset + 200))![0].length, whole = { start: from, end: behind(/^[^;}\]\r\n]*?(?=[ \t]*(?:[;}\]\r\n]|$))/), typed: before, words: [] };
+  const none = { words: [], wordStart: offset, wordEnd: offset };
+  const behind = (pattern: RegExp) => offset + pattern.exec(doc.text.slice(offset, offset + 200))![0].length, whole = { start: from, end: behind(/^[^;}\]\r\n]*?(?=[ \t]*(?:[;}\]\r\n]|$))/), typed: before, ...none };
   if (kind === 'object') return /[\r\n]/.test(before) ? undefined : { ...whole, values: [], objects: fold(property) === 'runobject' ? { types: RUNS, as: 'spaced' } : fold(property) === 'tableno' ? { types: ['Table'], as: 'number' } : { types: [/page|form/i.test(property) ? 'Page' : 'Table'], as: 'joined' } };
   if (kind === 'permissions') { // `TableData 18=rm`, one after the other
     const one = /(?:^|,)\s*([^,=]*)$/.exec(before);
-    return one ? { start: offset - one[1].length, end: behind(/^[^,;=}\r\n]*/), typed: one[1], values: [], words: [], objects: { types: ['Table'], as: 'permission' } } : undefined;
+    return one ? { start: offset - one[1].length, end: behind(/^[^,;=}\r\n]*/), typed: one[1], values: [], ...none, objects: { types: ['Table'], as: 'permission' } } : undefined;
   }
+  // On controls it may be any expression, and those are the business of `completion`.
+  if (kind === 'expression' && element.startsWith('page/')) return undefined;
   const values = valuesOf(property, element);
   if (values.length) return /[\r\n(]/.test(before) ? undefined : { ...whole, values };
   if (!NAMES.has(kind) && !namesField(property)) return undefined;
 
-  const words = kind === 'formula' && /^-?\s*[A-Za-z]*$/.test(before) ? FORMULAS : (kind === 'view' || kind === 'filters' || kind === 'link' || kind === 'formula' || kind === 'relation') && /=\s*[A-Za-z]*$/.test(before) ? ['FIELD', 'CONST', 'FILTER']
-    : kind === 'view' && /(?:^|\))\s*[A-Za-z]*$/.test(before) ? ['SORTING', 'WHERE'] : kind === 'relation' && /(?:^|\bELSE\s+)[A-Za-z]*$/.test(before) ? ['IF'] : (kind === 'formula' || kind === 'relation') && /[^\s(=,]\s+[A-Za-z]*$/.test(before) ? ['WHERE'] : [];
+  const depth = depthOf(before), letters = /[A-Za-z]*$/.exec(before)![0], word = { words: wordsAt(kind, before.slice(0, before.length - letters.length), depth), wordStart: offset - letters.length, wordEnd: behind(/^[A-Za-z]*/) };
+  if (kind === 'view' && /\bORDER\s*\($/i.test(before.slice(0, before.length - letters.length))) return { start: word.wordStart, end: word.wordEnd, typed: letters, values: ['Ascending', 'Descending'], ...word };
   const starts = [0, ...[...before.matchAll(LIMITS)].map(m => m.index + m[0].length)].map(i => i + /^[\s"]*/.exec(before.slice(i))![0].length).reverse().slice(0, TRIES);
-  const end = behind(/^[^\s,;=().:}\]"]*"?/), simple = { start: offset - /[A-Za-z]*$/.exec(before)![0].length, end, typed: /[A-Za-z]*$/.exec(before)![0], values: [], words };
   const attempt = reduced(doc, at, workspace, declared);
   for (const start of new Set(starts)) {
+    if (depthOf(before.slice(start)) < 0) continue; // the parentheses around that name are closed already
     // The parser says whether a name begins here; what is still missing behind it is added.
-    const quote = before[start - 1] === '"', head = before.slice(0, quote ? start - 1 : start), open = [...head].reduce((n, c) => (c === '(' ? n + 1 : c === ')' ? n - 1 : n), 0), close = ')'.repeat(Math.max(0, open));
+    const quote = before[start - 1] === '"', begin = quote ? start - 1 : start, head = before.slice(0, begin), open = depthOf(head), close = ')'.repeat(Math.max(0, open));
     // Without its comparison and a table behind it, a condition reads as a table itself.
     const condition = kind === 'relation' && open === 1 && /\bIF\s*\((?:[^()]|\([^()]*\))*$/i.test(head) ? [`=CONST(1)${close} x`] : [];
     for (const tail of [...condition, ...(kind === 'sourceField' && !head.includes('::') ? ['::x'] : []), close, `=CONST(1)${close}`, `=CONST(1)${close} x`]) {
       const offer = attempt(head, tail);
       if (!offer) continue;
-      const place = { start: from + (quote ? start - 1 : start), end, typed: before.slice(start), values: offer.options ?? [], words };
-      return { ...place, fields: offer.fields, unseen: offer.unseen, records: offer.records && attempt.records(), objects: offer.objects ? { types: [offer.objects], as: 'name' } : undefined };
+      let from_ = from + begin;
+      if (offer.options) { // a member may hold the signs at which names are looked for
+        const path = pathTo(doc, from_ + 1), leaf = path[path.length - 1];
+        if (leaf.node.kind === K.Text && leaf.start < from_) from_ = leaf.start;
+      }
+      let end = nameEnd(doc, from_, offset);
+      if (offer.options && /\bFILTER\s*\($/i.test(doc.text.slice(at.start, from_))) { // one of several: `Motor|Sail`, `<>End`
+        const signs = offer.options.some(o => o.includes('&')) ? /\.\.|[|<>=()]/g : /\.\.|[|<>=()&]/g, typed = doc.text.slice(from_, offset), cut = [...typed.matchAll(signs)].at(-1);
+        if (cut) from_ += cut.index + cut[0].length;
+        from_ += /^ */.exec(doc.text.slice(from_, offset))![0].length;
+        const next = doc.text.slice(offset, end).search(signs);
+        if (next >= 0) end = offset + next;
+        while (end > offset && doc.text[end - 1] === ' ') end--;
+      }
+      return { start: from_, end, typed: doc.text.slice(from_ + (quote ? 1 : 0), offset), values: offer.options ?? [], ...word, fields: offer.fields, unseen: offer.unseen, records: offer.records && attempt.records(), objects: offer.objects ? { types: [offer.objects], as: 'name' } : undefined };
     }
   }
-  return words.length ? simple : undefined;
+  return word.words.length ? { start: word.wordStart, end: word.wordEnd, typed: letters, values: [], ...word } : undefined;
+}
+const depthOf = (s: string) => { let n = 0; for (const c of s) if (c === '(') n++; else if (c === ')') n--; return n; };
+/** The words that can follow what stands before them. */
+function wordsAt(kind: string, before: string, depth: number): string[] {
+  const text = before.trimEnd(), blank = text.length < before.length;
+  if (kind === 'formula' && (!text || text === '-')) return FORMULAS;
+  if (/=$/.test(text) && depth <= 2) return ['FIELD', 'CONST', 'FILTER'];
+  if (kind === 'view' && !depth) return ['SORTING', 'ORDER', 'WHERE'].slice(/\bWHERE\s*\(/i.test(text) ? 3 : /\bORDER\s*\(/i.test(text) ? 2 : /\bSORTING\s*\(/i.test(text) ? 1 : 0).filter(w => w !== 'ORDER' || !!text);
+  if (kind === 'formula') return depth === 1 && blank && !/[(=,.]$/.test(text) && !/\bWHERE\s*\(/i.test(text) ? ['WHERE'] : [];
+  if (kind !== 'relation' || depth) return [];
+  const branch = text.slice(Math.max(0, text.search(/\bELSE\b(?![\s\S]*\bELSE\b)/i))).replace(/^ELSE\b\s*/i, '').replace(/^IF\s*\((?:[^()]|\([^()]*\))*\)\s*/i, '');
+  if (!branch) return /\)$/.test(text) ? [] : ['IF'];
+  return blank && !/[.,]$/.test(text) ? [...(/\bWHERE\s*\(/i.test(branch) ? [] : ['WHERE']), ...(/^IF\s*\(/i.test(text) ? ['ELSE'] : [])] : [];
+}
+/** Where the name ends that begins at `start`: names hold blanks, dots and parentheses, so only the parser knows. */
+function nameEnd(doc: CalDocument, start: number, offset: number): number {
+  const path = pathTo(doc, start + 1), leaf = path[path.length - 1], written = leaf.start === start && !leaf.node.children && !isTrivia(leaf.node.kind) && !/^[=,;:.(){}[\]]$/.test(doc.slice(leaf)) ? doc.slice(leaf).trimEnd() : '', end = start + written.length;
+  const closed = !written.startsWith('"') || (written.length > 1 && written.endsWith('"'));
+  return end >= offset && closed && !/[\r\n]/.test(written) ? end : offset + /^[\p{L}\p{N}_]*/u.exec(doc.text.slice(offset, offset + 200))![0].length;
 }
 const NAMES = new Set(['fields', 'formula', 'relation', 'view', 'filters', 'link', 'sourceField', 'element']);
 
-/**
- * Reads the value in a copy of its object that holds only what can say which table a name belongs to: no code and no layout, and of a table
- * nothing but this one entry. So the same functions as everywhere say what the name could be (Q-COR-5).
- */
-function reduced(doc: CalDocument, { property, place, container, object, section, start }: PropertyAt & { is: 'value' }, workspace: Workspace, declared: ObjectDeclaration) {
-  const { text } = doc, table = declared.type === 'Table', header = [...childrenOf(object)].find(p => p.node.kind === K.ObjectHeader)!, first = `${doc.slice(header).trimEnd()}\r\n{\r\n`;
-  let prefix: string, suffix = '';
-  if (table) prefix = container.node.kind === K.Entry ? `${first}  ${section}\r\n  {\r\n    ${text.slice(container.start, start)}` : `${first}  PROPERTIES\r\n  {\r\n    ${property}=`;
-  else {
-    const rest = place.start + place.node.width, until = Math.min(rest, start + /^[^;}\r\n]*/.exec(text.slice(start))![0].length), parts = [...childrenOf(object)].filter(p => p.node.kind === K.Section && !/^(?:CODE|RDLDATA|WORDLAYOUT|OBJECT-PROPERTIES)$/.test(sectionName(doc, p)));
-    const mine = parts.find(p => p.start <= start && p.start + p.node.width >= start)!, cut = (p: Placed) => `  ${doc.slice(p)}\r\n`;
-    prefix = first + parts.filter(p => p.start < mine.start).map(cut).join('') + '  ' + text.slice(mine.start, start);
-    const after = text.slice(until, mine.start + mine.node.width);
-    suffix = `${/^\s*[;}]/.test(after) ? '' : ';'}${after}\r\n${parts.filter(p => p.start > mine.start).map(cut).join('')}}\r\n`;
+/** Properties that say which record something belongs to, and those of entries that are a record or a page themselves. */
+const KEPT = new Set(['sourcetable', 'sourcetabletemporary', 'temporary', 'dataitemtable', 'dataitemlinkreference', 'datasource', 'linktable', 'pagepartid', 'providerid', 'runobject', 'name', 'variablename', 'methodtype', 'method']);
+const RECORDS = new Set(['dataitemtable', 'sourcetable', 'pagepartid']);
+
+/** The object with only what KEPT names, in two halves: before the value of `place`, and behind it. */
+function skeleton(doc: CalDocument, object: Placed, place: Placed): [string, string] {
+  let out = `${doc.slice([...childrenOf(object)].find(p => p.node.kind === K.ObjectHeader)!).trimEnd()}\r\n{\r\n`, before = '';
+  const holds = (p: Placed) => p.start <= place.start && p.start + p.node.width >= place.start + place.node.width, nameOf = (p: Placed) => { for (const c of childrenOf(p)) return doc.slice(c); return ''; };
+  function property(p: Placed, name: string) {
+    if (p.start === place.start) { before = `${out}${name}=`; out = ';\r\n'; }
+    else if (holds(p)) { out += `${name}=`; for (const c of childrenOf(p)) if (c.node.kind === K.ActionList) section(c); out += ';\r\n'; }
+    else if (KEPT.has(fold(name))) out += `${doc.slice(p)};\r\n`;
   }
+  function entry(e: Placed) {
+    const all = [...childrenOf(e)].filter(p => p.node.kind === K.Property).map(p => ({ p, name: nameOf(p) }));
+    if (!all.length || (!holds(e) && !all.some(a => RECORDS.has(fold(a.name))))) return;
+    out += doc.text.slice(e.start, all[0].p.start);
+    for (const a of all) property(a.p, a.name);
+    out += ' }\r\n';
+  }
+  function section(s: Placed) {
+    if (/^(?:CODE|RDLDATA|WORDLAYOUT|OBJECT-PROPERTIES)$/.test(sectionName(doc, s))) return;
+    let inside = false;
+    for (const c of childrenOf(s)) {
+      if (c.node.kind === K.LBrace) { out += `${doc.text.slice(s.start, c.start)}{\r\n`; inside = true; }
+      else if (!inside) continue;
+      else if (c.node.kind === K.Property) property(c, nameOf(c));
+      else if (c.node.kind === K.Entry) entry(c);
+      else if (isSection(c)) section(c);
+    }
+    if (inside) out += '}\r\n';
+  }
+  for (const s of childrenOf(object)) if (s.node.kind === K.Section) section(s);
+  return [before, `${out}}\r\n`];
+}
+/** Reads a value in that small copy, so that the same functions as everywhere say what a name could be (Q-COR-5). */
+function reduced(doc: CalDocument, { place, object }: PropertyAt & { is: 'value' }, workspace: Workspace, declared: ObjectDeclaration) {
+  const table = declared.type === 'Table', [prefix, suffix] = skeleton(doc, object, place);
   let records: string[] = [];
   const attempt = (head: string, tail: string): Wanted['offer'] => {
-    const wanted: Wanted = { at: prefix.length + head.length }, copy = new CalDocument(`${prefix}${head}x${tail}${table ? `${container.node.kind === K.Entry ? ' }\r\n' : ';\r\n'}  }\r\n}\r\n` : suffix}`);
+    const wanted: Wanted = { at: prefix.length + head.length }, copy = new CalDocument(`${prefix}${head}x${tail}${suffix}`);
     const place = [...childrenOf({ node: copy.root, start: 0 })].find(p => p.node.kind === K.ObjectDecl);
     if (!place) return undefined;
     const all = units(copy, place, table ? declared : declarations(copy)[0], workspace);

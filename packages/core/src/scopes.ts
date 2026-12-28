@@ -183,7 +183,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
     if (own) {
       const control = { name: name(own), at: own.start, part: part && (part.id ?? findObject(workspace, declared, part)?.id) };
       controls.set(fold(control.name), control);
-      declare(own, { is: 'control', name: control.name, at: control.at, type: UNKNOWN });
+      declare(own, { is: 'control', name: control.name, at: control.at, type: UNKNOWN }, control.part === undefined ? UNKNOWN : { kind: 'Part', id: control.part });
     }
     if (part) sides.set(e.start, property => (/^sub/i.test(property) ? { left: tableOf(part), right: provider ? tableOf(parts.get(doc.slice(provider))) : pageRecord } : { left: pageRecord, right: pageRecord }));
   }

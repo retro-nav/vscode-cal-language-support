@@ -47,7 +47,7 @@ export function places(meaning: Meaning, index: Index, asker: Asker): Location[]
 
 /** Where the type of a name is declared: the table of a record, the page of a part (F-NAV-2). */
 export function typePlaces({ meaning: m, type }: Binding, part: ObjectDeclaration, index: Index, asker: Asker): Location[] {
-  const target = m.is === 'object' ? m.object : findObject(index, part, type);
+  const target = m.is === 'object' ? m.object : findObject(index, part, type.kind === 'Part' ? { ...type, kind: 'Page' } : type);
   return target ? places({ is: 'object', type: target.type, object: target, name: target.name, id: target.id }, index, asker) : [];
 }
 /** The table that somebody means who asks at this name: that of the record, of the field, or of the object around it (F-NAV-11). */

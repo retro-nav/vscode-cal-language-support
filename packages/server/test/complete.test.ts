@@ -485,6 +485,44 @@ test('F-CMP-5, F-HOV-6: a name that means something else here', async () => {
   expect(await at(port('Name│'))).not.toContain('NamespacePrefix');
   expect(await at(page('ActionList=ACTIONS\n    {\n      { 3   ;0   ;ActionContainer;\n                      ActionContainerType=│ }\n    }'))).toContain('RelatedInformation');
 });
+test('F-CMP-5, PRP-002: the whole old name is replaced, and nothing else', async () => {
+  const inField = async (value: string, label: string) => (await changed(table(`Decimal       ;${value}`), label)).at(-1)!.replace(/^.*;Decimal {7};| }$/g, '');
+  expect(await inField('CalcFormula=Lookup(Boat.│Old Name WHERE (No.=FIELD(No.)))', 'No.')).toBe('CalcFormula=Lookup(Boat.No. WHERE (No.=FIELD(No.)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Ol│d Name WHERE (No.=FIELD(No.)))', 'Name')).toBe('CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(No.)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(│Boat No.)))', 'No.')).toBe('CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(No.)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WHERE (Kind=CONST(Sail│ing Boat)))', 'Motor')).toBe('CalcFormula=Lookup(Boat.Name WHERE (Kind=CONST(Motor)))');
+  expect(await inField('TableRelation=│"Harbour Master".Code', 'Boat')).toBe('TableRelation=Boat.Code');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(Motor|Sa│il|End)))', 'Sailing Boat')).toBe('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(Motor|Sailing Boat|End)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(Motor..Sail│ing Boat|End)))', 'End')).toBe('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(Motor..End|End)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(<>│)))', 'End')).toBe('CalcFormula=Lookup(Boat.Name WHERE (Kind=FILTER(<>End)))');
+  expect(await inField('CalcFormula=Lookup(Boat.Name WH│)', 'WHERE')).toBe('CalcFormula=Lookup(Boat.Name WHERE ($0))');
+  expect(await inField('TableRelation=Boat WH│', 'WHERE')).toBe('TableRelation=Boat WHERE ($0)');
+  expect(await inField('TableRelation=IF (Load=CONST(1)) Boat EL│', 'ELSE')).toBe('TableRelation=IF (Load=CONST(1)) Boat ELSE');
+  expect(await changed(page('SourceTableView=SORTING(No│.) ORDER(Ascending);'), 'Name')).toEqual(['-    SourceTableView=SORTING(No.) ORDER(Ascending);', '+    SourceTableView=SORTING(Name) ORDER(Ascending);']);
+  expect(await changed(page('SourceTableView=SORTING(No.) WH│'), 'WHERE')).toEqual(['-    SourceTableView=SORTING(No.) WH', '+    SourceTableView=SORTING(No.) WHERE($0)']);
+  expect(await at(page('SourceTableView=SORTING(No.) │'))).toEqual(['ORDER', 'WHERE']);
+  expect(await at(page('SourceTableView=SORTING(No.) ORDER(│)'), '(')).toEqual(['Ascending', 'Descending']);
+  expect(await at(table('Decimal       ;TableRelation=IF (Load=CONST(1)) Boat\n                    │'))).toEqual(expect.arrayContaining(['WHERE', 'ELSE']));
+  expect(await at(table('Decimal       ;NotBlank=Yes\n                    │'))).toEqual([]);
+});
+test('F-CMP-5, PRP-001: an empty expression takes what code takes; only conditions say TRUE and FALSE', async () => {
+  const source = page('').replace('SourceExpr=Name', 'SourceExpr=│'), all = await at(source, '=');
+  expect(all).toEqual(expect.arrayContaining(['No.', 'Name', 'Rec']));
+  expect(all.slice(0, 2)).not.toContain('TRUE');
+  const visible = await at(page('', ';\n                Visible=│'), '=');
+  expect(visible.slice(0, 2)).toEqual(['TRUE', 'FALSE']);
+  expect(visible.filter(n => n === 'TRUE')).toHaveLength(1);
+  expect(visible).toContain('Name');
+});
+test('F-CMP-5: no properties outside the braces of their section', async () => {
+  for (const marked of [page('').replace('PROPERTIES', 'PROP│ERTIES'), page('').replace("\n  CONTROLS", "│\n  CONTROLS")]) expect(await at(marked)).toEqual([]);
+});
+test('Q-COR-3: a long line of slashes behind the cursor', async () => {
+  const started = performance.now();
+  await items(`│\n        ${'/'.repeat(120)}`);
+  await list(unit('').replace('    LOCAL PROCEDURE Other', `    │\n    ${'/'.repeat(120)}\n    LOCAL PROCEDURE Other`));
+  expect(performance.now() - started).toBeLessThan(5000);
+});
 test('F-CMP-5: nothing in captions and in comments', async () => {
   expect(await at(page('CaptionML=ENU=Vis│'))).toEqual([]);
 });

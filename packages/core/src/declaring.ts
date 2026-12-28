@@ -88,7 +88,7 @@ export function variableName(object: string, isTaken: (name: string) => boolean)
 }
 
 /** Another variable follows, so this is no place between functions. */
-const VARIABLE_NEXT = /^(?:\s|\/\/[^\r\n]*|\{[^}]*\})*(?:"[^"\r\n]*"|[\p{L}_][\p{L}\d_]*)@-?\d+\s*:/u;
+const VARIABLE_NEXT = /^(?:\s|\/\/[^\r\n]*(?:[\r\n]|$)|\{[^}]*\})*(?:"[^"\r\n]*"|[\p{L}_][\p{L}\d_]*)@-?\d+\s*:/u;
 /** Between the functions of an object: where a new one can be written, and a free number for it. `[` may be typed already. */
 export function functionAt(doc: CalDocument, offset: number): { start: number; end: number; typed: string; number: number; object: string } | undefined {
   const from = lineStart(doc.text, offset), typed = /^\s*(\[?[A-Za-z]*)$/.exec(doc.text.slice(from, offset))?.[1];

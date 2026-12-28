@@ -60,7 +60,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
-| The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | all offered, except 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
+| The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | each name is offered, and choosing the one that stands there changes nothing, with the cursor before, in and behind it. Of the properties all but these are offered: 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
 | Expressions of report layouts in CRONUS (`corpus-properties`) | 31,630 `Fields!` and 1,525 `Parameters!` in 374 reports, all lead to a column or label |
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit. On a very busy computer (load 16 on 8 cores) 18.9 s and, since three threads share a large file, 22.9 s instead of 37 to 45 s: **to be measured again on a quiet one** |
 | The same again from the cache, somebody typing without rest meanwhile, load 16 to 50 | 7.4 s; 10.6 s; budget 3 s, **to be measured again**. Loading the cache alone takes 1.2 to 2 s |
@@ -123,6 +123,18 @@ An independent review of completion, signatures and hints found 13 defects. All 
 | in `Record │23`, choosing *Customer* wrote `Record 1823`, another table | the whole word is replaced |
 | local functions of other objects were offered (RES-011) | not offered |
 | hints stated what hover calls uncertain (RES-004, OQ-14) | no hint there |
+
+A second review, of everything built after the audit, found ten more. All are fixed, each with a test; the worst:
+
+| Found | Now |
+| --- | --- |
+| a separator line of 40 slashes behind the cursor hung the server for seconds, a longer one for ever (Q-COR-3); it was in the first version of completion | 200 slashes take a few milliseconds |
+| a file that changed while the cache was loaded got its old declarations back, and kept them (C14) | the cache is loaded first |
+| choosing another name in a formula or view left the end of the old one behind, `SORTING(Document No. Type)`, or replaced what stood before `WHERE` | the parser says where a name ends; words have a range of their own |
+| hover said that `SourceExpr` takes `TRUE` or `FALSE` | only conditions such as `Visible` do |
+| names in the properties of a page of 2 MB took 0.7 to 2.4 s | 24 to 118 ms, on a very busy computer |
+
+All descriptions of properties were compared with Microsoft's help in a review of their own; about 30 were corrected.
 
 ## Next steps
 

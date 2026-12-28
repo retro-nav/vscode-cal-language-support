@@ -45,6 +45,7 @@ const rank = (name: string, typed: string) => { const at = name.indexOf(typed); 
 export interface Entry { name: string; bound?: Bound; object?: ObjectDeclaration;
   /** What is written instead of the name, and what is compared with the typed letters. */ insert?: string; filter?: string; description?: string; detail?: string;
   snippet?: boolean; /** Another change that comes with it. */ also?: Edit; /** The next list is wanted at once. */ next?: boolean;
+  /** Another part of the text than the rest of the list replaces. */ at?: { start: number; end: number };
   kind?: CompletionItemKind; /** For the text beside the list. */ property?: PlatformProperty; element?: string }
 export function entries(c: Completion, index: Index): { list: Entry[]; more: boolean } {
   const typed = fold(c.typed);
@@ -92,7 +93,7 @@ const ofSnippet = (s: Snippet): Entry => ({ name: s.label, insert: s.text, snipp
 export function statements(doc: CalDocument, c: Completion): Entry[] {
   if (!c.statement) return [];
   // No semicolon stands before the ELSE of an IF (STM-002); before that of a CASE it may be missing.
-  const last = /^(?:\s|\/\/[^\r\n]*|\{[^}]*\})*ELSE\b/i.test(doc.text.slice(c.end, c.end + 2000));
+  const last = /^(?:\s|\/\/[^\r\n]*(?:[\r\n]|$)|\{[^}]*\})*ELSE\b/i.test(doc.text.slice(c.end, c.end + 2000));
   return STATEMENTS.map(s => ofSnippet(last ? { ...s, text: s.text.replace(/;$/, '') } : s));
 }
 
@@ -150,7 +151,6 @@ export function propertyEntries(doc: CalDocument, at: PropertyAt): Entry[] {
     ...(has ? [] : triggers.map(({ name }): Entry => { const under = ' '.repeat(column + name.length + 1); return { name, insert: `${name}=BEGIN\n${under}  $0\n${under}END;\n`, snippet: true, kind: CompletionItemKind.Event, description: 'trigger' }; })),
   ];
 }
-const CAN_FILL = new Set(['FIELD', 'CONST', 'FILTER', 'SORTING', 'Sum', 'Average', 'Exist', 'Count', 'Min', 'Max', 'Lookup']);
 /** What can stand in the value of a property (F-CMP-5). */
 export function valueEntries(doc: CalDocument, offer: ValueOffer, spaced: boolean, index: Index): { list: Entry[]; more: boolean } {
   const quote = doc.text[offer.start] === '"' ? '"' : '', typed = fold(unquoted(offer.typed).replace(/^"/, '').trim()), all: Entry[] = [];
@@ -170,10 +170,11 @@ export function valueEntries(doc: CalDocument, offer: ValueOffer, spaced: boolea
     for (const { object } of index.all()) look(object);
     if (types.includes('Table')) for (const o of systemTables()) look(o);
   }
-  for (const w of offer.words) add(doc.text[offer.end] === '(' || (!CAN_FILL.has(w) && w !== 'WHERE' && w !== 'IF') ? { name: w } : { name: w, insert: w === 'IF' ? 'IF ($1) $0' : `${w}${spaced && w === 'WHERE' ? ' ' : ''}($0)`, snippet: true, kind: CompletionItemKind.Keyword });
-  if (all.length <= MOST) return { list: all, more: false };
+  const at = { start: offer.wordStart, end: offer.wordEnd };
+  const words = offer.words.map((w): Entry => /^\s*\(/.test(doc.text.slice(offer.wordEnd, offer.wordEnd + 20)) || w === 'ELSE' ? { name: w, at } : { name: w, at, insert: w === 'IF' ? 'IF ($1) $0' : `${w}${spaced && w === 'WHERE' ? ' ' : ''}($0)`, snippet: true, kind: CompletionItemKind.Keyword });
+  if (all.length <= MOST) return { list: [...all, ...words], more: false };
   const best = all.map((e, i) => ({ e, i, text: fold(e.filter ?? e.name) })).filter(x => holds(x.text, typed)).map(x => ({ ...x, r: rank(x.text, typed) })).sort((a, b) => a.r - b.r || a.i - b.i);
-  return { list: best.slice(0, MOST).map(x => x.e), more: true };
+  return { list: [...best.slice(0, MOST).map(x => x.e), ...words], more: true };
 }
 /** An entry as a name in the text, for the words of a hover. */
 export function asBinding({ bound, object }: Entry): Binding | undefined {

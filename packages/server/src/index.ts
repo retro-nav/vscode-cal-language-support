@@ -204,13 +204,15 @@ export class Index implements Workspace {
       // Links are not followed: they may lead in circles.
       for (const e of entries) { if (hidden(e.name)) continue; if (e.isDirectory()) todo.push(plain(join(at, e.name))); else if (e.isFile() && OURS.test(e.name)) files.push(plain(join(at, e.name))); }
     }
+    // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count.
+    const known = await kept;
     for (let i = 0; i < files.length; i += STATS) {
-      const some = files.slice(i, i + STATS), stats = await Promise.all(some.map(f => fs.stat(f).catch(() => undefined))), known = await kept;
+      const some = files.slice(i, i + STATS), stats = await Promise.all(some.map(f => fs.stat(f).catch(() => undefined)));
       if (run !== this.run) return;
       some.forEach((file, n) => {
         const s = stats[n], same = (k: Stamp | undefined) => !!s && k?.size === s.size && k.time === s.mtimeMs, one = known?.get(file);
         if (same(this.stamps.get(file))) this.before.delete(file); // and what it declares is known
-        else if (one && same(one)) this.keep(file, one);
+        else if (one && same(one) && !this.stamps.has(file) && !this.wanted.has(file)) this.keep(file, one);
         else this.want(file, s?.size);
       });
     }

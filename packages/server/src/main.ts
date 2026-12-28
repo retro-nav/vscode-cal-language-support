@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import {
   type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, type SignatureHelp, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { numberRanges, labelAt, propertyAt, valueOffer, valuesOf, type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, RECORD_CALLS, SHADES, fold, objectWord, colour, callsOn, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { numberRanges, valueKind, labelAt, propertyAt, valueOffer, valuesOf, type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, RECORD_CALLS, SHADES, fold, objectWord, colour, callsOn, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
 import { type Entry, asBinding, entries, functions, item, propertyEntries, statements, types, undeclared, valueEntries } from './complete.ts';
 import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, tableAt, titleOf, typePlaces, uriOf } from './find.ts';
 import { hover, labelHover, propertyText } from './hover.ts';
@@ -241,7 +241,7 @@ export function serve(connection: Connection, worker: string, seeker: string, /*
       offered = { list, uri, at, id };
       return { isIncomplete, items: list.flatMap((e, n) => {
         if (e.snippet && !canFill) return [];
-        const one = item(e, n, quoted, range, [id, n]);
+        const one = item(e, n, quoted, e.at ? o.range(e.at.start, e.at.end) : range, [id, n]);
         return e.also ? { ...one, additionalTextEdits: [{ range: o.range(e.also.start, e.also.end), newText: e.also.text }] } : one;
       }) };
     };
@@ -267,7 +267,16 @@ export function serve(connection: Connection, worker: string, seeker: string, /*
         const open_ = found.offer?.objects || found.offer?.unseen, ready = await index.ready(open_ ? WAIT : 0);
         if (token.isCancellationRequested) return null;
         if (open_) found = here(open.get(uri));
-        if (!found || (found.property.is === 'name' ? by : !found.offer)) return null;
+        if (!found) return null;
+        if (found.property.is === 'value' && !found.offer) { // an expression that is still empty: read as if its first letter stood there
+          const { o, at, property } = found, { text } = o.doc;
+          if (valueKind(property.property) !== 'expression' || by === '(' || by === ',' || text.slice(property.start, at).trim() || /^[^\r\n;}]*\S/.test(text.slice(at, property.end))) return null;
+          const copy = new CalDocument(`${text.slice(0, at)}x${text.slice(at)}`), names = completion(copy, new Meanings(copy, index), index, at);
+          if (!names) return null;
+          const { list, more } = entries(names, index);
+          return offers(o, at, [...valuesOf(property.property, property.element).map(name => ({ name })), ...list.filter(e => e.name !== 'TRUE' && e.name !== 'FALSE')], at, at, false, more || !ready);
+        }
+        if (found.property.is === 'name' && by) return null;
         const { o, at, property, offer } = found;
         if (property.is === 'name') return offers(o, at, propertyEntries(o.doc, property), property.start, property.end, false, false);
         const { list, more } = valueEntries(o.doc, offer!, !/view/i.test(property.property), index);
@@ -347,7 +356,8 @@ export function serve(connection: Connection, worker: string, seeker: string, /*
     for (const { file, places } of uses.sort((a, b) => order(a.file) - order(b.file) || (a.file < b.file ? -1 : 1))) for (const [line, character, length, how, word, row] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
       found.push({ place: { uri: address.get(file) ?? uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } }, file, how, word, row });
     }
-    if ((!complete && local().length) || failed || progress.stopped()) connection.window.showInformationMessage(`C/AL: This list is not complete: ${failed ? `${failed} files could not be read` : progress.stopped() ? 'the search was stopped' : 'the workspace has not been read completely'}.`);
+    const lost = failed + index.status.failed;
+    if ((!complete && local().length) || lost || progress.stopped()) connection.window.showInformationMessage(`C/AL: This list is not complete: ${lost ? `${lost} ${lost === 1 ? 'file' : 'files'} could not be read` : progress.stopped() ? 'the search was stopped' : 'the workspace has not been read completely'}.`);
     return { found };
   }
   /** Who inserts, modifies, deletes or reads the table at the cursor (F-NAV-11). */

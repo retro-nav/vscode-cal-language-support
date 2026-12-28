@@ -76,10 +76,16 @@ ${body()}`,
                 Name=Name;
                 SourceExpr=«Name }
     { 3   ;1   ;Part      ;
+                Name=Lines;
                 SubPageLink=«Name=FIELD(«Name);
                 PagePartID=Page50010 }
   }
-${body()}`,
+${body(`    PROCEDURE Show@1();
+    BEGIN
+      CurrPage.Lines.PAGE.UPDATE;
+    END;
+
+`)}`,
   'code.txt': `OBJECT Codeunit 50020 Fleet
 {
   PROPERTIES
@@ -294,6 +300,23 @@ test('C16: a search shows its progress, and can be stopped', async () => {
     expect(messages).toEqual([expect.stringContaining('the search was stopped')]);
   } finally { editor.dispose(); rmSync(folder, { recursive: true, force: true, maxRetries: 20 }); }
 });
+test('RES-020: a list says that something could not be read', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'cal-')), [up, down] = [new PassThrough(), new PassThrough()], messages: string[] = [], address = pathToFileURL(join(folder, 'boat.txt')).href;
+  serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
+  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => { messages.push(message); return null; });
+  editor.listen();
+  try {
+    writeFileSync(join(folder, 'boat.txt'), crlf(FILES['boat.txt']));
+    await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {}, workspaceFolders: [folder, join(folder, 'gone')].map(f => ({ uri: pathToFileURL(f).href, name: 'x' })) });
+    await editor.sendNotification('initialized', {});
+    for (let state = ''; state !== 'ready'; await new Promise(next => setTimeout(next, 20))) ({ index: { state } } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
+    await editor.sendNotification('textDocument/didOpen', { textDocument: { uri: address, languageId: 'cal', version: 1, text: crlf(FILES['boat.txt']) } });
+    const list = await editor.sendRequest<Place[]>('textDocument/references', { textDocument: { uri: address }, position: at(marks('boat.txt', '»')[0]).position, context: { includeDeclaration: false } });
+    expect(list.length).toBeGreaterThan(0);
+    expect(messages).toEqual([expect.stringContaining('1 file could not be read')]);
+  } finally { editor.dispose(); rmSync(folder, { recursive: true, force: true, maxRetries: 20 }); }
+});
 test('C3: a function is not another one of the same name', async () => {
   await open('code.txt');
   expect(await uses(find('code.txt', 'Boats[1].Rename', 'Rename'))).toEqual([find('code.txt', 'Boats[1].Rename', 'Rename'), find('code.txt', "Rename('x')", 'Rename')].sort());
@@ -355,6 +378,8 @@ test('F-NAV-2: from a variable, a function or a part to its object', async () =>
   expect(await to(find('boat.txt', 'Rec.', 'Rec'))).toEqual(boat);
   expect(await to(find('code.txt', 'Name := Harbour', 'Harbour'))).toEqual([find('harbour.txt', 'OBJECT', 'Harbour')]);
   expect(await to(find('code.txt', 'Name := Harbour', 'Name'))).toEqual([]);
+  expect(await to(find('page.txt', 'Name=Lines', 'Lines'))).toEqual([find('page.txt', 'OBJECT', 'Boats')]);
+  expect(await to(find('page.txt', 'CurrPage.Lines', 'Lines'))).toEqual([find('page.txt', 'OBJECT', 'Boats')]);
 });
 test('C13, F-NAV-10, OBJ-034: a column and its uses in the layout', async () => {
   await open('report.txt');

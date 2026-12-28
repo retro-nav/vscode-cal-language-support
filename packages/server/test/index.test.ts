@@ -3,11 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { CalDocument, declarations, unpack } from '@cal/core';
 import { load, save } from '../src/cache.ts';
 import { LARGE } from '../src/disk.ts';
 import { Index, fileOf } from '../src/index.ts';
+
+/** A test can hold back the loading of the cache, which takes a second or two in a large workspace. */
+const gate = vi.hoisted(() => ({ open: Promise.resolve() }));
+vi.mock('../src/cache.ts', async original => { const real = await original<typeof import('../src/cache.ts')>(); return { ...real, load: async (...given: Parameters<typeof real.load>) => { await gate.open; return real.load(...given); } }; });
 
 const worker = resolve('packages/server/src/worker.ts');
 const made: { index: Index; dir: string }[] = [];
@@ -230,6 +234,22 @@ test.each<[string, (cache: string) => void]>([
 ])('F-WSP-5: a cache that is %s is thrown away', async (_, damage) => {
   const s = await twoSessions({ 'a.txt': table(1, 'One'), 'b.txt': table(2, 'Two') }, (f, cache) => { secretly(join(f.dir, 'a.txt'), table(1, 'Uno')); damage(cache); });
   expect(s.names).toEqual(['Two', 'Uno']);
+});
+test('C14: a file that changes while the cache is loaded is read again', async () => {
+  const s = await twoSessions({ 'a.txt': table(1, 'Old'), 'b.txt': table(2, 'Same') }, () => {}), index = new Index(worker, () => {}, s.cache);
+  made.push({ index, dir: s.dir });
+  let release = () => {};
+  gate.open = new Promise(done => { release = done; });
+  try {
+    const started = index.start([s.dir]);
+    await new Promise(r => setTimeout(r, 300)); // every file has been looked at, if that comes first
+    s.write('a.txt', table(1, 'Newer'));
+    await index.filesChanged([{ uri: s.uri('a.txt'), deleted: false }]);
+    await expect.poll(() => index.named('Table', 'Newer')?.id, { timeout: 30_000 }).toBe(1);
+    release();
+    await started; await settled(index);
+    expect([...index.all()].map(o => o.object.name).sort()).toEqual(['Newer', 'Same']);
+  } finally { release(); gate.open = Promise.resolve(); }
 });
 test('F-WSP-5: a cache of another build or code page is not used, and a long file comes back whole', async () => {
   const f = folder({ 'program.ts': 'one' }), cache = join(f.dir, 'c.bin'), program = join(f.dir, 'program.ts');

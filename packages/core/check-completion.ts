@@ -20,7 +20,7 @@ const workspace: Workspace = { object: (type, id) => byId.get(`${type} ${id}`), 
 const counts = (b: Binding) => !b.declares && b.meaning.is !== 'unknown' && b.meaning.is !== 'no member' && b.meaning.is !== 'object';
 let asked = 0, missing = 0, slowest = 0;
 const after = new Map<string, number>(), unknown = new Map<string, number>();
-let labels = 0, values = 0, unoffered = 0, lost = 0, slowestValue = 0;
+let labels = 0, values = 0, unoffered = 0, damaged = 0, lost = 0, slowestValue = 0;
 for (const { file, doc } of docs) {
   const meanings = new Meanings(doc, workspace);
   const miss = (offset: number, what: string) => { unknown.set(what, (unknown.get(what) ?? 0) + 1); if (process.env.NAMES) console.log(`${file}:${doc.text.slice(0, offset).split(/\r\n|\r|\n/).length} ${what}`); };
@@ -49,6 +49,12 @@ for (const { file, doc } of docs) {
     slowestValue = Math.max(slowestValue, performance.now() - started);
     const m = b.meaning;
     const has = m.is === 'field' ? offer?.fields?.fields.some(f => f === m.field || f.id === m.field.id) : m.is === 'option' ? offer?.values.some(v => fold(v.trim()) === written) : m.is === 'object' ? offer?.objects?.types.includes(m.type) : offer?.records?.some(r => fold(r) === fold((m as { variable: { name: string } }).variable.name));
+    // Whoever chooses the name that stands there changes nothing, wherever the cursor is in it.
+    if (has && m.is !== 'object' && written) for (const cursor of [b.start, b.start + Math.ceil((b.end - b.start) / 2), b.end]) {
+      const again = propertyAt(doc, cursor), o = again?.is === 'value' ? valueOffer(doc, cursor, again, workspace, part.declared) : undefined;
+      if (o && o.start === b.start && o.end === b.end) continue;
+      damaged++; miss(b.start, `range in ${at.property}: ${m.is} ${process.env.NAMES ? `${JSON.stringify(doc.text.slice(b.start, b.end))} at ${cursor - b.start}: ${o ? JSON.stringify(doc.text.slice(o.start, o.end)) : 'nothing'}` : ''}`);
+    }
     if (!has) { unoffered++; miss(b.start, `value of ${at.property}: ${m.is}`); }
   }
   for (const b of meanings.between(0, doc.text.length)) {
@@ -68,6 +74,6 @@ for (const { file, doc } of docs) {
   }
 }
 for (const [what, n] of [...unknown].sort((a, b) => b[1] - a[1]).slice(0, 60)) console.log(`${n} × ${what}`);
-console.log(JSON.stringify({ properties: labels, 'not offered': [...unknown.values()].reduce((a, b) => a + b, 0), values, unoffered, 'slowest value': `${slowestValue.toFixed(0)} ms` }));
+console.log(JSON.stringify({ properties: labels, 'not offered': [...unknown.values()].reduce((a, b) => a + b, 0), values, unoffered, 'wrong range': damaged, 'slowest value': `${slowestValue.toFixed(0)} ms` }));
 console.log(JSON.stringify({ files: docs.length, asked, missing, slowest: `${slowest.toFixed(0)} ms`, ...Object.fromEntries(after) }));
-process.exit((asked || process.env.ONLY) && !missing && !unoffered && !lost ? 0 : 1);
+process.exit((asked || process.env.ONLY) && !missing && !unoffered && !damaged && !lost ? 0 : 1);

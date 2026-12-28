@@ -562,7 +562,8 @@
   "TryFunction",
   "UseDefaultNamespace",
   "InlineSchema",
-  "DateFormula"
+  "DateFormula",
+  "Temporary"
  ],
  "values": {
   "ExtendedDataType": [

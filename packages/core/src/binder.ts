@@ -27,6 +27,7 @@ export type Meaning =
   | { is: 'unknown'; why: 'table' | 'object' | 'type' | /** The rules leave it open. */ 'rule'; missing?: Type }
   | { is: 'no member'; of: string };
 export interface Bound { meaning: Meaning; reason: Reason; type: Type; /** What the name would mean if it did not mean this; also shown where the order is not proven (OQ-14). */ hides?: Bound;
+  /** The operand of the WITH that it was found through, as it is written. */ through?: string; /** It belongs to a record that is declared as temporary. */ temporary?: true;
   /** A scope before this one could not be seen, and might have the name as well (RES-004). */ unsure?: Meaning }
 export interface Binding extends Bound { start: number; end: number; /** The name is given here, and not used. */ declares?: boolean; /** What it names gets a new value here (STM-020). */ writes?: boolean }
 
@@ -81,6 +82,7 @@ export class Binder {
   private readonly text: string;
   private readonly scope: Scope;
   private readonly withs: Type[] = [];
+  private readonly operands: string[] = [];
   readonly found: Binding[] = [];
   /** The name that says what the last name or chain of names stands for: `Amount` in `Rec.Amount`. */
   private last?: Binding;
@@ -114,6 +116,7 @@ export class Binder {
     const method = platformMethod(type.kind, name) ?? (type.kind === 'Codeunit' ? platformMethod('Codeunit', name, 'static') : undefined);
     if (method) found.push(bound({ is: 'platform function', function: method, owner: type.kind }, reason, typeOf(method.signatures[0]?.returns?.type ?? '')));
     if (found.length > 1) found[0].hides = found[1];
+    if (found.length && type.temporary) found[0].temporary = true;
     if (found.length) return found[0];
     if (OBJECT_KINDS[fold(type.kind)] && !owner) return bound({ is: 'unknown', why: type.kind === 'Record' ? 'table' : 'object', missing: type }, reason);
     // Members of .NET types and of test pages are not visible from here (RES-013).
@@ -125,7 +128,7 @@ export class Binder {
   lookup(name: string, withs = this.withs.length): Bound | undefined {
     const key = fold(name), { scope } = this;
     const steps: (() => Bound | undefined)[] = [];
-    for (let i = withs - 1; i >= 0; i--) steps.push(() => this.member(this.withs[i], name, 'with'));
+    for (let i = withs - 1; i >= 0; i--) steps.push(() => { const b = this.member(this.withs[i], name, 'with'); if (b) b.through = this.operands[i]; return b; });
     steps.push(() => { const v = scope.locals.get(key); return v && bound({ is: 'variable', variable: v }, 'local', v.type); });
     if (scope.implicit) steps.push(() => this.member(scope.implicit!, name, 'implicit record'));
     for (const type of scope.around ?? []) steps.push(() => this.member(type, name, 'implicit record') && bound({ is: 'unknown', why: 'rule' }, 'implicit record'));
@@ -214,9 +217,9 @@ export class Binder {
     for (const c of childrenOf(place)) {
       if (!c.node.children && !isName(c)) continue;
       const type = this.code(c);
-      if (!opened) { this.withs.push(type); opened = true; }
+      if (!opened) { this.withs.push(type); this.operands.push(this.slice(c)); opened = true; }
     }
-    if (opened) this.withs.pop();
+    if (opened) { this.withs.pop(); this.operands.pop(); }
   }
   private name(place: Placed): Type {
     this.offers(place, 'nothing', () => this.names(), name => { const b = this.lookup(name); return b && b.meaning.is !== 'unknown' ? b : Binder.introducing; });

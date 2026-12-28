@@ -62,8 +62,11 @@ export function serve(connection: Connection, worker: string, seeker: string) {
   let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false, canCountAgain = false, canFill = false;
   let lenses = { events: true };
   const lensesFrom = (s?: { events?: boolean }) => ({ events: s?.events !== false });
-  let wanted: HintKinds = { objectNames: true, textConstants: true };
-  const hintsFrom = (s?: Partial<HintKinds>): HintKinds => ({ objectNames: s?.objectNames !== false, textConstants: s?.textConstants !== false });
+  const hintsFrom = (s?: Partial<HintKinds>): HintKinds => ({
+    objectNames: s?.objectNames !== false, textConstants: s?.textConstants !== false,
+    parameterNames: s?.parameterNames === 'literals' || s?.parameterNames === 'all' ? s.parameterNames : 'off', optionNumbers: s?.optionNumbers === true, withRecords: s?.withRecords === true, temporaryRecords: s?.temporaryRecords === true,
+  });
+  let wanted = hintsFrom();
   const index = new Index(worker, () => { progress(); if (!index.busy) again(); }), progress = showProgress(connection, index, () => canProgress);
   const chosen = (setting: unknown) => (typeof setting === 'string' && setting !== 'auto' ? setting : undefined);
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
@@ -386,8 +389,8 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     if (!o) return [];
     const found: InlayHint[] = [];
     for (const h of hints(o.doc, o.meanings(index), o.offset(range.start), o.offset(range.end), wanted)) {
-      const [location] = h.of.meaning.is === 'object' ? places(h.of.meaning, index, { uri, range: (a, b) => o.range(a, b) }) : [];
-      found.push({ position: o.lines.position(h.at), label: location ? [{ value: h.text, location }] : h.text, paddingLeft: true });
+      const [location] = h.of?.meaning.is === 'object' ? places(h.of.meaning, index, { uri, range: (a, b) => o.range(a, b) }) : [];
+      found.push({ position: o.lines.position(h.at), label: location ? [{ value: h.text, location }] : h.text, ...(h.before ? { paddingRight: true } : { paddingLeft: true }) });
     }
     return found;
   });

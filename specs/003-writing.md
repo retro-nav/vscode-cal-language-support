@@ -51,7 +51,7 @@ Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4
 3. Completion: *done*; C5 to C7 in `complete.test.ts`. C17: `corpus-completion` puts the cursor before 28,936 names of `cal-open-library` and our cases, and 61,167 names of all local C/AL; every one is proposed (a record repeated in a field argument, `Boat.SETRANGE(Boat."No.",…)`, is left out by F-CMP-4). C15: p95 23 ms in 3.5 MB directly after a key, on a busy computer.
 4. Objects in declarations, adding a variable, and snippets: *done*; C8, C9 in `complete.test.ts`. Behind a type, objects are found by name or number; in code, from two letters on, objects that no variable names yet are offered with a variable of their own. Subscribers take the parameters of their publisher (DCL-041, DCL-042), handlers those of DCL-048.
 5. Signatures, with placeholders: *done*; C10 in `complete.test.ts`. An empty call, `F()`, shows its parameters as well.
-6. Hints F-INL-2, 3, 5, 6; type definition; record calls (F-NAV-11); properties in hover and completion; C11, C12.
+6. Hints F-INL-2, 3, 5, 6: *done*; C11 and C12 in `looks.test.ts`. All four are off by default (the owner's decision). Left out: numbers of platform options, because the catalog does not say them, and pages with `SourceTableTemporary`. Still to build: type definition; record calls (F-NAV-11); properties in hover and completion; C11, C12.
 7. Report layouts; C13.
 8. The cache; C14.
 9. Number ranges (F-WSP-12).

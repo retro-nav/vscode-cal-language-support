@@ -30,6 +30,8 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   ERROR(Text001,Name);          ← %1 is blocked.
   ```
 
+  Four more can be switched on: parameter names (`cal.hints.parameterNames`), numbers of options (`cal.hints.optionNumbers`), the record behind a name in `WITH` (`cal.hints.withRecords`), and temporary records (`cal.hints.temporaryRecords`).
+
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
 - **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.

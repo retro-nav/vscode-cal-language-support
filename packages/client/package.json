@@ -56,6 +56,23 @@
           "type": "boolean", "default": true,
           "markdownDescription": "Show what a text constant says where it is used: `ERROR(Text001` ‹%1 is blocked.›`)`."
         },
+        "cal.hints.parameterNames": {
+          "type": "string", "enum": ["off", "literals", "all"], "default": "off",
+          "enumDescriptions": ["No names.", "Only before values such as TRUE, 5 or 'x'.", "Before every argument that does not say it already."],
+          "markdownDescription": "Show the name of the parameter before an argument: `Post(`‹Preview:› `TRUE)`."
+        },
+        "cal.hints.optionNumbers": {
+          "type": "boolean", "default": false,
+          "markdownDescription": "Show the number of an option: `Status::Released` ‹1›. Filters, SQL and web services need it."
+        },
+        "cal.hints.withRecords": {
+          "type": "boolean", "default": false,
+          "markdownDescription": "Show inside `WITH` which record a name belongs to: `Name` ‹Customer›."
+        },
+        "cal.hints.temporaryRecords": {
+          "type": "boolean", "default": false,
+          "markdownDescription": "Show where a change stays in memory because the record is temporary: `Buffer.INSERT` ‹temporary›."
+        },
         "cal.lenses.events": {
           "type": "boolean", "default": true,
           "description": "Show above a publisher how many functions subscribe to its event, and above a subscriber whose event it is."

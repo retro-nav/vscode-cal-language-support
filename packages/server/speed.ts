@@ -21,7 +21,7 @@ const tell = (method: string, params: object) => server.send({ jsonrpc: '2.0', m
 const diagnostics = (of: number) => new Promise<unknown[]>(done => { published.set(of, done); });
 const report = (name: string, times: number[]) => { times.sort((a, b) => a - b); const p95 = times[Math.floor(times.length * 0.95)]; console.log(`${name}: median ${times[times.length >> 1].toFixed(0)} ms, p95 ${p95.toFixed(0)} ms (${times.length})`); return p95; };
 
-await ask('initialize', { processId: process.pid, rootUri: null, capabilities: {}, initializationOptions: { problemsOff: [] } });
+await ask('initialize', { processId: process.pid, rootUri: null, capabilities: {}, initializationOptions: { problemsOff: [], hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true } } });
 tell('initialized', {});
 const textDocument = { uri: 'file:///large.cal' };
 let start = performance.now();

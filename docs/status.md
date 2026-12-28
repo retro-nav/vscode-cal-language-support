@@ -61,7 +61,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit |
-| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy with other work: **to be measured again**; budget 50 (Q-PER-2) |
+| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy with other work: **to be measured again**; budget 50 (Q-PER-2). With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
 | Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
 | One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
@@ -103,7 +103,7 @@ Accepted, or for the owner to decide:
 
 ## Next steps
 
-1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables, snippets and signatures are built; next are the remaining hints (step 6).
+1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables, snippets, signatures and all its hints are built; next in step 6 are type definition, record calls and properties.
 2. Milestones 4 and 5, each with a detailed spec first.
 3. Then the owner decides about a release.
 

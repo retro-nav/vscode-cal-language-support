@@ -66,6 +66,31 @@ const UNIT = `OBJECT Codeunit 50001 Yard
       Boat.INSERT;
     END;
 
+    LOCAL PROCEDURE Paint@3(Colour@1000 : Code[10];Coats@1001 : Integer;Dry@1002 : Boolean;"Hull Form"@1003 : Option);
+    VAR
+      Real@1004 : Record 50000;
+      Ship@1005 : TEMPORARY Record 50000;
+      Sum@1006 : Decimal;
+    BEGIN
+      Paint('RED',-2,TRUE,Ship.Kind::Sail);
+      Paint(Colour,Coats,NOT Dry,Ship.Kind);
+      Paint(FORMAT(5),Sum,Dry,Real.Kind);
+      Paint('A',
+        3,FALSE,1);
+      Ship.INSERT(TRUE);
+      Real.DELETE(FALSE);
+      Sum := ROUND(Sum,0.01);
+      Colour := COPYSTR('x',1,2);
+      MESSAGE('a',1,2);
+      WITH Ship DO BEGIN
+        "Old Name" := Colour;
+        MODIFY;
+        WITH Real DO
+          "No." := 'y';
+      END;
+      IF Ship.Kind = 1 THEN;
+    END;
+
     BEGIN
     END.
   }
@@ -171,7 +196,7 @@ test('F-NAV-5: occurrences are those of the same thing, with writes', async () =
   // The parameter and the global of one name are two things (DCL-001).
   expect(await marked('CASE Boat.Kind', 'Boat')).toEqual(['-13 Boat:', '0 Boat', '1 Boat', '5 Boat']);
   expect(await marked('Boat.INSERT', 'Boat')).toEqual(['-29 Boat:', '-2 Boat', '0 Boat']);
-  expect((await marked('TableNo=', '50000'))!.map(m => m.replace(/^\S+ /, ''))).toEqual(['50000', '50000', 'Record 50000', 'Record 50000']);
+  expect((await marked('TableNo=', '50000'))!.map(m => m.replace(/^\S+ /, ''))).toEqual(['50000', '50000', 'Record 50000', 'Record 50000', 'Record 50000', 'Record 50000']);
 });
 test('F-NAV-5: a name that is not known marks nothing, and never the words that look alike', async () => {
   expect(await marked('Ghost.Sail', 'Sail')).toEqual([]);
@@ -184,4 +209,41 @@ test('F-NAV-5, STM-040, STM-041: words that belong together', async () => {
   expect(await marked('CASE Boat.Kind', 'CASE')).toEqual(['0 CASE:', '0 OF:', '2 ELSE:', '3 END:']);
   expect(await marked('ELSE EXIT', 'ELSE')).toEqual(['-2 CASE:', '-2 OF:', '0 ELSE:', '1 END:']);
   expect(await marked('ELSE EXIT', 'EXIT')).toEqual(['-15 PROCEDURE:', '-1 EXIT:', '0 EXIT:']);
+});
+
+const choose = (hints: object) => editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { hints: { objectNames: false, textConstants: false, ...hints } } } });
+test('Q-USE-1: only names of objects and text constants are shown unless somebody asks for more', async () => {
+  await editor.sendNotification('workspace/didChangeConfiguration', { settings: {} });
+  for (const row of ["Paint('RED'", 'Ship.INSERT(TRUE)', '"Old Name" := Colour']) expect(await hinted(row)).not.toContain('‹');
+});
+test('C11, F-INL-2: names of parameters before literals, not before what says them already', async () => {
+  await choose({ parameterNames: 'literals' });
+  expect(await hinted("Paint('RED'")).toBe("Paint(‹Colour:›'RED',‹Coats:›-2,‹Dry:›TRUE,Ship.Kind::Sail);");
+  expect(await hinted('Paint(Colour,')).not.toContain('‹');
+  expect(await hinted('3,FALSE,1)')).toBe('‹Coats:›3,‹Dry:›FALSE,‹Hull Form:›1);'); // the call begins on the line above
+  expect(await hinted('Ship.INSERT(TRUE)')).toBe('Ship.INSERT(‹RunTrigger:›TRUE);');
+  expect(await hinted('ROUND(Sum')).toBe('Sum := ROUND(Sum,‹Precision:›0.01);');
+  expect(await hinted('COPYSTR(')).toBe("Colour := COPYSTR('x',‹Position:›1,‹Length:›2);");
+  expect(await hinted("MESSAGE('a'")).not.toContain('‹');
+  await choose({ parameterNames: 'all' });
+  expect(await hinted('Paint(Colour,')).toBe('Paint(Colour,Coats,NOT Dry,‹Hull Form:›Ship.Kind);');
+  expect(await hinted('Paint(FORMAT')).toBe('Paint(‹Colour:›FORMAT(5),‹Coats:›Sum,Dry,‹Hull Form:›Real.Kind);');
+});
+test('F-INL-3, PRP-054: the number of an option, counted from the blank one', async () => {
+  await choose({ optionNumbers: true });
+  expect(await hinted("Paint('RED'")).toBe("Paint('RED',-2,TRUE,Ship.Kind::Sail‹2›);");
+  expect(await hinted('Boat.Kind::Motor')).toContain('Motor‹1›:');
+  expect(await hinted('IF Ship.Kind = 1')).not.toContain('‹');
+});
+test('F-INL-5, STM-030: the record behind a name in WITH, the inner one first', async () => {
+  await choose({ withRecords: true });
+  expect(await hinted('"Old Name" := Colour')).toBe('"Old Name"‹Ship› := Colour;');
+  expect(await hinted("\"No.\" := 'y'")).toBe("\"No.\"‹Real› := 'y';");
+  expect(await hinted('Ship.INSERT(TRUE)')).not.toContain('‹');
+});
+test('F-INL-6: a change that stays in memory, with and without the record before it', async () => {
+  await choose({ temporaryRecords: true });
+  expect(await hinted('Ship.INSERT(TRUE)')).toBe('Ship.INSERT‹temporary›(TRUE);');
+  expect(await hinted('        MODIFY;')).toBe('MODIFY‹temporary›;');
+  expect(await hinted('Real.DELETE')).not.toContain('‹');
 });

@@ -1,0 +1,138 @@
+// What NAV's compiler wrote into its C#: the type and number behind each variable, and the numbers of the fields that code uses.
+import { existsSync, readFileSync } from 'node:fs';
+import type { Variable } from '../src/binder.ts';
+import type { ObjectDeclaration } from '../src/declarations.ts';
+import { fold } from '../src/platform.ts';
+import { type Type, typeOf } from '../src/types.ts';
+import { PRODUCT } from './product-xml.ts';
+
+/** C# writes a space as `_` and any other sign as `a45`. */
+export const compiledName = (name: string) =>
+  name
+    .replace(/^@/, '')
+    .replace(/ /g, '_')
+    .replace(/[^\p{L}\p{N}_]/gu, (sign) => `a${sign.codePointAt(0)}`)
+    .toLowerCase();
+
+/** Variables by the name they have in C#, also when somebody asks for the name in C/AL. */
+export class CompiledVariables extends Map<string, Variable> {
+  override get(name: string) {
+    return super.get(compiledName(name));
+  }
+}
+
+export interface CompiledObject {
+  /** What stands before the first scope. */
+  globals: string;
+  /** The classes of its functions; two functions may have the same name in C#. */
+  scopes: Map<string, string[]>;
+  /** `TableNo` of a codeunit. */
+  table: number;
+}
+
+export function readCompiledObject({ type, id }: ObjectDeclaration): CompiledObject | undefined {
+  const file = `${PRODUCT}/csharp/${fold(type)}-${id}.cs`;
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const code = readFileSync(file, 'utf8').replace(/\\u03b[0-9]/g, 'Q');
+  const firstScope = code.search(/^ {4}private class \w+_Scope\b/m);
+  if (firstScope < 0) {
+    return undefined;
+  }
+  const scopes = new Map<string, string[]>();
+  for (const scope of code.slice(firstScope).split(/^(?= {4}(?:private|public|internal) (?:sealed )?class )/m)) {
+    const name = /class (\w+)_Scope\b/.exec(scope)?.[1];
+    if (name) {
+      const key = compiledName(name);
+      scopes.set(key, [...(scopes.get(key) ?? []), scope]);
+    }
+  }
+  const table = Number(/NavCodeunitOptions\([^,]*, (\d+)/.exec(code)?.[1] ?? 0);
+  return { globals: code.slice(0, firstScope), scopes, table };
+}
+
+// ---- variables
+
+const KINDS_OF_HANDLES: Record<string, string> = {
+  Record: 'Record',
+  Codeunit: 'Codeunit',
+  Form: 'Page',
+  Page: 'Page',
+  Report: 'Report',
+  Query: 'Query',
+  XmlPort: 'XMLport',
+  TestPage: 'TestPage',
+};
+const FIELD_OF_CLASS =
+  /^ {4,6}(?:public|private|internal) (?:static )?(?<type>[\w<>[\],. ]+?) (?<name>@?[\w\\]+)(?: = [^;]*)?;/gm;
+const OPTION = /(?<name>[\w]+)_metadata = NCLOptionMetadata\.Create\(@"(?<members>(?:[^"]|"")*)"\)/g;
+const HANDLE = /(?<name>[\w]+) = new Nav(?<handle>\w+?)Handle\(this, (?<id>\d+)/g;
+const ARRAY_OF_HANDLES = /(?<name>[\w]+) = new NavArray<Nav(?<handle>\w+?)Handle>\(new \w+\.Factory\(this, (?<id>\d+)/g;
+const PARAMETER = /NavObjectId\(ObjectId = (?<id>\d+)\)\]I?Nav(?<handle>\w+?)Handle (?<name>@?\w+)/g;
+
+export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVariables {
+  const variables = new CompiledVariables();
+  const add = (name: string, type: Type) => variables.set(compiledName(name), { name, type, at: 0, scope });
+  const addHandles = (pattern: RegExp, extra: Partial<Type> = {}) => {
+    for (const { groups = {} } of code.matchAll(pattern)) {
+      const kind = KINDS_OF_HANDLES[groups.handle];
+      if (kind) {
+        add(groups.name, { kind, id: Number(groups.id), ...extra });
+      }
+    }
+  };
+  // Every field of the class is a variable, also those whose type does not matter here.
+  for (const { groups = {} } of code.matchAll(FIELD_OF_CLASS)) {
+    add(groups.name, { kind: /^Nav(Text|Code|Option)/.exec(groups.type)?.[1] ?? 'Value' });
+  }
+  for (const { groups = {} } of code.matchAll(OPTION)) {
+    add(groups.name, typeOf('Option', groups.members.replace(/""/g, '"')));
+  }
+  addHandles(HANDLE);
+  addHandles(ARRAY_OF_HANDLES, { array: true });
+  // Before the first scope, parameters belong to the signatures of all functions.
+  if (scope === 'local') {
+    addHandles(PARAMETER);
+  }
+  return variables;
+}
+
+// ---- fields
+
+const TAKES_ONE_FIELD =
+  'GetFieldValueSafe|SetFieldValueSafe|GetFieldRefSafe|ClearFieldValue|AL(?:SetRange|Validate|TestField|TestFieldNavValue|ModifyAll|GetRangeMax|GetRangeMin)Safe|AL(?:Validate|FieldNo|FieldCaption|FieldName|FieldActive|SetFilter|GetFilter|SetRange|FieldError|TestField|SetAscending|GetAscending|Relation)';
+const TAKES_FIELDS = 'AL(?:CalcFields|CalcSums|SetCurrentKey|SetAutoCalcFields)(?:Safe)?';
+const INDEX = String.raw`(?:\[(?:[^[\]]|\[[^\]]*\])*\])?`;
+const RECORD = String.raw`(?<record>\w+)${INDEX}(?:\.Target)?`;
+const DATA_ERROR = String.raw`(?:DataError\.\w+, ?)?`;
+const FIELD_USE = new RegExp(
+  String.raw`${RECORD}\.(?:(?:${TAKES_ONE_FIELD})\(${DATA_ERROR}(?<field>\d+)|(?:${TAKES_FIELDS})\(${DATA_ERROR}(?<fields>\d+(?:, ?\d+)*)|ALCopyFilter\((?<fromField>\d+), ?(?:\w+\.)*?(?<toRecord>\w+)${INDEX}\.Target, ?(?<toField>\d+))`,
+  'g',
+);
+/** `PAGE.RUN(0,Rec,Field)` */
+const PAGE_RUN = new RegExp(String.raw`NavForm\.Run\w*\([^;]*?${RECORD}, ?(?<field>\d+)\)`, 'g');
+/** A field of a filter page is compiled to its number without the table. */
+const FILTER_PAGE_FIELD = /ALAddField\((?:DataError\.\w+, ?)?[^;]*?, ?(\d+)(?=[,)])/g;
+
+export interface FieldUse {
+  /** The variable, as C# writes it. */
+  record: string;
+  fields: string[];
+}
+
+export function* fieldUses(code: string): Generator<FieldUse> {
+  for (const { groups = {} } of code.matchAll(FIELD_USE)) {
+    const numbers = groups.field ?? groups.fields ?? groups.fromField;
+    yield { record: groups.record, fields: numbers.split(',').map((number) => number.trim()) };
+    if (groups.toRecord) {
+      yield { record: groups.toRecord, fields: [groups.toField] };
+    }
+  }
+  for (const { groups = {} } of code.matchAll(PAGE_RUN)) {
+    yield { record: groups.record, fields: [groups.field] };
+  }
+}
+
+export const fieldsWithoutTable = (code: string) =>
+  new Set([...code.matchAll(FILTER_PAGE_FIELD)].map(([, number]) => number));

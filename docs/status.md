@@ -103,7 +103,7 @@ Accepted, or for the owner to decide:
 - The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
 - The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
-- F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `complete.test.ts`).
+- F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `completion-declarations.test.ts`).
 - `textConstant` in the core is used only by the cases; hover and hints use it since milestone 2.
 
 ## Audit of milestones 2 and 3

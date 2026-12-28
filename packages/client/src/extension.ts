@@ -20,6 +20,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('cal.readWorkspace', () => client?.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', goToObject),
     vscode.commands.registerCommand('cal.showPlaces', showPlaces),
+    vscode.commands.registerCommand('cal.recordCalls', recordCalls),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => { const d = vscode.window.activeTextEditor?.document; if (d) { asked.delete(d.uri.toString()); await checkEncoding(d, true); } }),
   );
@@ -34,6 +35,36 @@ interface Place { uri: string; range: { start: { line: number; character: number
 async function showPlaces(uri: string, from: { line: number; character: number }, places: Place[]) {
   const at = (p: { line: number; character: number }) => new vscode.Position(p.line, p.character);
   await vscode.commands.executeCommand('editor.action.goToLocations', vscode.Uri.parse(uri), at(from), places.map(p => new vscode.Location(vscode.Uri.parse(p.uri), new vscode.Range(at(p.range.start), at(p.range.end)))), 'goto', 'Nothing in this workspace');
+}
+interface RecordCall { place: Place; name: string; does: string; row: string; temporary: boolean; object: string; function?: string }
+const DOES = [['insert', 'Insert'], ['modify', 'Modify'], ['rename', 'Rename'], ['delete', 'Delete'], ['read', 'Read']];
+/** Who writes or reads the table at the cursor (F-NAV-11). Typing `temporary`, `insert` or a name narrows the list. */
+async function recordCalls() {
+  const editor = vscode.window.activeTextEditor;
+  if (editor?.document.languageId !== 'cal') { void vscode.window.showInformationMessage('Open a C/AL file and put the cursor on a record or a table.'); return; }
+  const { line, character } = editor.selection.active;
+  const answer = await client?.sendRequest<{ table: string; calls: RecordCall[] } | null>('cal/recordCalls', { uri: editor.document.uri.toString(), position: { line, character } });
+  if (!answer) { void vscode.window.showInformationMessage('There is no table here. Put the cursor on a record, a field or a table.'); return; }
+  if (!answer.calls.length) { void vscode.window.showInformationMessage(`Nothing in this workspace writes or reads ${answer.table} in code.`); return; }
+  const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { place?: Place }>();
+  pick.title = `Who writes or reads ${answer.table}`;
+  pick.placeholder = 'Narrow by object, function, or: insert, modify, delete, read, temporary, database';
+  pick.matchOnDescription = pick.matchOnDetail = true;
+  pick.items = DOES.flatMap(([does, title]) => {
+    const some = answer.calls.filter(c => c.does === does);
+    return some.length ? [{ label: `${title} (${some.length})`, kind: vscode.QuickPickItemKind.Separator }, ...some.map(c => ({
+      label: c.object || vscode.workspace.asRelativePath(vscode.Uri.parse(c.place.uri)), description: `${c.function ? `${c.function}, ` : ''}line ${c.place.range.start.line + 1} · ${c.temporary ? 'temporary' : 'database'} ${does}`, detail: c.row, place: c.place,
+    }))] : [];
+  });
+  pick.onDidAccept(async () => {
+    const place = pick.selectedItems[0]?.place;
+    if (!place) return;
+    pick.hide();
+    const at = (p: { line: number; character: number }) => new vscode.Position(p.line, p.character);
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.parse(place.uri)), { selection: new vscode.Range(at(place.range.start), at(place.range.end)) });
+  });
+  pick.onDidHide(() => pick.dispose());
+  pick.show();
 }
 interface Target { title: string; location: { uri: string; range: { start: { line: number; character: number } } } }
 /** `t18`, `cod80`, `sales-post`: the server decides what fits, as it does for the symbol search (F-WSP-6). A key binding may bring the text along. */

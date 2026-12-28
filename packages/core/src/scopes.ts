@@ -95,14 +95,16 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
   }
   const property = (section: Placed | undefined, wanted: string) => { for (const p of inside(section, K.Property)) { const [n, , ...value] = childrenOf(p); if (doc.slice(n) === wanted) return content(value); } return undefined; };
 
+  const yes = (value: Placed | undefined) => !!value && fold(doc.slice(value)) === 'yes';
+
   /** One whose name nobody knows, because its table is not here (RES-004). */
   let hidden: Type | undefined;
   /** Data items and table elements by name. */
   const records = new Map<string, Variable>();
   /** The record of a data item or a table element: named by its own column, or else by its table (OBJ-030, OBJ-040). */
-  function record(written: Placed | undefined, id: number, at: number, scope: Variable['scope']): Type | undefined {
+  function record(written: Placed | undefined, id: number, at: number, scope: Variable['scope'], temporary: boolean): Type | undefined {
     if (!id) return undefined;
-    const type: Type = { kind: 'Record', id }, called = (written && name(written)) || findObject(workspace, declared, type)?.name;
+    const type: Type = { kind: 'Record', id, ...(temporary && { temporary }) }, called = (written && name(written)) || findObject(workspace, declared, type)?.name;
     if (called) {
       const v: Variable = { name: called, type, at: written?.node.width ? written.start : at, scope };
       add(records, v);
@@ -120,23 +122,37 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
   /** The record of each entry of the dataset: its own, or for a column that of the data item around it (OBJ-032). */
   const dataset = new Map<number, Type | undefined>(), open: { indent: number; record?: Type }[] = [];
   const columns = new Map(declared.columns.map(c => [c.at, c]));
+  /** What a report's layout can name: its columns and labels (OBJ-034). */
+  const inLayout = { fields: new Map<string, Meaning>(), parameters: new Map<string, { meaning: Meaning; length: number }>() };
   for (const e of inside(sections.get(type === 'Query' ? 'ELEMENTS' : 'DATASET'), K.Entry)) {
     if (type !== 'Report' && type !== 'Query') break;
     const { columns: [, indent, kind], properties, places: [, , , called] } = entry(e), level = Number(indent) || 0;
     while (open.length && open[open.length - 1].indent >= level) open.pop();
     const parent = open[open.length - 1]?.record;
     if (fold(kind ?? '') === 'dataitem') {
-      const own = record(called, number(properties.get('DataItemTable')), e.start, 'data item'), reference = properties.get('DataItemLinkReference');
+      const own = record(called, number(properties.get('DataItemTable')), e.start, 'data item', yes(properties.get('Temporary'))), reference = properties.get('DataItemLinkReference');
       open.push({ indent: level, record: own });
       sides.set(e.start, () => ({ left: own, right: reference ? records.get(fold(name(reference)))?.type : parent })); // PRP-030
     } else {
       const source = properties.get('DataSource'), column = columns.get((called?.node.width ? called : source)?.start ?? -1);
       const f = source && parent && findObject(workspace, declared, parent), field = f && named(f).fields.get(fold(doc.slice(source)));
-      if (called && type === 'Report') declare(called, { is: 'column', name: name(called), at: called.start, type: UNKNOWN });
+      if (called?.node.width && type === 'Report') {
+        const own = name(called), meaning: Meaning = { is: 'column', name: own, at: called.start, type: UNKNOWN }, caption = properties.get('IncludeCaption');
+        declare(called, meaning);
+        inLayout.fields.set(own, meaning);
+        if (yes(caption)) inLayout.parameters.set(`${own}Caption`, { meaning, length: own.length });
+      }
       else if (called && column) declare(called, { is: 'column', name: column.name, at: column.at, type: UNKNOWN, object: declared });
       sides.set(e.start, () => ({ left: parent, column: column && { ...column, field: source ? doc.slice(source) : '', type: field ? typeOf(field.type, field.options) : UNKNOWN } }));
     }
     if (type === 'Report') dataset.set(e.start, open[open.length - 1]?.record);
+  }
+  if (type === 'Report') for (const e of inside(sections.get('LABELS'), K.Entry)) {
+    const { places: [, called] } = entry(e);
+    if (!called?.node.width) continue;
+    const meaning: Meaning = { is: 'column', name: name(called), at: called.start, type: UNKNOWN, label: true };
+    declare(called, meaning);
+    inLayout.parameters.set(meaning.name, { meaning, length: meaning.name.length });
   }
   const elements = new Map<number, Type>();
   if (type === 'XMLport') {
@@ -146,7 +162,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
       while (around.length && around[around.length - 1].indent >= level) around.pop();
       const parent = around[around.length - 1]?.record, link = properties.get('LinkTable');
       if (fold(source ?? '') === 'table') {
-        const type = record(own, number(properties.get('SourceTable')), e.start, 'element');
+        const type = record(own, number(properties.get('SourceTable')), e.start, 'element', yes(properties.get('Temporary')));
         if (type) elements.set(e.start, type);
         around.push({ indent: level, record: type });
         sides.set(e.start, () => ({ left: type, right: link ? records.get(fold(name(link)))?.type : undefined }));
@@ -176,7 +192,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
 
   const system = (name: string, type: Type, into = globals) => add(into, { name, type, at: -1, scope: 'system' });
   const source = type === 'Report' || type === 'XMLport' ? number(property(within(requestPage, 'PROPERTIES'), 'SourceTable')) : declared.table;
-  const rec: Type | undefined = source ? { kind: 'Record', id: source } : undefined;
+  const rec: Type | undefined = source ? { kind: 'Record', id: source, ...(type === 'Page' && yes(property(sections.get('PROPERTIES'), 'SourceTableTemporary')) && { temporary: true }) } : undefined; // OBJ-023
   if (rec && type === 'XMLport') system('Rec', { kind: '' }); // seen in reports only
   else if (rec && type !== 'Codeunit') { system('Rec', rec); system('xRec', rec); }
   if (type === 'Table') system('CurrFieldNo', { kind: 'Integer' });
@@ -207,6 +223,21 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
   function unit(place: Placed, own: Map<string, Variable>, around: Around) {
     if (around.requestPage) system('CurrPage', { kind: 'CurrPage' }, own);
     found.push({ place, scope: { ...base, locals: own, implicit: around.implicit, around: around.around } });
+  }
+  /** A layout is not read as code, and may be larger than everything else: its names are looked for only when somebody asks (OBJ-034). */
+  function layout(place: Placed): Routine {
+    let known: Pieces | undefined;
+    return { place, read() {
+      if (known) return known;
+      const names: Binding[] = [];
+      for (const m of doc.slice(place).matchAll(/(?<![\p{L}\p{N}_])(Fields|Parameters)!([\p{L}\p{N}_]+)|<(?:DataField>|Field Name=")([^<"]*)[<"]|<ReportParameter Name="([^"]*)"/gu)) {
+        const word = m[2] ?? m[3] ?? m[4], start = place.start + m.index + m[0].lastIndexOf(word), field = m[3] !== undefined || m[1] === 'Fields';
+        const parameter = field ? undefined : inLayout.parameters.get(word), meaning = field ? inLayout.fields.get(word) : parameter?.meaning;
+        // Of `NameCaption` only `Name` is the column. What is not found stays unknown: the platform adds names (OBJ-034).
+        if (meaning) names.push({ ...bound(meaning, 'global'), start, end: start + (parameter?.length ?? word.length) });
+      }
+      return known = { units: [], declared: names };
+    } };
   }
   let reading = false;
   const fieldEntries = new Set<number>();
@@ -239,6 +270,7 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
     }
     if (kind === K.ExpressionValue) { unit(place, new Map(), around); return; }
     if (kind === K.VarSection) return;
+    if (kind === K.Raw) { if (type === 'Report') routines.push(layout(place)); return; }
     if (kind === K.ObjectHeader) { for (const p of childrenOf(place)) if (p.node.kind === K.ObjectName || p.node.kind === K.Integer) declare(p, { is: 'object', type, object: declared, name: declared.name, id: declared.id }); return; }
     let here = around;
     if (kind === K.Section && sectionName(place) === 'REQUESTPAGE') here = { ...around, requestPage: true };

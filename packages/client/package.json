@@ -32,10 +32,15 @@
     ],
     "commands": [
       { "command": "cal.goToObject", "title": "Go to Object…", "category": "C/AL" },
+      { "command": "cal.recordCalls", "title": "Who Writes or Reads This Table", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
     ],
+    "menus": {
+      "editor/context": [{ "command": "cal.recordCalls", "when": "editorLangId == cal", "group": "navigation@9" }],
+      "commandPalette": [{ "command": "cal.recordCalls", "when": "editorLangId == cal" }]
+    },
     "configuration": {
       "title": "C/AL",
       "properties": {

@@ -1,7 +1,7 @@
 // The CRONUS database holds no property text, but its metadata says what every property means. This writes the properties of all
 // objects in C/SIDE's notation, reads them with the parser, and compares: chapter 08 against 4,580 real objects.
 import { readFileSync, readdirSync } from 'node:fs';
-import { CalDocument, K, type ObjectDeclaration, type Placed, type Workspace, childrenOf, fold, isTrivia, valueBindings } from './src/index.ts';
+import { CalDocument, K, type ObjectDeclaration, type Placed, type Workspace, bindings, childrenOf, declarations, fold, isTrivia, valueBindings } from './src/index.ts';
 
 const DIR = '.cache/nav2018-product/database/objects';
 interface Node { tag: string; attr: Record<string, string>; inside: Node[] }
@@ -134,6 +134,25 @@ for (const [id, t] of tables) {
   const names = [...t.fields.values()].filter(n => !n.includes(','));
   if (names.length) check(`table-${id}`, 'DataCaptionFields', names.join(','), { F: names });
 }
-console.log(JSON.stringify({ ...done, bound }));
+// Report layouts: every `Fields!` and `Parameters!` leads to the column or label of its name (OBJ-034).
+const layouts = { reports: 0, fields: 0, parameters: 0 };
+for (const file of files) {
+  if (!file.startsWith('report-')) continue;
+  const text = readFileSync(`${DIR}/${file}`, 'utf8'), wanted = [...text.matchAll(/(Fields|Parameters)!(\w+)/g)];
+  if (!wanted.length) continue;
+  const columns = [...text.matchAll(/<FriendlyFieldName>([^<]*)</g)].map(m => plain(m[1])), labels = [...text.matchAll(/<Label>\s*(?:<ID>\d+<\/ID>\s*)?<Name>([^<]*)<\/Name>\s*(<FieldNo>)?/g)].map(m => ({ name: plain(m[1]), included: !!m[2] }));
+  const captions = new Set(labels.filter(l => l.included).map(l => l.name));
+  const source = `OBJECT Report 1 A\r\n{\r\n  DATASET\r\n  {\r\n${columns.map((c, i) => `    { ${i + 1} ;1 ;Column ;${c} ;${captions.has(`${c}Caption`) ? '\r\n               IncludeCaption=Yes;' : ''}\r\n               SourceExpr=1 }\r\n`).join('')}  }\r\n  LABELS\r\n  {\r\n${
+    labels.filter(l => !l.included).map((l, i) => `    { ${i + 1} ;${l.name} ;CaptionML=ENU=x }\r\n`).join('')}  }\r\n  CODE\r\n  {\r\n    BEGIN\r\n    END.\r\n  }\r\n  RDLDATA\r\n  {\r\n${text}\r\n    END_OF_RDLDATA\r\n  }\r\n}\r\n`;
+  const doc = new CalDocument(source), [object] = [...childrenOf({ node: doc.root, start: 0 })].filter(p => p.node.kind === K.ObjectDecl);
+  const at = new Map(bindings(doc, object, declarations(doc)[0], workspace).filter(b => !b.declares).map(b => [b.start, b])), from = source.indexOf(text);
+  layouts.reports++;
+  for (const m of wanted) {
+    const field = m[1] === 'Fields', b = at.get(from + m.index + m[1].length + 1), called = b?.meaning.is === 'column' ? b.meaning.name : '';
+    layouts[field ? 'fields' : 'parameters']++;
+    if (called !== m[2] && (field || `${called}Caption` !== m[2])) { failed++; if (failures.length < 20) failures.push(`${file}: ${m[0]} means ${called || 'nothing'}`); }
+  }
+}
+console.log(JSON.stringify({ ...done, bound, layouts }));
 if (failed) console.log(`${failed} of ${Object.values(done).reduce((a, b) => a + b, 0)} differ\n${failures.join('\n')}`);
 process.exit(failed || !done.TableRelation ? 1 : 0);

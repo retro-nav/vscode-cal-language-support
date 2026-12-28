@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import type { Location, SymbolInformation } from 'vscode-languageserver/node';
 import { SymbolKind } from 'vscode-languageserver/node';
-import { type Meaning, type ObjectDeclaration, fold, unpack } from '@cal/core';
+import { type Binding, type Meaning, type ObjectDeclaration, findObject, fold, unpack } from '@cal/core';
 import { type Found, type FoundFunction, type Index, fileOf } from './index.ts';
 
 /** A document that asks: its address, and where an offset of its text stands. */
@@ -45,6 +45,21 @@ export function places(meaning: Meaning, index: Index, asker: Asker): Location[]
   }
 }
 
+/** Where the type of a name is declared: the table of a record, the page of a part (F-NAV-2). */
+export function typePlaces({ meaning: m, type }: Binding, part: ObjectDeclaration, index: Index, asker: Asker): Location[] {
+  const target = m.is === 'object' ? m.object : findObject(index, part, type);
+  return target ? places({ is: 'object', type: target.type, object: target, name: target.name, id: target.id }, index, asker) : [];
+}
+/** The table that somebody means who asks at this name: that of the record, of the field, or of the object around it (F-NAV-11). */
+export function tableAt(name: Binding | undefined, part: ObjectDeclaration | undefined, index: Index): number | undefined {
+  const m = name?.meaning;
+  if (m?.is === 'object' && m.type === 'Table') return m.id;
+  if (name?.type.kind === 'Record') return name.type.id ?? (part && findObject(index, part, name.type)?.id);
+  if (m?.is === 'field') return m.table.id;
+  if (m?.is === 'platform function' && m.table) return m.table;
+  if (m?.is === 'function' && m.object.type === 'Table') return m.object.id;
+  return part?.type === 'Table' ? part.id : part?.table || undefined;
+}
 /** Where a function is that the index knows. */
 export const functionAt = (f: FoundFunction) => there(f, f.function.at, f.function.name);
 /** The subscribers of an event, whether it is published by a function or by the platform (F-NAV-3, DCL-046). */

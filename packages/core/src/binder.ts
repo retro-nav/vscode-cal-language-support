@@ -18,11 +18,11 @@ export type Meaning =
   | { is: 'variable'; variable: Variable }
   | { is: 'field'; table: ObjectDeclaration; field: FieldDeclaration }
   | { is: 'function'; object: ObjectDeclaration; function: FunctionDeclaration }
-  | { is: 'platform function'; function: PlatformFunction; owner: string }
+  | { is: 'platform function'; function: PlatformFunction; owner: string; /** The number of the table, when it is called on a record. */ table?: number }
   | { is: 'option'; name: string; ordinal: number; /** The field or variable whose option it is. */ of?: Meaning }
   | { is: 'trigger event'; event: TriggerEvent; type: string; id?: number; object?: ObjectDeclaration }
   | { is: 'object'; type: string; object?: ObjectDeclaration; name: string; id?: number }
-  | { is: 'column' | 'control'; name: string; at: number; type: Type; /** The query that has the column. */ object?: ObjectDeclaration }
+  | { is: 'column' | 'control'; name: string; at: number; type: Type; /** The query that has the column. */ object?: ObjectDeclaration; /** Declared in `LABELS` of a report. */ label?: true }
   | { is: 'word' } // DATABASE, a platform option type and the like: they only introduce what follows
   | { is: 'unknown'; why: 'table' | 'object' | 'type' | /** The rules leave it open. */ 'rule'; missing?: Type }
   | { is: 'no member'; of: string };
@@ -118,7 +118,7 @@ export class Binder {
       if (c) found.push(bound({ is: 'column', name: c.name, at: c.at, type: UNKNOWN, object: owner }, reason));
     }
     const method = platformMethod(type.kind, name) ?? (type.kind === 'Codeunit' ? platformMethod('Codeunit', name, 'static') : undefined);
-    if (method) found.push(bound({ is: 'platform function', function: method, owner: type.kind }, reason, typeOf(method.signatures[0]?.returns?.type ?? '')));
+    if (method) found.push(bound({ is: 'platform function', function: method, owner: type.kind, ...(type.kind === 'Record' && { table: owner?.id ?? type.id }) }, reason, typeOf(method.signatures[0]?.returns?.type ?? '')));
     if (found.length > 1) found[0].hides = found[1];
     if (found.length && type.temporary) found[0].temporary = true;
     if (found.length) return found[0];

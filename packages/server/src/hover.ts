@@ -103,7 +103,7 @@ function describe(b: Binding, about: About): string[] | undefined {
       const params = m.event.params.map(p => `${p.byRef ? 'VAR ' : ''}${p.name} : ${p.type}`);
       return [code(`${m.event.name}(${params.join('; ')})`), `Published by every ${m.type.toLowerCase()}, without any source text.`];
     }
-    case 'column': return [code(quoted(m.name)), m.object ? `Column of ${object(m.object)}` : 'Column'];
+    case 'column': return [code(quoted(m.name)), m.object ? `Column of ${object(m.object)}` : m.label ? 'Label of this report' : 'Column of this report'];
     case 'control': return [code(quoted(m.name)), 'Control of this page'];
     case 'unknown': return m.why === 'table' || m.why === 'object' ? [missing(m, about)] : m.why === 'rule' ? ['Which record this name belongs to here is not proven, so it is left open.'] : undefined;
     case 'no member': {

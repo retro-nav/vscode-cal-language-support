@@ -14,7 +14,7 @@ const KEYS = new Set(['assumes', 'encoding', 'problems', 'gaps', 'shapes', 'node
 function meaning({ meaning: m, hides, unsure, declares }: Bound & { declares?: boolean }, last = false): string {
   const words = m.is === 'variable' ? `${m.variable.scope === 'parameter' && m.variable.byReference ? 'VAR ' : ''}${m.variable.scope} ${m.variable.name}` : m.is === 'field' ? `field ${m.table.name}.${m.field.name}` : m.is === 'function' ? `function ${m.object.name}.${m.function.name}`
     : m.is === 'platform function' ? `platform ${m.function.name}` : m.is === 'option' ? `option ${m.name}=${m.ordinal}` : m.is === 'object' ? `object ${m.type} ${m.object?.id ?? '?'}`
-    : m.is === 'column' || m.is === 'control' ? `${m.is} ${m.name}` : m.is === 'trigger event' ? `event ${m.type}.${m.event.name}` : m.is === 'unknown' ? `unknown ${m.why}` : m.is === 'no member' ? 'nothing' : m.is;
+    : m.is === 'column' || m.is === 'control' ? `${'label' in m && m.label ? 'label' : m.is} ${m.name}` : m.is === 'trigger event' ? `event ${m.type}.${m.event.name}` : m.is === 'unknown' ? `unknown ${m.why}` : m.is === 'no member' ? 'nothing' : m.is;
   return last ? words : (declares ? 'declares ' : '') + words + (hides ? `, hides ${meaning(hides, true)}` : '') + (unsure ? ', unsure' : '');
 }
 const root = 'conformance';

@@ -60,7 +60,9 @@ export class Meanings {
   }
   *uses(wanted: unknown, words: string[], also: (b: Binding) => boolean = () => true): Generator<Binding[]> {
     // An object is declared once, although both its number and its name say so.
-    const is = (b: Binding) => identity(b) === wanted && also(b) && !(b.declares && b.meaning.is === 'object' && /^\d+$/.test(this.doc.text.slice(b.start, b.end)));
+    const calls = typeof wanted === 'string' && wanted.startsWith(CALLS_ON) ? Number(wanted.slice(CALLS_ON.length)) : undefined;
+    const same = calls === undefined ? (b: Binding) => identity(b) === wanted : (b: Binding) => b.meaning.is === 'platform function' && b.meaning.table === calls && RECORD_CALLS.has(b.meaning.function.name);
+    const is = (b: Binding) => same(b) && also(b) && !(b.declares && b.meaning.is === 'object' && /^\d+$/.test(this.doc.text.slice(b.start, b.end)));
     for (const { units: u } of this.parts(0, this.doc.text.length)) {
       // Reading for the word is much faster than finding out what each name means.
       const has = (p: Placed) => { const text = fold(this.doc.slice(p)); return words.some(w => text.includes(w)); };
@@ -77,6 +79,14 @@ export class Meanings {
     return best;
   }
 }
+/** Functions of a record that reach its table, and what they do there (F-NAV-11). `NEXT` only goes on with what `FIND` began. */
+export const RECORD_CALLS = new Map([
+  ['INSERT', 'insert'], ['MODIFY', 'modify'], ['MODIFYALL', 'modify'], ['RENAME', 'rename'], ['DELETE', 'delete'], ['DELETEALL', 'delete'],
+  ...['GET', 'FIND', 'FINDFIRST', 'FINDLAST', 'FINDSET', 'ISEMPTY', 'COUNT', 'COUNTAPPROX', 'CALCSUMS'].map((name): [string, string] => [name, 'read']),
+]);
+const CALLS_ON = 'calls on table ';
+/** What `uses` looks for when all calls on one table are wanted, and the words that stand there. */
+export const callsOn = (table: number) => ({ identity: `${CALLS_ON}${table}`, words: [...RECORD_CALLS.keys()].map(fold) });
 const touches = (p: Placed, start: number, end: number) => p.start <= end && p.start + p.node.width >= start;
 
 /** Equal for two names of the same thing, also in two files; undefined for what is not known. Only what the platform adds to one piece of code has no text. */

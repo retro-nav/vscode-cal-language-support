@@ -6,10 +6,10 @@ import type { Index } from './index.ts';
 import type { FromSeeker, Key, Seek, Uses } from './seeker.ts';
 
 const MOST_THREADS = 3, BATCH = 40;
-export interface Search { identity: string; words: string[]; /** The text of open documents, as it is at the beginning. */ open: Map<string, string> }
+export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> { /** The text of open documents, as it is at the beginning. */ open: Map<string, string> }
 
 /** Uses of one thing in all files of the workspace (RES-020). Ends early when `stopped`; `failed` files could not be read. */
-export async function usesInFiles(index: Index, program: string, { identity, words, open }: Search, stopped: () => boolean, progress: (done: number, all: number) => void): Promise<{ uses: Uses[]; failed: number }> {
+export async function usesInFiles(index: Index, program: string, { open, ...wanted }: Search, stopped: () => boolean, progress: (done: number, all: number) => void): Promise<{ uses: Uses[]; failed: number }> {
   const uses: Uses[] = [], threads = new Set<Worker>(), most = Math.min(MOST_THREADS, Math.max(1, availableParallelism() - 1));
   interface Task { files: string[]; section?: Section & { index: number }; uses?: Uses[]; lines?: number }
   const tasks: Task[] = [], large = new Map<string, Task[]>(), small: string[] = [...open.keys()], unread = new Set<string>();
@@ -34,7 +34,7 @@ export async function usesInFiles(index: Index, program: string, { identity, wor
       mine = stopped() ? undefined : tasks[next++];
       if (!mine) { end(); return; }
       const { files, section } = mine, texts = Object.fromEntries(files.filter(f => open.has(f)).map(f => [f, open.get(f)!]));
-      thread.postMessage({ seek: { files, section, texts, encoding: index.codePage, identity, words } satisfies Seek });
+      thread.postMessage({ seek: { files, section, texts, encoding: index.codePage, ...wanted } satisfies Seek });
     };
     const end = () => { if (threads.delete(thread)) { clearInterval(watch); void thread.terminate(); finish(); } };
     /** A file that ends the thread is a file that could not be read; the others go on. */

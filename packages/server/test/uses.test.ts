@@ -127,7 +127,85 @@ ${body(`    VAR
 
 `)}`,
 };
-const clean = (s: string) => s.replace(/[«»]/g, ''), crlf = (s: string) => clean(s).replaceAll('\n', '\r\n');
+/** `¤` stands before each use of the column `Fee`. */
+const REPORT = `OBJECT Report 50030 Fees
+{
+  DATASET
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table2000000026 }
+    { 2   ;1   ;Column  ;Fee                 ;
+               IncludeCaption=Yes;
+               SourceExpr=Number }
+  }
+  LABELS
+  {
+    { 1   ;Title               ;CaptionML=ENU=Fees }
+  }
+${body().slice(0, -2)}  RDLDATA
+  {
+    <Report>
+      <Field Name="¤Fee"><DataField>¤Fee</DataField></Field>
+      <Value>=Fields!¤Fee.Value + Parameters!¤FeeCaption.Value + Parameters!Title.Value</Value>
+    </Report>
+    END_OF_RDLDATA
+  }
+}
+`;
+FILES['report.txt'] = REPORT;
+FILES['pages.txt'] = `OBJECT Page 50040 Docks
+{
+  PROPERTIES
+  {
+    SourceTable=Table50005;
+    OnOpenPage=BEGIN
+                 DELETEALL;
+               END;
+  }
+${body()}`;
+FILES['drafts.txt'] = `OBJECT Page 50042 Drafts
+{
+  PROPERTIES
+  {
+    SourceTable=Table50005;
+    SourceTableTemporary=Yes;
+    OnOpenPage=BEGIN
+                 COUNT;
+               END;
+  }
+${body()}`;
+FILES['yards.txt'] = `OBJECT Codeunit 50041 Yard
+{
+  PROPERTIES
+  {
+    TableNo=50005;
+    OnRun=BEGIN
+            GET;
+          END;
+  }
+${body(`    PROCEDURE Build@1();
+    VAR
+      Plan@1 : TEMPORARY Record 50005;
+      Boats@2 : ARRAY [2] OF Record 50005;
+      Harbour@3 : Record 50001;
+    BEGIN
+      Plan.INSERT(TRUE);
+      Harbour.INSERT;
+      WITH Boats[1] DO
+        MODIFY;
+      IF Boats[2].FINDSET THEN
+        Plan.RESET;
+    END;
+
+`)}`;
+FILES['jetty.txt'] = `OBJECT Table 50005 Jetty
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+${body()}`;
+const clean = (s: string) => s.replace(/[«»¤]/g, ''), crlf = (s: string) => clean(s).replaceAll('\n', '\r\n');
 const dir = mkdtempSync(join(tmpdir(), 'cal-')), uri = (name: string) => pathToFileURL(join(dir, name)).href;
 const [up, down] = [new PassThrough(), new PassThrough()];
 serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
@@ -222,4 +300,34 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
     expect(uses.map(u => u.file)).toEqual([path]);
     expect(uses[0].places.filter(p => p[3] !== 1).map(p => p[0])).toEqual(text.split('\r\n').flatMap((l, i) => (l.includes('T.Go;') ? [i] : [])));
   } finally { index.stop(); rmSync(folder, { recursive: true, force: true }); }
+});
+test('F-NAV-11: who writes and reads a table, bare calls and temporary records too', async () => {
+  interface Answer { table: string; calls: { place: Place; name: string; does: string; row: string; temporary: boolean; object: string; function?: string }[] }
+  const calls = async (place: string) => { const a = await editor.sendRequest<Answer | null>('cal/recordCalls', { uri: at(place).textDocument.uri, position: at(place).position }); return a && { table: a.table, calls: a.calls.map(c => `${c.does} ${c.name}${c.temporary ? ' temporary' : ''} in ${c.object}${c.function ? `, ${c.function}` : ''}: ${c.row}`).sort() }; };
+  const wanted = { table: 'Table 50005 Jetty', calls: [
+    'delete DELETEALL in Page 50040 Docks: DELETEALL;', 'insert INSERT temporary in Codeunit 50041 Yard, Build: Plan.INSERT(TRUE);', 'modify MODIFY in Codeunit 50041 Yard, Build: MODIFY;',
+    'read COUNT temporary in Page 50042 Drafts: COUNT;', 'read FINDSET in Codeunit 50041 Yard, Build: IF Boats[2].FINDSET THEN', 'read GET in Codeunit 50041 Yard: GET;'].sort() };
+  for (const name of ['pages.txt', 'yards.txt']) await open(name);
+  for (const place of [find('yards.txt', 'Plan@', 'Plan'), find('yards.txt', 'Plan.INSERT', 'INSERT'), find('yards.txt', 'TableNo', '50005'), find('pages.txt', 'DELETEALL', 'DELETEALL'), 'pages.txt 0:0']) expect(await calls(place), place).toEqual(wanted);
+  expect(await calls('yards.txt 0:0')).toEqual(wanted); // `TableNo`
+  expect(await calls('jetty.txt 0:0')).toBeNull(); // not open
+});
+test('F-NAV-2: from a variable, a function or a part to its object', async () => {
+  const to = async (place: string) => shown(await editor.sendRequest('textDocument/typeDefinition', at(place)));
+  await open('code.txt'); await open('boat.txt'); await open('page.txt');
+  const boat = [find('boat.txt', 'OBJECT', 'Boat')];
+  expect(await to(find('code.txt', 'Boats[1].Rename', 'Boats'))).toEqual(boat);
+  expect(await to(find('code.txt', 'Boats@3', 'Boats'))).toEqual(boat);
+  expect(await to(find('boat.txt', 'Rec.', 'Rec'))).toEqual(boat);
+  expect(await to(find('code.txt', 'Name := Harbour', 'Harbour'))).toEqual([find('harbour.txt', 'OBJECT', 'Harbour')]);
+  expect(await to(find('code.txt', 'Name := Harbour', 'Name'))).toEqual([]);
+});
+test('C13, F-NAV-10, OBJ-034: a column and its uses in the layout', async () => {
+  await open('report.txt');
+  const column = find('report.txt', ';Column', 'Fee'), wanted = marks('report.txt', '¤');
+  expect(wanted.length).toBe(4);
+  for (const place of [column, ...wanted]) expect(await uses(place), place).toEqual(wanted);
+  expect(await uses(column, true)).toEqual([...wanted, column].sort());
+  for (const place of wanted) expect(shown(await editor.sendRequest('textDocument/definition', at(place)))).toEqual([column]);
+  expect(shown(await editor.sendRequest('textDocument/definition', at(find('report.txt', '<Value>', 'Title'))))).toEqual([find('report.txt', '{ 1   ;Title', 'Title')]);
 });

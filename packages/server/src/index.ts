@@ -3,7 +3,7 @@ import { availableParallelism } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold, moveDown } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold, moveDown, unpack } from '@cal/core';
 import { type Kept, load, save } from './cache.ts';
 import { LARGE } from './disk.ts';
 import type { Job, Part, Stamp } from './worker.ts';
@@ -88,6 +88,13 @@ export class Index implements Workspace {
     return found.length < 2 ? found : [...found].sort((a, b) => Number(this.open.has(b.file)) - Number(this.open.has(a.file)) || (a.file < b.file ? -1 : 1));
   }
   *all(): Generator<Found> { this.refresh(); for (const [file, objects] of this.shown) for (const object of objects) yield { file, object }; }
+  /** The object at a line of a file, and the function there. */
+  around(file: string, line: number): { object?: ObjectDeclaration; function?: FunctionDeclaration } {
+    this.refresh();
+    const above = <T extends { at: number }>(list: T[]) => { let best: T | undefined; for (const x of list) if (unpack(x.at).line <= line && (!best || x.at > best.at)) best = x; return best; };
+    const object = above(this.shown.get(file) ?? []);
+    return { object, function: object && above(object.functions) };
+  }
   /** The files that hold C/AL. */
   paths() { return [...this.files.keys()]; }
   /** The size of a file when it was read. */

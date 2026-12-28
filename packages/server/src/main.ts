@@ -2,13 +2,13 @@ import { dirname, join } from 'node:path';
 import {
   type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, type SignatureHelp, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, RECORD_CALLS, SHADES, fold, objectWord, colour, callsOn, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
 import { type Entry, asBinding, entries, functions, item, statements, types, undeclared } from './complete.ts';
-import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
+import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, tableAt, titleOf, typePlaces, uriOf } from './find.ts';
 import { hover } from './hover.ts';
 import { Index, fileOf } from './index.ts';
 import { longWork, showProgress } from './progress.ts';
-import { usesInFiles } from './uses.ts';
+import { type Search, usesInFiles } from './uses.ts';
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
 class Open {
@@ -93,7 +93,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
-        hoverProvider: true, completionProvider: { triggerCharacters: ['.', ':', '"', '(', ','], resolveProvider: true }, signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] }, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
+        hoverProvider: true, completionProvider: { triggerCharacters: ['.', ':', '"', '(', ','], resolveProvider: true }, signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] }, definitionProvider: true, typeDefinitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
         // Only what is on the screen: colouring 3.5 MB after every key would delay everything else.
         semanticTokensProvider: { legend: { tokenTypes: [...COLOURS], tokenModifiers: [...SHADES] }, range: true, full: false },
         workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
@@ -306,20 +306,40 @@ export function serve(connection: Connection, worker: string, seeker: string) {
       if (!uses && !stopped()) connection.window.showInformationMessage('C/AL: The text has changed during the search. Please search again.');
       return all;
     }
+    for (const { place, how } of (await everywhere(uri, { identity: wanted, words }, 'Looking for uses', stopped)).found) if (!(how & 1) || includeDeclaration) all.push(place);
+    return all;
+  });
+  /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
+  async function everywhere(uri: string, wanted: Omit<Search, 'open'>, title: string, stopped: () => boolean) {
     // Texts that are open go along as they are now: somebody may go on typing (Q-PER-4).
     const documents = [uri, ...[...open.keys()].filter(u => u !== uri && u.startsWith('file:') && fileOf(u) !== fileOf(uri)).sort()], address = new Map(documents.map(u => [fileOf(u), u]));
-    const texts = new Map(documents.map(u => [fileOf(u), open.get(u)!.doc.text]));
+    const texts = new Map(documents.map(u => [fileOf(u), open.get(u)!.doc.text])), found: { place: Location; file: string; how: number; word?: string; row?: string }[] = [];
     const complete = await index.ready(WAIT);
-    const progress = longWork(connection, 'Looking for uses', canProgress);
-    const { uses, failed } = await usesInFiles(index, seeker, { identity: wanted, words, open: texts }, () => stopped() || progress.stopped(), progress.report);
+    const progress = longWork(connection, title, canProgress);
+    const { uses, failed } = await usesInFiles(index, seeker, { ...wanted, open: texts }, () => stopped() || progress.stopped(), progress.report);
     progress.done();
-    const place = new Map([...address.keys()].map((f, i) => [f, i])), order = (f: string) => place.get(f) ?? documents.length; // what is open comes first
-    for (const { file, places } of uses.sort((a, b) => order(a.file) - order(b.file) || (a.file < b.file ? -1 : 1))) for (const [line, character, length, how] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
-      if (how === 1 && !includeDeclaration) continue;
-      all.push({ uri: address.get(file) ?? uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } });
+    const place = new Map([...address.keys()].map((f, i) => [f, i])), order = (f: string) => place.get(f) ?? documents.length;
+    for (const { file, places } of uses.sort((a, b) => order(a.file) - order(b.file) || (a.file < b.file ? -1 : 1))) for (const [line, character, length, how, word, row] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+      found.push({ place: { uri: address.get(file) ?? uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } }, file, how, word, row });
     }
     if ((!complete && local().length) || failed || progress.stopped()) connection.window.showInformationMessage(`C/AL: This list is not complete: ${failed ? `${failed} files could not be read` : progress.stopped() ? 'the search was stopped' : 'the workspace has not been read completely'}.`);
-    return all;
+    return { found };
+  }
+  /** Who inserts, modifies, deletes or reads the table at the cursor (F-NAV-11). */
+  connection.onRequest('cal/recordCalls', async ({ uri, position }: { uri: string; position: { line: number; character: number } }, token) => {
+    const named = await nameAt(uri, position, () => token.isCancellationRequested), o = open.get(uri);
+    if (!o) return null;
+    const at = o.offset(position), [part] = o.meanings(index).parts(at, at), table = tableAt(named?.name, part?.declared, index);
+    if (!table) return null;
+    const { found } = await everywhere(uri, { ...callsOn(table), number: table, rows: true }, 'Looking for calls', () => token.isCancellationRequested);
+    const known = index.object('Table', table);
+    return {
+      table: known ? titleOf(known) : `Table ${table}`,
+      calls: found.map(({ place, file, how, word, row }) => {
+        const { object, function: inside } = index.around(file, place.range.start.line), name = word!.replaceAll('"', '').toUpperCase();
+        return { place, name, does: RECORD_CALLS.get(name)!, row: row!, temporary: !!(how & 4), object: object ? titleOf(object) : '', function: inside?.name };
+      }),
+    };
   });
   /** From a publisher to its subscribers (F-NAV-3). */
   connection.onImplementation(async ({ textDocument: { uri }, position }, token) => {
@@ -353,6 +373,11 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const to = places(found.name.meaning, index, { uri, range: (a, b) => found.o.range(a, b) });
     if (!to.length && !found.complete && index.busy && Date.now() - told > 10_000) { told = Date.now(); connection.window.showInformationMessage('C/AL: The workspace is still being read. Try again when that is done.'); }
     return to;
+  });
+  connection.onTypeDefinition(async ({ textDocument: { uri }, position }, token) => {
+    const found = await nameAt(uri, position, () => token.isCancellationRequested), [part] = found ? found.o.meanings(index).parts(found.name.start, found.name.end) : [];
+    if (found && part && !found.complete && !findObject(index, part.declared, found.name.type)) await index.ready(WAIT);
+    return found && part ? typePlaces(found.name, part.declared, index, { uri, range: (a, b) => found.o.range(a, b) }) : null;
   });
   connection.onWorkspaceSymbol(async ({ query }, token) => { await index.ready(WAIT); return token.isCancellationRequested ? [] : (await search(index, query, true, () => token.isCancellationRequested)).map(symbol); });
   /** For *Go to object* (F-WSP-6). */

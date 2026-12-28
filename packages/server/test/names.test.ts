@@ -119,6 +119,8 @@ beforeAll(async () => {
   await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }] });
   await editor.sendNotification('initialized', {});
   await editor.sendNotification('textDocument/didOpen', { textDocument: { uri: page, languageId: 'cal', version: 1, text: crlf(PAGE) } });
+  // On a busy computer reading takes longer than an answer waits; what is said then is no part of these tests.
+  for (let state = ''; state !== 'ready'; await new Promise(next => setTimeout(next, 20))) ({ index: { state } } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
 });
 afterAll(() => { editor.dispose(); rmSync(dir, { recursive: true, force: true }); });
 

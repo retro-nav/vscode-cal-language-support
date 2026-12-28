@@ -12,6 +12,7 @@ export * from './binder.ts';
 export * from './colours.ts';
 export * from './completion.ts';
 export * from './declaring.ts';
+export * from './signature.ts';
 export * from './snippets.ts';
 export * from './events.ts';
 export * from './files.ts';

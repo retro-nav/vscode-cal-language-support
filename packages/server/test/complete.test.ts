@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { type CompletionItem, type CompletionList, type InitializeResult, StreamMessageReader, StreamMessageWriter, createConnection, createProtocolConnection } from 'vscode-languageserver/node';
+import { type CompletionItem, type CompletionList, type InitializeResult, type SignatureHelp, StreamMessageReader, StreamMessageWriter, createConnection, createProtocolConnection } from 'vscode-languageserver/node';
 import { serve } from '../src/main.ts';
 
 const TABLES = `OBJECT Table 50000 Boat
@@ -43,6 +43,10 @@ OBJECT Codeunit 50002 Boat-Post
 {
   CODE
   {
+    PROCEDURE Sample@2(SampleText@1000 : Text;VAR Lines@1003 : Integer;Codepage@1001 : Integer) : Boolean;
+    BEGIN
+    END;
+
     [Integration(TRUE)]
     LOCAL PROCEDURE OnAfterPost@1(VAR Boat@1000 : Record 50000;"To Date"@1001 : Date);
     BEGIN
@@ -78,6 +82,9 @@ const unit = (line: string, run = '') => `OBJECT Codeunit 50020 Yard
     VAR
       Name@1 : Text;
       Total@2 : Decimal;
+      Text001@3 : TextConst '@@@=%1 = customer name, %2 = the date;DEU=%1 fehlt am %2;ENU=%1 is missing on %2';
+      Text002@4 : TextConst 'ENU=Done.';
+      Post@5 : Codeunit 50002;
 
     PROCEDURE Launch@1(VAR Boat@1000 : Record 50000;Depth@1001 : Integer) : Boolean;
     VAR
@@ -136,6 +143,8 @@ beforeAll(async () => {
   triggers = capabilities.completionProvider!.triggerCharacters!;
   await editor.sendNotification('initialized', {});
   await editor.sendNotification('textDocument/didOpen', { textDocument: { ...textDocument, languageId: 'cal', version, text: unit('') } });
+  // On a busy computer reading takes longer than an answer waits; what is said then is no part of these tests.
+  for (let state = ''; state !== 'ready'; await new Promise(next => setTimeout(next, 20))) ({ index: { state } } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
 });
 afterAll(() => { editor.dispose(); rmSync(dir, { recursive: true, force: true }); });
 
@@ -268,7 +277,7 @@ test('F-CMP-6: types behind a colon, in every kind of declaration, and nowhere e
 });
 test('C9, DCL-004, FMT-060: a new variable gets a free number at the end of its section, and nothing else changes', async () => {
   expect(await changed(unit('harb│'), 'HarbourMaster')).toEqual(['-        harb', '+      HarbourMaster@1004 : Record 50001;', '+        HarbourMaster']);
-  expect(await changed(unit('boatp│'), 'BoatPost')).toEqual(['-        boatp', '+      BoatPost@1004 : Codeunit 50002;', '+        BoatPost']);
+  expect(await changed(unit('boatc│'), 'BoatCard')).toEqual(['-        boatc', '+      BoatCard@1004 : Page 50010;', '+        BoatCard']);
   expect(names(await items('Boat│'))).not.toContain('Boat2'); // a variable of this table is there already
 });
 test('C9: in a trigger, and where there is no section yet', async () => {
@@ -293,4 +302,36 @@ test('F-CMP-7, DCL-041, DCL-042: a subscriber has the parameters of its publishe
   expect(names(all)).toContain('[EventSubscriber] OnAfterInsertEvent');
   expect(all.map(i => i.filterText)).not.toContain('PROCEDURE');
   expect(names((await list(between.replace('even│', '[Conf│')))!.items)).toContain('[ConfirmHandler]');
+});
+
+/** The signature with the parameter that is being written in ‹›. */
+async function help(line: string) {
+  const at = unit(line).indexOf('│'), before = unit(line).slice(0, at).split('\n');
+  text = unit(line).replace('│', '');
+  await editor.sendNotification('textDocument/didChange', { textDocument: { ...textDocument, version: ++version }, contentChanges: [{ text }] });
+  const h = await editor.sendRequest<SignatureHelp | null>('textDocument/signatureHelp', { textDocument, position: { line: before.length - 1, character: before.at(-1)!.length } });
+  if (!h) return null;
+  const { label, parameters } = h.signatures[0], one = parameters?.[h.activeParameter!]?.label as [number, number] | undefined;
+  return one ? `${label.slice(0, one[0])}‹${label.slice(...one)}›${label.slice(one[1])}` : label;
+}
+test('C10, F-SIG-1: the parameters of a function of another object, in an empty call too', async () => {
+  expect(await help('Post.Sample(│);')).toBe('Sample(‹SampleText : Text›; VAR Lines : Integer; Codepage : Integer) : Boolean');
+  expect(await help("Post.Sample('a,b',│")).toBe('Sample(SampleText : Text; ‹VAR Lines : Integer›; Codepage : Integer) : Boolean');
+  expect(await help("Post.Sample('a',Total,FORMAT((1 + 2),0),│")).toBe('Sample(SampleText : Text; VAR Lines : Integer; Codepage : Integer) : Boolean'); // one too many
+  expect(await help('IF Launch(Boats[1,2],│) THEN')).toBe('Launch(VAR Boat : Record 50000; ‹Depth : Integer›) : Boolean');
+});
+test('F-SIG-1: the innermost call counts; outside of calls there is nothing', async () => {
+  expect(await help("Post.Sample(COPYSTR(Name,│")).toMatch(/^COPYSTR\(.*‹Position/);
+  expect(await help('Post.Sample(COPYSTR(Name,1),│')).toContain('‹VAR Lines');
+  for (const line of ['Post.Sample(1);│', 'Post.Sample(1│;\n        Total := 1; │'.replace('│', ''), 'Total := (1 + │', '// Post.Sample(│', 'Ghost.Sail(│']) expect(await help(line), line).toBeNull();
+});
+test('C10: values that may be repeated', async () => {
+  expect(await help('IF Boat.GET(Name,│) THEN')).toMatch(/^GET\(.*‹.*…\]?›\)/);
+});
+test('C10, F-SIG-2, DCL-012, DCL-016: one parameter for each placeholder, named by the note', async () => {
+  expect(await help('Name := STRSUBSTNO(Text001,│')).toMatch(/‹%1 = customer name›; %2 = the date\)/);
+  expect(await help('MESSAGE(Text001,Name,│')).toContain('‹%2 = the date›');
+  expect(await help("ERROR('%1 of %2',│")).toContain('‹%1›; %2)');
+  expect(await help('ERROR(Text002,│')).not.toMatch(/Value|%1|‹/); // the text takes no value
+  expect(await help('IF CONFIRM(Text001,TRUE,│')).toMatch(/Default : Boolean\]; ‹%1 = customer name›/);
 });

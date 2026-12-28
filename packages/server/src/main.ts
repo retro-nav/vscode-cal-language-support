@@ -1,8 +1,8 @@
 import { dirname, join } from 'node:path';
 import {
-  type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
+  type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, type SignatureHelp, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, functionAt, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, functionAt, signature, typeAt, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
 import { type Entry, asBinding, entries, functions, item, statements, types, undeclared } from './complete.ts';
 import { SLICE, functionAt as whereIs, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
 import { hover } from './hover.ts';
@@ -87,7 +87,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
-        hoverProvider: true, completionProvider: { triggerCharacters: ['.', ':', '"', '(', ','], resolveProvider: true }, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
+        hoverProvider: true, completionProvider: { triggerCharacters: ['.', ':', '"', '(', ','], resolveProvider: true }, signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] }, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
         // Only what is on the screen: colouring 3.5 MB after every key would delay everything else.
         semanticTokensProvider: { legend: { tokenTypes: [...COLOURS], tokenModifiers: [...SHADES] }, range: true, full: false },
         workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
@@ -255,6 +255,18 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const { o, found, at } = now, { list, more } = entries(found, index);
     list.push(...statements(found), ...undeclared(o.doc, found, index, at));
     return offers(o, at, list, found.start, found.end, found.quoted, more || found.after === 'nothing' || (!ready && (found.unseen || found.objects !== undefined)));
+  });
+  /** The parameters of the call that is being written (F-SIG-1, F-SIG-2). */
+  connection.onSignatureHelp(async ({ textDocument: { uri }, position }, token): Promise<SignatureHelp | null> => {
+    const ask = () => { const o = open.get(uri); return o && signature(o.doc, o.meanings(index), index, o.offset(position)); };
+    let found = ask();
+    if (!found && !await index.ready(0)) { await index.ready(WAIT); if (token.isCancellationRequested) return null; found = ask(); }
+    if (!found) return null;
+    let label = `${found.name}(`;
+    const parameters = found.parameters.map((p, i) => { if (i) label += '; '; const from = label.length; label += p.text; return { label: [from, label.length] as [number, number], documentation: p.note }; });
+    label += `)${found.returns ? ` : ${found.returns}` : ''}`;
+    const m = found.of.meaning, about = m.is === 'function' ? `Function of ${titleOf(m.object)}` : m.is === 'platform function' ? m.function.description : undefined;
+    return { signatures: [{ label, parameters, documentation: about }], activeSignature: 0, activeParameter: found.active };
   });
   connection.onCompletionResolve(chosen => {
     const [id, n] = chosen.data as [number, number], o = open.get(offered.uri), name = id === offered.id ? asBinding(offered.list[n]) : undefined;

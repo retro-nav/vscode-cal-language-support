@@ -103,7 +103,7 @@ Accepted, or for the owner to decide:
 
 ## Next steps
 
-1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables and snippets are built; next are signatures (step 5).
+1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables, snippets and signatures are built; next are the remaining hints (step 6).
 2. Milestones 4 and 5, each with a detailed spec first.
 3. Then the owner decides about a release.
 

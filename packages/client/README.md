@@ -20,6 +20,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.
 - **Completion** knows what belongs where: the fields of this record, the members of this option, objects by name. It puts quotes only where a name needs them. Type `Record cust` and choose *Customer* to get `Record 18`; choose an object that has no variable yet, and the variable is added with a free number.
+- **Parameters** of the function you are calling, with the current one marked. For `STRSUBSTNO(Text001,…)` they are named by the translator's note: *%1 = customer name*.
 - **Events**: from a publisher to its subscribers and back, with the number of subscribers above the publisher.
 - **C/AL: Go to Object…** and the symbol search find `t18`, `cod80` or a part of a name.
 - **Hints** show what the export leaves out:

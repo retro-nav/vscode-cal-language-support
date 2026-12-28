@@ -1,5 +1,5 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import type { OutlineKind } from './outline.ts';
 import { childrenOfKind, firstOfKind } from './place-queries.ts';
 
@@ -71,12 +71,12 @@ function columnsOf(entry: Placed): Placed[] {
   let last: Placed | undefined;
   for (const child of childrenOf(entry)) {
     const { kind } = child.node;
-    if (kind === K.Property) {
+    if (kind === SyntaxKind.Property) {
       break;
     }
-    if (kind === K.Column || kind === K.FieldList || kind === K.Missing) {
+    if (kind === SyntaxKind.Column || kind === SyntaxKind.FieldList || kind === SyntaxKind.Missing) {
       last = child;
-    } else if (last && (kind === K.Semicolon || kind === K.RBrace)) {
+    } else if (last && (kind === SyntaxKind.Semicolon || kind === SyntaxKind.RBrace)) {
       columns.push(last);
       last = undefined;
     }
@@ -86,7 +86,7 @@ function columnsOf(entry: Placed): Placed[] {
 }
 
 function firstProperty(doc: CalDocument, entry: Placed, names: string[]): string {
-  const properties = childrenOfKind(entry, K.Property);
+  const properties = childrenOfKind(entry, SyntaxKind.Property);
   for (const name of names) {
     const property = properties.find((place) => {
       const [written] = childrenOf(place);
@@ -102,11 +102,11 @@ function firstProperty(doc: CalDocument, entry: Placed, names: string[]): string
 
 function propertyText(doc: CalDocument, property: Placed): string {
   const [, , ...value] = childrenOf(property);
-  const languages = value.find((part) => part.node.kind === K.LanguageList);
+  const languages = value.find((part) => part.node.kind === SyntaxKind.LanguageList);
   if (languages) {
     return caption(doc, languages);
   }
-  const written = value.filter((part) => part.node.kind !== K.Semicolon).map((part) => doc.slice(part));
+  const written = value.filter((part) => part.node.kind !== SyntaxKind.Semicolon).map((part) => doc.slice(part));
   return onOneLine(written.join('')).trim().slice(0, LONGEST_DETAIL);
 }
 
@@ -114,12 +114,12 @@ function propertyText(doc: CalDocument, property: Placed): string {
 function caption(doc: CalDocument, languages: Placed): string {
   let first = '';
   for (const language of childrenOf(languages)) {
-    const text = firstOfKind(language, K.Text);
+    const text = firstOfKind(language, SyntaxKind.Text);
     if (!text) {
       continue;
     }
     const plain = onOneLine(withoutQuotes(doc.slice(text).trim())).slice(0, LONGEST_DETAIL);
-    const code = firstOfKind(language, K.LangCode);
+    const code = firstOfKind(language, SyntaxKind.LangCode);
     if (code && doc.slice(code) === 'ENU') {
       return plain;
     }

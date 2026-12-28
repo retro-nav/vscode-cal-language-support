@@ -1,5 +1,5 @@
 import type { Green } from './green.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 /** A node together with its place in the text. */
 export interface Placed {
@@ -48,18 +48,20 @@ export function childNodes(node: Green): Green[] {
 /** What comes after a node, apart from space. */
 function nodeBehind(siblings: readonly Green[], index: number): Green | undefined {
   let next = index + 1;
-  while (siblings[next]?.kind === K.Whitespace) {
+  while (siblings[next]?.kind === SyntaxKind.Whitespace) {
     next++;
   }
   return siblings[next];
 }
 /** What was not understood behind a node is reported only when the node itself is in order. */
 export const isGapBehind = (siblings: readonly Green[], index: number) =>
-  nodeBehind(siblings, index)?.kind === K.NotUnderstood;
+  nodeBehind(siblings, index)?.kind === SyntaxKind.NotUnderstood;
 
 /** These begin with a word of their own, at which nothing is ever reported. */
 export const isDeclaration = (node: Green) =>
-  node.kind === K.Function || node.kind === K.EventHandler || node.kind === K.DocumentationTrigger;
+  node.kind === SyntaxKind.Function ||
+  node.kind === SyntaxKind.EventHandler ||
+  node.kind === SyntaxKind.DocumentationTrigger;
 
 export function isDeclarationBehind(siblings: readonly Green[], index: number): boolean {
   const next = nodeBehind(siblings, index);
@@ -71,7 +73,7 @@ export function insideOf({ node, start }: Placed): { index: number; start: numbe
   let at = start;
   for (const [index, child] of childNodes(node).entries()) {
     at += child.width;
-    if (child.kind === K.LBrace) {
+    if (child.kind === SyntaxKind.LBrace) {
       return { index: index + 1, start: at };
     }
   }

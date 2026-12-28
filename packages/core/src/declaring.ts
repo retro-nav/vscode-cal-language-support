@@ -1,9 +1,9 @@
 import type { ObjectDeclaration } from './declarations.ts';
 import { type CalDocument, type Edit, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { kindOfObject } from './object-lookup.ts';
 import { eachOfKind, endOf, firstOfKind } from './place-queries.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { OBJECT_KINDS } from './types.ts';
 
 // ---- where the cursor is
@@ -32,7 +32,7 @@ const isInside = (path: Placed[], ...kinds: number[]) => path.some(({ node }) =>
 
 function isInCodeSection(doc: CalDocument, path: Placed[]): boolean {
   return path.some((place) => {
-    const name = place.node.kind === K.Section ? firstOfKind(place, K.SectionName) : undefined;
+    const name = place.node.kind === SyntaxKind.Section ? firstOfKind(place, SyntaxKind.SectionName) : undefined;
     return name !== undefined && doc.slice(name) === 'CODE';
   });
 }
@@ -130,15 +130,25 @@ export function typeAt(doc: CalDocument, offset: number): TypeAt | undefined {
     return /^[A-Za-z]*$/.test(written) ? range(written) : undefined;
   }
   const [, word, object] = reference;
-  const objects = OBJECT_KINDS[fold(word)];
+  const objects = OBJECT_KINDS[foldCase(word)];
   return objects ? { ...range(object), word, objects } : undefined;
 }
 
 function canDeclareVariable(doc: CalDocument, path: Placed[]): boolean {
-  if (isInside(path, K.Block, K.TextConst, K.Attribute, K.DocumentationTrigger, K.LineComment, K.BlockComment)) {
+  if (
+    isInside(
+      path,
+      SyntaxKind.Block,
+      SyntaxKind.TextConst,
+      SyntaxKind.Attribute,
+      SyntaxKind.DocumentationTrigger,
+      SyntaxKind.LineComment,
+      SyntaxKind.BlockComment,
+    )
+  ) {
     return false;
   }
-  return isInside(path, K.TriggerBody) || isInCodeSection(doc, path);
+  return isInside(path, SyntaxKind.TriggerBody) || isInCodeSection(doc, path);
 }
 
 const LONGEST_NAME = 200;
@@ -155,9 +165,9 @@ function declarationNumbers(doc: CalDocument, place: Placed): number[] {
   const found: number[] = [];
   for (const child of childrenOf(place)) {
     const { kind, children } = child.node;
-    if (kind === K.DeclarationNumber) {
+    if (kind === SyntaxKind.DeclarationNumber) {
       found.push(...integersIn(doc, child));
-    } else if (children && kind !== K.Block && kind !== K.Type) {
+    } else if (children && kind !== SyntaxKind.Block && kind !== SyntaxKind.Type) {
       found.push(...declarationNumbers(doc, child));
     }
   }
@@ -165,7 +175,7 @@ function declarationNumbers(doc: CalDocument, place: Placed): number[] {
 }
 
 const integersIn = (doc: CalDocument, place: Placed) =>
-  [...eachOfKind(place, K.Integer)].map((integer) => Number(doc.slice(integer)));
+  [...eachOfKind(place, SyntaxKind.Integer)].map((integer) => Number(doc.slice(integer)));
 
 /** Behind the last number, so that none is ever used again (DCL-004). */
 const freeNumber = (used: number[], first: number) =>
@@ -185,21 +195,29 @@ interface Insertion {
 /** How a local variable is added to the function or trigger around the cursor. Undefined where there is none. */
 export function newLocal(doc: CalDocument, offset: number): ((name: string, type: string) => Edit) | undefined {
   const routine = pathTo(doc, offset).findLast(
-    ({ node }) => node.kind === K.Function || node.kind === K.EventHandler || node.kind === K.TriggerBody,
+    ({ node }) =>
+      node.kind === SyntaxKind.Function ||
+      node.kind === SyntaxKind.EventHandler ||
+      node.kind === SyntaxKind.TriggerBody,
   );
-  const block = routine && firstOfKind(routine, K.Block);
+  const block = routine && firstOfKind(routine, SyntaxKind.Block);
   if (!block || offset < block.start) {
     return undefined;
   }
   const parts = [...childrenOf(routine)];
-  const variables = parts.findLast(({ node }) => node.kind === K.VarSection);
+  const variables = parts.findLast(({ node }) => node.kind === SyntaxKind.VarSection);
   const eol = /\r\n|\n|\r/.exec(doc.text.slice(routine.start))?.[0] ?? '\r\n';
   const insertion = variables ? insertionInto(doc, variables, eol) : insertionBefore(doc, block, eol);
   if (!insertion) {
     return undefined;
   }
   const used = parts
-    .filter(({ node }) => node.kind === K.Parameters || node.kind === K.ReturnValue || node.kind === K.VarSection)
+    .filter(
+      ({ node }) =>
+        node.kind === SyntaxKind.Parameters ||
+        node.kind === SyntaxKind.ReturnValue ||
+        node.kind === SyntaxKind.VarSection,
+    )
     .flatMap((part) => declarationNumbers(doc, part));
   const number = freeNumber(used, FIRST_LOCAL);
   const { at, before, after } = insertion;
@@ -216,18 +234,18 @@ function insertionBefore(doc: CalDocument, block: Placed, eol: string): Insertio
 
 function insertionInto(doc: CalDocument, variables: Placed, eol: string): Insertion | undefined {
   const inside = [...childrenOf(variables)];
-  const last = inside.findLast(({ node }) => node.kind === K.VarDecl);
+  const last = inside.findLast(({ node }) => node.kind === SyntaxKind.VarDecl);
   if (last) {
     const at = endOfVariable(doc, last);
     return at === undefined ? undefined : { at, before: `${eol}${indentation(doc.text, last.start)}`, after: '' };
   }
-  const word = inside.find(({ node }) => node.kind === K.Var);
+  const word = inside.find(({ node }) => node.kind === SyntaxKind.Var);
   return word && { at: endOf(word), before: `${eol}${indentation(doc.text, word.start)}  `, after: '' };
 }
 
 /** Behind its semicolon and a comment on the same line. A variable without a semicolon is not finished. */
 function endOfVariable(doc: CalDocument, variable: Placed): number | undefined {
-  const semicolon = [...childrenOf(variable)].findLast(({ node }) => node.kind === K.Semicolon);
+  const semicolon = [...childrenOf(variable)].findLast(({ node }) => node.kind === SyntaxKind.Semicolon);
   if (!semicolon) {
     return undefined;
   }
@@ -277,12 +295,12 @@ export function functionAt(
     return undefined;
   }
   const path = pathTo(doc, offset);
-  const object = path.find(({ node }) => node.kind === K.ObjectDecl);
-  const section = path.find(({ node }) => node.kind === K.Section);
+  const object = path.find(({ node }) => node.kind === SyntaxKind.ObjectDecl);
+  const section = path.find(({ node }) => node.kind === SyntaxKind.Section);
   if (!object || !section || !isBetweenFunctions(doc, path, isClosed)) {
     return undefined;
   }
-  const brace = firstOfKind(section, K.LBrace);
+  const brace = firstOfKind(section, SyntaxKind.LBrace);
   if (!brace || offset <= brace.start) {
     return undefined;
   }
@@ -291,22 +309,28 @@ export function functionAt(
 }
 
 function isBetweenFunctions(doc: CalDocument, path: Placed[], isClosedAttribute: boolean): boolean {
-  if (!isInCodeSection(doc, path) || isInside(path, K.Block, K.TextConst, K.BlockComment, K.DocumentationTrigger)) {
+  if (
+    !isInCodeSection(doc, path) ||
+    isInside(path, SyntaxKind.Block, SyntaxKind.TextConst, SyntaxKind.BlockComment, SyntaxKind.DocumentationTrigger)
+  ) {
     return false;
   }
-  return !isInside(path, K.Function, K.EventHandler) || (isClosedAttribute && isInside(path, K.Attribute));
+  return (
+    !isInside(path, SyntaxKind.Function, SyntaxKind.EventHandler) ||
+    (isClosedAttribute && isInside(path, SyntaxKind.Attribute))
+  );
 }
 
 function functionNumbers(doc: CalDocument, section: Placed): number[] {
   return [...childrenOf(section)]
-    .filter(({ node }) => node.kind === K.Function || node.kind === K.EventHandler)
-    .flatMap((routine) => [...eachOfKind(routine, K.DeclarationNumber)])
+    .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
+    .flatMap((routine) => [...eachOfKind(routine, SyntaxKind.DeclarationNumber)])
     .flatMap((number) => integersIn(doc, number));
 }
 
 /** The second word of `OBJECT Table 18 Customer`. */
 function objectType(doc: CalDocument, object: Placed): string {
-  const header = firstOfKind(object, K.ObjectHeader);
-  const type = header && [...eachOfKind(header, K.Word)][1];
+  const header = firstOfKind(object, SyntaxKind.ObjectHeader);
+  const type = header && [...eachOfKind(header, SyntaxKind.Word)][1];
   return type ? doc.slice(type) : '';
 }

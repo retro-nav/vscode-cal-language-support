@@ -1,8 +1,8 @@
 import { pathTo } from './declaring.ts';
 import type { CalDocument, Placed } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { covers, endOf, firstOfKind } from './place-queries.ts';
-import { type PlatformTrigger, fold } from './platform.ts';
+import { type PlatformTrigger, foldCase } from './platform.ts';
 import { type PlatformProperty, platformProperty, triggerOf, valuesOf } from './property-catalog.ts';
 import { propertyAt } from './property-position.ts';
 import { wordTable } from './word-table.ts';
@@ -27,22 +27,22 @@ const ATTRIBUTES = wordTable({
 });
 const HANDLER = 'Answers for the user while a test runs. A test names it in `HandlerFunctions`.';
 const attributeText = (name: string): string | undefined =>
-  ATTRIBUTES[fold(name)] ?? (/Handler$/i.test(name) ? HANDLER : undefined);
+  ATTRIBUTES[foldCase(name)] ?? (/Handler$/i.test(name) ? HANDLER : undefined);
 
 /** A name that says something about its object or function, and is no name of the code: a property, a trigger, an attribute (F-HOV-6). */
-export type Labelled = { start: number; end: number; name: string } & (
+export type Label = { start: number; end: number; name: string } & (
   | { is: 'property'; property: PlatformProperty; values: string[]; element: string }
   | { is: 'trigger'; trigger: PlatformTrigger }
   | { is: 'attribute'; text: string }
 );
 
-export function labelAt(doc: CalDocument, offset: number): Labelled | undefined {
-  const attribute = pathTo(doc, offset + 1).findLast((place) => place.node.kind === K.Attribute);
+export function labelAt(doc: CalDocument, offset: number): Label | undefined {
+  const attribute = pathTo(doc, offset + 1).findLast((place) => place.node.kind === SyntaxKind.Attribute);
   return attribute ? attributeLabel(doc, offset, attribute) : propertyLabel(doc, offset);
 }
 
-function attributeLabel(doc: CalDocument, offset: number, attribute: Placed): Labelled | undefined {
-  const place = firstOfKind(attribute, K.Ident);
+function attributeLabel(doc: CalDocument, offset: number, attribute: Placed): Label | undefined {
+  const place = firstOfKind(attribute, SyntaxKind.Ident);
   if (!place || !covers(place, offset)) {
     return undefined;
   }
@@ -51,7 +51,7 @@ function attributeLabel(doc: CalDocument, offset: number, attribute: Placed): La
   return text ? { is: 'attribute', name, text, start: place.start, end: endOf(place) } : undefined;
 }
 
-function propertyLabel(doc: CalDocument, offset: number): Labelled | undefined {
+function propertyLabel(doc: CalDocument, offset: number): Label | undefined {
   const at = propertyAt(doc, offset + 1);
   if (at?.is !== 'name' || doc.text.slice(at.end, at.end + 1) !== '=') {
     return undefined;

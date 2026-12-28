@@ -1,5 +1,5 @@
 import { Green, type NodeProblem, type ProblemCode, token } from './green.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 interface Frame {
   readonly kind: number;
@@ -21,7 +21,7 @@ export class Builder {
   constructor(text: string, pos = 0) {
     this.text = text;
     this.pos = pos;
-    this.frame = { kind: K.Document, start: pos, children: [], problems: null };
+    this.frame = { kind: SyntaxKind.Document, start: pos, children: [], problems: null };
   }
 
   /** Adds a token that ends at `end`; nothing if it would be empty. */
@@ -33,7 +33,7 @@ export class Builder {
     this.pos = end;
   }
   missing() {
-    this.frame.children.push(token(K.Missing, 0));
+    this.frame.children.push(token(SyntaxKind.Missing, 0));
   }
 
   open(kind: number) {

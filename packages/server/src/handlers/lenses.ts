@@ -1,4 +1,4 @@
-import { type FunctionDeclaration, type ObjectDeclaration, fold, objectWord } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, foldCase, objectTypeOf } from '@cal/core';
 import type { CodeLens, Location } from 'vscode-languageserver/node';
 import { functionLocation, declarationLocations, titleOf } from '../find.ts';
 import type { Index } from '../index.ts';
@@ -62,7 +62,7 @@ function linkToPublisher(index: Index, document: OpenDocument, subscription: Sub
 }
 
 function findPublisher(index: Index, { type, object }: Subscription): ObjectDeclaration | undefined {
-  const objectType = objectWord(type);
+  const objectType = objectTypeOf(type);
   if (!objectType) {
     return undefined;
   }
@@ -71,7 +71,7 @@ function findPublisher(index: Index, { type, object }: Subscription): ObjectDecl
 
 /** Events of the platform are declared nowhere, so those lead to the object. */
 function placesOfEvent(index: Index, document: OpenDocument, publisher: ObjectDeclaration, event: string): Location[] {
-  const declared = publisher.functions.find(({ name }) => fold(name) === fold(event));
+  const declared = publisher.functions.find(({ name }) => foldCase(name) === foldCase(event));
   if (declared) {
     return declarationLocations({ is: 'function', object: publisher, function: declared }, index, document);
   }

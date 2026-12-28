@@ -2,7 +2,8 @@
 // `text`: exports. `listing`: code without declarations, each part below a header line at column 1.
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { type Green, K, Parser, decode, detectEncoding, isTrivia, kindName, problems } from './src/index.ts';
+import { readListing } from './checks/listing.ts';
+import { type Green, SyntaxKind, Parser, decode, detectEncoding, isTrivia, kindName, problems } from './src/index.ts';
 
 const MAX_SHOWN = 25;
 const LONGEST_LINE = 130;
@@ -20,24 +21,6 @@ interface Source {
   whole: string;
   text: string;
   start: number;
-}
-
-/** Reads statements up to the end, past everything that belongs to none. */
-class Listing extends Parser {
-  listing(): Green {
-    this.open(K.Block);
-    this.start();
-    this.statements();
-    while (this.t !== K.EOF) {
-      this.open(K.NotUnderstood);
-      this.bump();
-      this.close();
-      this.statements();
-    }
-    this.flush();
-    this.close();
-    return this.take();
-  }
 }
 
 class Check {
@@ -69,7 +52,7 @@ class Check {
       const start = header.index + header[0].length;
       const text = whole.slice(start, headers[i + 1]?.index);
       if (text.trim()) {
-        const root = this.timed(() => new Listing(text).listing());
+        const root = this.timed(() => readListing(text));
         this.tree(root, { file: basename(path), whole, text, start });
       }
     }
@@ -106,7 +89,7 @@ class Check {
     this.totals.nodes++;
     this.count(node);
     if (
-      node.kind === K.Whitespace &&
+      node.kind === SyntaxKind.Whitespace &&
       source.text
         .slice(start, start + node.width)
         .replace(SPACE, '')
@@ -115,7 +98,7 @@ class Check {
       this.totals.badTrivia++;
       this.show('TRIVIA', source, start);
     }
-    if (node.kind === K.NotUnderstood) {
+    if (node.kind === SyntaxKind.NotUnderstood) {
       this.totals.gaps++;
       this.show('GAP', source, start);
     }

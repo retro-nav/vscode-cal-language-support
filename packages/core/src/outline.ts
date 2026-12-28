@@ -1,5 +1,5 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { describeEntry } from './outline-entries.ts';
 import { childrenOfKind, endOf } from './place-queries.ts';
 
@@ -32,7 +32,7 @@ export interface OutlineItem {
 
 /** Objects with their sections, entries nested by the indent column (FMT-042), triggers and functions (F-NAV-6). */
 export const outline = (doc: CalDocument): OutlineItem[] =>
-  childrenOfKind({ node: doc.root, start: 0 }, K.ObjectDecl).map((object) => objectItem(doc, object));
+  childrenOfKind({ node: doc.root, start: 0 }, SyntaxKind.ObjectDecl).map((object) => objectItem(doc, object));
 
 interface ItemText {
   kind: OutlineKind;
@@ -58,9 +58,11 @@ const createItem = (
 function objectItem(doc: CalDocument, object: Placed): OutlineItem {
   const [header] = childrenOf(object);
   const [, type = '', ...rest] = [...childrenOf(header)]
-    .filter(({ node }) => !isTrivia(node.kind) && node.kind !== K.LBracket && node.kind !== K.RBracket)
+    .filter(
+      ({ node }) => !isTrivia(node.kind) && node.kind !== SyntaxKind.LBracket && node.kind !== SyntaxKind.RBracket,
+    )
     .map((place) => doc.slice(place));
-  const children = childrenOfKind(object, K.Section).flatMap((section) =>
+  const children = childrenOfKind(object, SyntaxKind.Section).flatMap((section) =>
     sectionItems(doc, section, type.toLowerCase()),
   );
   return createItem({ kind: 'object', name: [type, ...rest].join(' ') }, object, header, children);
@@ -76,10 +78,12 @@ function sectionItems(doc: CalDocument, section: Placed, objectType: string): Ou
       return propertyItems(doc, section);
     case 'CODE':
       return [...childrenOf(section)]
-        .filter(({ node }) => node.kind === K.Function || node.kind === K.EventHandler)
+        .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
         .map((place) => routineItem(doc, place));
     default: {
-      const nested = childrenOfKind(section, K.Section).flatMap((inner) => sectionItems(doc, inner, objectType));
+      const nested = childrenOfKind(section, SyntaxKind.Section).flatMap((inner) =>
+        sectionItems(doc, inner, objectType),
+      );
       const children = [...nested, ...entryItems(doc, section, name, objectType)];
       return children.length ? [createItem({ kind: 'section', name }, section, nameAt, children)] : [];
     }
@@ -88,13 +92,13 @@ function sectionItems(doc: CalDocument, section: Placed, objectType: string): Ou
 
 /** Triggers, and the actions of a page. */
 function propertyItems(doc: CalDocument, owner: Placed): OutlineItem[] {
-  return childrenOfKind(owner, K.Property).flatMap((property) => {
+  return childrenOfKind(owner, SyntaxKind.Property).flatMap((property) => {
     const [nameAt, ...rest] = childrenOf(property);
-    const body = rest.find(({ node }) => node.kind === K.TriggerBody || node.kind === K.ActionList);
+    const body = rest.find(({ node }) => node.kind === SyntaxKind.TriggerBody || node.kind === SyntaxKind.ActionList);
     if (!body) {
       return [];
     }
-    if (body.node.kind === K.TriggerBody) {
+    if (body.node.kind === SyntaxKind.TriggerBody) {
       return [createItem({ kind: 'trigger', name: doc.slice(nameAt) }, property, nameAt)];
     }
     const actions = entryItems(doc, body, 'ACTIONS', '');
@@ -107,17 +111,17 @@ function routineItem(doc: CalDocument, place: Placed): OutlineItem {
   let nameAt = place;
   let detail = '';
   for (const child of childrenOf(place)) {
-    if (child.node.kind === K.Parameters) {
+    if (child.node.kind === SyntaxKind.Parameters) {
       break;
     }
-    if (child.node.kind === K.Ident || child.node.kind === K.QuotedIdent) {
+    if (child.node.kind === SyntaxKind.Ident || child.node.kind === SyntaxKind.QuotedIdent) {
       names.push(unquote(doc.slice(child)));
       nameAt = child;
-    } else if (child.node.kind === K.Local) {
+    } else if (child.node.kind === SyntaxKind.Local) {
       detail = 'local';
     }
   }
-  const kind = place.node.kind === K.EventHandler ? 'event' : 'function';
+  const kind = place.node.kind === SyntaxKind.EventHandler ? 'event' : 'function';
   return createItem({ kind, name: names.join('::'), detail }, place, nameAt);
 }
 const unquote = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g, '') : text);
@@ -125,7 +129,7 @@ const unquote = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g,
 function entryItems(doc: CalDocument, owner: Placed, section: string, objectType: string): OutlineItem[] {
   const top: OutlineItem[] = [];
   const open: { indent: number; item: OutlineItem }[] = [];
-  for (const entry of childrenOfKind(owner, K.Entry)) {
+  for (const entry of childrenOfKind(owner, SyntaxKind.Entry)) {
     const { nameColumn, indent, ...text } = describeEntry(doc, entry, section, objectType);
     const nameAt = nameColumn?.node.width ? nameColumn : entry;
     const item = createItem(text, entry, nameAt, propertyItems(doc, entry));

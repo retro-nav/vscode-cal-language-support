@@ -1,4 +1,4 @@
-import { type ObjectDeclaration, fold, systemTables } from '@cal/core';
+import { type ObjectDeclaration, foldCase, systemTables } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
 import type { Index } from './index.ts';
 
@@ -41,7 +41,7 @@ export function cutToBest(entries: Entry[], typed: string): EntryList {
     return { list: entries, more: false };
   }
   const best = entries
-    .map((entry) => ({ entry, text: fold(entry.filter ?? entry.name) }))
+    .map((entry) => ({ entry, text: foldCase(entry.filter ?? entry.name) }))
     .filter(({ text }) => holdsLetters(text, typed))
     .map(({ entry, text }) => ({ entry, rank: rankOf(text, typed) }))
     .sort((a, b) => a.rank - b.rank);

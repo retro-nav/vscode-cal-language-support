@@ -1,7 +1,7 @@
 import elementCatalog from '../../../catalog/elements.json' with { type: 'json' };
 import imageCatalog from '../../../catalog/images.json' with { type: 'json' };
 import propertyCatalog from '../../../catalog/properties.json' with { type: 'json' };
-import { type PlatformTrigger, fold, platformTrigger } from './platform.ts';
+import { type PlatformTrigger, foldCase, platformTrigger } from './platform.ts';
 
 export interface PlatformProperty {
   name: string;
@@ -20,18 +20,20 @@ export interface CatalogElement {
   topics: Record<string, string>;
 }
 
-const propertiesByName = Map.groupBy(propertyCatalog.items as PlatformProperty[], (property) => fold(property.name));
+const propertiesByName = Map.groupBy(propertyCatalog.items as PlatformProperty[], (property) =>
+  foldCase(property.name),
+);
 const elementsByName = new Map(
-  (elementCatalog.items as unknown as CatalogElement[]).map((item) => [fold(item.element), item]),
+  (elementCatalog.items as unknown as CatalogElement[]).map((item) => [foldCase(item.element), item]),
 );
 
-export const catalogElement = (name: string): CatalogElement | undefined => elementsByName.get(fold(name));
+export const catalogElement = (name: string): CatalogElement | undefined => elementsByName.get(foldCase(name));
 
 /** What a property means on this element: some names mean several things. */
 export function platformProperty(name: string, element = ''): PlatformProperty | undefined {
-  const candidates = propertiesByName.get(fold(name));
+  const candidates = propertiesByName.get(foldCase(name));
   const topics = Object.entries(catalogElement(element)?.topics ?? {});
-  const topic = topics.find(([property]) => fold(property) === fold(name))?.[1];
+  const topic = topics.find(([property]) => foldCase(property) === foldCase(name))?.[1];
   return candidates?.find((property) => property.docs === topic) ?? candidates?.[0];
 }
 
@@ -40,10 +42,10 @@ const CONDITIONS = new Set(['visible', 'enabled', 'editable', 'hidevalue', 'show
 const ELEMENTS_WITH_IMAGE = new Set(['page/Action', 'page/ActionGroup']);
 
 export function valuesOf(name: string, element: string): string[] {
-  if (element.startsWith('page/') && CONDITIONS.has(fold(name))) {
+  if (element.startsWith('page/') && CONDITIONS.has(foldCase(name))) {
     return ['TRUE', 'FALSE'];
   }
-  if (fold(name) === 'image') {
+  if (foldCase(name) === 'image') {
     return ELEMENTS_WITH_IMAGE.has(element) ? imageCatalog.items : [];
   }
   return platformProperty(name, element)?.values ?? [];

@@ -1,5 +1,5 @@
 import type { Green, NodeProblem } from './green.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { type Edit, Rereading } from './rereading.ts';
 import { Parser } from './structure.ts';
 import { type Placed, childrenOf, innermost } from './tree.ts';
@@ -110,7 +110,7 @@ export class CalDocument {
     let count = 0;
     const waiting = [this.root];
     for (let node = waiting.pop(); node; node = waiting.pop()) {
-      if (node.kind === K.NotUnderstood) {
+      if (node.kind === SyntaxKind.NotUnderstood) {
         count++;
       }
       for (const child of node.children ?? []) {
@@ -156,4 +156,4 @@ function childMeantAt(place: Placed, offset: number): Placed | undefined {
   return before;
 }
 const isSpaceOrSign = ({ kind, children }: Green) =>
-  isTrivia(kind) || (!children && kind >= K.Plus && kind <= K.RBrace);
+  isTrivia(kind) || (!children && kind >= SyntaxKind.Plus && kind <= SyntaxKind.RBrace);

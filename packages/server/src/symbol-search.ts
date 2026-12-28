@@ -1,5 +1,5 @@
 import { type SymbolInformation, SymbolKind } from 'vscode-languageserver/node';
-import { type ObjectDeclaration, fold } from '@cal/core';
+import { type ObjectDeclaration, foldCase } from '@cal/core';
 import type { Found, Index } from './index.ts';
 import { locationOf } from './location.ts';
 
@@ -52,7 +52,7 @@ const typeFor = (letters: string) =>
   ABBREVIATIONS.get(letters) ?? TYPES.find((type) => type.toLowerCase().startsWith(letters));
 
 function parseQuery(query: string): Query | undefined {
-  const text = fold(query.trim().replace(/^"|"$/g, '')).replace(/\s+/g, ' ');
+  const text = foldCase(query.trim().replace(/^"|"$/g, '')).replace(/\s+/g, ' ');
   if (!text) {
     return undefined;
   }
@@ -102,13 +102,13 @@ function numberScore({ type, id }: ObjectDeclaration, number: Query['number']): 
 }
 
 function objectScore(object: ObjectDeclaration, query: Query): number | undefined {
-  const name = fold(object.name);
+  const name = foldCase(object.name);
   const { typed } = query;
   return (
     numberScore(object, query.number) ??
     nameScore(name, query) ??
     (typed?.type === object.type ? nameScore(name, typed) : undefined) ??
-    (fold(titleOf(object)).startsWith(query.text) ? SCORE.begins : undefined)
+    (foldCase(titleOf(object)).startsWith(query.text) ? SCORE.begins : undefined)
   );
 }
 
@@ -143,7 +143,7 @@ function addMembers({ file, object }: Found, query: Query, best: BestHits) {
   ] as const;
   for (const [kind, members] of lists) {
     for (const member of members) {
-      const score = nameScore(fold(member.name), query);
+      const score = nameScore(foldCase(member.name), query);
       if (score !== undefined) {
         best.add({ file, object, member, kind, score: score + MEMBER_PENALTY });
       }

@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import {
   CalDocument,
   Lines,
-  K,
+  SyntaxKind,
   type Binding,
   type Meaning,
   type Placed,
@@ -16,7 +16,7 @@ import {
   decode,
   detectEncoding,
   encode,
-  fold,
+  foldCase,
   folds,
   kindName,
   outline,
@@ -188,9 +188,9 @@ class Case {
     const { doc } = this;
     for (const [name, wanted] of Object.entries(this.expected.constants ?? {})) {
       const declared = this.places.find(
-        (place) => place.node.kind === K.VarDecl && doc.slice(place).startsWith(`${name}@`),
+        (place) => place.node.kind === SyntaxKind.VarDecl && doc.slice(place).startsWith(`${name}@`),
       );
-      const constant = declared && [...childrenOf(declared)].find(({ node }) => node.kind === K.TextConst);
+      const constant = declared && [...childrenOf(declared)].find(({ node }) => node.kind === SyntaxKind.TextConst);
       const texts = constant && textConstant(doc, constant).map(({ language, text }) => `${language}=${text}`);
       expect(texts, name).toEqual(wanted);
     }
@@ -233,10 +233,10 @@ class Case {
     const objects = declarations(doc);
     const workspace: Workspace = {
       object: (type, id) => objects.find((object) => object.type === type && object.id === id),
-      named: (type, name) => objects.find((object) => object.type === type && fold(object.name) === fold(name)),
+      named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
     };
     return [...childrenOf({ node: doc.root, start: 0 })]
-      .filter(({ node }) => node.kind === K.ObjectDecl)
+      .filter(({ node }) => node.kind === SyntaxKind.ObjectDecl)
       .flatMap((place, i) => bindings(doc, place, objects[i], workspace));
   }
 

@@ -1,14 +1,14 @@
 import type { Scope, Variable, Workspace } from './binding.ts';
 import type { ObjectDeclaration } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { LayoutNames } from './layout-names.ts';
 import type { ObjectSource } from './name-declarer.ts';
 import { unquoted } from './names.ts';
 import { findObject } from './object-lookup.ts';
 import { isYes, propertyOf, referencedNumber, sectionName, sectionsOf } from './object-sections.ts';
 import { eachOfKind } from './place-queries.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import type { Type } from './types.ts';
 import type { Sides } from './values.ts';
 
@@ -54,7 +54,7 @@ export class ObjectContext implements ObjectSource {
   requestPageSection(name: string): Placed | undefined {
     const requestPage = this.sections.get('REQUESTPAGE');
     if (requestPage) {
-      for (const section of eachOfKind(requestPage, K.Section)) {
+      for (const section of eachOfKind(requestPage, SyntaxKind.Section)) {
         if (sectionName(this.doc, section) === name) {
           return section;
         }
@@ -106,7 +106,7 @@ export class ObjectContext implements ObjectSource {
 
   /** The record of a data item or element that a property names. */
   recordNamed(name: Placed): Type | undefined {
-    return this.records.get(fold(this.name(name)))?.type;
+    return this.records.get(foldCase(this.name(name)))?.type;
   }
 
   /** The record of that page; the page itself where it cannot be seen (RES-004). */

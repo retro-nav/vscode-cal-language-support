@@ -1,10 +1,20 @@
 // The meaning of names on large and damaged input (Q-COR-3). What names mean is in conformance/.
 import { expect, test } from 'vitest';
-import { formulaInWords, CalDocument, K, bindings, childrenOf, declarations, members } from '../src/index.ts';
+import {
+  formulaInWords,
+  CalDocument,
+  SyntaxKind,
+  bindings,
+  childrenOf,
+  declarations,
+  optionMembers,
+} from '../src/index.ts';
 
 const bind = (text: string) => {
   const doc = new CalDocument(text);
-  const [object] = [...childrenOf({ node: doc.root, start: 0 })].filter(({ node }) => node.kind === K.ObjectDecl);
+  const [object] = [...childrenOf({ node: doc.root, start: 0 })].filter(
+    ({ node }) => node.kind === SyntaxKind.ObjectDecl,
+  );
   return bindings(doc, object, declarations(doc)[0], { object: () => undefined, named: () => undefined });
 };
 
@@ -28,9 +38,9 @@ test('thousands of fields and functions are not searched one by one (RES-001)', 
 
 test('a long list of options is read once (PRP-054)', () => {
   const started = performance.now();
-  expect(members(Array.from({ length: 40_000 }, (_, i) => `m${i}`).join(',')).length).toBe(40_000);
+  expect(optionMembers(Array.from({ length: 40_000 }, (_, i) => `m${i}`).join(',')).length).toBe(40_000);
   expect(performance.now() - started).toBeLessThan(1000); // it was 6 s
-  expect(members('a, ,"b,c",')).toEqual(['a', ' ', 'b,c', '']);
+  expect(optionMembers('a, ,"b,c",')).toEqual(['a', ' ', 'b,c', '']);
 });
 
 test('PRP-017: the upper limit of a filter means everything up to it', () => {

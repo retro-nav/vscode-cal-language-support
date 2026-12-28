@@ -1,5 +1,5 @@
 import { unquoted } from './names.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { wordTable } from './word-table.ts';
 
 /** A type as far as names depend on it. `kind` is written as in the catalog: `Record`, `Codeunit`, `Text` … */
@@ -78,15 +78,15 @@ function readType(written: string, options: string): Type {
   }
   if (rest.startsWith("'")) {
     type.kind = 'Option';
-    type.options = members(rest.replace(/^'|'$/g, '').replace(/''/g, "'"));
+    type.options = optionMembers(rest.replace(/^'|'$/g, '').replace(/''/g, "'"));
     return type;
   }
   const word = /^[A-Za-z]+/.exec(rest)?.[0] ?? '';
-  type.kind = CATALOG_SPELLING[fold(word)] ?? word;
+  type.kind = CATALOG_SPELLING[foldCase(word)] ?? word;
   if (type.kind === 'Option' && options) {
-    type.options = members(options); // without a list nothing is known of its members
+    type.options = optionMembers(options); // without a list nothing is known of its members
   }
-  if (OBJECT_KINDS[fold(word)]) {
+  if (OBJECT_KINDS[foldCase(word)]) {
     readObjectReference(rest.slice(word.length).trim(), type);
   }
   return type;
@@ -105,7 +105,7 @@ const QUOTE = 0x22;
 const COMMA = 0x2c;
 
 /** Every comma counts, and blanks are names (PRP-054). */
-export function members(list: string): string[] {
+export function optionMembers(list: string): string[] {
   const found: string[] = [];
   let end = list.length;
   let isQuoted = false;

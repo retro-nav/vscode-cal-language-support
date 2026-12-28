@@ -1,7 +1,7 @@
 import { type Binding, unproven } from './binder.ts';
 import { textConstant } from './constant.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import type { Meanings } from './meanings.ts';
 import type { TextRange } from './option-member.ts';
 import { endOf, solidChildrenOf } from './place-queries.ts';
@@ -139,7 +139,12 @@ class HintFinder {
         return;
       }
       const reachesRange = endOf(child) >= this.range.start;
-      if (reachesRange && called && child.node.kind === K.Arguments && place.node.kind === K.Postfix) {
+      if (
+        reachesRange &&
+        called &&
+        child.node.kind === SyntaxKind.Arguments &&
+        place.node.kind === SyntaxKind.Postfix
+      ) {
         this.callHints(called, child);
       }
       if (!isTrivia(child.node.kind)) {
@@ -156,11 +161,13 @@ class HintFinder {
     if (!called || this.isDoubtful(called)) {
       return;
     }
-    const parts = solidChildrenOf(list).filter(({ node }) => node.kind !== K.LParen && node.kind !== K.RParen);
-    const count = parts.filter((part) => part.node.kind !== K.Comma).length;
+    const parts = solidChildrenOf(list).filter(
+      ({ node }) => node.kind !== SyntaxKind.LParen && node.kind !== SyntaxKind.RParen,
+    );
+    const count = parts.filter((part) => part.node.kind !== SyntaxKind.Comma).length;
     let index = 0;
     for (const part of parts) {
-      if (part.node.kind === K.Comma) {
+      if (part.node.kind === SyntaxKind.Comma) {
         index++;
       } else if (this.wantsParameterName(part)) {
         const parameter = parameterName(called, index, count);
@@ -186,9 +193,9 @@ class HintFinder {
 
 type MeaningOf<Is extends Binding['meaning']['is']> = Extract<Binding['meaning'], { is: Is }>;
 
-const isIdentifier = ({ node }: Placed) => node.kind === K.Ident || node.kind === K.QuotedIdent;
+const isIdentifier = ({ node }: Placed) => node.kind === SyntaxKind.Ident || node.kind === SyntaxKind.QuotedIdent;
 function calledName(place: Placed): Placed | undefined {
-  if (place.node.kind === K.Member) {
+  if (place.node.kind === SyntaxKind.Member) {
     return [...childrenOf(place)].findLast(isIdentifier);
   }
   return isIdentifier(place) ? place : undefined;
@@ -217,11 +224,13 @@ function tellingName(parameter: PlatformParameter | undefined): string | undefin
 
 function isLiteral(place: Placed): boolean {
   const { kind } = place.node;
-  if (kind === K.Unary) {
+  if (kind === SyntaxKind.Unary) {
     const parts = solidChildrenOf(place);
     return parts.length === 2 && isLiteral(parts[1]);
   }
-  return (kind >= K.Integer && kind <= K.String) || kind === K.True || kind === K.False;
+  return (
+    (kind >= SyntaxKind.Integer && kind <= SyntaxKind.String) || kind === SyntaxKind.True || kind === SyntaxKind.False
+  );
 }
 
 const lettersOf = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

@@ -1,4 +1,4 @@
-import { RECORD_CALLS, callsOn, identity, isShared, pairs, spellings } from '@cal/core';
+import { RECORD_CALLS, callsOn, identity, isShared, matchingWords, spellings } from '@cal/core';
 import {
   type CancellationToken,
   type DocumentHighlight,
@@ -67,7 +67,7 @@ async function findOccurrences(
     return [];
   }
   const offset = document.offset(position);
-  const pairedWords = pairs(document.doc, offset);
+  const pairedWords = matchingWords(document.doc, offset);
   if (pairedWords) {
     return pairedWords.map(({ start, node }) => ({
       range: document.range(start, start + node.width),

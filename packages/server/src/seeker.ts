@@ -10,8 +10,8 @@ import {
   type Workspace,
   decode,
   detectEncoding,
-  fold,
-  largeTexts,
+  foldCase,
+  objectTexts,
 } from '@cal/core';
 import { DECLARED, TEMPORARY, WRITTEN } from './use-flags.ts';
 import { LARGE_FILE_BYTES, withFile } from './disk.ts';
@@ -72,7 +72,7 @@ class RemoteWorkspace implements Workspace {
     return this.find(`${type} ${id}`);
   }
   named(type: string, name: string) {
-    return this.find(`${type}:${fold(name)}`);
+    return this.find(`${type}:${foldCase(name)}`);
   }
   forgetMissing() {
     this.missing = new Set();
@@ -104,7 +104,7 @@ const workspace = new RemoteWorkspace();
 
 /** Binding names is slow, so most texts are ruled out by their letters. */
 function mayHoldUses(text: string, { words, number }: Seek): boolean {
-  const folded = fold(text);
+  const folded = foldCase(text);
   return (
     words.some((word) => folded.includes(word)) &&
     (number === undefined || new RegExp(`(?<!\\d)${number}(?!\\d)`).test(text))
@@ -156,7 +156,7 @@ function textsOf(file: string, { texts, section, encoding }: Seek): Iterable<Tex
   }
   const read = withFile<TextToSearch>(file, (size, readBytes) => {
     if (size >= LARGE_FILE_BYTES || section) {
-      return { later: largeTexts(size, readBytes, encoding, undefined, section) };
+      return { later: objectTexts({ size, read: readBytes, configured: encoding }, { section }) };
     }
     const bytes = readBytes(0, size);
     return { now: [{ text: decode(bytes, detectEncoding(bytes, encoding).encoding), line: 0 }] };

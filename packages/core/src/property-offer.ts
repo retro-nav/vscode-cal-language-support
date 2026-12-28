@@ -2,7 +2,7 @@ import type { Workspace } from './binder.ts';
 import type { ObjectDeclaration } from './declarations.ts';
 import type { CalDocument } from './document.ts';
 import { OptionMemberFinder, type TextRange } from './option-member.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { valuesOf } from './property-catalog.ts';
 import { type ValueKind, valueKind } from './property-kinds.ts';
 import type { PropertyValueAt } from './property-position.ts';
@@ -121,7 +121,7 @@ function objectOffer(value: WrittenValue): ValueOffer | undefined {
   return /[\r\n]/.test(value.before) ? undefined : { ...wholeValue(value), objects: objectsOf(value.property) };
 }
 function objectsOf(property: string): ValueOffer['objects'] {
-  switch (fold(property)) {
+  switch (foldCase(property)) {
     case 'runobject':
       return { types: RUNNABLE, as: 'spaced' };
     case 'tableno':

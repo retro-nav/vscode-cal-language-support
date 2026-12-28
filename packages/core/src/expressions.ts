@@ -1,4 +1,4 @@
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { RecoveringParser } from './recovery.ts';
 
 /**
@@ -7,24 +7,33 @@ import { RecoveringParser } from './recovery.ts';
  */
 export class ExpressionParser extends RecoveringParser {
   protected startsExpression(): boolean {
-    return this.atLiteralOrName() || this.t === K.LParen || this.atSign();
+    return this.atLiteralOrName() || this.kind === SyntaxKind.LParen || this.atSign();
   }
   private atLiteralOrName(): boolean {
-    const { t } = this;
-    return (t >= K.Ident && t <= K.String) || t === K.True || t === K.False;
+    const { kind } = this;
+    return (
+      (kind >= SyntaxKind.Ident && kind <= SyntaxKind.String) || kind === SyntaxKind.True || kind === SyntaxKind.False
+    );
   }
   private atSign(): boolean {
-    return this.t === K.Not || this.t === K.Minus || this.t === K.Plus;
+    return this.kind === SyntaxKind.Not || this.kind === SyntaxKind.Minus || this.kind === SyntaxKind.Plus;
   }
   private atRelation(): boolean {
-    return (this.t >= K.Eq && this.t <= K.GreaterEq) || this.t === K.In;
+    return (this.kind >= SyntaxKind.Eq && this.kind <= SyntaxKind.GreaterEq) || this.kind === SyntaxKind.In;
   }
   private atTerm(): boolean {
-    return this.t === K.Plus || this.t === K.Minus || this.t === K.Or;
+    return this.kind === SyntaxKind.Plus || this.kind === SyntaxKind.Minus || this.kind === SyntaxKind.Or;
   }
   private atFactor(): boolean {
-    const { t } = this;
-    return t === K.Star || t === K.Slash || t === K.Div || t === K.Mod || t === K.And || t === K.Xor;
+    const { kind } = this;
+    return (
+      kind === SyntaxKind.Star ||
+      kind === SyntaxKind.Slash ||
+      kind === SyntaxKind.Div ||
+      kind === SyntaxKind.Mod ||
+      kind === SyntaxKind.And ||
+      kind === SyntaxKind.Xor
+    );
   }
 
   expression() {
@@ -40,11 +49,11 @@ export class ExpressionParser extends RecoveringParser {
     if (!this.atRelation()) {
       return;
     }
-    this.openAt(mark, K.Comparison);
+    this.openAt(mark, SyntaxKind.Comparison);
     do {
-      const isIn = this.t === K.In;
+      const isIn = this.kind === SyntaxKind.In;
       this.bump();
-      if (isIn && this.t === K.LBracket) {
+      if (isIn && this.kind === SyntaxKind.LBracket) {
         this.set();
       } else {
         this.sum();
@@ -59,7 +68,7 @@ export class ExpressionParser extends RecoveringParser {
     if (!this.atTerm()) {
       return;
     }
-    this.openAt(mark, K.Sum);
+    this.openAt(mark, SyntaxKind.Sum);
     do {
       this.bump();
       this.product();
@@ -73,7 +82,7 @@ export class ExpressionParser extends RecoveringParser {
     if (!this.atFactor()) {
       return;
     }
-    this.openAt(mark, K.Product);
+    this.openAt(mark, SyntaxKind.Product);
     do {
       this.bump();
       this.unary();
@@ -85,7 +94,7 @@ export class ExpressionParser extends RecoveringParser {
       this.postfix();
       return;
     }
-    this.open(K.Unary);
+    this.open(SyntaxKind.Unary);
     do {
       this.bump();
     } while (this.atSign());
@@ -100,7 +109,7 @@ export class ExpressionParser extends RecoveringParser {
     if (!this.primary() || !this.atSuffix()) {
       return;
     }
-    this.openAt(mark, K.Postfix);
+    this.openAt(mark, SyntaxKind.Postfix);
     do {
       this.suffix();
     } while (this.atSuffix());
@@ -112,11 +121,11 @@ export class ExpressionParser extends RecoveringParser {
       this.bump();
       return true;
     }
-    if (this.t === K.LParen) {
-      this.open(K.Parenthesized);
+    if (this.kind === SyntaxKind.LParen) {
+      this.open(SyntaxKind.Parenthesized);
       this.bump();
       this.expression();
-      this.expect(K.RParen, ')');
+      this.expect(SyntaxKind.RParen, ')');
       this.close();
       return true;
     }
@@ -128,37 +137,42 @@ export class ExpressionParser extends RecoveringParser {
     this.missing();
   }
   private atSuffix(): boolean {
-    const { t } = this;
-    return t === K.Dot || t === K.LParen || t === K.ColonColon || (t === K.LBracket && !this.atDeclaration());
+    const { kind } = this;
+    return (
+      kind === SyntaxKind.Dot ||
+      kind === SyntaxKind.LParen ||
+      kind === SyntaxKind.ColonColon ||
+      (kind === SyntaxKind.LBracket && !this.atDeclaration())
+    );
   }
   private suffix() {
-    switch (this.t) {
-      case K.Dot:
-        this.open(K.Member);
+    switch (this.kind) {
+      case SyntaxKind.Dot:
+        this.open(SyntaxKind.Member);
         this.bump();
         this.memberName();
         break;
-      case K.ColonColon:
-        this.open(K.OptionAccess);
+      case SyntaxKind.ColonColon:
+        this.open(SyntaxKind.OptionAccess);
         this.bump();
         this.optionName();
         break;
-      case K.LBracket:
-        this.open(K.Index);
+      case SyntaxKind.LBracket:
+        this.open(SyntaxKind.Index);
         this.bump();
-        this.expressionList(K.RBracket);
-        this.expect(K.RBracket, ']');
+        this.expressionList(SyntaxKind.RBracket);
+        this.expect(SyntaxKind.RBracket, ']');
         break;
       default:
-        this.open(K.Arguments);
+        this.open(SyntaxKind.Arguments);
         this.bump();
-        this.expressionList(K.RParen);
-        this.expect(K.RParen, ')');
+        this.expressionList(SyntaxKind.RParen);
+        this.expect(SyntaxKind.RParen, ')');
     }
     this.close();
   }
   private optionName() {
-    if (this.t === K.Integer) {
+    if (this.kind === SyntaxKind.Integer) {
       this.bump();
     } else {
       this.memberName();
@@ -166,10 +180,10 @@ export class ExpressionParser extends RecoveringParser {
   }
 
   private set() {
-    this.open(K.Set);
+    this.open(SyntaxKind.Set);
     this.bump();
-    this.rangeList(K.RBracket);
-    this.expect(K.RBracket, ']');
+    this.rangeList(SyntaxKind.RBracket);
+    this.expect(SyntaxKind.RBracket, ']');
     this.close();
   }
   protected expressionList(end: number) {
@@ -180,23 +194,23 @@ export class ExpressionParser extends RecoveringParser {
     this.list(end, true);
   }
   private list(end: number, allowsRanges: boolean) {
-    if (this.t === end) {
+    if (this.kind === end) {
       return;
     }
     for (;;) {
-      if (this.t === K.Comma) {
-        this.report('skipped-argument', this.ts, 1); // F(,2)
+      if (this.kind === SyntaxKind.Comma) {
+        this.report('skipped-argument', this.tokenStart, 1); // F(,2)
         this.missing();
       } else if (allowsRanges) {
         this.valueOrRange();
       } else {
         this.expression();
       }
-      if (this.t !== K.Comma) {
+      if (this.kind !== SyntaxKind.Comma) {
         return;
       }
       this.bump();
-      if (this.t === end) {
+      if (this.kind === end) {
         this.reportMissingExpression();
         return;
       }
@@ -205,13 +219,13 @@ export class ExpressionParser extends RecoveringParser {
   private valueOrRange() {
     this.flush();
     const mark = this.mark();
-    if (this.t !== K.DotDot) {
+    if (this.kind !== SyntaxKind.DotDot) {
       this.expression();
     }
-    if (this.t !== K.DotDot) {
+    if (this.kind !== SyntaxKind.DotDot) {
       return;
     }
-    this.openAt(mark, K.Range);
+    this.openAt(mark, SyntaxKind.Range);
     this.bump();
     if (this.startsExpression()) {
       this.expression();

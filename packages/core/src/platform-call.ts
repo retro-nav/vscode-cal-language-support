@@ -1,7 +1,7 @@
 import type { Binding } from './binding.ts';
 import { OBJECT_WORDS } from './introducing-words.ts';
 import { unquoted } from './names.ts';
-import { type PlatformFunction, fold, platformMethod } from './platform.ts';
+import { type PlatformFunction, foldCase, platformMethod } from './platform.ts';
 import type { Type } from './types.ts';
 
 /** A platform function whose arguments are read. */
@@ -41,7 +41,7 @@ export function takesFieldAt(call: Call, index: number): boolean {
 /** The type of the object whose number is the first argument. */
 export function openedObjectType(called: PlatformFunction | undefined): string | undefined {
   if (called?.form === 'static') {
-    return OBJECT_WORDS[fold(called.owners[0])];
+    return OBJECT_WORDS[foldCase(called.owners[0])];
   }
   return called?.name === 'OPEN' && called.owners[0] === 'RecordRef' ? 'Table' : undefined;
 }

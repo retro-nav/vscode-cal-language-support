@@ -9,10 +9,10 @@ import {
   type Placed,
   type Type,
   type Variable,
-  fold,
+  foldCase,
   formulaInWords,
-  inCode,
-  members,
+  asWrittenInCode,
+  optionMembers,
   textConstant,
   unquoted,
 } from '@cal/core';
@@ -92,9 +92,9 @@ export function describe(binding: Binding, about: HoverContext): string[] | unde
     case 'trigger event':
       return describeTriggerEvent(meaning);
     case 'column':
-      return [calBlock(inCode(meaning.name)), columnOwner(meaning)];
+      return [calBlock(asWrittenInCode(meaning.name)), columnOwner(meaning)];
     case 'control':
-      return [calBlock(inCode(meaning.name)), 'Control of this page'];
+      return [calBlock(asWrittenInCode(meaning.name)), 'Control of this page'];
     case 'unknown':
       return describeUnknown(meaning, about);
     case 'no member':
@@ -104,11 +104,11 @@ export function describe(binding: Binding, about: HoverContext): string[] | unde
 
 function describeVariable(variable: Variable, about: HoverContext): string[] {
   if (variable.constant) {
-    return [calBlock(`${inCode(variable.name)} : TextConst`), ...constantTexts(about.doc, variable.constant)];
+    return [calBlock(`${asWrittenInCode(variable.name)} : TextConst`), ...constantTexts(about.doc, variable.constant)];
   }
   const type = variable.written ?? typeAsWritten(variable.type);
   const parts = [
-    calBlock(`${variable.byReference ? 'VAR ' : ''}${inCode(variable.name)}${type ? ` : ${type}` : ''}`),
+    calBlock(`${variable.byReference ? 'VAR ' : ''}${asWrittenInCode(variable.name)}${type ? ` : ${type}` : ''}`),
     scopeText(variable),
   ];
   const target = typeText(variable.type, about);
@@ -153,7 +153,7 @@ function typeText(type: Type, about: HoverContext): string | undefined {
   if (found) {
     return `${found.type} ${found.id} **${escapeMarkdown(found.name)}**`;
   }
-  return OBJECT_KINDS[fold(type.kind)] ? missingObject(type, about) : undefined;
+  return OBJECT_KINDS[foldCase(type.kind)] ? missingObject(type, about) : undefined;
 }
 
 function constantTexts(doc: CalDocument, constant: Placed): string[] {
@@ -171,7 +171,7 @@ function constantTexts(doc: CalDocument, constant: Placed): string[] {
 
 function describeField(field: FieldDeclaration, table: ObjectDeclaration): string[] {
   const parts = [
-    calBlock(`${inCode(field.name)} : ${field.type.trim()}`),
+    calBlock(`${asWrittenInCode(field.name)} : ${field.type.trim()}`),
     `Field ${field.id} of ${objectTitle(table)}${isOfPlatform(table) ? ', a table of the platform' : ''}`,
   ];
   if (field.class && field.class !== 'Normal') {
@@ -189,7 +189,7 @@ function describeField(field: FieldDeclaration, table: ObjectDeclaration): strin
   }
   parts.push(...captionText(field));
   if (field.options) {
-    parts.push(listOptions(members(field.options)));
+    parts.push(listOptions(optionMembers(field.options)));
   }
   return parts;
 }
@@ -221,10 +221,10 @@ function relationText(relation: string): string[] {
 }
 
 function functionLines({ local, name, parameters, returns }: FunctionDeclaration): string[] {
-  const begin = `${local ? 'LOCAL ' : ''}PROCEDURE ${inCode(name)}(`;
+  const begin = `${local ? 'LOCAL ' : ''}PROCEDURE ${asWrittenInCode(name)}(`;
   const end = `)${returns ? ` : ${returns}` : ''}`;
   const written = parameters.map(
-    (parameter) => `${parameter.byReference ? 'VAR ' : ''}${inCode(parameter.name)} : ${parameter.type}`,
+    (parameter) => `${parameter.byReference ? 'VAR ' : ''}${asWrittenInCode(parameter.name)} : ${parameter.type}`,
   );
   const line = `${begin}${written.join('; ')}${end}`;
   if (written.length <= 1 || line.length <= MAX_LINE) {
@@ -235,7 +235,7 @@ function functionLines({ local, name, parameters, returns }: FunctionDeclaration
 }
 
 function describeOption({ name, ordinal }: MeaningOf<'option'>, options: string[] = []): string[] {
-  const parts = [calBlock(`${name.trim() ? inCode(name) : '" "'} = ${ordinal}`)];
+  const parts = [calBlock(`${name.trim() ? asWrittenInCode(name) : '" "'} = ${ordinal}`)];
   const all = options.length > 1 ? `\n\n${listOptions(options, ordinal)}` : '';
   parts.push(`Option ${ordinal}${all}`);
   return parts;

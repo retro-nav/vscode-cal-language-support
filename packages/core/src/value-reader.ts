@@ -2,7 +2,7 @@ import type { Workspace } from './binder.ts';
 import { pathTo } from './declaring.ts';
 import { type ObjectDeclaration, declarations } from './declarations.ts';
 import { CalDocument } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { type Skeleton, objectSkeleton } from './object-skeleton.ts';
 import { covers, endOf, firstOfKind } from './place-queries.ts';
 import type { PropertyValueAt } from './property-position.ts';
@@ -64,7 +64,7 @@ export class ValueReader {
     return wanted.offer && { ...wanted.offer, records: wanted.offer.records && records };
   }
   private unitsAround(copy: CalDocument, offset: number) {
-    const object = firstOfKind({ node: copy.root, start: 0 }, K.ObjectDecl);
+    const object = firstOfKind({ node: copy.root, start: 0 }, SyntaxKind.ObjectDecl);
     if (!object) {
       return [];
     }
@@ -83,7 +83,7 @@ export class ValueReader {
   /** Where the text begins in which `offset` lies: the signs in a filter end no text. */
   textStart(offset: number): number {
     const leaf = this.leafAt(offset);
-    return leaf?.kind === K.Text && leaf.start < offset ? leaf.start : offset;
+    return leaf?.kind === SyntaxKind.Text && leaf.start < offset ? leaf.start : offset;
   }
 
   /** Where the name ends that begins at `offset`: names hold blanks, dots and parentheses, so only the parser knows. */

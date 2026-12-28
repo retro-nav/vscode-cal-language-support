@@ -1,6 +1,6 @@
 import type { Workspace } from './binding.ts';
 import type { ColumnDeclaration, FieldDeclaration, FunctionDeclaration, ObjectDeclaration } from './declarations.ts';
-import { fold, systemTable, systemTableNamed } from './platform.ts';
+import { foldCase, systemTable, systemTableNamed } from './platform.ts';
 import { OBJECT_KINDS, type Type } from './types.ts';
 
 /** The type of a variable by which code reaches such an object: `Table` → `Record`. */
@@ -14,7 +14,7 @@ interface DeclaredNames {
 }
 const namesOfObjects = new WeakMap<ObjectDeclaration, DeclaredNames>();
 
-export function named(object: ObjectDeclaration): DeclaredNames {
+export function declaredNamesOf(object: ObjectDeclaration): DeclaredNames {
   const known = namesOfObjects.get(object);
   if (known) {
     return known;
@@ -31,7 +31,7 @@ export function named(object: ObjectDeclaration): DeclaredNames {
 function byName<T extends { name: string }>(declarations: T[]): Map<string, T> {
   const found = new Map<string, T>();
   for (const declaration of declarations) {
-    const key = fold(declaration.name);
+    const key = foldCase(declaration.name);
     if (!found.has(key)) {
       found.set(key, declaration);
     }
@@ -41,7 +41,7 @@ function byName<T extends { name: string }>(declarations: T[]): Map<string, T> {
 
 /** The object that a type names. The text that is open is newer than the index. */
 export function findObject(workspace: Workspace, self: ObjectDeclaration, type: Type): ObjectDeclaration | undefined {
-  const objectType = OBJECT_KINDS[fold(type.kind)];
+  const objectType = OBJECT_KINDS[foldCase(type.kind)];
   if (!objectType) {
     return undefined;
   }
@@ -56,7 +56,7 @@ export function findObject(workspace: Workspace, self: ObjectDeclaration, type: 
   if (type.object === undefined) {
     return undefined;
   }
-  if (isOwnType && fold(type.object) === fold(self.name)) {
+  if (isOwnType && foldCase(type.object) === foldCase(self.name)) {
     return self;
   }
   return workspace.named(objectType, type.object) ?? (isTable ? systemTableNamed(type.object) : undefined);

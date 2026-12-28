@@ -2,10 +2,10 @@ import type { Binding, Scope, Workspace } from './binder.ts';
 import { type ObjectDeclaration, declarations } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { eachOfKind, touches } from './place-queries.ts';
-import { fold } from './platform.ts';
-import { type Pieces, type Unit, type Units, unitBindings, units } from './scopes.ts';
+import { foldCase } from './platform.ts';
+import { type Pieces, type Unit, type Units, bindingsOfUnit, units } from './scopes.ts';
 
 export { RECORD_CALLS, callsOn, identity, isShared, spellings } from './identity.ts';
 
@@ -31,7 +31,7 @@ export class Meanings {
     this.doc = doc;
     this.workspace = workspace;
     const declared = declarations(doc);
-    this.objects = [...eachOfKind({ node: doc.root, start: 0 }, K.ObjectDecl)].map((place, index) => ({
+    this.objects = [...eachOfKind({ node: doc.root, start: 0 }, SyntaxKind.ObjectDecl)].map((place, index) => ({
       place,
       declared: declared[index],
     }));
@@ -114,7 +114,7 @@ export class Meanings {
     const isUse = (binding: Binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding);
     // Reading for the word is much faster than finding out what each name means.
     const holdsWord = (place: Placed) => {
-      const text = fold(this.doc.slice(place));
+      const text = foldCase(this.doc.slice(place));
       return words.some((word) => text.includes(word));
     };
     for (const { units } of this.parts(0, this.doc.text.length)) {
@@ -148,7 +148,7 @@ export class Meanings {
     if (known) {
       return known;
     }
-    const found = unitBindings(this.doc, unit, this.workspace);
+    const found = bindingsOfUnit(this.doc, unit, this.workspace);
     this.bindingsOfUnits.set(unit, found);
     return found;
   }

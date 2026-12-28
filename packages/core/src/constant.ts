@@ -1,5 +1,5 @@
 import type { CalDocument, Placed } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { eachOfKind } from './place-queries.ts';
 
 /** One text of a constant: `ENU`, `DEU` … or `@@@` for the translator's note (DCL-012). Empty when no language is given (DCL-014). */
@@ -34,7 +34,7 @@ export function textConstant(doc: CalDocument, constant: Placed): LanguageText[]
 
 function joinedPieces(doc: CalDocument, constant: Placed): string {
   let joined = '';
-  for (const string of eachOfKind(constant, K.String)) {
+  for (const string of eachOfKind(constant, SyntaxKind.String)) {
     const piece = doc.slice(string).replace(/^'|'$/g, '').replace(/''/g, "'");
     if (joined && !/;\s*$/.test(joined) && LANGUAGE_PREFIX.test(piece)) {
       joined += ';';

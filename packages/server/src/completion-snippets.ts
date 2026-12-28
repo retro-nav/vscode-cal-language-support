@@ -3,7 +3,7 @@ import {
   type Completion,
   STATEMENTS,
   type Snippet,
-  fold,
+  foldCase,
   type functionAt,
   functionSnippets,
   subscriber,
@@ -39,10 +39,10 @@ export function statementEntries(doc: CalDocument, { statement, end }: Completio
 
 /** New functions, and subscribers of every event that is published (F-CMP-7). */
 export function functionEntries(at: FunctionAt, index: Index): EntryList {
-  const typed = fold(at.typed.replace('[', ''));
+  const typed = foldCase(at.typed.replace('[', ''));
   const subscribers = at.object === 'Codeunit' ? subscriberSnippets(index, at.number) : [];
   const all = [...functionSnippets(at.object, at.number), ...subscribers];
-  const fitting = all.filter(({ label }) => holdsLetters(fold(label), typed));
+  const fitting = all.filter(({ label }) => holdsLetters(foldCase(label), typed));
   return {
     list: fitting.slice(0, MAX_ENTRIES).map((snippet) => ({
       ...snippetEntry(snippet),
@@ -59,7 +59,7 @@ function subscriberSnippets(index: Index, number: number): Snippet[] {
       if (!event.publishes) {
         continue;
       }
-      const key = `${object.type} ${object.id} ${fold(event.name)}`;
+      const key = `${object.type} ${object.id} ${foldCase(event.name)}`;
       if (!snippets.has(key)) {
         snippets.set(key, subscriber(object, event, number));
       }

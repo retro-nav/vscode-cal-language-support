@@ -1,4 +1,4 @@
-import { type Signature, signature } from '@cal/core';
+import { type Signature, signatureAt } from '@cal/core';
 import type { ParameterInformation, SignatureHelp } from 'vscode-languageserver/node';
 import { titleOf } from '../find.ts';
 import { MAX_WAIT_MS, type Session, type TextPlace } from '../session.ts';
@@ -6,21 +6,21 @@ import { MAX_WAIT_MS, type Session, type TextPlace } from '../session.ts';
 /** The parameters of the call that is being written (F-SIG-1, F-SIG-2). */
 export function registerSignature(session: Session) {
   session.connection.onSignatureHelp(async (place, token) => {
-    let found = signatureAt(session, place);
+    let found = findSignature(session, place);
     if (!found && !(await session.index.ready(0))) {
       await session.index.ready(MAX_WAIT_MS);
       if (token.isCancellationRequested) {
         return null;
       }
-      found = signatureAt(session, place);
+      found = findSignature(session, place);
     }
     return found ? toSignatureHelp(found) : null;
   });
 }
 
-function signatureAt({ documents, index }: Session, { textDocument, position }: TextPlace): Signature | undefined {
+function findSignature({ documents, index }: Session, { textDocument, position }: TextPlace): Signature | undefined {
   const document = documents.get(textDocument.uri);
-  return document && signature(document.doc, document.meanings(index), index, document.offset(position));
+  return document && signatureAt(document.doc, document.meanings(index), index, document.offset(position));
 }
 
 function toSignatureHelp(call: Signature): SignatureHelp {

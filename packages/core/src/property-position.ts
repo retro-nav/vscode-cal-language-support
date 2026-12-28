@@ -1,8 +1,8 @@
 import { pathTo } from './declaring.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { childrenOfKind, endOf, firstOfKind } from './place-queries.ts';
-import { type PlatformTrigger, fold } from './platform.ts';
+import { type PlatformTrigger, foldCase } from './platform.ts';
 import { type PlatformProperty, catalogElement, platformProperty, triggerOf } from './property-catalog.ts';
 import { COLUMNS, QUERY_COLUMNS } from './structure.ts';
 import { matchLength } from './text-match.ts';
@@ -42,10 +42,10 @@ export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undef
   if (!list) {
     return undefined;
   }
-  const written = childrenOfKind(list.container, K.Property);
+  const written = childrenOfKind(list.container, SyntaxKind.Property);
   const property = propertyAround(doc, offset, list, written);
   const others = written.filter((other) => other.start !== property?.start);
-  const present = new Set(others.map((other) => fold(propertyName(doc, other))));
+  const present = new Set(others.map((other) => foldCase(propertyName(doc, other))));
   return property
     ? insideProperty(doc, offset, { list, present, property })
     : betweenProperties(doc, offset, list, present);
@@ -53,9 +53,9 @@ export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undef
 
 function propertyListAt(doc: CalDocument, offset: number): PropertyList | undefined {
   const path = pathTo(doc, offset);
-  const depth = path.findLastIndex((place) => place.node.kind === K.Entry || isSection(place));
+  const depth = path.findLastIndex((place) => place.node.kind === SyntaxKind.Entry || isSection(place));
   const container = path[depth];
-  const object = path.find((place) => place.node.kind === K.ObjectDecl);
+  const object = path.find((place) => place.node.kind === SyntaxKind.ObjectDecl);
   if (!container || !object) {
     return undefined;
   }
@@ -79,14 +79,14 @@ function propertyAround(
 ): Placed | undefined {
   // Blanks behind a value belong to no property, but without a semicolon its next word is written there.
   const property =
-    inside.find((place) => place.node.kind === K.Property) ??
+    inside.find((place) => place.node.kind === SyntaxKind.Property) ??
     written.findLast((place) => endOf(place) < offset && !doc.text.slice(endOf(place), offset).trim());
   if (!property) {
     return undefined;
   }
   // It may hold its semicolon, and behind that the next one begins.
   const text = doc.slice(property).trimEnd();
-  const isClosed = firstOfKind(property, K.TriggerBody) ? /\bEND;$/i.test(text) : text.endsWith(';');
+  const isClosed = firstOfKind(property, SyntaxKind.TriggerBody) ? /\bEND;$/i.test(text) : text.endsWith(';');
   return isClosed && offset >= property.start + text.length ? undefined : property;
 }
 
@@ -100,7 +100,7 @@ function insideProperty(
   if (offset <= endOf(name)) {
     return { is: 'name', element, present, start: name.start, end: endOf(name) };
   }
-  if (inside.some((place) => place.node.kind === K.TriggerBody) || !equals || offset <= equals.start) {
+  if (inside.some((place) => place.node.kind === SyntaxKind.TriggerBody) || !equals || offset <= equals.start) {
     return undefined;
   }
   return {
@@ -132,7 +132,7 @@ function betweenProperties(
     return undefined;
   }
   const before = HALF_WRITTEN_NAME.exec(doc.text.slice(Math.max(container.start, offset - LONGEST_GAP), offset));
-  if (!before || (before[1] === '{' && container.node.kind === K.Entry)) {
+  if (!before || (before[1] === '{' && container.node.kind === SyntaxKind.Entry)) {
     return undefined;
   }
   const typedLength = before[2]?.length ?? 0;
@@ -149,23 +149,24 @@ function betweenProperties(
 
 function isBetweenBraces(container: Placed, offset: number): boolean {
   const braces = [...childrenOf(container)].filter(
-    ({ node }) => node.width && (node.kind === K.LBrace || node.kind === K.RBrace),
+    ({ node }) => node.width && (node.kind === SyntaxKind.LBrace || node.kind === SyntaxKind.RBrace),
   );
   const last = braces.at(-1);
   if (!last || offset <= braces[0].start) {
     return false;
   }
-  return last.node.kind !== K.RBrace || offset <= last.start;
+  return last.node.kind !== SyntaxKind.RBrace || offset <= last.start;
 }
 
 /** The actions of a page are the value of its property `ActionList`, and written like a section. */
-export const isSection = ({ node }: Placed): boolean => node.kind === K.Section || node.kind === K.ActionList;
+export const isSection = ({ node }: Placed): boolean =>
+  node.kind === SyntaxKind.Section || node.kind === SyntaxKind.ActionList;
 
 export function sectionName(doc: CalDocument, section: Placed): string {
-  if (section.node.kind === K.ActionList) {
+  if (section.node.kind === SyntaxKind.ActionList) {
     return 'ACTIONS';
   }
-  const name = firstOfKind(section, K.SectionName);
+  const name = firstOfKind(section, SyntaxKind.SectionName);
   return name ? doc.slice(name) : '';
 }
 
@@ -175,8 +176,8 @@ export function propertyName(doc: CalDocument, property: Placed): string {
 }
 
 function typeOfObject(doc: CalDocument, object: Placed): string {
-  const header = firstOfKind(object, K.ObjectHeader);
-  const type = header && childrenOfKind(header, K.Word)[1];
+  const header = firstOfKind(object, SyntaxKind.ObjectHeader);
+  const type = header && childrenOfKind(header, SyntaxKind.Word)[1];
   return type ? doc.slice(type) : '';
 }
 
@@ -186,7 +187,7 @@ function elementName(
   container: Placed,
   owner: { section: string; type: string },
 ): string | undefined {
-  if (container.node.kind === K.Entry) {
+  if (container.node.kind === SyntaxKind.Entry) {
     return entryElement(columnsBefore(doc, offset, container, owner), owner);
   }
   return owner.section === 'PROPERTIES' ? owner.type : undefined;
@@ -206,10 +207,10 @@ function columnsBefore(
     if (place.start >= offset || columns.length === count) {
       break;
     }
-    if (place.node.kind === K.Semicolon) {
+    if (place.node.kind === SyntaxKind.Semicolon) {
       columns.push(last);
       last = '';
-    } else if (place.node.kind === K.Column) {
+    } else if (place.node.kind === SyntaxKind.Column) {
       last = doc.slice(place);
     }
   }
@@ -252,7 +253,7 @@ export function propertyNames({ element, present }: PropertyAt): {
   if (!known) {
     throw new Error(`the catalog has no element ${element}`);
   }
-  const isMissing = (name: string) => !present.has(fold(name));
+  const isMissing = (name: string) => !present.has(foldCase(name));
   return {
     properties: known.properties.filter(isMissing).map((name) => ({ ...platformProperty(name, element), name })),
     triggers: (known.triggers ?? []).filter(isMissing).map((name) => ({ name, trigger: triggerOf(name, element) })),

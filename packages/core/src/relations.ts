@@ -1,5 +1,5 @@
 import { COMMA, LEFT_PARENTHESIS, RIGHT_PARENTHESIS, skipSpace, trimEnd } from './chars.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { matchAt } from './landmarks.ts';
 import { SimpleValueParser } from './simple-values.ts';
 
@@ -26,11 +26,11 @@ const BEHIND_SORTING = /\)\s*(?:ORDER\s*\(|WHERE\s*\()/gi;
 export class RelationParser extends SimpleValueParser {
   /** `Sum("Cust. Ledger Entry".Amount WHERE (…))` (PRP-010) */
   protected formula() {
-    this.open(K.CalcFormula);
+    this.open(SyntaxKind.CalcFormula);
     if (this.text[this.pos] === '-') {
-      this.leaf(K.Minus, this.pos + 1);
+      this.leaf(SyntaxKind.Minus, this.pos + 1);
     }
-    if (this.word(AGGREGATE) && this.symbol('(', K.LParen)) {
+    if (this.word(AGGREGATE) && this.symbol('(', SyntaxKind.LParen)) {
       this.target(true);
       this.closeParenthesis();
     }
@@ -38,7 +38,7 @@ export class RelationParser extends SimpleValueParser {
   }
   /** `IF (…) Target ELSE …` (PRP-011) */
   protected relation() {
-    this.open(K.TableRelation);
+    this.open(SyntaxKind.TableRelation);
     let goesOn = true;
     while (goesOn && this.pos < this.limit) {
       this.spaceInValue();
@@ -55,13 +55,13 @@ export class RelationParser extends SimpleValueParser {
   private target(inFormula: boolean) {
     this.spaceInValue();
     const { pos: start, problemCount } = this;
-    this.open(K.RelationTarget);
-    this.open(K.TableReference);
+    this.open(SyntaxKind.RelationTarget);
+    this.open(SyntaxKind.TableReference);
     this.nameUpTo(BEHIND_TABLE, inFormula);
     this.close();
     if (this.text[this.pos] === '.' && this.pos < this.limit) {
-      this.leaf(K.Dot, this.pos + 1);
-      this.open(K.FieldReference);
+      this.leaf(SyntaxKind.Dot, this.pos + 1);
+      this.open(SyntaxKind.FieldReference);
       this.nameUpTo(BEHIND_FIELD, inFormula);
       this.close();
     }
@@ -76,7 +76,7 @@ export class RelationParser extends SimpleValueParser {
   private nameUpTo(stop: RegExp, inFormula: boolean) {
     const closingQuote = this.atDoubleQuote() ? this.find('"', this.pos + 1) : this.limit;
     if (closingQuote < this.limit) {
-      this.leaf(K.QuotedIdent, closingQuote + 1);
+      this.leaf(SyntaxKind.QuotedIdent, closingQuote + 1);
       return;
     }
     const match = matchAt(stop, this.text, this.pos);
@@ -84,7 +84,7 @@ export class RelationParser extends SimpleValueParser {
     if (end === this.limit && inFormula && this.text.charCodeAt(end - 1) === RIGHT_PARENTHESIS) {
       end--;
     }
-    this.leaf(K.Name, trimEnd(this.text, this.pos, end));
+    this.leaf(SyntaxKind.Name, trimEnd(this.text, this.pos, end));
   }
   private where() {
     if (this.word(WHERE)) {
@@ -92,18 +92,18 @@ export class RelationParser extends SimpleValueParser {
     }
   }
   private conditions() {
-    this.symbol('(', K.LParen);
+    this.symbol('(', SyntaxKind.LParen);
     this.filters();
     this.closeParenthesis();
   }
 
   protected filterList() {
-    this.open(K.FilterList);
+    this.open(SyntaxKind.FilterList);
     this.filters();
     this.close();
   }
   protected link() {
-    this.open(K.Link);
+    this.open(SyntaxKind.Link);
     this.filters(true);
     this.close();
   }
@@ -118,20 +118,20 @@ export class RelationParser extends SimpleValueParser {
       }
       const comma = this.find(',');
       const keyword = matchAt(FILTER_KEYWORD, this.text, this.pos);
-      this.open(K.Filter);
+      this.open(SyntaxKind.Filter);
       if (!keyword || keyword.index >= this.limit || (equals < keyword.index && comma < keyword.index)) {
         this.linkFilter(equals, comma, isLink);
       } else {
         this.keywordFilter(keyword.index, keyword[1]);
       }
       this.close();
-      goesOn = this.symbol(',', K.Comma);
+      goesOn = this.symbol(',', SyntaxKind.Comma);
     }
   }
   /** `Field=DataItem.Field` */
   private linkFilter(equals: number, end: number, isLink: boolean) {
     this.fieldName(equals);
-    this.leaf(K.Eq, this.pos + 1);
+    this.leaf(SyntaxKind.Eq, this.pos + 1);
     this.spaceInValue();
     // Only a link names a field this way, and always with its owner; elsewhere it is `CONST` without its parenthesis.
     if (!isLink || this.find('.') >= end) {
@@ -145,15 +145,15 @@ export class RelationParser extends SimpleValueParser {
       this.fault('missing-token', this.pos, 0, '(');
     }
     this.fieldName(equals);
-    this.leaf(K.Eq, this.pos + 1);
+    this.leaf(SyntaxKind.Eq, this.pos + 1);
     this.spaceInValue();
-    this.leaf(K.Word, this.pos + keyword.length);
-    this.symbol('(', K.LParen);
+    this.leaf(SyntaxKind.Word, this.pos + keyword.length);
+    this.symbol('(', SyntaxKind.LParen);
     const end = this.argumentEnd(this.pos);
     if (keyword.toUpperCase() === 'FIELD') {
       this.fieldArgument(end);
     } else {
-      this.leaf(K.Text, end);
+      this.leaf(SyntaxKind.Text, end);
     }
     this.closeParenthesis();
   }
@@ -161,19 +161,23 @@ export class RelationParser extends SimpleValueParser {
     const isQuoted = this.atDoubleQuote();
     const dot = this.find('.', isQuoted ? this.find('"', this.pos + 1) + 1 : this.pos);
     if (dot < end) {
-      this.wrapped(K.ElementReference, isQuoted ? K.QuotedIdent : K.Name, dot);
-      this.leaf(K.Dot, dot + 1);
+      this.wrapped(SyntaxKind.ElementReference, isQuoted ? SyntaxKind.QuotedIdent : SyntaxKind.Name, dot);
+      this.leaf(SyntaxKind.Dot, dot + 1);
     }
-    this.wrapped(K.FieldReference, this.atDoubleQuote() ? K.QuotedIdent : K.Name, trimEnd(this.text, this.pos, end));
+    this.wrapped(
+      SyntaxKind.FieldReference,
+      this.atDoubleQuote() ? SyntaxKind.QuotedIdent : SyntaxKind.Name,
+      trimEnd(this.text, this.pos, end),
+    );
   }
   /** `FIELD(UPPERLIMIT(Date Filter))`, `FIELD(FILTER(Totaling))` */
   private fieldArgument(end: number) {
     const match = FIELD_FUNCTION.exec(this.text.slice(this.pos, end));
     if (match && this.text.charCodeAt(end - 1) === RIGHT_PARENTHESIS) {
-      this.leaf(K.Word, this.pos + match[1].length);
-      this.symbol('(', K.LParen);
+      this.leaf(SyntaxKind.Word, this.pos + match[1].length);
+      this.symbol('(', SyntaxKind.LParen);
       this.fieldArgument(end - 1);
-      this.leaf(K.RParen, end);
+      this.leaf(SyntaxKind.RParen, end);
     } else {
       this.fieldName(end);
     }
@@ -220,7 +224,7 @@ export class RelationParser extends SimpleValueParser {
 
   /** `SORTING(…) ORDER(…) WHERE(…)`, each of which may be missing. */
   protected view() {
-    this.open(K.View);
+    this.open(SyntaxKind.View);
     if (this.word(SORTING)) {
       this.sorting();
     }
@@ -231,8 +235,8 @@ export class RelationParser extends SimpleValueParser {
     this.close();
   }
   private sorting() {
-    this.openAt(this.mark() - 1, K.Sorting);
-    this.symbol('(', K.LParen);
+    this.openAt(this.mark() - 1, SyntaxKind.Sorting);
+    this.symbol('(', SyntaxKind.LParen);
     const next = matchAt(BEHIND_SORTING, this.text, this.pos);
     const { limit } = this;
     this.limit = next && next.index < limit ? next.index : this.argumentEnd(this.pos);
@@ -243,8 +247,8 @@ export class RelationParser extends SimpleValueParser {
     this.spaceInValue();
   }
   private order() {
-    this.openAt(this.mark() - 1, K.Order);
-    this.symbol('(', K.LParen);
+    this.openAt(this.mark() - 1, SyntaxKind.Order);
+    this.symbol('(', SyntaxKind.LParen);
     this.word(DIRECTION);
     this.closeParenthesis();
     this.close();

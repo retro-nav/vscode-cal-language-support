@@ -1,6 +1,6 @@
 import type { Binding } from './binding.ts';
 import { identifier } from './names.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 
 /** Functions of a record that reach its table, and what they do there (F-NAV-11). `NEXT` only goes on with what `FIND` began. */
 export const RECORD_CALLS = new Map([
@@ -26,7 +26,7 @@ const CALLS_ON = 'calls on table ';
 /** What `uses` looks for when all calls on one table are wanted, and the words that stand there. */
 export const callsOn = (table: number) => ({
   identity: `${CALLS_ON}${table}`,
-  words: [...RECORD_CALLS.keys()].map(fold),
+  words: [...RECORD_CALLS.keys()].map(foldCase),
 });
 
 /** Does a name mean what `wanted` stands for: an identity, or what `callsOn` gives? */
@@ -47,7 +47,7 @@ export function identity({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): 
     case 'field':
       return `field ${meaning.table.id} ${meaning.field.id}`;
     case 'function':
-      return `function ${meaning.object.type} ${meaning.object.id} ${fold(meaning.function.name)}`;
+      return `function ${meaning.object.type} ${meaning.object.id} ${foldCase(meaning.function.name)}`;
     case 'platform function':
       return `platform ${meaning.function.form} ${meaning.function.owners.join()} ${meaning.function.name}`;
     case 'trigger event':
@@ -59,9 +59,9 @@ export function identity({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): 
         : `option ${meaning.ordinal} ${type.options?.join()}`;
     }
     case 'object':
-      return `object ${meaning.type} ${meaning.id ?? fold(meaning.name)}`;
+      return `object ${meaning.type} ${meaning.id ?? foldCase(meaning.name)}`;
     case 'column':
-      return meaning.object ? `column ${meaning.object.id} ${fold(meaning.name)}` : `column ${meaning.at}`;
+      return meaning.object ? `column ${meaning.object.id} ${foldCase(meaning.name)}` : `column ${meaning.at}`;
     case 'control':
       return `control ${meaning.at}`;
     case 'word':
@@ -92,23 +92,23 @@ export function isShared({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): 
 export function spellings({ meaning }: Pick<Binding, 'meaning'>): string[] {
   switch (meaning.is) {
     case 'variable':
-      return [fold(meaning.variable.name), fold(identifier(meaning.variable.name))]; // OBJ-053
+      return [foldCase(meaning.variable.name), foldCase(identifier(meaning.variable.name))]; // OBJ-053
     case 'field':
-      return [fold(meaning.field.name), `field${meaning.field.id}`]; // PRP-004
+      return [foldCase(meaning.field.name), `field${meaning.field.id}`]; // PRP-004
     case 'function':
     case 'platform function':
-      return [fold(meaning.function.name)];
+      return [foldCase(meaning.function.name)];
     case 'trigger event':
-      return [fold(meaning.event.name)];
+      return [foldCase(meaning.event.name)];
     case 'object': {
-      const name = fold(meaning.object?.name || meaning.name);
+      const name = foldCase(meaning.object?.name || meaning.name);
       return meaning.id === undefined ? [name] : [name, String(meaning.id)];
     }
     case 'option':
-      return [fold(meaning.name.trim())];
+      return [foldCase(meaning.name.trim())];
     case 'column':
     case 'control':
-      return [fold(meaning.name)];
+      return [foldCase(meaning.name)];
     case 'word':
     case 'unknown':
     case 'no member':

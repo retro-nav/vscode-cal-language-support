@@ -1,6 +1,6 @@
 // Reads files for the index, in a thread of its own: a key in the editor never waits for it (Q-PER-4).
 import { statSync } from 'node:fs';
-import { Names, type ObjectDeclaration, type Section, fileDeclarations, largeDeclarations } from '@cal/core';
+import { Names, type ObjectDeclaration, type Section, fileDeclarations, largeFileDeclarations } from '@cal/core';
 import { LARGE_FILE_BYTES, withFile } from './disk.ts';
 import { Portion } from './portion.ts';
 import { portToParent } from './threads.ts';
@@ -86,7 +86,7 @@ const declarationsIn = (path: string, encoding: string | undefined, section?: Se
   withFile(path, (size, read) =>
     size < LARGE_FILE_BYTES && !section
       ? { now: fileDeclarations(read(0, size), encoding, names) }
-      : { later: largeDeclarations(size, read, encoding, names, undefined, section) },
+      : { later: largeFileDeclarations({ size, read, configured: encoding }, names, { section }) },
   );
 
 async function readFile({ path, seq, section }: FileToRead, encoding: string | undefined) {

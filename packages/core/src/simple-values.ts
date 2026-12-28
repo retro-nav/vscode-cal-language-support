@@ -1,7 +1,7 @@
 import { DOUBLE_QUOTE, lineEnd, lineStart, skipBlanks, skipSpace, startsLine, trimEnd } from './chars.ts';
 import { CodeParser } from './code.ts';
 import type { ProblemCode } from './green.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { matchAt, startsLanguage } from './landmarks.ts';
 
 const LANGUAGE_CODE_LENGTH = 3;
@@ -29,13 +29,13 @@ export class SimpleValueParser extends CodeParser {
     return this.pos >= this.text.length;
   }
   protected space() {
-    this.leaf(K.Whitespace, skipSpace(this.text, this.pos));
+    this.leaf(SyntaxKind.Whitespace, skipSpace(this.text, this.pos));
   }
   protected blanks() {
-    this.leaf(K.Whitespace, skipBlanks(this.text, this.pos));
+    this.leaf(SyntaxKind.Whitespace, skipBlanks(this.text, this.pos));
   }
   protected spaceInValue() {
-    this.leaf(K.Whitespace, skipSpace(this.text, this.pos, this.limit));
+    this.leaf(SyntaxKind.Whitespace, skipSpace(this.text, this.pos, this.limit));
   }
   protected currentLineEnd(): number {
     return lineEnd(this.text, this.pos);
@@ -69,8 +69,8 @@ export class SimpleValueParser extends CodeParser {
       if (this.problemCount === problemCount) {
         this.faultUnexpected(end);
       }
-      this.open(K.NotUnderstood);
-      this.leaf(K.Raw, end);
+      this.open(SyntaxKind.NotUnderstood);
+      this.leaf(SyntaxKind.Raw, end);
       this.close();
     }
     this.limit = limit;
@@ -87,7 +87,7 @@ export class SimpleValueParser extends CodeParser {
     if (!match || expression.lastIndex > this.limit) {
       return false;
     }
-    this.leaf(K.Word, this.pos + match[0].length);
+    this.leaf(SyntaxKind.Word, this.pos + match[0].length);
     return true;
   }
   protected symbol(char: string, kind: number): boolean {
@@ -99,7 +99,7 @@ export class SimpleValueParser extends CodeParser {
     return true;
   }
   protected closeParenthesis() {
-    if (this.symbol(')', K.RParen)) {
+    if (this.symbol(')', SyntaxKind.RParen)) {
       return;
     }
     this.fault('missing-token', this.endOfPrevious(), 0, ')');
@@ -107,25 +107,25 @@ export class SimpleValueParser extends CodeParser {
   }
 
   protected fieldList() {
-    this.open(K.FieldList);
+    this.open(SyntaxKind.FieldList);
     while (this.pos < this.limit) {
       this.spaceInValue();
       const end = this.find(',');
       if (trimEnd(this.text, this.pos, end) > this.pos) {
         this.fieldName(end);
       } else {
-        this.leaf(K.Whitespace, end);
+        this.leaf(SyntaxKind.Whitespace, end);
       }
       if (this.pos < this.limit) {
-        this.leaf(K.Comma, this.pos + 1);
+        this.leaf(SyntaxKind.Comma, this.pos + 1);
       }
     }
     this.close();
   }
   /** A name with the space behind it, up to `end`. */
   protected fieldName(end: number) {
-    this.wrapped(K.FieldReference, K.Name, trimEnd(this.text, this.pos, end));
-    this.leaf(K.Whitespace, end);
+    this.wrapped(SyntaxKind.FieldReference, SyntaxKind.Name, trimEnd(this.text, this.pos, end));
+    this.leaf(SyntaxKind.Whitespace, end);
   }
   /** A node that holds a single token. */
   protected wrapped(node: number, token: number, end: number) {
@@ -138,17 +138,17 @@ export class SimpleValueParser extends CodeParser {
   }
 
   protected languages() {
-    this.open(K.LanguageList);
+    this.open(SyntaxKind.LanguageList);
     while (this.pos < this.limit) {
       this.spaceInValue();
-      this.open(K.LanguageText);
+      this.open(SyntaxKind.LanguageText);
       if (startsLanguage(this.text, this.pos)) {
-        this.leaf(K.LangCode, this.pos + LANGUAGE_CODE_LENGTH);
-        this.leaf(K.Eq, this.pos + 1);
+        this.leaf(SyntaxKind.LangCode, this.pos + LANGUAGE_CODE_LENGTH);
+        this.leaf(SyntaxKind.Eq, this.pos + 1);
       }
-      this.leaf(K.Text, this.languageTextEnd());
+      this.leaf(SyntaxKind.Text, this.languageTextEnd());
       if (this.pos < this.limit) {
-        this.leaf(K.Semicolon, this.pos + 1);
+        this.leaf(SyntaxKind.Semicolon, this.pos + 1);
       }
       this.close();
     }
@@ -180,10 +180,10 @@ export class SimpleValueParser extends CodeParser {
 
   /** PRP-054: every comma counts, blanks are names. */
   protected options() {
-    this.open(K.OptionList);
+    this.open(SyntaxKind.OptionList);
     this.option();
     while (this.pos < this.limit) {
-      this.leaf(K.Comma, this.pos + 1);
+      this.leaf(SyntaxKind.Comma, this.pos + 1);
       this.option();
     }
     this.close();
@@ -191,19 +191,19 @@ export class SimpleValueParser extends CodeParser {
   private option() {
     const closingQuote = this.atDoubleQuote() ? this.find('"', this.pos + 1) : this.limit;
     const from = closingQuote < this.limit ? closingQuote : this.pos;
-    this.wrapped(K.OptionMember, K.Name, this.find(',', from));
+    this.wrapped(SyntaxKind.OptionMember, SyntaxKind.Name, this.find(',', from));
   }
 
   protected expressionValue() {
     if (YES_OR_NO.test(this.text.slice(this.pos, this.limit))) {
-      this.leaf(K.Text, this.limit);
+      this.leaf(SyntaxKind.Text, this.limit);
       return;
     }
     this.start();
-    this.open(K.ExpressionValue);
+    this.open(SyntaxKind.ExpressionValue);
     this.expression();
-    if (this.t !== K.EOF) {
-      this.skipUntil(() => this.t === K.EOF);
+    if (this.kind !== SyntaxKind.EOF) {
+      this.skipUntil(() => this.kind === SyntaxKind.EOF);
     }
     this.flush();
     this.close();
@@ -212,32 +212,32 @@ export class SimpleValueParser extends CodeParser {
 
   /** `Table18`, `Page 21`, `18` or a name (PRP-001, PRP-005). */
   protected objectReference() {
-    this.open(K.ObjectReference);
+    this.open(SyntaxKind.ObjectReference);
     const value = this.text.slice(this.pos, this.limit);
     const numbered = NUMBERED_OBJECT.exec(value);
     if (numbered) {
       const [, type = '', blanks] = numbered;
-      this.leaf(K.Word, this.pos + type.length);
-      this.leaf(K.Whitespace, this.pos + blanks.length);
-      this.leaf(K.Integer, this.limit);
+      this.leaf(SyntaxKind.Word, this.pos + type.length);
+      this.leaf(SyntaxKind.Whitespace, this.pos + blanks.length);
+      this.leaf(SyntaxKind.Integer, this.limit);
     } else {
       const named = NAMED_OBJECT.exec(value);
       if (named) {
-        this.leaf(K.Word, this.pos + named[1].length);
+        this.leaf(SyntaxKind.Word, this.pos + named[1].length);
         this.spaceInValue();
       }
-      this.leaf(K.Name, this.limit);
+      this.leaf(SyntaxKind.Name, this.limit);
     }
     this.close();
   }
 
   /** `TableData 17=rimd,TableData 21=r` (PRP-050) */
   protected permissions() {
-    this.open(K.Permissions);
+    this.open(SyntaxKind.Permissions);
     let goesOn = true;
     while (goesOn && this.pos < this.limit) {
       this.spaceInValue();
-      goesOn = this.permission() && this.symbol(',', K.Comma);
+      goesOn = this.permission() && this.symbol(',', SyntaxKind.Comma);
     }
     this.close();
   }
@@ -247,27 +247,27 @@ export class SimpleValueParser extends CodeParser {
       return false;
     }
     const [, type, space, object, rights] = match;
-    this.open(K.Permission);
-    this.leaf(K.Word, this.pos + type.length);
-    this.leaf(K.Whitespace, this.pos + space.length);
-    this.leaf(ALL_DIGITS.test(object) ? K.Integer : K.Name, this.pos + object.length);
+    this.open(SyntaxKind.Permission);
+    this.leaf(SyntaxKind.Word, this.pos + type.length);
+    this.leaf(SyntaxKind.Whitespace, this.pos + space.length);
+    this.leaf(ALL_DIGITS.test(object) ? SyntaxKind.Integer : SyntaxKind.Name, this.pos + object.length);
     this.spaceInValue();
-    this.leaf(K.Eq, this.pos + 1);
+    this.leaf(SyntaxKind.Eq, this.pos + 1);
     this.spaceInValue();
-    this.leaf(K.Text, this.pos + rights.length);
+    this.leaf(SyntaxKind.Text, this.pos + rights.length);
     this.close();
     return true;
   }
 
   /** `Sales Header::Sell-to Customer No.` (PRP-033) */
   protected sourceField() {
-    this.open(K.SourceField);
+    this.open(SyntaxKind.SourceField);
     const colons = this.find('::');
     if (colons < this.limit) {
-      this.wrapped(K.ElementReference, K.Name, colons);
-      this.leaf(K.ColonColon, colons + 2);
+      this.wrapped(SyntaxKind.ElementReference, SyntaxKind.Name, colons);
+      this.leaf(SyntaxKind.ColonColon, colons + 2);
     }
-    this.wrapped(K.FieldReference, K.Name, this.limit);
+    this.wrapped(SyntaxKind.FieldReference, SyntaxKind.Name, this.limit);
     this.close();
   }
 }

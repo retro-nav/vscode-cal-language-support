@@ -1,4 +1,4 @@
-import { fold, hasStatics, optionTypes, platformOption, staticOwners } from './platform.ts';
+import { foldCase, hasStatics, optionTypes, platformOption, staticOwners } from './platform.ts';
 import { wordTable } from './word-table.ts';
 
 const TYPES_BY_WORD = {
@@ -14,11 +14,11 @@ export const OBJECT_WORDS = wordTable(TYPES_BY_WORD);
 
 /** Words that may stand before a platform function (RES-002, RES-005). */
 const FUNCTION_PREFIXES = new Set(['system', 'dialog', 'file']);
-export const isFunctionPrefix = (word: string) => FUNCTION_PREFIXES.has(fold(word));
+export const isFunctionPrefix = (word: string) => FUNCTION_PREFIXES.has(foldCase(word));
 
 /** Has it no meaning of its own, but gives one to the name behind it? */
 export const isIntroducing = (word: string) =>
-  OBJECT_WORDS[fold(word)] !== undefined ||
+  OBJECT_WORDS[foldCase(word)] !== undefined ||
   isFunctionPrefix(word) ||
   platformOption(word) !== undefined ||
   hasStatics(word);

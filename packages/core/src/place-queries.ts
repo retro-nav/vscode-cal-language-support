@@ -1,7 +1,7 @@
 import { type Placed, childrenOf } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 
-export const isName = ({ node }: Placed) => node.kind === K.Ident || node.kind === K.QuotedIdent;
+export const isName = ({ node }: Placed) => node.kind === SyntaxKind.Ident || node.kind === SyntaxKind.QuotedIdent;
 
 export const endOf = ({ start, node }: Placed) => start + node.width;
 
@@ -37,5 +37,5 @@ export const solidChildrenOf = (parent: Placed): Placed[] =>
 /** The name of a property and the first element of its value; a bracket only wraps the value (FMT-031). */
 export function propertyParts(property: Placed): { name: Placed; content: Placed | undefined } {
   const [name, , ...value] = childrenOf(property);
-  return { name, content: value.find(({ node }) => !isTrivia(node.kind) && node.kind !== K.LBracket) };
+  return { name, content: value.find(({ node }) => !isTrivia(node.kind) && node.kind !== SyntaxKind.LBracket) };
 }

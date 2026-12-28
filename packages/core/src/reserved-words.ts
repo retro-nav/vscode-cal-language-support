@@ -1,40 +1,40 @@
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 /** LEX-010 */
 const KIND_OF_WORD = {
-  AND: K.And,
-  ARRAY: K.Array,
-  ASSERTERROR: K.AssertError,
-  BEGIN: K.Begin,
-  CASE: K.Case,
-  DIV: K.Div,
-  DO: K.Do,
-  DOWNTO: K.DownTo,
-  ELSE: K.Else,
-  END: K.End,
-  EVENT: K.Event,
-  EXIT: K.Exit,
-  FALSE: K.False,
-  FOR: K.For,
-  FOREACH: K.ForEach,
-  IF: K.If,
-  IN: K.In,
-  LOCAL: K.Local,
-  MOD: K.Mod,
-  NOT: K.Not,
-  OF: K.Of,
-  OR: K.Or,
-  PROCEDURE: K.Procedure,
-  REPEAT: K.Repeat,
-  TEMPORARY: K.Temporary,
-  THEN: K.Then,
-  TO: K.To,
-  TRUE: K.True,
-  UNTIL: K.Until,
-  VAR: K.Var,
-  WHILE: K.While,
-  WITH: K.With,
-  XOR: K.Xor,
+  AND: SyntaxKind.And,
+  ARRAY: SyntaxKind.Array,
+  ASSERTERROR: SyntaxKind.AssertError,
+  BEGIN: SyntaxKind.Begin,
+  CASE: SyntaxKind.Case,
+  DIV: SyntaxKind.Div,
+  DO: SyntaxKind.Do,
+  DOWNTO: SyntaxKind.DownTo,
+  ELSE: SyntaxKind.Else,
+  END: SyntaxKind.End,
+  EVENT: SyntaxKind.Event,
+  EXIT: SyntaxKind.Exit,
+  FALSE: SyntaxKind.False,
+  FOR: SyntaxKind.For,
+  FOREACH: SyntaxKind.ForEach,
+  IF: SyntaxKind.If,
+  IN: SyntaxKind.In,
+  LOCAL: SyntaxKind.Local,
+  MOD: SyntaxKind.Mod,
+  NOT: SyntaxKind.Not,
+  OF: SyntaxKind.Of,
+  OR: SyntaxKind.Or,
+  PROCEDURE: SyntaxKind.Procedure,
+  REPEAT: SyntaxKind.Repeat,
+  TEMPORARY: SyntaxKind.Temporary,
+  THEN: SyntaxKind.Then,
+  TO: SyntaxKind.To,
+  TRUE: SyntaxKind.True,
+  UNTIL: SyntaxKind.Until,
+  VAR: SyntaxKind.Var,
+  WHILE: SyntaxKind.While,
+  WITH: SyntaxKind.With,
+  XOR: SyntaxKind.Xor,
 } as const;
 export const reservedWords = Object.keys(KIND_OF_WORD);
 const SHORTEST = Math.min(...reservedWords.map((word) => word.length));
@@ -81,12 +81,12 @@ function isSpelled(text: string, start: number, spelling: string): boolean {
 export function wordKind(text: string, start: number, end: number, hash: number): number {
   const length = end - start;
   if (length < SHORTEST || length > LONGEST) {
-    return K.Ident;
+    return SyntaxKind.Ident;
   }
   for (const { spelling, kind } of bucketOf(hash)) {
     if (spelling.length === length && isSpelled(text, start, spelling)) {
       return kind;
     }
   }
-  return K.Ident;
+  return SyntaxKind.Ident;
 }

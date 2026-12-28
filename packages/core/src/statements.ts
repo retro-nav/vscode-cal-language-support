@@ -1,5 +1,5 @@
 import { ExpressionParser } from './expressions.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 /** Statements: chapter 04 of the specification. */
 export class StatementParser extends ExpressionParser {
@@ -11,40 +11,51 @@ export class StatementParser extends ExpressionParser {
   /** Statements up to END, UNTIL, ELSE or the end of the body. */
   statements() {
     for (;;) {
-      if (this.t === K.Semicolon) {
+      if (this.kind === SyntaxKind.Semicolon) {
         this.bump();
       } else if (this.atStatementsEnd()) {
         return;
-      } else if (this.t === K.Else) {
+      } else if (this.kind === SyntaxKind.Else) {
         this.skipStrayElse();
       } else {
-        const start = this.ts;
+        const start = this.tokenStart;
         this.statement();
         this.endStatement(start);
       }
     }
   }
   private atStatementsEnd(): boolean {
-    return this.t === K.End || this.t === K.Until || (this.t === K.Else && this.elseBelongsToCase) || this.atBodyEnd();
+    return (
+      this.kind === SyntaxKind.End ||
+      this.kind === SyntaxKind.Until ||
+      (this.kind === SyntaxKind.Else && this.elseBelongsToCase) ||
+      this.atBodyEnd()
+    );
   }
   /** Nothing more of a single statement can follow. */
   private atStatementEnd(): boolean {
-    const { t } = this;
-    return t === K.Semicolon || t === K.End || t === K.Else || t === K.Until || this.atBodyEnd();
+    const { kind } = this;
+    return (
+      kind === SyntaxKind.Semicolon ||
+      kind === SyntaxKind.End ||
+      kind === SyntaxKind.Else ||
+      kind === SyntaxKind.Until ||
+      this.atBodyEnd()
+    );
   }
   private skipStrayElse() {
-    this.report('unexpected', this.ts, this.te - this.ts, 'ELSE');
-    this.open(K.NotUnderstood);
+    this.report('unexpected', this.tokenStart, this.tokenEnd - this.tokenStart, 'ELSE');
+    this.open(SyntaxKind.NotUnderstood);
     this.bump();
     this.close();
   }
   /** What stands behind the statement that began at `start`, if it is not what should. */
   private endStatement(start: number) {
-    if (this.t === K.Semicolon || this.atStatementsEnd()) {
+    if (this.kind === SyntaxKind.Semicolon || this.atStatementsEnd()) {
       return;
     }
-    const wasRead = this.ts !== start;
-    if (wasRead && this.t === K.Else) {
+    const wasRead = this.tokenStart !== start;
+    if (wasRead && this.kind === SyntaxKind.Else) {
       return;
     }
     if (wasRead && this.startsStatement()) {
@@ -59,19 +70,19 @@ export class StatementParser extends ExpressionParser {
     }
   }
   private startsStatement(): boolean {
-    switch (this.t) {
-      case K.Ident:
-      case K.QuotedIdent:
-      case K.Begin:
-      case K.If:
-      case K.Case:
-      case K.For:
-      case K.ForEach:
-      case K.While:
-      case K.Repeat:
-      case K.With:
-      case K.AssertError:
-      case K.Exit:
+    switch (this.kind) {
+      case SyntaxKind.Ident:
+      case SyntaxKind.QuotedIdent:
+      case SyntaxKind.Begin:
+      case SyntaxKind.If:
+      case SyntaxKind.Case:
+      case SyntaxKind.For:
+      case SyntaxKind.ForEach:
+      case SyntaxKind.While:
+      case SyntaxKind.Repeat:
+      case SyntaxKind.With:
+      case SyntaxKind.AssertError:
+      case SyntaxKind.Exit:
         return true;
       default:
         return false;
@@ -85,39 +96,39 @@ export class StatementParser extends ExpressionParser {
     }
   }
   private statementOfKind() {
-    switch (this.t) {
-      case K.Ident:
-      case K.QuotedIdent:
+    switch (this.kind) {
+      case SyntaxKind.Ident:
+      case SyntaxKind.QuotedIdent:
         this.simpleStatement();
         break;
-      case K.Begin:
+      case SyntaxKind.Begin:
         this.block();
         break;
-      case K.If:
+      case SyntaxKind.If:
         this.ifStatement();
         break;
-      case K.Case:
+      case SyntaxKind.Case:
         this.caseStatement();
         break;
-      case K.For:
+      case SyntaxKind.For:
         this.forStatement();
         break;
-      case K.ForEach:
+      case SyntaxKind.ForEach:
         this.forEachStatement();
         break;
-      case K.While:
+      case SyntaxKind.While:
         this.whileStatement();
         break;
-      case K.With:
+      case SyntaxKind.With:
         this.withStatement();
         break;
-      case K.Repeat:
+      case SyntaxKind.Repeat:
         this.repeatStatement();
         break;
-      case K.AssertError:
+      case SyntaxKind.AssertError:
         this.assertErrorStatement();
         break;
-      case K.Exit:
+      case SyntaxKind.Exit:
         this.exitStatement();
         break;
       default:
@@ -133,7 +144,7 @@ export class StatementParser extends ExpressionParser {
 
   private simpleStatement() {
     if (this.atBreak()) {
-      this.open(K.BreakStatement);
+      this.open(SyntaxKind.BreakStatement);
       this.bump();
       this.close();
       return;
@@ -141,16 +152,16 @@ export class StatementParser extends ExpressionParser {
     this.flush();
     const mark = this.mark();
     this.postfix();
-    const isAssignment = this.t >= K.Assign && this.t <= K.SlashAssign;
-    if (isAssignment || this.t === K.Eq) {
-      this.openAt(mark, K.Assignment);
+    const isAssignment = this.kind >= SyntaxKind.Assign && this.kind <= SyntaxKind.SlashAssign;
+    if (isAssignment || this.kind === SyntaxKind.Eq) {
+      this.openAt(mark, SyntaxKind.Assignment);
       if (!isAssignment) {
-        this.report('assign-with-equals', this.ts, 1);
+        this.report('assign-with-equals', this.tokenStart, 1);
       }
       this.bump();
       this.expression();
     } else {
-      this.openAt(mark, K.Call);
+      this.openAt(mark, SyntaxKind.Call);
     }
     this.close();
   }
@@ -160,20 +171,22 @@ export class StatementParser extends ExpressionParser {
       return false;
     }
     const next = this.peek();
-    return next === K.Semicolon || next === K.End || next === K.Else || next === K.Until;
+    return (
+      next === SyntaxKind.Semicolon || next === SyntaxKind.End || next === SyntaxKind.Else || next === SyntaxKind.Until
+    );
   }
 
   block() {
     const outer = this.elseBelongsToCase;
     this.elseBelongsToCase = false;
-    this.open(K.Block);
+    this.open(SyntaxKind.Block);
     this.bump();
     if (this.declarationsOnly) {
       this.passOver();
     } else {
       this.statements();
     }
-    this.expect(K.End, 'END');
+    this.expect(SyntaxKind.End, 'END');
     this.close();
     this.elseBelongsToCase = outer;
   }
@@ -181,36 +194,36 @@ export class StatementParser extends ExpressionParser {
   private passOver() {
     let openBlocks = 0;
     let isBehindDot = false; // there every word is a name (LEX-014)
-    while (this.t !== K.EOF) {
+    while (this.kind !== SyntaxKind.EOF) {
       if (!isBehindDot) {
-        if (this.atBodyEnd() || (this.t === K.End && openBlocks === 0)) {
+        if (this.atBodyEnd() || (this.kind === SyntaxKind.End && openBlocks === 0)) {
           break;
         }
         openBlocks += this.blocksOpened();
       }
-      isBehindDot = this.t === K.Dot;
+      isBehindDot = this.kind === SyntaxKind.Dot;
       this.scan();
     }
     this.raw();
   }
   private blocksOpened(): number {
-    if (this.t === K.Begin || this.t === K.Case) {
+    if (this.kind === SyntaxKind.Begin || this.kind === SyntaxKind.Case) {
       return 1;
     }
-    return this.t === K.End ? -1 : 0;
+    return this.kind === SyntaxKind.End ? -1 : 0;
   }
 
   private ifStatement() {
-    this.open(K.IfStatement);
+    this.open(SyntaxKind.IfStatement);
     this.bump();
     this.expression();
-    this.expect(K.Then, 'THEN');
+    this.expect(SyntaxKind.Then, 'THEN');
     this.body();
-    if (this.t === K.Semicolon && !this.elseBelongsToCase && this.peek() === K.Else) {
-      this.report('semicolon-before-else', this.ts, 1); // STM-002
+    if (this.kind === SyntaxKind.Semicolon && !this.elseBelongsToCase && this.peek() === SyntaxKind.Else) {
+      this.report('semicolon-before-else', this.tokenStart, 1); // STM-002
       this.bump();
     }
-    if (this.t === K.Else) {
+    if (this.kind === SyntaxKind.Else) {
       this.bump();
       this.body();
     }
@@ -219,42 +232,47 @@ export class StatementParser extends ExpressionParser {
 
   private caseStatement() {
     const outer = this.elseBelongsToCase;
-    this.open(K.CaseStatement);
+    this.open(SyntaxKind.CaseStatement);
     this.bump();
     this.expression();
-    this.expect(K.Of, 'OF');
+    this.expect(SyntaxKind.Of, 'OF');
     this.elseBelongsToCase = true;
-    while (this.t !== K.End && this.t !== K.Else && this.t !== K.Until && !this.atBodyEnd()) {
-      if (this.t === K.Semicolon) {
+    while (
+      this.kind !== SyntaxKind.End &&
+      this.kind !== SyntaxKind.Else &&
+      this.kind !== SyntaxKind.Until &&
+      !this.atBodyEnd()
+    ) {
+      if (this.kind === SyntaxKind.Semicolon) {
         this.bump();
       } else {
         this.caseLine();
       }
     }
-    if (this.t === K.Else) {
+    if (this.kind === SyntaxKind.Else) {
       this.elseBelongsToCase = false;
-      this.open(K.CaseElse);
+      this.open(SyntaxKind.CaseElse);
       this.bump();
       this.statements();
       this.close();
     }
-    this.expect(K.End, 'END');
+    this.expect(SyntaxKind.End, 'END');
     this.close();
     this.elseBelongsToCase = outer;
   }
   private caseLine() {
-    const start = this.ts;
-    this.open(K.CaseLine);
-    this.rangeList(K.Colon);
-    this.expect(K.Colon, ':');
+    const start = this.tokenStart;
+    this.open(SyntaxKind.CaseLine);
+    this.rangeList(SyntaxKind.Colon);
+    this.expect(SyntaxKind.Colon, ':');
     this.body();
     this.close();
-    if (this.ts === start) {
+    if (this.tokenStart === start) {
       this.skipStatement();
     } else if (!this.atStatementEnd()) {
       this.endCaseLine();
     }
-    if (this.ts === start && !this.atBodyEnd()) {
+    if (this.tokenStart === start && !this.atBodyEnd()) {
       this.bump();
     }
   }
@@ -267,72 +285,72 @@ export class StatementParser extends ExpressionParser {
   }
 
   private forStatement() {
-    this.open(K.ForStatement);
+    this.open(SyntaxKind.ForStatement);
     this.bump();
     this.postfix();
-    this.expect(K.Assign, ':=');
+    this.expect(SyntaxKind.Assign, ':=');
     this.expression();
-    if (this.t === K.DownTo) {
+    if (this.kind === SyntaxKind.DownTo) {
       this.bump();
     } else {
-      this.expect(K.To, 'TO');
+      this.expect(SyntaxKind.To, 'TO');
     }
     this.expression();
     this.doBody();
   }
   private forEachStatement() {
-    this.open(K.ForEachStatement);
+    this.open(SyntaxKind.ForEachStatement);
     this.bump();
     this.expectName();
-    this.expect(K.In, 'IN');
+    this.expect(SyntaxKind.In, 'IN');
     this.expression();
     this.doBody();
   }
   private whileStatement() {
-    this.open(K.WhileStatement);
+    this.open(SyntaxKind.WhileStatement);
     this.bump();
     this.expression();
     this.doBody();
   }
   private withStatement() {
-    this.open(K.WithStatement);
+    this.open(SyntaxKind.WithStatement);
     this.bump();
     this.postfix();
     this.doBody();
   }
   /** `DO` with its statement, the end of the node that is open. */
   private doBody() {
-    this.expect(K.Do, 'DO');
+    this.expect(SyntaxKind.Do, 'DO');
     this.body();
     this.close();
   }
   private repeatStatement() {
     const outer = this.elseBelongsToCase;
     this.elseBelongsToCase = false;
-    this.open(K.RepeatStatement);
+    this.open(SyntaxKind.RepeatStatement);
     this.bump();
     this.statements();
-    if (this.expect(K.Until, 'UNTIL')) {
+    if (this.expect(SyntaxKind.Until, 'UNTIL')) {
       this.expression();
     }
     this.close();
     this.elseBelongsToCase = outer;
   }
   private assertErrorStatement() {
-    this.open(K.AssertErrorStatement);
+    this.open(SyntaxKind.AssertErrorStatement);
     this.bump();
     this.body();
     this.close();
   }
   private exitStatement() {
-    this.open(K.ExitStatement);
+    this.open(SyntaxKind.ExitStatement);
     this.bump();
-    if (this.t === K.LParen) {
+    if (this.kind === SyntaxKind.LParen) {
       this.bump();
-      if (this.t !== K.RParen) {
+      if (this.kind !== SyntaxKind.RParen) {
         this.expression();
       }
-      this.expect(K.RParen, ')');
+      this.expect(SyntaxKind.RParen, ')');
     }
     this.close();
   }

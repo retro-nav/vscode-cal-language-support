@@ -1,35 +1,46 @@
 import type { CalDocument } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { type Placed, childrenOf } from './tree.ts';
 
 const WORDS = new Set<number>([
-  K.Begin,
-  K.End,
-  K.If,
-  K.Then,
-  K.Else,
-  K.Case,
-  K.Of,
-  K.For,
-  K.To,
-  K.DownTo,
-  K.Do,
-  K.ForEach,
-  K.In,
-  K.While,
-  K.With,
-  K.Repeat,
-  K.Until,
+  SyntaxKind.Begin,
+  SyntaxKind.End,
+  SyntaxKind.If,
+  SyntaxKind.Then,
+  SyntaxKind.Else,
+  SyntaxKind.Case,
+  SyntaxKind.Of,
+  SyntaxKind.For,
+  SyntaxKind.To,
+  SyntaxKind.DownTo,
+  SyntaxKind.Do,
+  SyntaxKind.ForEach,
+  SyntaxKind.In,
+  SyntaxKind.While,
+  SyntaxKind.With,
+  SyntaxKind.Repeat,
+  SyntaxKind.Until,
 ]);
-const LOOPS = new Set<number>([K.ForStatement, K.ForEachStatement, K.WhileStatement, K.RepeatStatement]);
-const STATEMENTS = new Set<number>([...LOOPS, K.Block, K.IfStatement, K.CaseStatement, K.WithStatement]);
-const ROUTINES = new Set<number>([K.Function, K.EventHandler, K.TriggerBody]);
+const LOOPS = new Set<number>([
+  SyntaxKind.ForStatement,
+  SyntaxKind.ForEachStatement,
+  SyntaxKind.WhileStatement,
+  SyntaxKind.RepeatStatement,
+]);
+const STATEMENTS = new Set<number>([
+  ...LOOPS,
+  SyntaxKind.Block,
+  SyntaxKind.IfStatement,
+  SyntaxKind.CaseStatement,
+  SyntaxKind.WithStatement,
+]);
+const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
 
 /**
  * The words that belong to the one at this place: `BEGIN` and `END`, a loop and its `BREAK`s, a function and its `EXIT`s (F-NAV-5).
  * Undefined for anything else.
  */
-export function pairs(doc: CalDocument, offset: number): Placed[] | undefined {
+export function matchingWords(doc: CalDocument, offset: number): Placed[] | undefined {
   const path = doc.pathAt(offset);
   const word = path.pop();
   const parent = path.pop();
@@ -37,19 +48,19 @@ export function pairs(doc: CalDocument, offset: number): Placed[] | undefined {
     return undefined;
   }
   const { kind } = word.node;
-  if (parent.node.kind === K.BreakStatement) {
-    return kind === K.Ident ? wordsAround(path, LOOPS, statementWords, word) : undefined;
+  if (parent.node.kind === SyntaxKind.BreakStatement) {
+    return kind === SyntaxKind.Ident ? wordsAround(path, LOOPS, statementWords, word) : undefined;
   }
-  if (kind === K.Exit) {
+  if (kind === SyntaxKind.Exit) {
     return wordsAround(path, ROUTINES, routineWords, word);
   }
-  if (kind === K.Procedure && parent.node.kind === K.Function) {
+  if (kind === SyntaxKind.Procedure && parent.node.kind === SyntaxKind.Function) {
     return routineWords(parent);
   }
   if (!WORDS.has(kind)) {
     return undefined;
   }
-  const statement = parent.node.kind === K.CaseElse ? path.pop() : parent;
+  const statement = parent.node.kind === SyntaxKind.CaseElse ? path.pop() : parent;
   return statement && STATEMENTS.has(statement.node.kind) ? statementWords(statement) : undefined;
 }
 
@@ -60,7 +71,7 @@ function wordsAround(path: Placed[], kinds: Set<number>, wordsOf: (place: Placed
 }
 
 function routineWords(routine: Placed): Placed[] {
-  return [...childrenOfKind(routine, K.Procedure), ...allInside(routine, K.Exit)];
+  return [...childrenOfKind(routine, SyntaxKind.Procedure), ...allInside(routine, SyntaxKind.Exit)];
 }
 
 function statementWords(statement: Placed): Placed[] {
@@ -68,12 +79,12 @@ function statementWords(statement: Placed): Placed[] {
   for (const child of childrenOf(statement)) {
     if (WORDS.has(child.node.kind)) {
       found.push(child);
-    } else if (child.node.kind === K.CaseElse) {
-      found.push(...childrenOfKind(child, K.Else));
+    } else if (child.node.kind === SyntaxKind.CaseElse) {
+      found.push(...childrenOfKind(child, SyntaxKind.Else));
     }
   }
   if (LOOPS.has(statement.node.kind)) {
-    found.push(...allInside(statement, K.BreakStatement, LOOPS));
+    found.push(...allInside(statement, SyntaxKind.BreakStatement, LOOPS));
   }
   return found;
 }

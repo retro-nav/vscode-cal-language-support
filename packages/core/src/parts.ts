@@ -1,5 +1,5 @@
 import type { Context } from './columns.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { type Placed, childAt, childNodes, childrenOf, endOf, innermost, insideOf } from './tree.ts';
 
 /** A node that can be read again alone: the path down to it, and what the parser must know about its surroundings. */
@@ -21,7 +21,13 @@ const LINE_BREAK = /[\r\n]/;
 const BEHIND_BRACE = 40;
 const BEFORE_BRACE = 80;
 
-const REPLACEABLE = new Set<number>([K.Function, K.EventHandler, K.Entry, K.Property, K.DocumentationTrigger]);
+const REPLACEABLE = new Set<number>([
+  SyntaxKind.Function,
+  SyntaxKind.EventHandler,
+  SyntaxKind.Entry,
+  SyntaxKind.Property,
+  SyntaxKind.DocumentationTrigger,
+]);
 
 const isQueryHeader = (text: string, start: number) =>
   QUERY_HEADER.test(text.slice(start, start + LONGEST_QUERY_START));
@@ -51,7 +57,7 @@ function findPart(text: string, root: Placed, change: Span, isSafe: (part: Place
     if (isReplaceable(inner, outer) && change.end < endOf(inner) && isSafe(inner)) {
       found = { path: [...path], context };
     }
-    if (inner.node.kind === K.Function || inner.node.kind === K.EventHandler) {
+    if (inner.node.kind === SyntaxKind.Function || inner.node.kind === SyntaxKind.EventHandler) {
       return found;
     }
   }
@@ -59,12 +65,12 @@ function findPart(text: string, root: Placed, change: Span, isSafe: (part: Place
 
 function contextInside(text: string, place: Placed, outside: Context): Context {
   switch (place.node.kind) {
-    case K.ObjectDecl:
+    case SyntaxKind.ObjectDecl:
       return { ...outside, isQuery: isQueryHeader(text, place.start) };
-    case K.Section:
-    case K.ActionList:
+    case SyntaxKind.Section:
+    case SyntaxKind.ActionList:
       return { ...outside, section: firstChildText(text, place), inEntry: false };
-    case K.Entry:
+    case SyntaxKind.Entry:
       return { ...outside, inEntry: true };
     default:
       return outside;
@@ -72,20 +78,22 @@ function contextInside(text: string, place: Placed, outside: Context): Context {
 }
 
 function isReplaceable({ node }: Placed, { node: outer }: Placed): boolean {
-  if (node.kind === K.Property && outer.kind === K.Entry && outer.hasProblem) {
+  if (node.kind === SyntaxKind.Property && outer.kind === SyntaxKind.Entry && outer.hasProblem) {
     return false; // only the first problem of an entry is shown
   }
-  return REPLACEABLE.has(node.kind) || (node.kind === K.VarSection && outer.kind === K.Section);
+  return REPLACEABLE.has(node.kind) || (node.kind === SyntaxKind.VarSection && outer.kind === SyntaxKind.Section);
 }
 
 /** A trigger whose end is missing looked for it here, and took the brace of this entry for a comment. */
 function mayBeCommentBefore(text: string, outer: Placed, inner: Placed): boolean {
-  if (inner.node.kind !== K.Entry) {
+  if (inner.node.kind !== SyntaxKind.Entry) {
     return false;
   }
   const siblings = childNodes(outer.node);
-  const before = siblings.slice(0, siblings.indexOf(inner.node)).findLast((node) => node.kind !== K.Whitespace);
-  return before?.kind === K.Entry && before.hasProblem && !beginsNumbered(text, inner.start);
+  const before = siblings
+    .slice(0, siblings.indexOf(inner.node))
+    .findLast((node) => node.kind !== SyntaxKind.Whitespace);
+  return before?.kind === SyntaxKind.Entry && before.hasProblem && !beginsNumbered(text, inner.start);
 }
 /** `{ 1 ;` at the start of its line: no trigger takes it for a comment. */
 function beginsNumbered(text: string, at: number): boolean {
@@ -99,16 +107,16 @@ function beginsNumbered(text: string, at: number): boolean {
 function leavesFirstLine(text: string, part: Placed, start: number): boolean {
   const holdsLineEnd = (to: number) => LINE_BREAK.test(text.slice(part.start, to));
   const [first] = childNodes(part.node);
-  if (first.kind === K.Attribute) {
+  if (first.kind === SyntaxKind.Attribute) {
     // attributes belong to the declaration on the line below them
     const parameters = parametersStart(part);
     return start > parameters && holdsLineEnd(parameters);
   }
   switch (part.node.kind) {
-    case K.Entry:
+    case SyntaxKind.Entry:
       // What stands before an entry looks at its brace and the number behind it, and no further.
       return start > firstColumnEnd(part) || holdsLineEnd(start);
-    case K.VarSection:
+    case SyntaxKind.VarSection:
       // `VAR` with a '{' on the next line looks like a section to the '}' before it, so what follows the word must stay.
       return /\S/.test(text.slice(part.start + first.width, start)) && holdsLineEnd(start);
     default:
@@ -117,7 +125,7 @@ function leavesFirstLine(text: string, part: Placed, start: number): boolean {
 }
 function firstColumnEnd(entry: Placed): number {
   for (const child of childrenOf(entry)) {
-    if (child.node.kind === K.Semicolon) {
+    if (child.node.kind === SyntaxKind.Semicolon) {
       return endOf(child);
     }
   }
@@ -125,9 +133,9 @@ function firstColumnEnd(entry: Placed): number {
 }
 /** Nothing outside a function looks further into its first line than this. Infinity for anything else. */
 function parametersStart(part: Placed): number {
-  if (part.node.kind === K.Function) {
+  if (part.node.kind === SyntaxKind.Function) {
     for (const child of childrenOf(part)) {
-      if (child.node.kind === K.Parameters) {
+      if (child.node.kind === SyntaxKind.Parameters) {
         return child.start;
       }
     }
@@ -148,9 +156,9 @@ export function sectionAround(text: string, root: Placed, change: Span): Part | 
     if (!inner || change.end >= endOf(inner)) {
       break;
     }
-    if (inner.node.kind === K.ObjectDecl) {
+    if (inner.node.kind === SyntaxKind.ObjectDecl) {
       isQuery = isQueryHeader(text, inner.start);
-    } else if (inner.node.kind === K.Section && canBeReadAlone(text, inner, change.start)) {
+    } else if (inner.node.kind === SyntaxKind.Section && canBeReadAlone(text, inner, change.start)) {
       context = { section: firstChildText(text, inner), isQuery, inEntry: false };
     } else {
       break;
@@ -165,7 +173,7 @@ function canBeReadAlone(text: string, section: Placed, changeStart: number): boo
     inside !== undefined &&
     changeStart >= inside.start &&
     firstChildText(text, section) !== 'CODE' &&
-    !childNodes(section.node).some((child) => child.kind === K.Raw || child.kind === K.OpaqueBlock)
+    !childNodes(section.node).some((child) => child.kind === SyntaxKind.Raw || child.kind === SyntaxKind.OpaqueBlock)
   );
 }
 
@@ -173,7 +181,7 @@ function canBeReadAlone(text: string, section: Placed, changeStart: number): boo
 export function codeSectionAround(text: string, root: Placed, at: number) {
   const path: Placed[] = [root];
   let place = root;
-  while (place.node.kind !== K.Section) {
+  while (place.node.kind !== SyntaxKind.Section) {
     const inner = childAt(place, at);
     if (!inner?.node.children) {
       return null;

@@ -1,4 +1,4 @@
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 /** A problem, placed relative to the start of the node that holds it, so that a node can be moved without being changed. */
 export interface NodeProblem {
@@ -32,7 +32,7 @@ const HAS_PROBLEM = 1;
 const HAS_GAP = 2;
 
 /** What was worked out from a node and all below it. Forgotten when something inside the node is read again. */
-export const derived = new WeakMap<Green, unknown>();
+export const derivedFacts = new WeakMap<Green, unknown>();
 
 /**
  * An element of the syntax tree. It knows its width but not its position: an edit then changes only the elements around it,
@@ -57,7 +57,7 @@ export class Green {
   }
   /** Recomputes what is derived from the children. */
   refresh() {
-    let flags = (this.problems ? HAS_PROBLEM : 0) | (this.kind === K.NotUnderstood ? HAS_GAP : 0);
+    let flags = (this.problems ? HAS_PROBLEM : 0) | (this.kind === SyntaxKind.NotUnderstood ? HAS_GAP : 0);
     if (this.children) {
       let width = 0;
       for (const child of this.children) {

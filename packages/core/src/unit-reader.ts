@@ -2,7 +2,7 @@ import type { Variable } from './binding.ts';
 import type { FieldDeclaration, FunctionDeclaration } from './declarations.ts';
 import { type Placed, childrenOf } from './document.ts';
 import { attributeBindings } from './events.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
 import type { ObjectContext, SidesOfProperty } from './object-context.ts';
 import { entriesOf, readEntry, referencedPage, saysPage, sectionName } from './object-sections.ts';
@@ -21,19 +21,19 @@ interface Surroundings {
 
 /** Elements that hold names but no code. */
 const VALUES = new Set<number>([
-  K.ObjectReference,
-  K.FieldList,
-  K.CalcFormula,
-  K.TableRelation,
-  K.View,
-  K.Link,
-  K.FilterList,
-  K.Permissions,
-  K.SourceField,
-  K.ElementReference,
+  SyntaxKind.ObjectReference,
+  SyntaxKind.FieldList,
+  SyntaxKind.CalcFormula,
+  SyntaxKind.TableRelation,
+  SyntaxKind.View,
+  SyntaxKind.Link,
+  SyntaxKind.FilterList,
+  SyntaxKind.Permissions,
+  SyntaxKind.SourceField,
+  SyntaxKind.ElementReference,
 ]);
 const isValue = (kind: number, property: string) =>
-  VALUES.has(kind) || ((kind === K.Text || kind === K.Name) && namesField(property));
+  VALUES.has(kind) || ((kind === SyntaxKind.Text || kind === SyntaxKind.Name) && namesField(property));
 
 /** Everything that the pieces of one object have in common. */
 interface WholeObject {
@@ -81,8 +81,8 @@ class UnitReader {
   /** Functions and fields are left for later. */
   read(place: Placed, surroundings: Surroundings, property = '') {
     const { kind } = place.node;
-    const isField = kind === K.Entry && this.whole.fieldEntries.has(place.start);
-    if (isField || kind === K.Function || kind === K.EventHandler) {
+    const isField = kind === SyntaxKind.Entry && this.whole.fieldEntries.has(place.start);
+    if (isField || kind === SyntaxKind.Function || kind === SyntaxKind.EventHandler) {
       this.whole.routines.push(this.routine(place, surroundings));
     } else {
       this.readNow(place, surroundings, property);
@@ -104,27 +104,27 @@ class UnitReader {
       return;
     }
     switch (kind) {
-      case K.Property:
+      case SyntaxKind.Property:
         this.readProperty(place, surroundings);
         break;
-      case K.Function:
-      case K.EventHandler:
+      case SyntaxKind.Function:
+      case SyntaxKind.EventHandler:
         this.readCode(place, this.declarer.locals(place), surroundings);
         break;
-      case K.TriggerBody:
+      case SyntaxKind.TriggerBody:
         this.readTrigger(place, property, surroundings);
         break;
-      case K.ExpressionValue:
+      case SyntaxKind.ExpressionValue:
         this.addCode(place, new Map(), surroundings);
         break;
-      case K.VarSection:
+      case SyntaxKind.VarSection:
         break;
-      case K.Raw:
+      case SyntaxKind.Raw:
         if (this.context.declared.type === 'Report') {
           this.whole.routines.push(this.context.layout.routine(this.context.doc, place));
         }
         break;
-      case K.ObjectHeader:
+      case SyntaxKind.ObjectHeader:
         this.declareObject(place);
         break;
       default:
@@ -149,10 +149,10 @@ class UnitReader {
   }
 
   private inside(place: Placed, surroundings: Surroundings): Surroundings {
-    if (place.node.kind === K.Entry) {
+    if (place.node.kind === SyntaxKind.Entry) {
       return this.insideEntry(place, surroundings);
     }
-    if (place.node.kind === K.Section && sectionName(this.context.doc, place) === 'REQUESTPAGE') {
+    if (place.node.kind === SyntaxKind.Section && sectionName(this.context.doc, place) === 'REQUESTPAGE') {
       return { ...surroundings, isRequestPage: true };
     }
     return surroundings;
@@ -212,14 +212,14 @@ class UnitReader {
     const { doc, declared, workspace } = this.context;
     for (const part of childrenOf(routine)) {
       switch (part.node.kind) {
-        case K.Block:
+        case SyntaxKind.Block:
           this.addCode(part, locals, surroundings);
           break;
-        case K.Attribute:
+        case SyntaxKind.Attribute:
           this.pieces.declared.push(...attributeBindings(doc, part, declared, workspace));
           break;
-        case K.Ident:
-        case K.QuotedIdent:
+        case SyntaxKind.Ident:
+        case SyntaxKind.QuotedIdent:
           this.declareFunction(part);
           break;
       }
@@ -260,7 +260,7 @@ class UnitReader {
   private declareObject(header: Placed) {
     const { declared } = this.context;
     for (const part of childrenOf(header)) {
-      if (part.node.kind === K.ObjectName || part.node.kind === K.Integer) {
+      if (part.node.kind === SyntaxKind.ObjectName || part.node.kind === SyntaxKind.Integer) {
         const { type, name, id } = declared;
         this.declarer.declare(part, { is: 'object', type, object: declared, name, id });
       }
@@ -281,7 +281,7 @@ class UnitReader {
       return;
     }
     for (const column of childrenOf(entry)) {
-      const field = column.node.kind === K.Column ? fields.get(column.start) : undefined;
+      const field = column.node.kind === SyntaxKind.Column ? fields.get(column.start) : undefined;
       if (field) {
         const meaning = { is: 'field', table: this.context.declared, field } as const;
         this.declarer.declare(column, meaning, typeOf(field.type, field.options));

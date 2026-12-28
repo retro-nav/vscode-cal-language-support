@@ -15,7 +15,7 @@ import {
   type PlatformProperty,
   UNKNOWN,
   type Variable,
-  inCode,
+  asWrittenInCode,
 } from '@cal/core';
 
 /** One line of the list, and what is behind it. */
@@ -116,7 +116,7 @@ function textOf({ name, bound, object, insert }: Entry): string {
   if ((!bound && !object) || (bound && isLoopBreak(bound))) {
     return name;
   }
-  return inCode(name.trim() ? name.trim() : name);
+  return asWrittenInCode(name.trim() ? name.trim() : name);
 }
 
 /** `BREAK` leaves a loop without quotes; the method of the debugger needs them (LEX-012). */

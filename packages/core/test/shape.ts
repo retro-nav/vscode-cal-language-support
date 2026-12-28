@@ -1,7 +1,7 @@
 import {
   type CalDocument,
   type Green,
-  K,
+  SyntaxKind,
   type OutlineItem,
   type Placed,
   childrenOf,
@@ -11,36 +11,36 @@ import {
 } from '../src/index.ts';
 
 const LABEL: Record<number, string> = {
-  [K.TableReference]: 'T',
-  [K.ElementReference]: 'E',
-  [K.FieldReference]: 'F',
-  [K.OptionMember]: 'O',
-  [K.LanguageText]: 'L',
-  [K.ObjectReference]: 'Obj',
-  [K.Filter]: 'Where',
-  [K.Sorting]: 'Sort',
-  [K.Order]: 'Order',
-  [K.Permission]: 'P',
-  [K.NotUnderstood]: 'GAP',
-  [K.Type]: 'Type',
-  [K.DeclarationNumber]: '#',
-  [K.Modifier]: 'Mod',
-  [K.TextConst]: 'Text',
-  [K.AttributeArgument]: 'A',
-  [K.ReturnValue]: 'Ret',
-  [K.Parameter]: 'Par',
-  [K.CaseLine]: 'Line',
-  [K.CaseElse]: 'CaseElse',
-  [K.IfStatement]: 'If',
-  [K.CaseStatement]: 'Case',
-  [K.Call]: 'Call',
-  [K.Assignment]: 'Set',
-  [K.BreakStatement]: 'Break',
-  [K.RepeatStatement]: 'Repeat',
-  [K.ForEachStatement]: 'ForEach',
-  [K.ForStatement]: 'For',
-  [K.ExitStatement]: 'Exit',
-  [K.RelationTarget]: 'To',
+  [SyntaxKind.TableReference]: 'T',
+  [SyntaxKind.ElementReference]: 'E',
+  [SyntaxKind.FieldReference]: 'F',
+  [SyntaxKind.OptionMember]: 'O',
+  [SyntaxKind.LanguageText]: 'L',
+  [SyntaxKind.ObjectReference]: 'Obj',
+  [SyntaxKind.Filter]: 'Where',
+  [SyntaxKind.Sorting]: 'Sort',
+  [SyntaxKind.Order]: 'Order',
+  [SyntaxKind.Permission]: 'P',
+  [SyntaxKind.NotUnderstood]: 'GAP',
+  [SyntaxKind.Type]: 'Type',
+  [SyntaxKind.DeclarationNumber]: '#',
+  [SyntaxKind.Modifier]: 'Mod',
+  [SyntaxKind.TextConst]: 'Text',
+  [SyntaxKind.AttributeArgument]: 'A',
+  [SyntaxKind.ReturnValue]: 'Ret',
+  [SyntaxKind.Parameter]: 'Par',
+  [SyntaxKind.CaseLine]: 'Line',
+  [SyntaxKind.CaseElse]: 'CaseElse',
+  [SyntaxKind.IfStatement]: 'If',
+  [SyntaxKind.CaseStatement]: 'Case',
+  [SyntaxKind.Call]: 'Call',
+  [SyntaxKind.Assignment]: 'Set',
+  [SyntaxKind.BreakStatement]: 'Break',
+  [SyntaxKind.RepeatStatement]: 'Repeat',
+  [SyntaxKind.ForEachStatement]: 'ForEach',
+  [SyntaxKind.ForStatement]: 'For',
+  [SyntaxKind.ExitStatement]: 'Exit',
+  [SyntaxKind.RelationTarget]: 'To',
 };
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -52,13 +52,13 @@ export function shape(doc: CalDocument, place: Placed): string {
   }
   const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind)).map((child) => shape(doc, child));
   switch (kind) {
-    case K.Comparison:
-    case K.Sum:
-    case K.Product:
+    case SyntaxKind.Comparison:
+    case SyntaxKind.Sum:
+    case SyntaxKind.Product:
       return binaryShape(parts);
-    case K.Unary:
+    case SyntaxKind.Unary:
       return parts.reduceRight((operand, operator) => `(${operator.trim()} ${operand})`);
-    case K.Parenthesized:
+    case SyntaxKind.Parenthesized:
       return parts.slice(1, -1).join('');
     default: {
       const label = LABEL[kind];
@@ -68,10 +68,10 @@ export function shape(doc: CalDocument, place: Placed): string {
   }
 }
 function tokenShape(kind: number, text: string): string {
-  if (kind === K.Missing) {
+  if (kind === SyntaxKind.Missing) {
     return '¤';
   }
-  return isReservedWord(kind) || kind === K.Word ? ` ${text.toUpperCase()} ` : text;
+  return isReservedWord(kind) || kind === SyntaxKind.Word ? ` ${text.toUpperCase()} ` : text;
 }
 /** Operands and operators in turn, read from the left (EXP-002). */
 function binaryShape(parts: string[]): string {

@@ -1,4 +1,4 @@
-import { type ObjectDeclaration, type TypeAt, VARIABLE_TYPES, fold, typeWord } from '@cal/core';
+import { type ObjectDeclaration, type TypeAt, VARIABLE_TYPES, foldCase, typeWord } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
 import {
   MAX_ENTRIES,
@@ -45,7 +45,7 @@ function typeEntry(name: string): Entry {
 }
 
 function objectEntries(at: TypeAt, index: Index): Entry[] {
-  const typed = fold(at.typed.replace(/^"/, ''));
+  const typed = foldCase(at.typed.replace(/^"/, ''));
   const found: { object: ObjectDeclaration; rank: number }[] = [];
   const seen = new Set<string>();
   for (const object of knownObjects(index)) {
@@ -70,7 +70,7 @@ function objectRank({ id, name }: ObjectDeclaration, typed: string): number | un
   if (isNumber(typed)) {
     return `${id}`.startsWith(typed) ? RANK.begins : undefined;
   }
-  const folded = fold(name);
+  const folded = foldCase(name);
   return holdsLetters(folded, typed) ? rankOf(folded, typed) : undefined;
 }
 

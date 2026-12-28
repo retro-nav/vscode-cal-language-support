@@ -1,5 +1,5 @@
 /** Kinds of tree elements. Tokens come first, nodes from `Document` on. Parsing compares ranges of them, so the order counts. */
-export const K = {
+export const SyntaxKind = {
   EOF: 0,
   // trivia
   Whitespace: 1,
@@ -173,10 +173,10 @@ export const K = {
 };
 
 const names: string[] = [];
-for (const [name, value] of Object.entries(K)) {
+for (const [name, value] of Object.entries(SyntaxKind)) {
   names[value] = name;
 }
 export const kindName = (kind: number): string => names[kind] ?? `#${kind}`;
 
-export const isTrivia = (kind: number) => kind >= K.Whitespace && kind <= K.BlockComment;
-export const isReservedWord = (kind: number) => kind >= K.And && kind <= K.Xor;
+export const isTrivia = (kind: number) => kind >= SyntaxKind.Whitespace && kind <= SyntaxKind.BlockComment;
+export const isReservedWord = (kind: number) => kind >= SyntaxKind.And && kind <= SyntaxKind.Xor;

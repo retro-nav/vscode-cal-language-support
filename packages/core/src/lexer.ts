@@ -18,7 +18,7 @@ import {
   startsLine,
 } from './chars.ts';
 import { CommentReader, isNumberedEntry } from './comments.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { hashNext, wordKind } from './reserved-words.ts';
 import { doubleSignKind, signKind } from './signs.ts';
 
@@ -38,11 +38,11 @@ const LONGEST_DETAIL = 40;
  */
 export class Lexer extends Builder {
   /** The kind of the current token. */
-  t: number = K.EOF;
+  kind: number = SyntaxKind.EOF;
   /** Where the current token starts. */
-  ts = 0;
+  tokenStart = 0;
   /** Where the current token ends. */
-  te = 0;
+  tokenEnd = 0;
   limit: number;
   /** The token is a text or name without its closing quote. */
   private unclosed = false;
@@ -68,7 +68,7 @@ export class Lexer extends Builder {
   start() {
     this.behindUnclosedComment = false;
     this.lastProblem = -1;
-    this.te = this.pos;
+    this.tokenEnd = this.pos;
     this.scan();
   }
   /** Ends reading code at `pos`: until the next start there is no token and nothing is pending. */
@@ -86,16 +86,16 @@ export class Lexer extends Builder {
     if (!this.scanTrivia()) {
       return;
     }
-    const { text, ts } = this;
-    const code = text.charCodeAt(ts);
+    const { text, tokenStart } = this;
+    const code = text.charCodeAt(tokenStart);
     if (isNameStart(code)) {
       this.scanWord();
     } else if (isDigit(code)) {
       this.scanNumber();
     } else if (code === SINGLE_QUOTE) {
-      this.scanQuoted(K.String, code);
+      this.scanQuoted(SyntaxKind.String, code);
     } else if (code === DOUBLE_QUOTE) {
-      this.scanQuoted(K.QuotedIdent, code);
+      this.scanQuoted(SyntaxKind.QuotedIdent, code);
     } else {
       this.scanSign(code);
     }
@@ -104,15 +104,15 @@ export class Lexer extends Builder {
   /** Reads up to the next token. False at the end of the code. */
   private scanTrivia(): boolean {
     const { text, limit, pending } = this;
-    let at = this.te;
+    let at = this.tokenEnd;
     while (at < limit) {
       const code = text.charCodeAt(at);
       if (isSpace(code)) {
         at = skipSpace(text, at + 1, limit);
-        pending.push(K.Whitespace, at);
+        pending.push(SyntaxKind.Whitespace, at);
       } else if (code === SLASH && at + 1 < limit && text.charCodeAt(at + 1) === SLASH) {
         at = this.lineCommentEnd(at);
-        pending.push(K.LineComment, at);
+        pending.push(SyntaxKind.LineComment, at);
       } else if (code === LEFT_BRACE) {
         // The next entry is not a comment: the '}' before it is missing.
         if (this.inProperty && startsLine(text, at) && isNumberedEntry(text, at)) {
@@ -120,9 +120,9 @@ export class Lexer extends Builder {
           return false;
         }
         at = this.blockCommentEnd(at);
-        pending.push(K.BlockComment, at);
+        pending.push(SyntaxKind.BlockComment, at);
       } else {
-        this.ts = at;
+        this.tokenStart = at;
         return true;
       }
     }
@@ -149,65 +149,65 @@ export class Lexer extends Builder {
   }
 
   private endAt(at: number) {
-    this.t = K.EOF;
-    this.ts = at;
-    this.te = at;
+    this.kind = SyntaxKind.EOF;
+    this.tokenStart = at;
+    this.tokenEnd = at;
   }
   private endToken(kind: number, end: number) {
-    this.t = kind;
-    this.te = end;
+    this.kind = kind;
+    this.tokenEnd = end;
   }
 
   private scanWord() {
-    const { text, limit, ts } = this;
+    const { text, limit, tokenStart } = this;
     let hash = 0;
-    let at = ts;
+    let at = tokenStart;
     let code = text.charCodeAt(at);
     do {
       hash = hashNext(hash, code);
       code = text.charCodeAt(++at);
     } while (at < limit && isNamePart(code));
-    this.endToken(wordKind(text, ts, at, hash), at);
+    this.endToken(wordKind(text, tokenStart, at, hash), at);
   }
 
   private scanSign(code: number) {
-    const { text, limit, ts } = this;
-    const double = ts + 1 < limit ? doubleSignKind(code, text.charCodeAt(ts + 1)) : 0;
+    const { text, limit, tokenStart } = this;
+    const double = tokenStart + 1 < limit ? doubleSignKind(code, text.charCodeAt(tokenStart + 1)) : 0;
     if (double) {
-      this.endToken(double, ts + 2);
+      this.endToken(double, tokenStart + 2);
     } else {
-      this.endToken(signKind(code), ts + 1);
+      this.endToken(signKind(code), tokenStart + 1);
     }
   }
 
   private scanNumber() {
-    const { text, limit, ts } = this;
-    const end = this.digitsEnd(ts);
-    if (end === ts + 1 && text.charCodeAt(ts) === DIGIT_ZERO && this.letterAt(end) === LETTER_X) {
-      this.endToken(K.Hex, this.nameEnd(end + 1)); // 0x1A, undocumented (LEX-030)
+    const { text, limit, tokenStart } = this;
+    const end = this.digitsEnd(tokenStart);
+    if (end === tokenStart + 1 && text.charCodeAt(tokenStart) === DIGIT_ZERO && this.letterAt(end) === LETTER_X) {
+      this.endToken(SyntaxKind.Hex, this.nameEnd(end + 1)); // 0x1A, undocumented (LEX-030)
       return;
     }
     // LEX-028: in 1..5 the dots are the range
     const isDecimal = text.charCodeAt(end) === DOT && end + 1 < limit && isDigit(text.charCodeAt(end + 1));
     if (isDecimal) {
-      this.scanSuffix(K.Decimal, this.digitsEnd(end + 1));
+      this.scanSuffix(SyntaxKind.Decimal, this.digitsEnd(end + 1));
     } else {
-      this.scanSuffix(K.Integer, end);
+      this.scanSuffix(SyntaxKind.Integer, end);
     }
   }
   /** `T`, `DT`, `D` and `L` behind the digits make a number something else. */
   private scanSuffix(kind: number, end: number) {
     const letter = this.letterAt(end);
     if (letter === LETTER_T && this.nameEndsAt(end + 1)) {
-      this.endToken(K.Time, end + 1);
-    } else if (kind !== K.Integer) {
+      this.endToken(SyntaxKind.Time, end + 1);
+    } else if (kind !== SyntaxKind.Integer) {
       this.endToken(kind, end);
     } else if (letter === LETTER_D && this.letterAt(end + 1) === LETTER_T && this.nameEndsAt(end + 2)) {
-      this.endToken(K.DateTime, end + 2);
+      this.endToken(SyntaxKind.DateTime, end + 2);
     } else if (letter === LETTER_D && this.nameEndsAt(end + 1)) {
-      this.endToken(K.Date, end + 1);
+      this.endToken(SyntaxKind.Date, end + 1);
     } else if (letter === LETTER_L && this.nameEndsAt(end + 1)) {
-      this.endToken(K.BigInteger, end + 1);
+      this.endToken(SyntaxKind.BigInteger, end + 1);
     } else {
       this.endToken(kind, end);
     }
@@ -237,7 +237,7 @@ export class Lexer extends Builder {
   /** A text or quoted name ends on its line (LEX-032, LEX-002). */
   private scanQuoted(kind: number, quote: number) {
     const { text, limit } = this;
-    let at = this.ts + 1;
+    let at = this.tokenStart + 1;
     while (at < limit) {
       const code = text.charCodeAt(at);
       if (isEol(code)) {
@@ -259,7 +259,7 @@ export class Lexer extends Builder {
   }
   private withoutBlanksBehind(end: number): number {
     let at = end;
-    while (at > this.ts + 1 && isBlank(this.text.charCodeAt(at - 1))) {
+    while (at > this.tokenStart + 1 && isBlank(this.text.charCodeAt(at - 1))) {
       at--;
     }
     return at;
@@ -267,16 +267,16 @@ export class Lexer extends Builder {
 
   /** The value of a TextConst may run over several lines (LEX-032). Extends the current text token when it is one. */
   extendText() {
-    if (this.t !== K.String || !this.unclosed) {
+    if (this.kind !== SyntaxKind.String || !this.unclosed) {
       return;
     }
-    const quote = this.nextSingleQuote(this.te);
+    const quote = this.nextSingleQuote(this.tokenEnd);
     if (quote < this.limit && this.endsConstant(quote + 1)) {
-      this.te = quote + 1;
+      this.tokenEnd = quote + 1;
       this.unclosed = false;
       return;
     }
-    this.farSearches.add(this.ts);
+    this.farSearches.add(this.tokenStart);
   }
   /** The next quote that is not doubled, or a place from the limit on. */
   private nextSingleQuote(from: number): number {
@@ -302,7 +302,7 @@ export class Lexer extends Builder {
   protected rememberCommentsAhead() {
     const { pending } = this;
     for (let i = 0; i < pending.length; i += 2) {
-      if (pending[i] === K.BlockComment) {
+      if (pending[i] === SyntaxKind.BlockComment) {
         this.farSearches.add(i ? pending[i - 1] : this.pos);
       }
     }
@@ -318,20 +318,24 @@ export class Lexer extends Builder {
   /** Everything before the current token becomes one piece of text that nobody looks into. */
   protected raw() {
     this.pending.length = 0;
-    this.leaf(K.Raw, this.ts);
+    this.leaf(SyntaxKind.Raw, this.tokenStart);
   }
   /** Adds the current token and reads the next one. */
-  bump(kind: number = this.t) {
+  bump(kind: number = this.kind) {
     this.flush();
     const { unclosed } = this;
     if (unclosed) {
-      this.problem(this.t === K.String ? 'unclosed-text' : 'unclosed-name', this.ts, this.te - this.ts);
+      this.problem(
+        this.kind === SyntaxKind.String ? 'unclosed-text' : 'unclosed-name',
+        this.tokenStart,
+        this.tokenEnd - this.tokenStart,
+      );
     }
-    this.leaf(kind, this.te);
+    this.leaf(kind, this.tokenEnd);
     this.behindUnclosedComment = false;
     this.scan();
     if (unclosed) {
-      this.lastProblem = this.ts; // it swallowed the rest of its line, which must not be reported again
+      this.lastProblem = this.tokenStart; // it swallowed the rest of its line, which must not be reported again
     }
   }
   override open(kind: number) {
@@ -340,24 +344,24 @@ export class Lexer extends Builder {
   }
   override close() {
     const node = super.close();
-    node.reportedBehind = this.lastProblem === this.ts;
+    node.reportedBehind = this.lastProblem === this.tokenStart;
     return node;
   }
 
   /** The kind of a later token: 1 is the one behind the current one. Consumes nothing. */
   peek(count = 1): number {
-    const { t, ts, te, unclosed, behindUnclosedComment, pending } = this;
+    const { kind, tokenStart, tokenEnd, unclosed, behindUnclosedComment, pending } = this;
     this.pending = [];
     this.peeking = true;
     for (let i = 0; i < count; i++) {
       this.scan();
     }
-    const found = this.t;
+    const found = this.kind;
     this.peeking = false;
     this.pending = pending;
-    this.t = t;
-    this.ts = ts;
-    this.te = te;
+    this.kind = kind;
+    this.tokenStart = tokenStart;
+    this.tokenEnd = tokenEnd;
     this.unclosed = unclosed;
     this.behindUnclosedComment = behindUnclosedComment;
     return found;
@@ -365,17 +369,19 @@ export class Lexer extends Builder {
 
   /** Is the token the first thing on its line? */
   startsLine(): boolean {
-    return startsLine(this.text, this.ts);
+    return startsLine(this.text, this.tokenStart);
   }
   /** `word` is in capitals. */
   isWord(word: string): boolean {
     return (
-      this.t === K.Ident &&
-      this.te - this.ts === word.length &&
-      this.text.slice(this.ts, this.te).toUpperCase() === word
+      this.kind === SyntaxKind.Ident &&
+      this.tokenEnd - this.tokenStart === word.length &&
+      this.text.slice(this.tokenStart, this.tokenEnd).toUpperCase() === word
     );
   }
   tokenText(): string {
-    return this.t === K.EOF ? 'end' : this.text.slice(this.ts, Math.min(this.te, this.ts + LONGEST_DETAIL));
+    return this.kind === SyntaxKind.EOF
+      ? 'end'
+      : this.text.slice(this.tokenStart, Math.min(this.tokenEnd, this.tokenStart + LONGEST_DETAIL));
   }
 }

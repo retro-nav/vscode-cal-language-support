@@ -12,7 +12,7 @@ import {
   skipSpace,
   trimEnd,
 } from './chars.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import {
   closesEntry,
   findNext,
@@ -57,12 +57,12 @@ export class PropertyValueParser extends RelationParser {
     }
   }
   private valueInBrackets(name: string, end: number) {
-    this.leaf(K.LBracket, this.pos + 1);
+    this.leaf(SyntaxKind.LBracket, this.pos + 1);
     this.readUpTo(end, () => this.content(name));
-    this.leaf(K.RBracket, end + 1);
+    this.leaf(SyntaxKind.RBracket, end + 1);
     this.blanks();
     if (this.currentChar() === SEMICOLON) {
-      this.leaf(K.Semicolon, this.pos + 1);
+      this.leaf(SyntaxKind.Semicolon, this.pos + 1);
     }
   }
   private lacksBracket(): boolean {
@@ -76,7 +76,7 @@ export class PropertyValueParser extends RelationParser {
     const end = this.valueEnd(context);
     const contentEnd = trimEnd(text, this.pos, end);
     if (lacksBracket) {
-      this.leaf(K.LBracket, this.pos + 1);
+      this.leaf(SyntaxKind.LBracket, this.pos + 1);
     }
     this.readUpTo(contentEnd, () => this.content(name));
     if (lacksBracket) {
@@ -84,8 +84,8 @@ export class PropertyValueParser extends RelationParser {
       this.missing();
     }
     if (text.charCodeAt(end) === SEMICOLON) {
-      this.leaf(K.Whitespace, end);
-      this.leaf(K.Semicolon, end + 1);
+      this.leaf(SyntaxKind.Whitespace, end);
+      this.leaf(SyntaxKind.Semicolon, end + 1);
     } else if (!lacksBracket && !(inEntry && this.entryEndsBehind(end))) {
       this.fault('missing-token', this.pos, 0, ';');
     }
@@ -279,10 +279,10 @@ export class PropertyValueParser extends RelationParser {
         this.sourceField();
         break;
       case 'element':
-        this.wrapped(K.ElementReference, K.Name, this.limit);
+        this.wrapped(SyntaxKind.ElementReference, SyntaxKind.Name, this.limit);
         break;
       case 'plain':
-        this.leaf(K.Text, this.limit);
+        this.leaf(SyntaxKind.Text, this.limit);
         break;
     }
   }

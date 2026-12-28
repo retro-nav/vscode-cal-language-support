@@ -1,5 +1,5 @@
 import type { Location } from 'vscode-languageserver/node';
-import { type Binding, type Meaning, type ObjectDeclaration, findObject, fold } from '@cal/core';
+import { type Binding, type Meaning, type ObjectDeclaration, findObject, foldCase } from '@cal/core';
 import { type FoundFunction, type Index, fileOf } from './index.ts';
 import { type NamedPlace, locationOf } from './location.ts';
 
@@ -58,7 +58,7 @@ export function declarationLocations(meaning: Meaning, index: Index, asker: Aske
 }
 
 const byName = <T extends NamedPlace>(list: T[], name: string): T | undefined =>
-  list.find((member) => fold(member.name) === fold(name));
+  list.find((member) => foldCase(member.name) === foldCase(name));
 
 /** The same member in every file that has the object. An object that is not `packed` is that of the document that asks. */
 function memberLocations(

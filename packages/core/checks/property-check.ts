@@ -1,7 +1,7 @@
 // Reads single properties with the parser and the binder, and compares the names in them with those of the metadata.
 import {
   CalDocument,
-  K,
+  SyntaxKind,
   type ObjectDeclaration,
   type Placed,
   type Workspace,
@@ -27,12 +27,12 @@ export interface CheckedProperty {
 }
 
 const KINDS_OF_NAMES: [keyof ExpectedNames, number][] = [
-  ['tables', K.TableReference],
-  ['fields', K.FieldReference],
-  ['options', K.OptionMember],
-  ['texts', K.LanguageText],
+  ['tables', SyntaxKind.TableReference],
+  ['fields', SyntaxKind.FieldReference],
+  ['options', SyntaxKind.OptionMember],
+  ['texts', SyntaxKind.LanguageText],
 ];
-const NOT_IN_NAMES = new Set<number>([K.Comma, K.Semicolon, K.LangCode, K.Eq]);
+const NOT_IN_NAMES = new Set<number>([SyntaxKind.Comma, SyntaxKind.Semicolon, SyntaxKind.LangCode, SyntaxKind.Eq]);
 const MOST_FAILURES = 30;
 
 export class PropertyCheck {
@@ -68,7 +68,7 @@ export class PropertyCheck {
       return [];
     }
     const { owner, expected } = meanings;
-    const [value] = find(rootOf(doc), property === 'CalcFormula' ? K.CalcFormula : K.TableRelation);
+    const [value] = find(rootOf(doc), property === 'CalcFormula' ? SyntaxKind.CalcFormula : SyntaxKind.TableRelation);
     const record = { kind: 'Record', id: owner.id };
     const sides = { object: owner, left: record, right: record, records: new Map() };
     const found = new ValueBinder({ workspace: this.workspace, text: doc.text, property, sides })
@@ -126,7 +126,7 @@ function damageIn(doc: CalDocument): string[] {
   if (doc.gaps()) {
     damage.push('not understood');
   }
-  if (find(rootOf(doc), K.Entry).length !== 3 || find(rootOf(doc), K.Property).length !== 4) {
+  if (find(rootOf(doc), SyntaxKind.Entry).length !== 3 || find(rootOf(doc), SyntaxKind.Property).length !== 4) {
     damage.push('it ran into its neighbours');
   }
   return damage;
@@ -158,5 +158,5 @@ function nameIn(doc: CalDocument, place: Placed): string {
     .filter(({ node }) => !NOT_IN_NAMES.has(node.kind))
     .map((leaf) => doc.slice(leaf))
     .join('');
-  return place.node.kind === K.LanguageText ? written : written.replace(/^"(.*)"$/s, '$1');
+  return place.node.kind === SyntaxKind.LanguageText ? written : written.replace(/^"(.*)"$/s, '$1');
 }

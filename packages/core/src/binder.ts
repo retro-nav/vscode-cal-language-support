@@ -11,15 +11,15 @@ import { type Call, callOf, openedObjectType, takesFieldAt } from './platform-ca
 import { unquoted } from './names.ts';
 import { type Placed, childrenOf } from './document.ts';
 import { OBJECT_WORDS, isFunctionPrefix, isIntroducing } from './introducing-words.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { NameLookup } from './name-lookup.ts';
 import { kindOfObject } from './object-lookup.ts';
 import { endOf, isName } from './place-queries.ts';
-import { fold, hasStatics, platformOption } from './platform.ts';
+import { foldCase, hasStatics, platformOption } from './platform.ts';
 import { type Type, UNKNOWN } from './types.ts';
 
 export * from './binding.ts';
-export { findObject, named } from './object-lookup.ts';
+export { findObject, declaredNamesOf } from './object-lookup.ts';
 
 /** `Rec.Lines[1].Amount`, as far as it has been read. */
 interface Chain {
@@ -40,7 +40,7 @@ interface ArgumentPlace {
 /** What a function may take as a field: that of a record or of a query (EXP-033), or a member that cannot be seen. */
 const CAN_BE_FIELD = new Set<Meaning['is']>(['field', 'column', 'unknown']);
 
-const isAssignmentWithOperator = (kind: number) => kind >= K.PlusAssign && kind <= K.SlashAssign;
+const isAssignmentWithOperator = (kind: number) => kind >= SyntaxKind.PlusAssign && kind <= SyntaxKind.SlashAssign;
 const holdsNames = (place: Placed) => place.node.children !== null || isName(place);
 
 /** Gives every name in a piece of code its meaning. The text may be a whole object or a listing. */
@@ -64,15 +64,15 @@ export class Binder {
   /** Reads statements and expressions; gives the type of an expression. */
   code(place: Placed): Type {
     switch (place.node.kind) {
-      case K.Ident:
-      case K.QuotedIdent:
+      case SyntaxKind.Ident:
+      case SyntaxKind.QuotedIdent:
         return this.name(place).type;
-      case K.Postfix:
+      case SyntaxKind.Postfix:
         return this.postfix(place);
-      case K.WithStatement:
+      case SyntaxKind.WithStatement:
         this.with(place);
         return UNKNOWN;
-      case K.Parenthesized:
+      case SyntaxKind.Parenthesized:
         return this.parts(place);
       default:
         this.parts(place);
@@ -95,8 +95,9 @@ export class Binder {
   private parts(place: Placed): Type {
     const { kind } = place.node;
     let type: Type = UNKNOWN;
-    let isTarget = kind === K.Assignment || kind === K.ForStatement || kind === K.ForEachStatement;
-    let holdsOptionNumber = kind === K.Comparison || kind === K.Assignment;
+    let isTarget =
+      kind === SyntaxKind.Assignment || kind === SyntaxKind.ForStatement || kind === SyntaxKind.ForEachStatement;
+    let holdsOptionNumber = kind === SyntaxKind.Comparison || kind === SyntaxKind.Assignment;
     for (const part of childrenOf(place)) {
       if (isAssignmentWithOperator(part.node.kind)) {
         holdsOptionNumber = false; // an amount
@@ -107,7 +108,7 @@ export class Binder {
           this.markLastAsWritten();
         }
         isTarget = false;
-      } else if (holdsOptionNumber && part.node.kind === K.Integer) {
+      } else if (holdsOptionNumber && part.node.kind === SyntaxKind.Integer) {
         this.optionNumber(part, type);
       }
     }
@@ -154,8 +155,8 @@ export class Binder {
       this.last = this.put(place, meant);
       return this.last;
     }
-    const isBreak = fold(written) === 'break'; // STM-040
-    if (place.node.kind === K.Ident && (isBreak || isIntroducing(written))) {
+    const isBreak = foldCase(written) === 'break'; // STM-040
+    if (place.node.kind === SyntaxKind.Ident && (isBreak || isIntroducing(written))) {
       return this.put(place, bound({ is: 'word' }, 'platform'));
     }
     return this.put(place, bound({ is: 'no member', of: '' }, 'global'));
@@ -200,7 +201,7 @@ export class Binder {
 
   private extendChain(chain: Chain, part: Placed) {
     switch (part.node.kind) {
-      case K.Member:
+      case SyntaxKind.Member:
         chain.receiver = chain.type;
         for (const name of childrenOf(part)) {
           if (isName(name)) {
@@ -209,14 +210,14 @@ export class Binder {
           }
         }
         break;
-      case K.OptionAccess:
+      case SyntaxKind.OptionAccess:
         this.option(chain, part);
         break;
-      case K.Index:
+      case SyntaxKind.Index:
         this.code(part);
         chain.type = chain.type.array ? { ...chain.type, array: false } : { kind: 'Char' };
         break;
-      case K.Arguments:
+      case SyntaxKind.Arguments:
         this.arguments(part, callOf(chain.last, chain.receiver, this.text));
         break;
       default:
@@ -234,15 +235,15 @@ export class Binder {
 
   /** `DATABASE::…`, `PAGE.RUN(…)`, `SYSTEM.EVALUATE(…)`, `TEXTENCODING::UTF8`: unless a variable of that name is meant (RES-022). */
   private introduces(first: Placed, next: Placed): boolean {
-    if (first.node.kind !== K.Ident) {
+    if (first.node.kind !== SyntaxKind.Ident) {
       return false;
     }
     const word = this.slice(first);
-    if (next.node.kind === K.OptionAccess) {
-      const isType = OBJECT_WORDS[fold(word)] !== undefined || platformOption(word) !== undefined;
+    if (next.node.kind === SyntaxKind.OptionAccess) {
+      const isType = OBJECT_WORDS[foldCase(word)] !== undefined || platformOption(word) !== undefined;
       return isType && this.lookup.alone(word)?.type.kind !== 'Option';
     }
-    if (next.node.kind !== K.Member || !(hasStatics(word) || isFunctionPrefix(word))) {
+    if (next.node.kind !== SyntaxKind.Member || !(hasStatics(word) || isFunctionPrefix(word))) {
       return false;
     }
     const known = this.lookup.alone(word);
@@ -259,13 +260,15 @@ export class Binder {
     }
     const word = this.slice(first);
     const last =
-      second.node.kind === K.OptionAccess ? this.valueBehindWord(word, name) : this.functionBehindWord(word, name);
+      second.node.kind === SyntaxKind.OptionAccess
+        ? this.valueBehindWord(word, name)
+        : this.functionBehindWord(word, name);
     return { type: last.type, last };
   }
 
   private valueBehindWord(word: string, place: Placed): Binding {
     const values = platformOption(word)?.values;
-    const objectType = OBJECT_WORDS[fold(word)];
+    const objectType = OBJECT_WORDS[foldCase(word)];
     if (!objectType) {
       return this.optionMember(values ?? [], place);
     }
@@ -308,8 +311,8 @@ export class Binder {
       () => withoutOwner(options),
       (name) => memberAt(options.indexOf(name)),
     );
-    const written = fold(unquoted(this.slice(place)).trim());
-    const ordinal = options.findIndex((option) => fold(option.trim()) === written);
+    const written = foldCase(unquoted(this.slice(place)).trim());
+    const ordinal = options.findIndex((option) => foldCase(option.trim()) === written);
     // A member that the list does not have may still compile (OQ-10).
     return this.put(place, ordinal < 0 ? bound({ is: 'unknown', why: 'type' }, 'member', type) : memberAt(ordinal));
   }
@@ -323,10 +326,10 @@ export class Binder {
     let type: Type = UNKNOWN;
     let typeBefore: Type = UNKNOWN;
     for (const part of childrenOf(place)) {
-      if (part.node.kind === K.Comma) {
+      if (part.node.kind === SyntaxKind.Comma) {
         index++;
         typeBefore = type;
-      } else if (openedType && index === 0 && part.node.kind === K.Integer && this.slice(part) !== '0') {
+      } else if (openedType && index === 0 && part.node.kind === SyntaxKind.Integer && this.slice(part) !== '0') {
         this.objectNumber(part, openedType);
       } else if (isName(part)) {
         type = this.nameArgument(part, { call, takesField: takesFieldAt(call, index), typeBefore }) ?? type;
@@ -399,7 +402,7 @@ export class Binder {
     const seen = new Set<string>();
     const offered: Offer['names'] = [];
     for (const name of names) {
-      const key = fold(name);
+      const key = foldCase(name);
       if (!name || seen.has(key)) {
         continue;
       }

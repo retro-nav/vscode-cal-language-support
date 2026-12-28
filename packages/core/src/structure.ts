@@ -2,7 +2,7 @@ import { LEFT_BRACE, LEFT_BRACKET, RIGHT_BRACE, RIGHT_BRACKET, isBlank, isDigit,
 import { COLUMNS, type Context } from './columns.ts';
 import { EntryParser } from './entries.ts';
 import type { Green } from './green.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { sectionNameAt, startsObject } from './landmarks.ts';
 
 export { COLUMNS, type Context, QUERY_COLUMNS } from './columns.ts';
@@ -22,7 +22,7 @@ const OBJECT_ON_NEW_LINE = /(?:\r\n|\n|\r)OBJECT [A-Z]/;
 export class Parser extends EntryParser {
   document(): Green {
     this.stop();
-    this.open(K.Document);
+    this.open(SyntaxKind.Document);
     this.space();
     while (!this.atTextEnd()) {
       if (startsObject(this.text, this.pos)) {
@@ -37,7 +37,7 @@ export class Parser extends EntryParser {
   }
 
   private object() {
-    this.open(K.ObjectDecl);
+    this.open(SyntaxKind.ObjectDecl);
     const type = this.objectHeader();
     this.space();
     if (this.currentChar() !== LEFT_BRACE) {
@@ -45,7 +45,7 @@ export class Parser extends EntryParser {
     } else if (OPAQUE_TYPE.test(type)) {
       this.opaqueObject();
     } else {
-      this.leaf(K.LBrace, this.pos + 1);
+      this.leaf(SyntaxKind.LBrace, this.pos + 1);
       this.sections(type.toLowerCase() === 'query');
       this.closingBrace();
     }
@@ -55,13 +55,13 @@ export class Parser extends EntryParser {
   private objectHeader(): string {
     const { text } = this;
     let end = trimEnd(text, this.pos, this.currentLineEnd());
-    this.open(K.ObjectHeader);
-    this.leaf(K.Word, this.pos + 'OBJECT'.length);
+    this.open(SyntaxKind.ObjectHeader);
+    this.leaf(SyntaxKind.Word, this.pos + 'OBJECT'.length);
     this.blanks();
     // FMT-012: only a pair of brackets around everything is not part of the name
     const isInBrackets = this.currentChar() === LEFT_BRACKET && text.charCodeAt(end - 1) === RIGHT_BRACKET;
     if (isInBrackets) {
-      this.leaf(K.LBracket, this.pos + 1);
+      this.leaf(SyntaxKind.LBracket, this.pos + 1);
       this.blanks();
       end = trimEnd(text, this.pos, end - 1);
     }
@@ -69,10 +69,10 @@ export class Parser extends EntryParser {
     this.blanks();
     this.objectNumber();
     this.blanks();
-    this.leaf(K.ObjectName, end);
+    this.leaf(SyntaxKind.ObjectName, end);
     if (isInBrackets) {
       this.blanks();
-      this.leaf(K.RBracket, this.pos + 1);
+      this.leaf(SyntaxKind.RBracket, this.pos + 1);
     }
     this.blanks();
     this.close();
@@ -84,7 +84,7 @@ export class Parser extends EntryParser {
     while (at < headerEnd && !isBlank(this.text.charCodeAt(at))) {
       at++;
     }
-    this.leaf(K.Word, at);
+    this.leaf(SyntaxKind.Word, at);
     return this.text.slice(start, at);
   }
   private objectNumber() {
@@ -92,7 +92,7 @@ export class Parser extends EntryParser {
     while (isDigit(this.text.charCodeAt(at))) {
       at++;
     }
-    this.leaf(K.Integer, at);
+    this.leaf(SyntaxKind.Integer, at);
   }
   private opaqueObject() {
     OBJECT_END.lastIndex = this.pos;
@@ -100,7 +100,7 @@ export class Parser extends EntryParser {
     if (!isClosed) {
       this.farSearches.add(this.pos);
     }
-    this.wrapped(K.OpaqueBlock, K.Raw, isClosed ? OBJECT_END.lastIndex : this.text.length);
+    this.wrapped(SyntaxKind.OpaqueBlock, SyntaxKind.Raw, isClosed ? OBJECT_END.lastIndex : this.text.length);
   }
 
   private sections(isQuery: boolean) {
@@ -123,14 +123,14 @@ export class Parser extends EntryParser {
   }
   private section(name: string, isQuery: boolean) {
     const indent = this.currentColumn();
-    this.open(K.Section);
-    this.leaf(K.SectionName, this.pos + name.length);
+    this.open(SyntaxKind.Section);
+    this.leaf(SyntaxKind.SectionName, this.pos + name.length);
     this.space();
     if (LAYOUT_SECTIONS.has(name)) {
       this.layoutSection(name, indent);
     } else {
       const column = this.currentColumn();
-      this.leaf(K.LBrace, this.pos + 1);
+      this.leaf(SyntaxKind.LBrace, this.pos + 1);
       if (this.sectionContent(name, isQuery, column)) {
         this.closingBrace();
       } else {
@@ -160,9 +160,9 @@ export class Parser extends EntryParser {
     const mark = layoutEnd(name);
     const end = this.text.indexOf(mark, this.pos);
     const isClosed = end >= 0 && !OBJECT_ON_NEW_LINE.test(this.text.slice(this.pos, end));
-    this.leaf(K.LBrace, this.pos + 1);
+    this.leaf(SyntaxKind.LBrace, this.pos + 1);
     if (isClosed) {
-      this.leaf(K.Raw, end + mark.length);
+      this.leaf(SyntaxKind.Raw, end + mark.length);
       this.closingBrace();
       return;
     }
@@ -179,7 +179,7 @@ export class Parser extends EntryParser {
     if (!found) {
       this.farSearches.add(this.pos);
     }
-    this.wrapped(K.OpaqueBlock, K.Raw, found ? found.index : this.text.length);
+    this.wrapped(SyntaxKind.OpaqueBlock, SyntaxKind.Raw, found ? found.index : this.text.length);
     this.closingBrace();
   }
 
@@ -187,33 +187,33 @@ export class Parser extends EntryParser {
   part(kind: number, context: Context): Green {
     this.stop();
     switch (kind) {
-      case K.Entry:
+      case SyntaxKind.Entry:
         this.entry(context);
         break;
-      case K.Property:
+      case SyntaxKind.Property:
         this.problemsBeforeEntry = context.inEntry ? 0 : -1;
         this.property(context);
         break;
-      case K.Section:
+      case SyntaxKind.Section:
         this.section(context.section, context.isQuery);
         break;
-      case K.VarSection:
+      case SyntaxKind.VarSection:
         this.start();
         this.varSection();
         break;
       default:
         this.start();
-        this.documentationOrFunction(kind !== K.DocumentationTrigger);
+        this.documentationOrFunction(kind !== SyntaxKind.DocumentationTrigger);
     }
     return this.take();
   }
   /** Reads code that somebody is still writing: a block, or the expression of a property. It ends anywhere. */
   fragment(kind: number): Green {
     this.start();
-    if (kind === K.Block) {
+    if (kind === SyntaxKind.Block) {
       this.block();
     } else {
-      this.open(K.ExpressionValue);
+      this.open(SyntaxKind.ExpressionValue);
       this.expression();
       this.close();
     }
@@ -222,7 +222,7 @@ export class Parser extends EntryParser {
   /** Reads the declarations from `pos` up to one that `isKnown` recognises; null if there is none. The result only holds them together. */
   run(isKnown: (at: number) => boolean): Green | null {
     this.stop();
-    this.open(K.Section);
+    this.open(SyntaxKind.Section);
     if (!this.declarationsUntil(isKnown)) {
       return null;
     }

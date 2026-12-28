@@ -1,6 +1,6 @@
 // One object of 3.5 MB, joined from the functions of cal-open-library, to measure with (Q-PER-1).
 import { readFileSync, readdirSync } from 'node:fs';
-import { CalDocument, K, type Placed, childrenOf } from './src/index.ts';
+import { CalDocument, SyntaxKind, type Placed, childrenOf } from './src/index.ts';
 
 const FOLDER = 'corpus/cal-open-library/BaseApp';
 const OBJECT_LENGTH = 3_500_000;
@@ -50,8 +50,8 @@ function libraryFunctions(): string[] {
   return files.flatMap((name) => {
     const doc = new CalDocument(readFileSync(`${FOLDER}/${name}`, 'latin1'));
     return [...childrenOf({ node: doc.root, start: 0 })]
-      .flatMap((object) => childrenOfKind(object, K.Section))
-      .flatMap((section) => childrenOfKind(section, K.Function))
+      .flatMap((object) => childrenOfKind(object, SyntaxKind.Section))
+      .flatMap((section) => childrenOfKind(section, SyntaxKind.Function))
       .map((place) => doc.slice(place));
   });
 }

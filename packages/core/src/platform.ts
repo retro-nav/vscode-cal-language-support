@@ -6,7 +6,7 @@ import eventCatalog from '../../../catalog/trigger-events.json' with { type: 'js
 import type { ObjectDeclaration } from './declarations.ts';
 
 /** Names are compared without case (LEX-003). */
-export const fold = (name: string) => name.toLowerCase();
+export const foldCase = (name: string) => name.toLowerCase();
 
 // ---- functions
 
@@ -33,7 +33,7 @@ export interface PlatformFunction {
 type OwnedForm = 'method' | 'static';
 
 const STATIC_PREFIX = 'static ';
-const ownerKey = (form: string, owner: string) => `${form} ${fold(owner)}`;
+const ownerKey = (form: string, owner: string) => `${form} ${foldCase(owner)}`;
 
 const globalFunctions = new Map<string, PlatformFunction>();
 const functionsByOwner = new Map<string, Map<string, PlatformFunction>>();
@@ -49,7 +49,7 @@ function functionsOf(key: string): Map<string, PlatformFunction> {
 }
 // TypeScript infers one exact shape per entry of the catalog, and these do not overlap enough for a plain cast.
 for (const platformFunction of functionCatalog.items as unknown as PlatformFunction[]) {
-  const name = fold(platformFunction.name);
+  const name = foldCase(platformFunction.name);
   if (platformFunction.form === 'global') {
     globalFunctions.set(name, platformFunction);
     continue;
@@ -60,9 +60,9 @@ for (const platformFunction of functionCatalog.items as unknown as PlatformFunct
 }
 
 /** `STRLEN(x)` */
-export const platformFunction = (name: string) => globalFunctions.get(fold(name));
+export const platformFunction = (name: string) => globalFunctions.get(foldCase(name));
 export const platformMethod = (owner: string, name: string, form: OwnedForm = 'method') =>
-  functionsByOwner.get(ownerKey(form, owner))?.get(fold(name));
+  functionsByOwner.get(ownerKey(form, owner))?.get(foldCase(name));
 
 /** Their names as Microsoft writes them. */
 export function* platformFunctions() {
@@ -86,9 +86,9 @@ export const hasStatics = (name: string) => functionsByOwner.has(ownerKey('stati
 
 // ---- option types
 
-const optionTypesByName = new Map(optionCatalog.items.map((optionType) => [fold(optionType.name), optionType]));
+const optionTypesByName = new Map(optionCatalog.items.map((optionType) => [foldCase(optionType.name), optionType]));
 /** `TEXTENCODING::UTF8` (EXP-042) */
-export const platformOption = (name: string) => optionTypesByName.get(fold(name));
+export const platformOption = (name: string) => optionTypesByName.get(foldCase(name));
 export function* optionTypes() {
   for (const { name } of optionTypesByName.values()) {
     yield name;
@@ -121,11 +121,11 @@ const declarationOf = ({ id, name, fields }: CatalogTable): ObjectDeclaration =>
   })),
 });
 const tablesById = new Map((tableCatalog.items as CatalogTable[]).map((table) => [table.id, declarationOf(table)]));
-const tablesByName = new Map([...tablesById.values()].map((table) => [fold(table.name), table]));
+const tablesByName = new Map([...tablesById.values()].map((table) => [foldCase(table.name), table]));
 
 /** Tables of the platform, which exports do not contain (OBJ-015). */
 export const systemTable = (id: number) => tablesById.get(id);
-export const systemTableNamed = (name: string) => tablesByName.get(fold(name));
+export const systemTableNamed = (name: string) => tablesByName.get(foldCase(name));
 export const systemTables = () => tablesById.values();
 
 // ---- events and triggers
@@ -136,7 +136,7 @@ export interface TriggerEvent {
   publisher: string;
   params: PlatformParameter[];
 }
-const eventKey = (publisher: string, name: string) => `${fold(publisher)} ${fold(name)}`;
+const eventKey = (publisher: string, name: string) => `${foldCase(publisher)} ${foldCase(name)}`;
 const eventsByKey = new Map(
   (eventCatalog.items as TriggerEvent[]).map((event) => [eventKey(event.publisher, event.name), event]),
 );
@@ -149,11 +149,11 @@ export interface PlatformTrigger {
   params?: PlatformParameter[];
   docs?: string;
 }
-const triggersByName = Map.groupBy(triggerCatalog.items as PlatformTrigger[], (trigger) => fold(trigger.name));
+const triggersByName = Map.groupBy(triggerCatalog.items as PlatformTrigger[], (trigger) => foldCase(trigger.name));
 
 /** A trigger with its parameters, which the text of an object never shows. */
 export function platformTrigger(name: string, inTable: boolean): PlatformTrigger | undefined {
-  const sameName = triggersByName.get(fold(name)) ?? [];
+  const sameName = triggersByName.get(foldCase(name)) ?? [];
   // `OnLookup` has a parameter on pages and none in tables.
   const place = inTable ? 'Fields' : 'Fields on pages';
   return sameName.find((trigger) => trigger.appliesTo.includes(place)) ?? sameName[0];

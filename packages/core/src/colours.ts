@@ -1,5 +1,5 @@
 import type { Binding, Meaning, Variable } from './binder.ts';
-import { type NumberRanges, isOurs } from './ours.ts';
+import { type NumberRanges, isOwnNumber } from './ours.ts';
 
 /** Only names that every theme knows (F-HL-2). */
 export const COLOURS = ['parameter', 'variable', 'property', 'function', 'enumMember', 'class'] as const;
@@ -22,7 +22,7 @@ export interface Colour {
 }
 
 /** How a name is coloured, or undefined to leave it as the grammar has it: what is not known never looks like an error. */
-export function colour(name: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
+export function colourOf(name: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
   const own = meaningColour(name.meaning, text);
   if (!own) {
     return undefined;
@@ -99,7 +99,7 @@ function variableShades({ constant, type }: Variable): Shade[] {
 
 function isOutside(meaning: Meaning, ranges: NumberRanges): boolean {
   const ids = owningNumbers(meaning);
-  return ids.length > 0 && !ids.some((id) => isOurs(ranges, id));
+  return ids.length > 0 && !ids.some((id) => isOwnNumber(ranges, id));
 }
 function owningNumbers(meaning: Meaning): (number | undefined)[] {
   switch (meaning.is) {

@@ -3,7 +3,7 @@ import { corpusTexts, count, lineOf, workspaceOf } from './checks/corpus.ts';
 import {
   type Binding,
   CalDocument,
-  K,
+  SyntaxKind,
   type ObjectDeclaration,
   bindings,
   childrenOf,
@@ -31,7 +31,9 @@ let wrong = 0;
 const meanings = new Map<string, number>();
 for (const document of documents) {
   const { doc, objects } = document;
-  const places = [...childrenOf({ node: doc.root, start: 0 })].filter(({ node }) => node.kind === K.ObjectDecl);
+  const places = [...childrenOf({ node: doc.root, start: 0 })].filter(
+    ({ node }) => node.kind === SyntaxKind.ObjectDecl,
+  );
   places.forEach((place, index) => {
     for (const binding of bindings(doc, place, objects[index], workspace)) {
       const { meaning } = binding;

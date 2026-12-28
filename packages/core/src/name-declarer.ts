@@ -1,10 +1,10 @@
 import { type Binding, type Meaning, type Variable, type Workspace, bound } from './binding.ts';
 import type { ObjectDeclaration } from './declarations.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { unquoted } from './names.ts';
 import { eachOfKind, endOf } from './place-queries.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { type Type, UNKNOWN, typeOf } from './types.ts';
 import { typeMeaning } from './values.ts';
 
@@ -17,7 +17,7 @@ export interface ObjectSource {
 
 /** The first one counts: what the user declares comes before what the platform adds. */
 export function addVariable(variables: Map<string, Variable>, variable: Variable) {
-  const key = fold(variable.name);
+  const key = foldCase(variable.name);
   if (key && !variables.has(key)) {
     variables.set(key, variable);
   }
@@ -53,21 +53,21 @@ export class NameDeclarer {
     let name: Placed | undefined;
     for (const child of childrenOf(place)) {
       switch (child.node.kind) {
-        case K.Var:
+        case SyntaxKind.Var:
           variable.byReference = true;
           break;
-        case K.Ident:
-        case K.QuotedIdent:
+        case SyntaxKind.Ident:
+        case SyntaxKind.QuotedIdent:
           variable.name = unquoted(doc.slice(child));
           variable.at = child.start;
           name = child;
           break;
-        case K.Type:
+        case SyntaxKind.Type:
           variable.written = doc.slice(child).replace(/\s+/g, ' ');
           variable.type = typeOf(variable.written);
           this.objectInType(child);
           break;
-        case K.TextConst:
+        case SyntaxKind.TextConst:
           variable.type = { kind: 'Text' };
           variable.constant = child;
           break;
@@ -82,14 +82,14 @@ export class NameDeclarer {
     const locals = new Map<string, Variable>();
     for (const part of childrenOf(routine)) {
       switch (part.node.kind) {
-        case K.Parameters:
-          this.addVariables(locals, eachOfKind(part, K.Parameter), 'parameter');
+        case SyntaxKind.Parameters:
+          this.addVariables(locals, eachOfKind(part, SyntaxKind.Parameter), 'parameter');
           break;
-        case K.ReturnValue:
+        case SyntaxKind.ReturnValue:
           this.addVariables(locals, [part], 'return value');
           break;
-        case K.VarSection:
-          this.addVariables(locals, eachOfKind(part, K.VarDecl), 'local');
+        case SyntaxKind.VarSection:
+          this.addVariables(locals, eachOfKind(part, SyntaxKind.VarDecl), 'local');
           break;
       }
     }

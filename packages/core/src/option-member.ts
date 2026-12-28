@@ -1,4 +1,4 @@
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { matchLength } from './text-match.ts';
 import { balanced } from './value-text.ts';
 
@@ -28,11 +28,11 @@ export class OptionMemberFinder {
     this.text = text;
     this.cursor = cursor;
     this.members = options
-      .map((option) => fold(option.trim()))
+      .map((option) => foldCase(option.trim()))
       .filter(Boolean)
       .sort((a, b) => b.length - a.length);
     // Some letters become two in lower case, and then the places would not fit.
-    const folded = fold(text);
+    const folded = foldCase(text);
     this.folded = folded.length === text.length ? folded : text;
   }
 

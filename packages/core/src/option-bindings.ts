@@ -1,6 +1,6 @@
 import { type Binding, type Meaning, bound } from './binder.ts';
 import { unquoted } from './declarations.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import type { Type } from './types.ts';
 
 /** Text between the signs of a filter. */
@@ -9,7 +9,7 @@ const BETWEEN_SIGNS = /\.\.|[|<>=()]|((?:(?!\.\.)[^|<>=()])+)/g;
 /** The members of an option in a constant or a filter that is written at `start`: `Order|Invoice` (PRP-055). */
 export function optionBindings(written: string, start: number, type: Type, of?: Meaning): Binding[] {
   const members = type.options ?? [];
-  const names = members.map((member) => fold(member.trim()));
+  const names = members.map((member) => foldCase(member.trim()));
   const found: Binding[] = [];
   const put = (ordinal: number, from: number, to: number) => {
     const meaning: Meaning = { is: 'option', name: members[ordinal], ordinal, of };
@@ -18,7 +18,7 @@ export function optionBindings(written: string, start: number, type: Type, of?: 
   /** Puts the member that is written as `part`, if there is one. */
   const bind = (part: string, at: number): boolean => {
     const name = part.replace(/^ +| +$/g, '');
-    const ordinal = name ? names.indexOf(fold(unquoted(name))) : -1;
+    const ordinal = name ? names.indexOf(foldCase(unquoted(name))) : -1;
     if (ordinal < 0) {
       return false;
     }

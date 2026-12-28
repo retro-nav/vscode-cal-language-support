@@ -1,7 +1,7 @@
 import { Binder, type Binding, type Workspace } from './binder.ts';
 import type { ObjectDeclaration } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
 import { ObjectContext } from './object-context.ts';
 import { readControls } from './page-controls.ts';
@@ -31,8 +31,8 @@ export function units(doc: CalDocument, object: Placed, declared: ObjectDeclarat
 function declareGlobals({ sections, globals }: ObjectContext, declarer: NameDeclarer) {
   const code = sections.get('CODE');
   if (code) {
-    for (const variables of eachOfKind(code, K.VarSection)) {
-      declarer.addVariables(globals, eachOfKind(variables, K.VarDecl), 'global');
+    for (const variables of eachOfKind(code, SyntaxKind.VarSection)) {
+      declarer.addVariables(globals, eachOfKind(variables, SyntaxKind.VarDecl), 'global');
     }
   }
 }
@@ -67,7 +67,7 @@ function addSystemVariables({ declared, globals, ownRecord, sections }: ObjectCo
 }
 
 /** The meaning of the names in one piece. */
-export function unitBindings(doc: CalDocument, unit: Unit, workspace: Workspace): Binding[] {
+export function bindingsOfUnit(doc: CalDocument, unit: Unit, workspace: Workspace): Binding[] {
   if ('sides' in unit) {
     const { place, property, sides } = unit;
     return new ValueBinder({ workspace, text: doc.text, property, sides }).bind(place);
@@ -86,7 +86,7 @@ export function bindings(
 ): Binding[] {
   const bindingsOf = (pieces: Pieces) => [
     ...pieces.declared,
-    ...pieces.units.flatMap((unit) => unitBindings(doc, unit, workspace)),
+    ...pieces.units.flatMap((unit) => bindingsOfUnit(doc, unit, workspace)),
   ];
   const all = units(doc, object, declared, workspace);
   return [all, ...all.routines.map((routine) => routine.read())].flatMap(bindingsOf);

@@ -1,7 +1,7 @@
 // Makes an export of 300 MB from the objects of the open library.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CalDocument, K, type Placed, childrenOf } from '../core/src/index.ts';
+import { CalDocument, SyntaxKind, type Placed, childrenOf } from '../core/src/index.ts';
 
 const LIBRARY = 'corpus/cal-open-library/BaseApp';
 const FILES = 10_000;
@@ -31,9 +31,11 @@ function readLibrary(): Library {
 
 function functionsOf(doc: CalDocument): string[] {
   const inside = (places: Placed[]) => places.flatMap((place) => [...childrenOf(place)]);
-  const sections = inside(inside([{ node: doc.root, start: 0 }])).filter(({ node }) => node.kind === K.Section);
+  const sections = inside(inside([{ node: doc.root, start: 0 }])).filter(
+    ({ node }) => node.kind === SyntaxKind.Section,
+  );
   return inside(sections)
-    .filter(({ node }) => node.kind === K.Function)
+    .filter(({ node }) => node.kind === SyntaxKind.Function)
     .map((place) => doc.slice(place));
 }
 

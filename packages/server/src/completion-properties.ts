@@ -6,7 +6,7 @@ import {
   UNKNOWN,
   type ValueOffer,
   columnOf,
-  fold,
+  foldCase,
   propertyNames,
   unquoted,
 } from '@cal/core';
@@ -56,7 +56,7 @@ export function valueEntries(doc: CalDocument, offer: ValueOffer, spaced: boolea
   const all = [...literalEntries(offer), ...fieldEntries(offer.fields), ...recordEntries(offer), ...objects];
   const isQuoted = doc.text[offer.start] === '"';
   const named = isQuoted ? all.map((entry) => ({ ...entry, filter: `"${entry.filter ?? entry.name}` })) : all;
-  const typed = fold(unquoted(offer.typed).replace(/^"/, '').trim());
+  const typed = foldCase(unquoted(offer.typed).replace(/^"/, '').trim());
   const { list, more } = cutToBest(named, typed);
   return { list: [...list, ...wordEntries(doc, offer, spaced)], more };
 }

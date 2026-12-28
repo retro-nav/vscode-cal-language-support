@@ -1,9 +1,17 @@
-import { type Binding, type Bound, type Meaning, type Workspace, bound, findObject, named } from './binder.ts';
+import {
+  type Binding,
+  type Bound,
+  type Meaning,
+  type Workspace,
+  bound,
+  findObject,
+  declaredNamesOf,
+} from './binder.ts';
 import { type AttributeParts, attributeParts } from './attributes.ts';
 import { type ObjectDeclaration, unquoted } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
 import { kindOfObject } from './object-lookup.ts';
-import { type TriggerEvent, fold, triggerEvent } from './platform.ts';
+import { type TriggerEvent, foldCase, triggerEvent } from './platform.ts';
 import { type Type, typeOf } from './types.ts';
 import { wordTable } from './word-table.ts';
 
@@ -33,7 +41,7 @@ export function attributeBindings(
   workspace: Workspace,
 ): Binding[] {
   const { name, arguments: given } = attributeParts(doc, attribute);
-  switch (fold(name)) {
+  switch (foldCase(name)) {
     case 'handlerfunctions':
       return bindingsOf(doc, given, handlerMeanings(given, self));
     case 'eventsubscriber':
@@ -58,7 +66,7 @@ function bindingsOf(doc: CalDocument, given: AttributeParts['arguments'], meanin
 
 const handlerMeanings = (given: AttributeParts['arguments'], self: ObjectDeclaration): Bound[] =>
   given.map(({ text }) => {
-    const handler = named(self).functions.get(fold(unquoted(text)));
+    const handler = declaredNamesOf(self).functions.get(foldCase(unquoted(text)));
     return handler
       ? bound({ is: 'function', object: self, function: handler }, 'global', typeOf(handler.returns))
       : bound({ is: 'no member', of: '' }, 'global');
@@ -74,7 +82,7 @@ function subscriberMeanings(
     return [];
   }
   const [typeWord, objectName, event, element] = given.map(({ text }) => unquoted(text));
-  const objectType = PUBLISHER_TYPES[fold(typeWord)];
+  const objectType = PUBLISHER_TYPES[foldCase(typeWord)];
   if (!objectType) {
     return [];
   }
@@ -106,7 +114,8 @@ function findPublisher(
   return { objectType, type, written, id: number ?? object?.id, object };
 }
 
-const publishedFunction = ({ object }: Publisher, event: string) => object && named(object).functions.get(fold(event));
+const publishedFunction = ({ object }: Publisher, event: string) =>
+  object && declaredNamesOf(object).functions.get(foldCase(event));
 
 function publisherMeaning({ objectType, type, written, id, object }: Publisher): Bound {
   return bound({ is: 'object', type: objectType, object, name: object?.name ?? written, id }, 'argument', type);
@@ -136,7 +145,7 @@ function elementMeaning({ objectType, type, object }: Publisher, element: string
   if (!object) {
     return bound({ is: 'unknown', why: 'table', missing: type }, 'argument');
   }
-  const field = named(object).fields.get(fold(element));
+  const field = declaredNamesOf(object).fields.get(foldCase(element));
   return field
     ? bound({ is: 'field', table: object, field }, 'argument', typeOf(field.type, field.options))
     : bound({ is: 'no member', of: 'Record' }, 'argument');

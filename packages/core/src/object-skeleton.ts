@@ -1,7 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { childrenOfKind, endOf, firstOfKind } from './place-queries.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { isSection, propertyName, sectionName } from './property-position.ts';
 
 /** Properties that say which record something belongs to, and those of entries that are a record or a page themselves. */
@@ -46,12 +46,12 @@ class SkeletonWriter {
   }
 
   write(object: Placed): Skeleton {
-    const header = firstOfKind(object, K.ObjectHeader);
+    const header = firstOfKind(object, SyntaxKind.ObjectHeader);
     if (!header) {
       throw new Error(`the object at ${object.start} has no header`);
     }
     this.written = `${this.doc.slice(header).trimEnd()}\r\n{\r\n`;
-    for (const section of childrenOfKind(object, K.Section)) {
+    for (const section of childrenOfKind(object, SyntaxKind.Section)) {
       this.section(section);
     }
     return { before: this.before, after: `${this.written}}\r\n` };
@@ -64,7 +64,7 @@ class SkeletonWriter {
     }
     let isOpen = false;
     for (const child of childrenOf(section)) {
-      if (child.node.kind === K.LBrace) {
+      if (child.node.kind === SyntaxKind.LBrace) {
         this.written += `${this.doc.text.slice(section.start, child.start)}{\r\n`;
         isOpen = true;
       } else if (isOpen) {
@@ -76,9 +76,9 @@ class SkeletonWriter {
     }
   }
   private sectionPart(part: Placed, section: string) {
-    if (part.node.kind === K.Property) {
+    if (part.node.kind === SyntaxKind.Property) {
       this.property(part);
-    } else if (part.node.kind === K.Entry) {
+    } else if (part.node.kind === SyntaxKind.Entry) {
       // Text elements are parents too.
       if (section === 'ELEMENTS' || this.isNeeded(part)) {
         this.entry(part);
@@ -91,11 +91,13 @@ class SkeletonWriter {
   private isNeeded(entry: Placed): boolean {
     return (
       this.holdsTarget(entry) ||
-      childrenOfKind(entry, K.Property).some((property) => RECORDS.has(fold(propertyName(this.doc, property))))
+      childrenOfKind(entry, SyntaxKind.Property).some((property) =>
+        RECORDS.has(foldCase(propertyName(this.doc, property))),
+      )
     );
   }
   private entry(entry: Placed) {
-    const properties = childrenOfKind(entry, K.Property);
+    const properties = childrenOfKind(entry, SyntaxKind.Property);
     if (!properties.length) {
       this.written += `${this.doc.slice(entry)}\r\n`;
       return;
@@ -114,11 +116,11 @@ class SkeletonWriter {
       this.written = ';\r\n';
     } else if (this.holdsTarget(property)) {
       this.written += `${name}=`;
-      for (const actions of childrenOfKind(property, K.ActionList)) {
+      for (const actions of childrenOfKind(property, SyntaxKind.ActionList)) {
         this.section(actions);
       }
       this.written += ';\r\n';
-    } else if (KEPT.has(fold(name))) {
+    } else if (KEPT.has(foldCase(name))) {
       this.written += `${this.doc.slice(property).replace(/;\s*$/, '')};\r\n`;
     }
   }

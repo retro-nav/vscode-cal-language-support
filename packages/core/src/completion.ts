@@ -1,12 +1,12 @@
 import { Binder, type Offer, type Workspace } from './binder.ts';
 import { type WordRange, wordAt } from './code-names.ts';
 import type { CalDocument } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { Lexer } from './lexer.ts';
 import type { Meanings } from './meanings.ts';
 import { Parser } from './structure.ts';
 
-export { inCode, wordAt } from './code-names.ts';
+export { asWrittenInCode, wordAt } from './code-names.ts';
 
 /** What could stand at the cursor (F-CMP-1 to 4), and the part of the text that it replaces. */
 export interface Completion extends Offer {
@@ -22,10 +22,25 @@ export interface Completion extends Offer {
   statement: boolean;
 }
 
-const VALUE_ENDS = new Set<number>([K.RParen, K.RBracket, K.True, K.False, K.End, K.Exit]);
+const VALUE_ENDS = new Set<number>([
+  SyntaxKind.RParen,
+  SyntaxKind.RBracket,
+  SyntaxKind.True,
+  SyntaxKind.False,
+  SyntaxKind.End,
+  SyntaxKind.Exit,
+]);
 /** Behind the end of a value only an operator or a word of the language can follow. */
-const endsValue = (kind: number) => (kind >= K.Ident && kind <= K.String) || VALUE_ENDS.has(kind);
-const STATEMENT_STARTS = new Set<number>([K.Semicolon, K.Begin, K.Then, K.Else, K.Do, K.Repeat, K.Colon]);
+const endsValue = (kind: number) => (kind >= SyntaxKind.Ident && kind <= SyntaxKind.String) || VALUE_ENDS.has(kind);
+const STATEMENT_STARTS = new Set<number>([
+  SyntaxKind.Semicolon,
+  SyntaxKind.Begin,
+  SyntaxKind.Then,
+  SyntaxKind.Else,
+  SyntaxKind.Do,
+  SyntaxKind.Repeat,
+  SyntaxKind.Colon,
+]);
 
 const WORDS_BEHIND_VALUE = [
   'AND',
@@ -74,14 +89,14 @@ interface LastTokens {
 }
 function lastTokens(text: string): LastTokens {
   const lexer = new Lexer(text);
-  const last: LastTokens = { before: K.EOF, kind: K.EOF, start: -1, sameLine: false };
+  const last: LastTokens = { before: SyntaxKind.EOF, kind: SyntaxKind.EOF, start: -1, sameLine: false };
   let end = 0;
-  for (lexer.start(); lexer.t !== K.EOF; lexer.scan()) {
+  for (lexer.start(); lexer.kind !== SyntaxKind.EOF; lexer.scan()) {
     last.before = last.kind;
-    last.kind = lexer.t;
-    last.start = lexer.ts;
-    last.sameLine = !/[\r\n]/.test(text.slice(end, lexer.ts));
-    end = lexer.te;
+    last.kind = lexer.kind;
+    last.start = lexer.tokenStart;
+    last.sameLine = !/[\r\n]/.test(text.slice(end, lexer.tokenStart));
+    end = lexer.tokenEnd;
   }
   return last;
 }
@@ -104,11 +119,11 @@ export function completion(
   const text = `${doc.text.slice(code.place.start, word.start)}x`;
   const wanted = text.length - 1;
   const last = lastTokens(text);
-  const isInComment = last.kind !== K.Ident || last.start !== wanted;
+  const isInComment = last.kind !== SyntaxKind.Ident || last.start !== wanted;
   if (isInComment) {
     return undefined;
   }
-  const isBlock = code.place.node.kind === K.Block;
+  const isBlock = code.place.node.kind === SyntaxKind.Block;
   const found = { ...word, typed: doc.text.slice(word.start + (word.quoted ? 1 : 0), offset) };
   // On the next line a new statement may begin, although its ';' is missing.
   if (endsValue(last.before) && last.sameLine) {
@@ -128,7 +143,7 @@ function namesAndWords(word: TypedWord, offer: Offer, before: number, isBlock: b
   if (offer.after !== 'nothing') {
     return { ...word, ...offer, names, words: [], statement: false };
   }
-  const isBehindUnreadable = before === K.Dot || before === K.ColonColon;
+  const isBehindUnreadable = before === SyntaxKind.Dot || before === SyntaxKind.ColonColon;
   if (isBehindUnreadable) {
     return undefined;
   }

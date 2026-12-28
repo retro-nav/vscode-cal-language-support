@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Variable } from '../src/binder.ts';
 import type { ObjectDeclaration } from '../src/declarations.ts';
-import { fold } from '../src/platform.ts';
+import { foldCase } from '../src/platform.ts';
 import { type Type, typeOf } from '../src/types.ts';
 import { PRODUCT } from './product-xml.ts';
 
@@ -31,7 +31,7 @@ export interface CompiledObject {
 }
 
 export function readCompiledObject({ type, id }: ObjectDeclaration): CompiledObject | undefined {
-  const file = `${PRODUCT}/csharp/${fold(type)}-${id}.cs`;
+  const file = `${PRODUCT}/csharp/${foldCase(type)}-${id}.cs`;
   if (!existsSync(file)) {
     return undefined;
   }

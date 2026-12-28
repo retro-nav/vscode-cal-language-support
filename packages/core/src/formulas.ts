@@ -1,6 +1,6 @@
 import { unquoted } from './declarations.ts';
 import { CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { childrenOfKind, firstOfKind, solidChildrenOf } from './place-queries.ts';
 
 /** `CalcFormula` and `TableRelation` in words that need no knowledge of their grammar (F-HOV-2). Each line is one sentence. */
@@ -9,7 +9,7 @@ export function formulaInWords(property: 'CalcFormula' | 'TableRelation', value:
     `OBJECT Table 1 x\n{\n  FIELDS\n  {\n    { 1 ; ;x ;Code10 ;${property}=${value} }\n  }\n}\n`,
   );
   const root = { node: doc.root, start: 0 };
-  const place = findKind(root, property === 'CalcFormula' ? K.CalcFormula : K.TableRelation);
+  const place = findKind(root, property === 'CalcFormula' ? SyntaxKind.CalcFormula : SyntaxKind.TableRelation);
   if (!place || doc.problems().length) {
     return [];
   }
@@ -30,12 +30,12 @@ function findKind(place: Placed, kind: number): Placed | undefined {
 }
 
 function calcFormula(doc: CalDocument, formula: Placed): string[] {
-  const method = firstOfKind(formula, K.Word);
-  const target = firstOfKind(formula, K.RelationTarget);
+  const method = firstOfKind(formula, SyntaxKind.Word);
+  const target = firstOfKind(formula, SyntaxKind.RelationTarget);
   if (!method || !target) {
     return [];
   }
-  const isNegative = solidChildrenOf(formula)[0].node.kind === K.Minus;
+  const isNegative = solidChildrenOf(formula)[0].node.kind === SyntaxKind.Minus;
   const { table, value, where } = targetInWords(doc, target);
   const result = methodInWords(doc.slice(method), value, table);
   return [`${result}${where}${isNegative ? ' (with the opposite sign)' : ''}`];
@@ -65,9 +65,9 @@ function tableRelation(doc: CalDocument, relation: Placed): string[] {
   const lines: string[] = [];
   let conditions: string[] = [];
   for (const part of childrenOf(relation)) {
-    if (part.node.kind === K.Filter) {
+    if (part.node.kind === SyntaxKind.Filter) {
       conditions.push(filterInWords(doc, part));
-    } else if (part.node.kind === K.RelationTarget) {
+    } else if (part.node.kind === SyntaxKind.RelationTarget) {
       const { value, where } = targetInWords(doc, part);
       lines.push(`${value}${where}${conditionInWords(conditions, lines.length === 0)}`);
       conditions = [];
@@ -84,9 +84,9 @@ function conditionInWords(conditions: string[], isFirst: boolean): string {
 
 /** `value` is the field with its table, or the table alone. */
 function targetInWords(doc: CalDocument, target: Placed): { table: string; value: string; where: string } {
-  const table = nameOf(doc, firstOfKind(target, K.TableReference));
-  const field = firstOfKind(target, K.FieldReference);
-  const filters = childrenOfKind(target, K.Filter).map((filter) => filterInWords(doc, filter));
+  const table = nameOf(doc, firstOfKind(target, SyntaxKind.TableReference));
+  const field = firstOfKind(target, SyntaxKind.FieldReference);
+  const filters = childrenOfKind(target, SyntaxKind.Filter).map((filter) => filterInWords(doc, filter));
   const fieldName = field ? nameOf(doc, field) : '';
   return {
     table,
@@ -97,15 +97,15 @@ function targetInWords(doc: CalDocument, target: Placed): { table: string; value
 
 function filterInWords(doc: CalDocument, filter: Placed): string {
   const field = nameOf(doc, solidChildrenOf(filter)[0]);
-  const [word, modifier] = childrenOfKind(filter, K.Word).map((place) => doc.slice(place).toUpperCase());
+  const [word, modifier] = childrenOfKind(filter, SyntaxKind.Word).map((place) => doc.slice(place).toUpperCase());
   if (word === 'FIELD') {
-    const other = nameOf(doc, childrenOfKind(filter, K.FieldReference)[1]);
+    const other = nameOf(doc, childrenOfKind(filter, SyntaxKind.FieldReference)[1]);
     if (modifier === 'UPPERLIMIT') {
       return `${field} up to the upper limit of this record's ${other}`; // PRP-017
     }
     return `${field} = ${modifier === 'FILTER' ? 'the filter in ' : ''}this record's ${other}`;
   }
-  const text = firstOfKind(filter, K.Text);
+  const text = firstOfKind(filter, SyntaxKind.Text);
   const value = text ? doc.slice(text).trim() : '';
   return word === 'CONST' ? `${field} is ${value || 'empty'}` : `${field} matches ${value || "''"}`;
 }

@@ -4,9 +4,9 @@ import type { Placed } from './document.ts';
 import { type NameDeclarer, addVariable } from './name-declarer.ts';
 import { identifier, unquoted } from './names.ts';
 import type { ObjectContext } from './object-context.ts';
-import { named } from './object-lookup.ts';
+import { declaredNamesOf } from './object-lookup.ts';
 import { type ObjectEntry, entriesOf, isYes, readEntry, referencedNumber } from './object-sections.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { type Type, UNKNOWN, typeOf } from './types.ts';
 
 /** Which record stands around an entry. The entries of a tree stand in a flat list, and each says how deep it is (OBJ-032). */
@@ -73,7 +73,7 @@ export class RecordEntryReader {
       const [, indent, kind] = entry.columns;
       const level = Number(indent) || 0;
       const parent = nesting.around(level);
-      if (fold(kind ?? '') === 'dataitem') {
+      if (foldCase(kind ?? '') === 'dataitem') {
         nesting.enter(level, this.readDataItem(place, entry, parent));
       } else {
         this.readColumn(place, entry, parent);
@@ -110,7 +110,7 @@ export class RecordEntryReader {
       this.declarer.declare(name, meaning);
     }
     const table = source && parent && this.context.object(parent);
-    const field = table && named(table).fields.get(fold(doc.slice(source)));
+    const field = table && declaredNamesOf(table).fields.get(foldCase(doc.slice(source)));
     entries.set(place.start, {
       dataItem: this.inReport(parent),
       sides: () => ({
@@ -158,7 +158,7 @@ export class RecordEntryReader {
       const [, indent, , , source] = entry.columns;
       const level = Number(indent) || 0;
       const parent = nesting.around(level);
-      const sourceType = fold(source ?? '');
+      const sourceType = foldCase(source ?? '');
       if (sourceType === 'table') {
         nesting.enter(level, this.readTableElement(place, entry));
         continue;

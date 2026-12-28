@@ -1,10 +1,10 @@
 import { type Meaning, type Workspace, findObject } from './binder.ts';
 import { type ObjectDeclaration, unquoted } from './declarations.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { matchLength } from './text-match.ts';
 import { OBJECT_KINDS, type Type, typeOf } from './types.ts';
 
-export { type Sides, ValueBinder, type Wanted, namesField, objectWord } from './value-binder.ts';
+export { type Sides, ValueBinder, type Wanted, namesField, objectTypeOf } from './value-binder.ts';
 
 const TYPE_PREFIX = /^(?:ARRAY\s*\[[^\]]*\]\s*OF\s+)?(?:TEMPORARY\s+)?/i;
 const OBJECT_TYPE = /^([A-Za-z]+)\s+(\d+|"[^"]*")/;
@@ -17,7 +17,7 @@ export function typeMeaning(
 ): { at: number; end: number; meaning: Meaning; type: Type } | undefined {
   const at = matchLength(TYPE_PREFIX, written);
   const reference = OBJECT_TYPE.exec(written.slice(at));
-  const kind = reference && OBJECT_KINDS[fold(reference[1])];
+  const kind = reference && OBJECT_KINDS[foldCase(reference[1])];
   if (!kind) {
     return undefined;
   }

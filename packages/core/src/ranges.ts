@@ -1,5 +1,5 @@
 import type { CalDocument } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { matchAt } from './landmarks.ts';
 import type { Lines } from './lines.ts';
 import { type Placed, childrenOf, endOf } from './tree.ts';
@@ -12,22 +12,22 @@ export interface Fold {
 
 /** The nodes that fold, and whether their last line does too. It stays visible where it closes what the first one opens. */
 const FOLDS_LAST_LINE = new Map<number, boolean>([
-  [K.ObjectDecl, false],
-  [K.Section, false],
-  [K.Entry, false],
-  [K.Function, false],
-  [K.EventHandler, false],
-  [K.Block, false],
-  [K.CaseStatement, false],
-  [K.RepeatStatement, false],
-  [K.TriggerBody, false],
-  [K.ActionList, false],
-  [K.Set, false],
-  [K.Parameters, false],
-  [K.VarSection, true],
-  [K.Property, true],
-  [K.CaseLine, true],
-  [K.CaseElse, true],
+  [SyntaxKind.ObjectDecl, false],
+  [SyntaxKind.Section, false],
+  [SyntaxKind.Entry, false],
+  [SyntaxKind.Function, false],
+  [SyntaxKind.EventHandler, false],
+  [SyntaxKind.Block, false],
+  [SyntaxKind.CaseStatement, false],
+  [SyntaxKind.RepeatStatement, false],
+  [SyntaxKind.TriggerBody, false],
+  [SyntaxKind.ActionList, false],
+  [SyntaxKind.Set, false],
+  [SyntaxKind.Parameters, false],
+  [SyntaxKind.VarSection, true],
+  [SyntaxKind.Property, true],
+  [SyntaxKind.CaseLine, true],
+  [SyntaxKind.CaseElse, true],
 ]);
 
 const REGION_START = /^\/\/\s*#region\b/i;
@@ -100,16 +100,16 @@ class FoldFinder {
 
   private visitToken(place: Placed) {
     switch (place.node.kind) {
-      case K.Whitespace:
+      case SyntaxKind.Whitespace:
         return;
-      case K.LineComment:
+      case SyntaxKind.LineComment:
         this.visitLineComment(place);
         return;
-      case K.BlockComment:
+      case SyntaxKind.BlockComment:
         this.endCommentRun();
         this.add(place.start, endOf(place) - 1, 'comment');
         return;
-      case K.Raw:
+      case SyntaxKind.Raw:
         this.endCommentRun();
         this.visitLayout(place);
         return;
@@ -166,11 +166,11 @@ class FoldFinder {
 
 /** A function folds from its name, not from its attributes. */
 function foldStart(place: Placed): number {
-  if (place.node.kind !== K.Function && place.node.kind !== K.EventHandler) {
+  if (place.node.kind !== SyntaxKind.Function && place.node.kind !== SyntaxKind.EventHandler) {
     return place.start;
   }
   for (const child of childrenOf(place)) {
-    if (child.node.kind !== K.Attribute && !isTrivia(child.node.kind)) {
+    if (child.node.kind !== SyntaxKind.Attribute && !isTrivia(child.node.kind)) {
       return child.start;
     }
   }
@@ -182,11 +182,11 @@ export function selections(doc: CalDocument, offset: number): { start: number; e
   const found: { start: number; end: number }[] = [];
   for (const place of doc.pathAt(offset).reverse()) {
     const { kind, width } = place.node;
-    if (kind === K.Whitespace) {
+    if (kind === SyntaxKind.Whitespace) {
       continue;
     }
     const range = { start: place.start, end: endOf(place) };
-    const isQuoted = kind === K.String || kind === K.QuotedIdent;
+    const isQuoted = kind === SyntaxKind.String || kind === SyntaxKind.QuotedIdent;
     if (!found.length && isQuoted && width > 2) {
       found.push({ start: range.start + 1, end: range.end - 1 });
     }

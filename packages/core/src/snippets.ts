@@ -1,4 +1,4 @@
-import { inCode } from './code-names.ts';
+import { asWrittenInCode } from './code-names.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from './declarations.ts';
 import { typeWord } from './declaring.ts';
 import { type TriggerEvent, triggerEvents } from './platform.ts';
@@ -50,7 +50,7 @@ interface Parameter {
 /** C/SIDE numbers parameters and local variables from here (DCL-004). */
 const FIRST_NUMBER = 1000;
 const signature = (params: Parameter[]) =>
-  `(${params.map(({ name, byReference, type }, i) => `${byReference ? 'VAR ' : ''}${inCode(name)}@${FIRST_NUMBER + i} : ${type}`).join(';')})`;
+  `(${params.map(({ name, byReference, type }, i) => `${byReference ? 'VAR ' : ''}${asWrittenInCode(name)}@${FIRST_NUMBER + i} : ${type}`).join(';')})`;
 
 /** What can stand between the functions of an object; `number` is free. */
 export function* functionSnippets(object: string, number: number): Generator<Snippet> {
@@ -105,7 +105,7 @@ export function subscriber(publisher: ObjectDeclaration, event: FunctionDeclarat
   if (event.publishes?.sender) {
     params.unshift({ name: 'Sender', byReference: true, type: `${typeWord(publisher)} ${publisher.id}` });
   }
-  const name = escaped(inCode(event.name));
+  const name = escaped(asWrittenInCode(event.name));
   return {
     label: `[EventSubscriber] ${event.name}`,
     from: `${publisher.type} ${publisher.id} ${publisher.name}`,

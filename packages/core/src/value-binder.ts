@@ -6,14 +6,14 @@ import {
   type Workspace,
   bound,
   findObject,
-  named,
+  declaredNamesOf,
 } from './binder.ts';
 import { type FieldDeclaration, type ObjectDeclaration, unquoted } from './declarations.ts';
 import { type Placed, childrenOf } from './document.ts';
-import { K, isTrivia } from './kinds.ts';
+import { SyntaxKind, isTrivia } from './kinds.ts';
 import { optionBindings } from './option-bindings.ts';
 import { childrenOfKind, covers, endOf, solidChildrenOf } from './place-queries.ts';
-import { fold } from './platform.ts';
+import { foldCase } from './platform.ts';
 import { OBJECT_KINDS, type Type, typeOf } from './types.ts';
 
 /**
@@ -55,18 +55,18 @@ interface Compared {
 
 /** Properties of which the value is the plain name of a field. */
 const FIELD_NAME_PROPERTIES = new Set(['datasource', 'altsearchfield']);
-export const namesField = (property: string): boolean => FIELD_NAME_PROPERTIES.has(fold(property));
+export const namesField = (property: string): boolean => FIELD_NAME_PROPERTIES.has(foldCase(property));
 
 /** What a number without a word stands for: `TableNo=18` (PRP-001). */
 const impliedObjectType = (property: string) => (/page|form/i.test(property) ? 'Page' : 'Table');
 
 /** `Table`, `Page` … as the workspace writes it. Forms and Dataports do not exist in NAV 2018. */
-export const objectWord = (word: string): string | undefined =>
-  /^table(?:data)?$/i.test(word) ? 'Table' : OBJECT_KINDS[fold(word)];
+export const objectTypeOf = (word: string): string | undefined =>
+  /^table(?:data)?$/i.test(word) ? 'Table' : OBJECT_KINDS[foldCase(word)];
 
 /** By its name, or by number: `Field3` (PRP-004). */
 function fieldOf(owner: ObjectDeclaration, name: string): FieldDeclaration | undefined {
-  const byName = named(owner).fields.get(fold(name));
+  const byName = declaredNamesOf(owner).fields.get(foldCase(name));
   if (byName) {
     return byName;
   }
@@ -111,34 +111,34 @@ export class ValueBinder {
   bind(value: Placed): Binding[] {
     const { left, right } = this.sides;
     switch (value.node.kind) {
-      case K.ObjectReference:
+      case SyntaxKind.ObjectReference:
         this.objectReference(value);
         break;
-      case K.FieldList:
+      case SyntaxKind.FieldList:
         this.fields(value, left);
         break;
-      case K.CalcFormula:
-      case K.TableRelation:
+      case SyntaxKind.CalcFormula:
+      case SyntaxKind.TableRelation:
         this.targets(value);
         break;
-      case K.View:
+      case SyntaxKind.View:
         this.view(value);
         break;
-      case K.FilterList:
-      case K.Link:
+      case SyntaxKind.FilterList:
+      case SyntaxKind.Link:
         this.filters(value, left, right);
         break;
-      case K.Permissions:
+      case SyntaxKind.Permissions:
         this.permissions(value);
         break;
-      case K.SourceField:
+      case SyntaxKind.SourceField:
         this.sourceField(value);
         break;
-      case K.ElementReference:
+      case SyntaxKind.ElementReference:
         this.element(value);
         break;
-      case K.Text:
-      case K.Name:
+      case SyntaxKind.Text:
+      case SyntaxKind.Name:
         if (namesField(this.property)) {
           this.field(value, left);
         }
@@ -163,14 +163,14 @@ export class ValueBinder {
 
   private objectReference(value: Placed) {
     const parts = solidChildrenOf(value).filter((part) => part.node.width);
-    const word = parts.find((part) => part.node.kind === K.Word);
-    const name = parts.find((part) => part.node.kind !== K.Word);
-    const type = word ? objectWord(this.slice(word)) : impliedObjectType(this.property);
+    const word = parts.find((part) => part.node.kind === SyntaxKind.Word);
+    const name = parts.find((part) => part.node.kind !== SyntaxKind.Word);
+    const type = word ? objectTypeOf(this.slice(word)) : impliedObjectType(this.property);
     if (!name || !type) {
       return;
     }
     this.object(name, type);
-    if (name.node.kind === K.Integer && word) {
+    if (name.node.kind === SyntaxKind.Integer && word) {
       this.found[this.found.length - 1].start = word.start;
     }
   }
@@ -178,9 +178,9 @@ export class ValueBinder {
   /** The conditions of a `TableRelation` stand between its targets, and are about the record itself (PRP-013). */
   private targets(value: Placed) {
     for (const child of childrenOf(value)) {
-      if (child.node.kind === K.RelationTarget) {
+      if (child.node.kind === SyntaxKind.RelationTarget) {
         this.target(child);
-      } else if (child.node.kind === K.Filter && value.node.kind === K.TableRelation) {
+      } else if (child.node.kind === SyntaxKind.Filter && value.node.kind === SyntaxKind.TableRelation) {
         this.filter(child, this.sides.right, this.sides.right);
       }
     }
@@ -188,12 +188,12 @@ export class ValueBinder {
   private target(place: Placed) {
     let table: Type | undefined;
     for (const child of childrenOf(place)) {
-      if (child.node.kind === K.TableReference) {
+      if (child.node.kind === SyntaxKind.TableReference) {
         const name = firstSolid(child);
         table = name ? this.object(name, 'Table') : table;
-      } else if (child.node.kind === K.FieldReference) {
+      } else if (child.node.kind === SyntaxKind.FieldReference) {
         this.field(firstSolid(child), table);
-      } else if (child.node.kind === K.Filter) {
+      } else if (child.node.kind === SyntaxKind.Filter) {
         this.filter(child, table, this.sides.right);
       }
     }
@@ -201,20 +201,20 @@ export class ValueBinder {
 
   private view(value: Placed) {
     for (const child of childrenOf(value)) {
-      if (child.node.kind === K.Sorting) {
-        for (const list of childrenOfKind(child, K.FieldList)) {
+      if (child.node.kind === SyntaxKind.Sorting) {
+        for (const list of childrenOfKind(child, SyntaxKind.FieldList)) {
           this.fields(list, this.sides.left);
         }
-      } else if (child.node.kind === K.Filter) {
+      } else if (child.node.kind === SyntaxKind.Filter) {
         this.filter(child, this.sides.left, this.sides.right);
       }
     }
   }
 
   private permissions(value: Placed) {
-    for (const permission of childrenOfKind(value, K.Permission)) {
+    for (const permission of childrenOfKind(value, SyntaxKind.Permission)) {
       const [word, name] = solidChildrenOf(permission);
-      const type = objectWord(this.slice(word));
+      const type = objectTypeOf(this.slice(word));
       if (name && type) {
         this.object(name, type);
       }
@@ -224,9 +224,9 @@ export class ValueBinder {
   private sourceField(value: Placed) {
     let owner = this.sides.left;
     for (const child of childrenOf(value)) {
-      if (child.node.kind === K.ElementReference) {
+      if (child.node.kind === SyntaxKind.ElementReference) {
         owner = this.element(child);
-      } else if (child.node.kind === K.FieldReference) {
+      } else if (child.node.kind === SyntaxKind.FieldReference) {
         this.field(firstSolid(child), owner);
       }
     }
@@ -235,7 +235,7 @@ export class ValueBinder {
   // ---- filters
 
   private filters(place: Placed, left: Type | undefined, right: Type | undefined) {
-    for (const filter of childrenOfKind(place, K.Filter)) {
+    for (const filter of childrenOfKind(place, SyntaxKind.Filter)) {
       this.filter(filter, left, right);
     }
   }
@@ -245,16 +245,16 @@ export class ValueBinder {
     let owner = right;
     let compared: Compared | undefined;
     for (const child of childrenOf(place)) {
-      if (child.node.kind === K.FieldReference) {
+      if (child.node.kind === SyntaxKind.FieldReference) {
         if (isLeftSide) {
           compared = this.comparedField(firstSolid(child), left);
         } else {
           this.field(firstSolid(child), owner);
         }
         isLeftSide = false;
-      } else if (child.node.kind === K.ElementReference) {
+      } else if (child.node.kind === SyntaxKind.ElementReference) {
         owner = this.element(child);
-      } else if (child.node.kind === K.Text && compared) {
+      } else if (child.node.kind === SyntaxKind.Text && compared) {
         this.constant(child, compared);
       }
     }
@@ -264,7 +264,7 @@ export class ValueBinder {
       return undefined;
     }
     const { column } = this.sides;
-    if (column && fold(this.property) === 'columnfilter') {
+    if (column && foldCase(this.property) === 'columnfilter') {
       return this.column(name, column);
     }
     this.field(name, left);
@@ -272,7 +272,7 @@ export class ValueBinder {
   }
   private column(name: Placed, column: NonNullable<Sides['column']>): Compared {
     const { type } = column;
-    const isThisColumn = [column.name, column.field].some((other) => fold(other) === fold(this.slice(name)));
+    const isThisColumn = [column.name, column.field].some((other) => foldCase(other) === foldCase(this.slice(name)));
     this.offer(name, { options: [column.name] });
     this.put(
       name,
@@ -298,7 +298,7 @@ export class ValueBinder {
   // ---- names
 
   private fields(list: Placed, owner: Type | undefined) {
-    for (const reference of childrenOfKind(list, K.FieldReference)) {
+    for (const reference of childrenOfKind(list, SyntaxKind.FieldReference)) {
       this.field(firstSolid(reference), owner);
     }
   }
@@ -349,7 +349,7 @@ export class ValueBinder {
     this.offer(name, { records: true });
     const { records } = this.sides;
     const written = this.slice(name);
-    const variable = records.get(fold(unquoted(written))) ?? records.get(fold(written));
+    const variable = records.get(foldCase(unquoted(written))) ?? records.get(foldCase(written));
     this.put(name, variable ? bound({ is: 'variable', variable }, 'member', variable.type) : this.missingElement());
     return variable?.type;
   }

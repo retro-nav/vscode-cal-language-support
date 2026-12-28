@@ -1,7 +1,7 @@
 // What the checks on real files share: finding and reading them, and a workspace made of their objects.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { type ObjectDeclaration, type Workspace, decode, detectEncoding, fold } from '../src/index.ts';
+import { type ObjectDeclaration, type Workspace, decode, detectEncoding, foldCase } from '../src/index.ts';
 
 export interface CorpusText {
   file: string;
@@ -33,12 +33,12 @@ export function workspaceOf(objects: Iterable<ObjectDeclaration>): Workspace {
   for (const object of objects) {
     byId.set(`${object.type} ${object.id}`, object);
     if (object.name) {
-      byName.set(`${object.type} ${fold(object.name)}`, object);
+      byName.set(`${object.type} ${foldCase(object.name)}`, object);
     }
   }
   return {
     object: (type, id) => byId.get(`${type} ${id}`),
-    named: (type, name) => byName.get(`${type} ${fold(name)}`),
+    named: (type, name) => byName.get(`${type} ${foldCase(name)}`),
   };
 }
 

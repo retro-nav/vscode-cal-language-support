@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import oniguruma from 'vscode-oniguruma';
 import textmate from 'vscode-textmate';
 import { beforeAll, expect, test } from 'vitest';
-import { CalDocument, K, Lines, isReservedWord } from '../src/index.ts';
+import { CalDocument, SyntaxKind, Lines, isReservedWord } from '../src/index.ts';
 import { walk } from './shape.ts';
 import { listSources, readSource } from './sources.ts';
 
@@ -41,14 +41,20 @@ function scopes(text: string) {
   return marks;
 }
 
-const NAMES_AND_TEXTS = new Set<number>([K.Text, K.Column, K.Name, K.ObjectName, K.LangCode]);
+const NAMES_AND_TEXTS = new Set<number>([
+  SyntaxKind.Text,
+  SyntaxKind.Column,
+  SyntaxKind.Name,
+  SyntaxKind.ObjectName,
+  SyntaxKind.LangCode,
+]);
 /** Does the parser read a token of this kind where the grammar has given these scopes? */
 function agrees(kind: number, scopes: string): boolean {
   const isComment = /\bcomment\.(line\.double|block)/.test(scopes);
-  if (kind === K.LineComment || kind === K.BlockComment) {
+  if (kind === SyntaxKind.LineComment || kind === SyntaxKind.BlockComment) {
     return isComment;
   }
-  if (kind === K.String) {
+  if (kind === SyntaxKind.String) {
     return scopes.includes('string.quoted');
   }
   if (isReservedWord(kind)) {
@@ -68,7 +74,7 @@ function disagreements(text: string): string[] {
   let i = 0;
   for (const place of walk(doc)) {
     const { kind, width, children } = place.node;
-    if (children || !width || kind === K.Whitespace) {
+    if (children || !width || kind === SyntaxKind.Whitespace) {
       continue;
     }
     while (i + 1 < marks.length && marks[i].end <= place.start) {

@@ -1,5 +1,5 @@
-import { type Green, type NodeProblem, derived, token } from './green.ts';
-import { K } from './kinds.ts';
+import { type Green, type NodeProblem, derivedFacts, token } from './green.ts';
+import { SyntaxKind } from './kinds.ts';
 import { type Part, type Span, codeSectionAround, partAround, partAt, pathToStart, sectionAround } from './parts.ts';
 import { Parser } from './structure.ts';
 import { type Placed, childNodes, endOf, innermost, isDeclaration, isDeclarationBehind, isGapBehind } from './tree.ts';
@@ -178,7 +178,7 @@ export class Rereading {
    * Behind a property only a section or object does.
    */
   private mayChangeLineBehind(node: Green, typedEnd: number, next: number): boolean {
-    const counts = node.kind === K.Property ? HEADER_ON_LINE : TEXT_ON_LINE;
+    const counts = node.kind === SyntaxKind.Property ? HEADER_ON_LINE : TEXT_ON_LINE;
     return (
       !LINE_BREAK.test(this.text.slice(typedEnd, next)) && counts.test(this.text.slice(next, next + LONGEST_HEADER))
     );
@@ -190,15 +190,15 @@ export class Rereading {
   private fitSpaceBehind(siblings: Green[], index: number, end: number, next: number): boolean {
     const { kind } = siblings[index];
     const behind = siblings[index + 1];
-    if (kind === K.Property || kind === K.Section || behind?.width === 0) {
+    if (kind === SyntaxKind.Property || kind === SyntaxKind.Section || behind?.width === 0) {
       return false;
     }
-    const isSpace = behind?.kind === K.Whitespace;
+    const isSpace = behind?.kind === SyntaxKind.Whitespace;
     const spaceEnd = isSpace ? next + behind.width : next;
     if (end > spaceEnd || VISIBLE.test(this.text.slice(Math.min(end, next), spaceEnd))) {
       return false;
     }
-    const space = end === spaceEnd ? [] : [token(K.Whitespace, spaceEnd - end)];
+    const space = end === spaceEnd ? [] : [token(SyntaxKind.Whitespace, spaceEnd - end)];
     siblings.splice(index + 1, isSpace ? 1 : 0, ...space);
     return true;
   }
@@ -232,7 +232,7 @@ export class Rereading {
     if (
       !fresh ||
       // Whether an object has its documentation counts at the end of the section.
-      children.slice(first.index, cursor.index).some((child) => child.kind === K.DocumentationTrigger) ||
+      children.slice(first.index, cursor.index).some((child) => child.kind === SyntaxKind.DocumentationTrigger) ||
       farSearches.some((at) => at >= cursor.start + shift)
     ) {
       return 'untouched';
@@ -243,7 +243,7 @@ export class Rereading {
     const replaced = { start: start - section.start, end: end - section.start };
     section.node.problems = joinProblems(section.node.problems, fresh.problems, replaced, shift);
     section.node.refresh();
-    derived.delete(section.node);
+    derivedFacts.delete(section.node);
     return refreshOuter(path, end, shift) ? { start, end, farSearches } : 'spoiled';
   }
 }
@@ -253,7 +253,7 @@ function passSecondFunctionBefore(cursor: ChildCursor, changeStart: number): { i
   let secondLast = { index: cursor.index, start: cursor.start };
   let last = secondLast;
   while (cursor.child && cursor.start < changeStart) {
-    if (cursor.child.kind === K.Function) {
+    if (cursor.child.kind === SyntaxKind.Function) {
       secondLast = last;
       last = { index: cursor.index, start: cursor.start };
     }
@@ -302,7 +302,7 @@ function refreshOuter(path: readonly Placed[], changeEnd: number, shift: number)
       }
     }
     node.refresh();
-    derived.delete(node);
+    derivedFacts.delete(node);
     if (i > 0 && node.hasProblem !== hasProblem) {
       const siblings = childNodes(path[i - 1].node);
       if (isGapBehind(siblings, siblings.indexOf(node))) {

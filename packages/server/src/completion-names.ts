@@ -2,8 +2,8 @@ import {
   type CalDocument,
   type Completion,
   type ObjectDeclaration,
-  fold,
-  inCode,
+  foldCase,
+  asWrittenInCode,
   newLocal,
   typeWord,
   variableName,
@@ -18,7 +18,7 @@ export function nameEntries(completion: Completion, index: Index): EntryList {
   const names = completion.names.map(({ name, ...bound }) => ({ name, bound }));
   const objects = completion.objects ? objectsOfType(completion.objects, index) : [];
   const words = completion.words.map((name) => ({ name }));
-  return cutToBest([...names, ...objects, ...words], fold(completion.typed));
+  return cutToBest([...names, ...objects, ...words], foldCase(completion.typed));
 }
 
 /** Of objects with the same name, only the first. */
@@ -28,7 +28,7 @@ function objectsOfType(type: string, index: Index): Entry[] {
     if (object.type !== type || !object.name) {
       continue;
     }
-    const key = fold(object.name);
+    const key = foldCase(object.name);
     if (!byName.has(key)) {
       byName.set(key, { name: object.name, object });
     }
@@ -46,9 +46,9 @@ export function undeclaredEntries(doc: CalDocument, completion: Completion, inde
   if (!declare) {
     return [];
   }
-  const typed = fold(completion.typed);
-  const taken = new Set(names.map(({ name }) => fold(name)));
-  const isTaken = (name: string) => taken.has(fold(name)) || inCode(name) !== name;
+  const typed = foldCase(completion.typed);
+  const taken = new Set(names.map(({ name }) => foldCase(name)));
+  const isTaken = (name: string) => taken.has(foldCase(name)) || asWrittenInCode(name) !== name;
   const seen = declaredTypes(completion);
   const found: { entry: Entry; rank: number }[] = [];
   for (const object of knownObjects(index)) {
@@ -93,7 +93,7 @@ function declaredTypes({ names }: Completion): Set<string> {
   return types;
 }
 
-const lettersOf = ({ name }: ObjectDeclaration) => fold(name.replace(/[^\p{L}\p{N}]+/gu, ''));
+const lettersOf = ({ name }: ObjectDeclaration) => foldCase(name.replace(/[^\p{L}\p{N}]+/gu, ''));
 
 /** Letters outside a–z would need quotes, whatever number follows; such a name is the author's own business. */
 const needsQuotes = ({ name }: ObjectDeclaration) => /\W/.test(variableName(name, () => false));

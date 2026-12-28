@@ -5,7 +5,7 @@ import {
   CalDocument,
   type Edit,
   type Green,
-  K,
+  SyntaxKind,
   Lines,
   Meanings,
   type Placed,
@@ -89,7 +89,7 @@ const SNIPPETS = [
 function expectSound(doc: CalDocument, where: string) {
   expect(doc.root.width, where).toBe(doc.text.length);
   for (const place of walk(doc)) {
-    if (place.node.kind === K.Whitespace && /[^\s\x00-\x1f\ufeff]/.test(doc.slice(place))) {
+    if (place.node.kind === SyntaxKind.Whitespace && /[^\s\x00-\x1f\ufeff]/.test(doc.slice(place))) {
       expect.fail(`${where}: text hidden as space: ${doc.slice(place)}`);
     }
   }
@@ -105,7 +105,7 @@ function expectFresh(doc: CalDocument, where: string) {
   const declared = declarations(fresh);
   expect(declarations(doc), where).toEqual(declared);
   const together = [...childrenOf({ node: fresh.root, start: 0 })]
-    .filter(({ node }) => node.kind === K.ObjectDecl)
+    .filter(({ node }) => node.kind === SyntaxKind.ObjectDecl)
     .flatMap((place, i) => bindings(fresh, place, declared[i], NOWHERE));
   const oneByOne = new Meanings(doc, NOWHERE).between(0, doc.text.length);
   expect(inWords(oneByOne), where).toEqual(inWords(together));
@@ -292,11 +292,11 @@ test('A9: without any single token, the functions after the damage stay the same
   }
   const { text } = source;
   const doc = new CalDocument(text);
-  const functions = ofKind(doc, K.Function);
+  const functions = ofKind(doc, SyntaxKind.Function);
   const wanted = dump(lastOf(functions).node);
   let checked = 0;
   for (const token of tokensBetween(doc, functions[0].start, functions[1].start)) {
-    const last = ofKind(new CalDocument(without(text, token)), K.Function).at(-1);
+    const last = ofKind(new CalDocument(without(text, token)), SyntaxKind.Function).at(-1);
     expect(last && dump(last.node), `without ${doc.slice(token)}`).toBe(wanted);
     checked++;
   }
@@ -332,7 +332,7 @@ test.each(ENTRIES)(
     const text = `${OPEN.replace('KIND', kind).replace('SECTION', section)}${entry(1, 'First')}${entry(2, 'Second')}${entry(3, 'Third')}  }\r\n  CODE\r\n  {\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
     const doc = new CalDocument(text);
     expect(doc.problems()).toEqual([]);
-    const [first, second, third] = ofKind(doc, K.Entry);
+    const [first, second, third] = ofKind(doc, SyntaxKind.Entry);
     const severalErrors: string[] = [];
     const noError: string[] = [];
     for (const token of tokensBetween(doc, first.start, second.start)) {
@@ -356,10 +356,10 @@ test.each(ENTRIES)(
 );
 /** What is missing before them has changed neither the last entries nor the sections. */
 function expectEntriesBehind(doc: CalDocument, [second, third]: [Green, Green], what: string) {
-  const entries = ofKind(doc, K.Entry).map(({ node }) => dump(node));
+  const entries = ofKind(doc, SyntaxKind.Entry).map(({ node }) => dump(node));
   expect(entries.at(-1), `without ${what}, the third`).toBe(dump(third));
   expect(entries.at(-2), `without ${what}, the second`).toBe(dump(second));
-  expect(ofKind(doc, K.SectionName).length, what).toBe(2);
+  expect(ofKind(doc, SyntaxKind.SectionName).length, what).toBe(2);
 }
 
 test('Q-PER-1: the first line of a field, a property, a key and the documentation are read in part', () => {

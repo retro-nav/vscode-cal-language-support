@@ -6,7 +6,7 @@ const QUOTED = new Set(['BREAK', 'FUNCTION', 'SECURITYFILTERING']);
 const reserved = new Set(reservedWords);
 
 /** A name as it is written in code. Letters outside a–z get quotes, because nobody has shown that they need none (LEX-005). */
-export function inCode(name: string): string {
+export function asWrittenInCode(name: string): string {
   const word = name.toUpperCase();
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !reserved.has(word) && !QUOTED.has(word) ? name : `"${name}"`;
 }

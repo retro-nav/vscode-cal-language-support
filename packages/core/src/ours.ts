@@ -11,5 +11,5 @@ export function numberRanges(written: unknown): NumberRanges {
     return range ? [[Number(range[1]), Number(range[2] ?? range[1])]] : [];
   });
 }
-export const isOurs = (ranges: NumberRanges, id: number | undefined): boolean =>
+export const isOwnNumber = (ranges: NumberRanges, id: number | undefined): boolean =>
   !ranges.length || id === undefined || ranges.some(([from, to]) => id >= from && id <= to);

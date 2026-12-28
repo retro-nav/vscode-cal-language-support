@@ -1,10 +1,10 @@
 import { Binder, type Binding, type Meaning, type Scope, type Workspace } from './binder.ts';
 import { type OpenCall, type Token, openCall } from './call-at.ts';
-import { inCode } from './code-names.ts';
+import { asWrittenInCode } from './code-names.ts';
 import { textConstant } from './constant.ts';
 import type { FunctionDeclaration } from './declarations.ts';
 import type { CalDocument, Placed } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import type { Meanings } from './meanings.ts';
 import type { PlatformFunction, PlatformParameter } from './platform.ts';
 import { Parser } from './structure.ts';
@@ -31,7 +31,7 @@ const BY_REFERENCE = 'By reference: the function can change it.';
 /** Functions whose first argument is a text with `%1` (F-SIG-2). */
 const FORMATTING = new Set(['STRSUBSTNO', 'ERROR', 'MESSAGE', 'CONFIRM']);
 
-export function signature(
+export function signatureAt(
   doc: CalDocument,
   meanings: Meanings,
   workspace: Workspace,
@@ -68,7 +68,7 @@ const ownSignature = ({ name, returns, parameters }: FunctionDeclaration, call: 
   returns,
   active: call.commas,
   parameters: parameters.map((parameter) => ({
-    text: `${parameter.byReference ? 'VAR ' : ''}${inCode(parameter.name)} : ${parameter.type}`,
+    text: `${parameter.byReference ? 'VAR ' : ''}${asWrittenInCode(parameter.name)} : ${parameter.type}`,
     note: parameter.byReference ? BY_REFERENCE : undefined,
   })),
 });
@@ -157,7 +157,7 @@ class CallReader {
       return undefined;
     }
     const [argument] = firstArgument;
-    if (argument.kind === K.String) {
+    if (argument.kind === SyntaxKind.String) {
       return commas ? { text: this.text.slice(argument.start, argument.end), note: '' } : undefined;
     }
     const meaning = this.meaningAt(argument)?.meaning;

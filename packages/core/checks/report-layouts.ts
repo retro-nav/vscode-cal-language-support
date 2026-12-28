@@ -1,5 +1,5 @@
 // Report layouts: every `Fields!` and `Parameters!` leads to the column or label of its name (OBJ-034).
-import { CalDocument, K, type Workspace, bindings, childrenOf, declarations } from '../src/index.ts';
+import { CalDocument, SyntaxKind, type Workspace, bindings, childrenOf, declarations } from '../src/index.ts';
 import { metadataFileNames, readMetadataText } from './metadata-tables.ts';
 import { unescapeXml } from './product-xml.ts';
 
@@ -40,7 +40,7 @@ function columnsNamedIn(layout: string, workspace: Workspace): Map<number, strin
   const doc = new CalDocument(source);
   const found = new Map<number, string>();
   for (const object of childrenOf({ node: doc.root, start: 0 })) {
-    if (object.node.kind !== K.ObjectDecl) {
+    if (object.node.kind !== SyntaxKind.ObjectDecl) {
       continue;
     }
     for (const { declares, meaning, start: at } of bindings(doc, object, declarations(doc)[0], workspace)) {

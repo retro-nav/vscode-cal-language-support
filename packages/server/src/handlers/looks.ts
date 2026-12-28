@@ -1,4 +1,4 @@
-import { COLOURS, type Hint, SHADES, colour, hints } from '@cal/core';
+import { COLOURS, type Hint, SHADES, colourOf, hints } from '@cal/core';
 import { type InlayHint, type Range, type SemanticTokens, SemanticTokensBuilder } from 'vscode-languageserver/node';
 import { declarationLocations } from '../find.ts';
 import type { Index } from '../index.ts';
@@ -31,7 +31,7 @@ function colourNames({ index, settings }: Session, document: OpenDocument, range
   const tokens = new SemanticTokensBuilder();
   let previousEnd = { line: -1, character: 0 };
   for (const name of document.meanings(index).between(document.offset(range.start), document.offset(range.end))) {
-    const look = colour(name, document.doc.text.slice(name.start, name.end), settings.ownNumbers);
+    const look = colourOf(name, document.doc.text.slice(name.start, name.end), settings.ownNumbers);
     const { start, end } = document.range(name.start, name.end);
     const overlaps =
       start.line < previousEnd.line || (start.line === previousEnd.line && start.character < previousEnd.character);

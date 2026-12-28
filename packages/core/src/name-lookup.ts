@@ -1,8 +1,8 @@
 import { type Bound, type Meaning, type Reason, type Scope, type Workspace, bound } from './binding.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from './declarations.ts';
 import { isFunctionPrefix } from './introducing-words.ts';
-import { findObject, named } from './object-lookup.ts';
-import { type PlatformFunction, fold, platformFunction, platformMethod } from './platform.ts';
+import { findObject, declaredNamesOf } from './object-lookup.ts';
+import { type PlatformFunction, foldCase, platformFunction, platformMethod } from './platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from './types.ts';
 
 /** The record of a WITH statement around the code. */
@@ -37,7 +37,7 @@ export class NameLookup {
 
   /** Its type names an object that is not here (RES-004). */
   isUnseen(type: Type): boolean {
-    return OBJECT_KINDS[fold(type.kind)] !== undefined && !this.object(type);
+    return OBJECT_KINDS[foldCase(type.kind)] !== undefined && !this.object(type);
   }
 
   /** A name on its own, by the order of RES-001. */
@@ -85,7 +85,7 @@ export class NameLookup {
 
   private *candidates(name: string): Generator<Bound> {
     const { scope } = this;
-    const key = fold(name);
+    const key = foldCase(name);
     for (let i = this.withs.length - 1; i >= 0; i--) {
       const { type, written } = this.withs[i];
       const member = this.member(type, name, 'with');
@@ -103,7 +103,7 @@ export class NameLookup {
     if (global) {
       yield bound({ is: 'variable', variable: global }, 'global', global.type);
     }
-    const own = named(scope.object).functions.get(key);
+    const own = declaredNamesOf(scope.object).functions.get(key);
     if (own) {
       yield boundFunction(scope.object, own, 'global');
     }
@@ -153,8 +153,8 @@ export class NameLookup {
 
   private declaredMembers(owner: ObjectDeclaration, type: Type, wanted: { name: string; reason: Reason }): Bound[] {
     const { reason } = wanted;
-    const key = fold(wanted.name);
-    const names = named(owner);
+    const key = foldCase(wanted.name);
+    const names = declaredNamesOf(owner);
     const found: Bound[] = [];
     const field = type.kind === 'Record' ? names.fields.get(key) : undefined;
     if (field) {
@@ -174,7 +174,7 @@ export class NameLookup {
 
   private missingMember(type: Type, owner: ObjectDeclaration | undefined, reason: Reason): Bound | undefined {
     const isRecord = type.kind === 'Record';
-    if (!owner && OBJECT_KINDS[fold(type.kind)]) {
+    if (!owner && OBJECT_KINDS[foldCase(type.kind)]) {
       return bound({ is: 'unknown', why: isRecord ? 'table' : 'object', missing: type }, reason);
     }
     // Members of .NET types and of test pages are not visible from here (RES-013).
@@ -186,7 +186,7 @@ export class NameLookup {
       case 'CurrPage':
         return this.memberOfPage(name);
       case 'Part':
-        if (fold(name) === 'page') {
+        if (foldCase(name) === 'page') {
           const page = type.id === undefined ? UNKNOWN : { kind: 'Page', id: type.id };
           return bound({ is: 'word' }, 'member', page);
         }
@@ -194,7 +194,7 @@ export class NameLookup {
       case '':
         return bound({ is: 'unknown', why: 'type' }, 'member', filterOfTestPage(name));
       case 'TestPage':
-        if (fold(name) === 'filter') {
+        if (foldCase(name) === 'filter') {
           return bound({ is: 'word' }, 'member', filterOfTestPage(name));
         }
         break;
@@ -204,13 +204,13 @@ export class NameLookup {
 
   private memberOfPage(name: string): Bound {
     const { controls, object } = this.scope;
-    const control = controls?.get(fold(name));
+    const control = controls?.get(foldCase(name));
     if (control) {
       const { name: declaredName, at, part } = control;
       const type = { kind: 'Part', id: part };
       return bound({ is: 'control', name: declaredName, at, type: UNKNOWN }, 'member', type);
     }
-    const own = named(object).functions.get(fold(name));
+    const own = declaredNamesOf(object).functions.get(foldCase(name));
     if (own) {
       return boundFunction(object, own, 'member');
     }
@@ -230,4 +230,4 @@ export class NameLookup {
 }
 
 /** The filter of a test page, or of what may be a part of one, takes fields by name. */
-const filterOfTestPage = (name: string): Type => (fold(name) === 'filter' ? { kind: 'TestPage Filter' } : UNKNOWN);
+const filterOfTestPage = (name: string): Type => (foldCase(name) === 'filter' ? { kind: 'TestPage Filter' } : UNKNOWN);

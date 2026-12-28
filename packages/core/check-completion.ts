@@ -3,7 +3,7 @@ import { corpusTexts, lineOf, workspaceOf } from './checks/corpus.ts';
 import {
   type Binding,
   CalDocument,
-  K,
+  SyntaxKind,
   Meanings,
   type ObjectDeclaration,
   type Placed,
@@ -13,7 +13,7 @@ import {
   childrenOf,
   completion,
   declarations,
-  fold,
+  foldCase,
   looksLikeCal,
   propertyAt,
   propertyNames,
@@ -51,11 +51,11 @@ function isOffered({ meaning }: Binding, written: string, offer: ValueOffer | un
     case 'field':
       return !!offer?.fields?.fields.some((field) => field === meaning.field || field.id === meaning.field.id);
     case 'option':
-      return !!offer?.values.some((value) => fold(value.trim()) === written);
+      return !!offer?.values.some((value) => foldCase(value.trim()) === written);
     case 'object':
       return !!offer?.objects?.types.includes(meaning.type);
     case 'variable':
-      return !!offer?.records?.some((record) => fold(record) === fold(meaning.variable.name));
+      return !!offer?.records?.some((record) => foldCase(record) === foldCase(meaning.variable.name));
     default:
       return false;
   }
@@ -132,7 +132,7 @@ class CompletionCheck {
       if (child.node.children) {
         this.checkProperties(source, child);
       }
-      if (child.node.kind === K.Property) {
+      if (child.node.kind === SyntaxKind.Property) {
         this.checkProperty(source, child);
       }
     }
@@ -180,7 +180,7 @@ class CompletionCheck {
     const started = performance.now();
     const offer = valueOffer(doc, name.start, at, { workspace: this.workspace, declared });
     this.values.slowest = Math.max(this.values.slowest, performance.now() - started);
-    const written = fold(unquoted(doc.text.slice(name.start, name.end)).trim());
+    const written = foldCase(unquoted(doc.text.slice(name.start, name.end)).trim());
     if (!isOffered(name, written, offer)) {
       this.values.missing++;
       this.miss(source, name.start, `value of ${at.property}: ${name.meaning.is}`);
@@ -226,8 +226,8 @@ class CompletionCheck {
     if (found) {
       this.namesByPlace.set(found.after, (this.namesByPlace.get(found.after) ?? 0) + 1);
     }
-    const wanted = fold(unquoted(written).trim());
-    if (found?.names.some((offered) => fold(offered.name.trim()) === wanted)) {
+    const wanted = foldCase(unquoted(written).trim());
+    if (found?.names.some((offered) => foldCase(offered.name.trim()) === wanted)) {
       return;
     }
     // `Boat.SETRANGE(Boat."No.",…)`: the record again, before its field. F-CMP-4 offers the fields.

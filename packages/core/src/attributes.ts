@@ -1,5 +1,5 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 
 export interface AttributeParts {
   name: string;
@@ -10,9 +10,9 @@ export interface AttributeParts {
 export function attributeParts(doc: CalDocument, attribute: Placed): AttributeParts {
   const parts: AttributeParts = { name: '', arguments: [] };
   for (const child of childrenOf(attribute)) {
-    if (child.node.kind === K.AttributeArgument) {
+    if (child.node.kind === SyntaxKind.AttributeArgument) {
       parts.arguments.push({ place: child, text: doc.slice(child).trim() });
-    } else if (child.node.kind === K.Ident) {
+    } else if (child.node.kind === SyntaxKind.Ident) {
       parts.name ||= doc.slice(child);
     }
   }

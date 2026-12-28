@@ -1,6 +1,6 @@
 import { EQUALS, LEFT_BRACE, RIGHT_BRACE, skipSpace } from './chars.ts';
 import type { ProblemCode } from './green.ts';
-import { K, isReservedWord } from './kinds.ts';
+import { SyntaxKind, isReservedWord } from './kinds.ts';
 import { Lexer } from './lexer.ts';
 
 const MAX_DEPTH = 400;
@@ -15,10 +15,10 @@ export class RecoveringParser extends Lexer {
 
   /** One mistake gives one error: nothing more is reported until something was read. */
   protected report(code: ProblemCode, at: number, width: number, detail?: string) {
-    if (this.lastProblem === this.ts) {
+    if (this.lastProblem === this.tokenStart) {
       return;
     }
-    this.lastProblem = this.ts;
+    this.lastProblem = this.tokenStart;
     if (this.behindUnclosedComment) {
       this.flush(); // the comment belongs to what it broke, so that both are read again together
       return;
@@ -26,7 +26,7 @@ export class RecoveringParser extends Lexer {
     this.problem(code, at, width, detail);
   }
   protected reportUnexpected() {
-    this.report('unexpected', this.ts, this.te - this.ts, this.tokenText());
+    this.report('unexpected', this.tokenStart, this.tokenEnd - this.tokenStart, this.tokenText());
   }
   protected reportMissing(spelling: string) {
     this.report('missing-token', this.pos, 0, spelling);
@@ -34,7 +34,7 @@ export class RecoveringParser extends Lexer {
   }
 
   protected expect(kind: number, spelling: string): boolean {
-    if (this.t === kind) {
+    if (this.kind === kind) {
       this.bump();
       return true;
     }
@@ -42,7 +42,7 @@ export class RecoveringParser extends Lexer {
     return false;
   }
   protected atName(): boolean {
-    return this.t === K.Ident || this.t === K.QuotedIdent;
+    return this.kind === SyntaxKind.Ident || this.kind === SyntaxKind.QuotedIdent;
   }
   protected expectName() {
     if (this.atName()) {
@@ -66,8 +66,8 @@ export class RecoveringParser extends Lexer {
     this.depth--;
   }
   private skipTooDeep() {
-    this.problem('too-deep', this.ts, this.te - this.ts);
-    this.open(K.NotUnderstood);
+    this.problem('too-deep', this.tokenStart, this.tokenEnd - this.tokenStart);
+    this.open(SyntaxKind.NotUnderstood);
     while (!this.atBodyEnd()) {
       this.bump();
     }
@@ -77,7 +77,7 @@ export class RecoveringParser extends Lexer {
   /** Skips at least one token, visibly, up to a place where reading can go on. */
   protected skipUntil(canGoOn: () => boolean) {
     this.reportUnexpected();
-    this.open(K.NotUnderstood);
+    this.open(SyntaxKind.NotUnderstood);
     do {
       this.bump();
     } while (!canGoOn());
@@ -86,10 +86,10 @@ export class RecoveringParser extends Lexer {
 
   /** Nothing of the current body can follow. */
   protected atBodyEnd(): boolean {
-    if (this.t === K.EOF) {
+    if (this.kind === SyntaxKind.EOF) {
       return true;
     }
-    if (this.t === K.RBrace) {
+    if (this.kind === SyntaxKind.RBrace) {
       return this.closesSection();
     }
     return this.atNextProperty() || this.atDeclaration();
@@ -97,10 +97,10 @@ export class RecoveringParser extends Lexer {
   private atNextProperty(): boolean {
     return (
       this.inProperty &&
-      this.t === K.Ident &&
+      this.kind === SyntaxKind.Ident &&
       this.startsLine() &&
-      this.text.charCodeAt(this.te) === EQUALS &&
-      NEXT_PROPERTY.test(this.text.slice(this.ts, this.te))
+      this.text.charCodeAt(this.tokenEnd) === EQUALS &&
+      NEXT_PROPERTY.test(this.text.slice(this.tokenStart, this.tokenEnd))
     );
   }
   protected closesSection(): boolean {
@@ -108,7 +108,7 @@ export class RecoveringParser extends Lexer {
       return false;
     }
     const { text } = this;
-    const next = skipSpace(text, this.te);
+    const next = skipSpace(text, this.tokenEnd);
     const code = text.charCodeAt(next);
     if (next >= text.length || code === RIGHT_BRACE || code === LEFT_BRACE) {
       return true;
@@ -118,17 +118,17 @@ export class RecoveringParser extends Lexer {
   }
 
   protected atDeclaration(): boolean {
-    switch (this.t) {
-      case K.Procedure:
+    switch (this.kind) {
+      case SyntaxKind.Procedure:
         return true;
-      case K.Event:
+      case SyntaxKind.Event:
         return this.startsLine();
-      case K.Local:
-        return this.peek() === K.Procedure;
-      case K.LBracket:
-        ATTRIBUTE.lastIndex = this.ts;
+      case SyntaxKind.Local:
+        return this.peek() === SyntaxKind.Procedure;
+      case SyntaxKind.LBracket:
+        ATTRIBUTE.lastIndex = this.tokenStart;
         return this.startsLine() && ATTRIBUTE.test(this.text);
-      case K.Begin:
+      case SyntaxKind.Begin:
         return this.atDocumentation();
       default:
         return false;
@@ -136,13 +136,18 @@ export class RecoveringParser extends Lexer {
   }
   /** The last `BEGIN … END.` of an object holds nothing but a comment (FMT-051). */
   protected atDocumentation(): boolean {
-    return this.t === K.Begin && !this.inProperty && this.peek(1) === K.End && this.peek(2) === K.Dot;
+    return (
+      this.kind === SyntaxKind.Begin &&
+      !this.inProperty &&
+      this.peek(1) === SyntaxKind.End &&
+      this.peek(2) === SyntaxKind.Dot
+    );
   }
 
   /** Directly after '.' or '::' a reserved word is a name: a .NET member can be called `Local` (LEX-014). */
   protected memberName() {
-    if (isReservedWord(this.t) && this.ts === this.pos) {
-      this.bump(K.Ident);
+    if (isReservedWord(this.kind) && this.tokenStart === this.pos) {
+      this.bump(SyntaxKind.Ident);
     } else {
       this.expectName();
     }

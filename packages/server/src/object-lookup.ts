@@ -1,4 +1,4 @@
-import { type FunctionDeclaration, type ObjectDeclaration, fold, unpack } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, foldCase, unpack } from '@cal/core';
 
 /** An object and where it is: the path of its file, or the address of a document that has none. */
 export interface Found {
@@ -10,10 +10,11 @@ export interface FoundFunction extends Found {
   function: FunctionDeclaration;
 }
 
-const numberKey = (type: string, id: number) => `${fold(type)} ${id}`;
-const nameKey = (type: string, name: string) => `${fold(type)} ${fold(name)}`;
+const numberKey = (type: string, id: number) => `${foldCase(type)} ${id}`;
+const nameKey = (type: string, name: string) => `${foldCase(type)} ${foldCase(name)}`;
 /** A subscriber names its publisher by number or by name (DCL-041). */
-const eventKey = (type: string, publisher: string, event: string) => `${fold(type)} ${fold(publisher)} ${fold(event)}`;
+const eventKey = (type: string, publisher: string, event: string) =>
+  `${foldCase(type)} ${foldCase(publisher)} ${foldCase(event)}`;
 
 const comparePaths = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 

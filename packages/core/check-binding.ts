@@ -10,25 +10,13 @@ import {
   variablesIn,
 } from './checks/compiled-code.ts';
 import { count, workspaceOf } from './checks/corpus.ts';
+import { readListing } from './checks/listing.ts';
 import { type ListedRoutine, readProductObjects } from './checks/product-objects.ts';
 import { Binder, type Binding, type Scope } from './src/binder.ts';
 import type { ObjectDeclaration } from './src/declarations.ts';
-import { K, childrenOf } from './src/index.ts';
-import { fold } from './src/platform.ts';
-import { Parser } from './src/structure.ts';
+import { childrenOf } from './src/index.ts';
+import { foldCase } from './src/platform.ts';
 import type { Type } from './src/types.ts';
-
-/** Reads the statements of a listing, which has no declarations. */
-class Listing extends Parser {
-  listing() {
-    this.open(K.Block);
-    this.start();
-    this.statements();
-    this.flush();
-    this.close();
-    return this.take();
-  }
-}
 
 /** One function or trigger, in the listing and in C#. */
 interface CheckedRoutine {
@@ -108,7 +96,7 @@ function addSystemVariable(variables: CompiledVariables, key: string, { name, ty
 }
 
 function addSystemVariables(object: ObjectDeclaration, globals: CompiledVariables) {
-  const add = (name: string, type: Type) => addSystemVariable(globals, fold(name), { name, type });
+  const add = (name: string, type: Type) => addSystemVariable(globals, foldCase(name), { name, type });
   const record = recordOf(object);
   if (record && object.type !== 'Codeunit') {
     add('Rec', record);
@@ -170,7 +158,7 @@ function boundFields(routine: CheckedRoutine): BoundFields {
   const { body } = listed;
   const scope: Scope = { object, locals, globals, implicit: implicitRecord(routine) };
   const binder = new Binder(workspace, body, scope);
-  for (const statement of childrenOf({ node: new Listing(body).listing(), start: 0 })) {
+  for (const statement of childrenOf({ node: readListing(body), start: 0 })) {
     if (statement.node.children) {
       binder.code(statement);
     }

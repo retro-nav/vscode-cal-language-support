@@ -11,7 +11,7 @@ import {
 } from './chars.ts';
 import { type Context, columnCount } from './columns.ts';
 import type { Green } from './green.ts';
-import { K } from './kinds.ts';
+import { SyntaxKind } from './kinds.ts';
 import { closesEntry, propertyNameAt, sectionNameAt, startsEntry, startsObject } from './landmarks.ts';
 import { isTriggerName, isTriggerSpelling } from './property-kinds.ts';
 import { PropertyValueParser } from './property-values.ts';
@@ -28,7 +28,7 @@ export class EntryParser extends PropertyValueParser {
   protected closingBrace() {
     this.space();
     if (this.currentChar() === RIGHT_BRACE) {
-      this.leaf(K.RBrace, this.pos + 1);
+      this.leaf(SyntaxKind.RBrace, this.pos + 1);
     } else {
       this.problem('missing-token', this.pos, 0, '}');
       this.missing();
@@ -39,9 +39,9 @@ export class EntryParser extends PropertyValueParser {
     const end = this.currentLineEnd();
     const width = Math.min(LONGEST_LINE_DETAIL, end - this.pos);
     this.problem('unexpected', this.pos, Math.max(1, width), this.text.slice(this.pos, this.pos + width));
-    this.open(K.NotUnderstood);
+    this.open(SyntaxKind.NotUnderstood);
     do {
-      this.leaf(K.Raw, this.currentLineEnd());
+      this.leaf(SyntaxKind.Raw, this.currentLineEnd());
       this.lineBreaks();
     } while (!this.atTextEnd() && !canGoOn());
     this.close();
@@ -51,7 +51,7 @@ export class EntryParser extends PropertyValueParser {
     while (at < this.text.length && isEol(this.text.charCodeAt(at))) {
       at++;
     }
-    this.leaf(K.Whitespace, at);
+    this.leaf(SyntaxKind.Whitespace, at);
   }
   protected atObject(): boolean {
     return startsObject(this.text, this.pos) && this.isFirstOnLine();
@@ -101,20 +101,20 @@ export class EntryParser extends PropertyValueParser {
     if (!wasReported) {
       this.problem('unexpected', this.pos, 1, '}');
     }
-    this.wrapped(K.NotUnderstood, K.Raw, this.pos + 1);
+    this.wrapped(SyntaxKind.NotUnderstood, SyntaxKind.Raw, this.pos + 1);
   }
 
   protected entry(context: Context): Green {
     const { problemsBeforeEntry: outer, problemCount: before } = this;
     this.problemsBeforeEntry = before;
-    this.open(K.Entry);
-    this.leaf(K.LBrace, this.pos + 1);
+    this.open(SyntaxKind.Entry);
+    this.leaf(SyntaxKind.LBrace, this.pos + 1);
     if (this.columns(context)) {
       this.properties(context);
     }
     this.space();
     if (closesEntry(this.text, this.pos)) {
-      this.leaf(K.RBrace, this.pos + 1);
+      this.leaf(SyntaxKind.RBrace, this.pos + 1);
     } else {
       this.fault('missing-token', this.endOfPrevious(), 0, '}');
       this.missing();
@@ -138,11 +138,11 @@ export class EntryParser extends PropertyValueParser {
       if (isLast && section === 'MENUNODES' && !MENU_NODE_GUID.test(text.slice(start, contentEnd))) {
         this.fault('missing-token', contentEnd, 0, ';');
       }
-      this.leaf(K.Whitespace, end);
+      this.leaf(SyntaxKind.Whitespace, end);
       if (text.charCodeAt(end) !== SEMICOLON) {
         return this.endColumns(end, contentEnd, isLast);
       }
-      this.leaf(K.Semicolon, end + 1);
+      this.leaf(SyntaxKind.Semicolon, end + 1);
     }
     return true;
   }
@@ -150,7 +150,7 @@ export class EntryParser extends PropertyValueParser {
     if (isFieldList) {
       this.readUpTo(end, () => this.fieldList());
     } else if (end > this.pos) {
-      this.leaf(K.Column, end);
+      this.leaf(SyntaxKind.Column, end);
     } else {
       this.missing();
     }
@@ -219,9 +219,9 @@ export class EntryParser extends PropertyValueParser {
   /** One gap, up to something that can be a property again. */
   private skipToProperty(context: Context) {
     this.faultUnexpected(this.currentLineEnd());
-    this.open(K.NotUnderstood);
+    this.open(SyntaxKind.NotUnderstood);
     do {
-      this.leaf(K.Raw, this.brokenPropertyEnd());
+      this.leaf(SyntaxKind.Raw, this.brokenPropertyEnd());
       this.space();
     } while (!this.atPropertiesEnd(context) && !propertyNameAt(this.text, this.pos) && !this.atSection());
     this.close();
@@ -241,9 +241,9 @@ export class EntryParser extends PropertyValueParser {
     if (!name) {
       throw new Error(`No property begins at ${this.pos}`);
     }
-    this.open(K.Property);
-    this.leaf(K.PropertyName, this.pos + name.length);
-    this.leaf(K.Eq, this.pos + 1);
+    this.open(SyntaxKind.Property);
+    this.leaf(SyntaxKind.PropertyName, this.pos + name.length);
+    this.leaf(SyntaxKind.Eq, this.pos + 1);
     const valueStart = skipSpace(text, this.pos);
     if (this.isTrigger(name, valueStart)) {
       this.trigger();
@@ -265,7 +265,7 @@ export class EntryParser extends PropertyValueParser {
   private trigger() {
     this.start();
     this.inProperty = true;
-    this.open(K.TriggerBody);
+    this.open(SyntaxKind.TriggerBody);
     this.localsAndBody();
     this.close();
     this.inProperty = false;
@@ -277,19 +277,19 @@ export class EntryParser extends PropertyValueParser {
   }
   private actionList() {
     this.space();
-    this.open(K.ActionList);
-    this.leaf(K.SectionName, this.pos + ACTIONS.length);
+    this.open(SyntaxKind.ActionList);
+    this.leaf(SyntaxKind.SectionName, this.pos + ACTIONS.length);
     this.space();
     if (this.currentChar() === LEFT_BRACE) {
       const column = this.currentColumn();
-      this.leaf(K.LBrace, this.pos + 1);
+      this.leaf(SyntaxKind.LBrace, this.pos + 1);
       this.entries(ACTIONS, false, column);
       this.closingBrace();
     }
     this.close();
     this.blanks();
     if (this.currentChar() === SEMICOLON) {
-      this.leaf(K.Semicolon, this.pos + 1);
+      this.leaf(SyntaxKind.Semicolon, this.pos + 1);
     }
   }
 }

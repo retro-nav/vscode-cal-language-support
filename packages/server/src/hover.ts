@@ -1,4 +1,4 @@
-import { type Binding, type Bound, type Labelled, unproven } from '@cal/core';
+import { type Binding, type Bound, type Label, unproven } from '@cal/core';
 import { type HoverContext, describe, missingObject, shortName } from './hover-names.ts';
 import { calBlock, documentationLink, escapeMarkdown, listValues } from './markdown.ts';
 
@@ -56,10 +56,10 @@ function hiddenText(bound: Bound, hidden: Bound, called: boolean): string {
     : `Hides ${what}.`;
 }
 
-type TriggerLabel = Extract<Labelled, { is: 'trigger' }>;
+type TriggerLabel = Extract<Label, { is: 'trigger' }>;
 
 /** Properties, triggers and attributes: what they are for and what they take (F-HOV-6). */
-export function labelHover(label: Labelled): string {
+export function labelHover(label: Label): string {
   switch (label.is) {
     case 'attribute':
       return [calBlock(`[${label.name}]`), label.text].join('\n\n');

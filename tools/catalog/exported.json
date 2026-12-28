@@ -1,0 +1,649 @@
+{
+ "about": "How exported C/AL writes properties, where that differs from the property window that the help describes, and which triggers an element has. Names that only real exports show stand under `onlyInExports`. Checked against real files by `corpus-completion`.",
+ "spelling": {
+  "ControlAddin": "ControlAddIn",
+  "ExtendedDataType": "ExtendedDatatype"
+ },
+ "spellingHere": {
+  "codeunit": {
+   "SubType": "Subtype"
+  }
+ },
+ "notProperties": [
+  "ID",
+  "Caption",
+  "OptionCaption",
+  "ToolTip",
+  "ReqFilterHeading",
+  "Data Type",
+  "Field No.",
+  "ControlType",
+  "DataLength",
+  "Local",
+  "Dimensions",
+  "NodeName",
+  "NodeType",
+  "SourceType",
+  "MenuLevel",
+  "Key",
+  "CurrentPath",
+  "ConstValue",
+  "ConstValueML"
+ ],
+ "named": [
+  "page/Container",
+  "page/Group",
+  "page/Field",
+  "page/Part",
+  "page/ActionContainer",
+  "page/ActionGroup",
+  "page/Action"
+ ],
+ "columns": {
+  "Enabled": [
+   "key",
+   "field/BLOB",
+   "field/BigInteger",
+   "field/Boolean",
+   "field/Code",
+   "field/Date",
+   "field/DateFormula",
+   "field/DateTime",
+   "field/Decimal",
+   "field/Duration",
+   "field/GUID",
+   "field/Integer",
+   "field/Media",
+   "field/MediaSet",
+   "field/OemCode",
+   "field/OemText",
+   "field/Option",
+   "field/RecordID",
+   "field/TableFilter",
+   "field/Text",
+   "field/Time"
+  ],
+  "Indentation": [
+   "*"
+  ]
+ },
+ "onlyInExports": {
+  "ActionList": "The actions of the page or group: `ACTIONS { … }`.",
+  "UsageCategory": "Where the search of the web client lists the page.",
+  "TestPermissions": "The permissions that tests run with.",
+  "DataType": "The C/AL type of the value, such as `Code` or `Option`.",
+  "VariableName": "The name of the element in code.",
+  "KeyGroups": "The groups to which the key belongs. A group can be switched off to save time.",
+  "ReplicateData": "Seen in exports only as `No`; its help is not available here.",
+  "ActionContainerType": "Where the client shows the actions inside, such as `ActionItems` or `RelatedInformation`."
+ },
+ "elements": {
+  "codeunit": {
+   "from": "codeunit/Codeunit Object",
+   "add": [
+    "TestPermissions",
+    "EventSubscriberInstance"
+   ],
+   "triggers": [
+    "OnRun",
+    "OnBeforeTestRun",
+    "OnAfterTestRun"
+   ]
+  },
+  "page": {
+   "from": "page/Page Object",
+   "add": [
+    "ApplicationArea",
+    "UsageCategory",
+    "ActionList"
+   ],
+   "triggers": [
+    "OnInit",
+    "OnOpenPage",
+    "OnClosePage",
+    "OnFindRecord",
+    "OnNextRecord",
+    "OnAfterGetRecord",
+    "OnNewRecord",
+    "OnInsertRecord",
+    "OnModifyRecord",
+    "OnDeleteRecord",
+    "OnQueryClosePage",
+    "OnAfterGetCurrRecord"
+   ]
+  },
+  "page/Container": {
+   "from": "page/Container Control"
+  },
+  "page/Group": {
+   "from": "page/Group Control",
+   "add": [
+    "ActionList"
+   ]
+  },
+  "page/Field": {
+   "from": "page/Field Control",
+   "add": [
+    "TableRelation",
+    "Image"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup",
+    "OnDrillDown",
+    "OnAssistEdit",
+    "OnControlAddIn"
+   ],
+   "topics": {
+    "Image": "image-property--fields-"
+   }
+  },
+  "page/Part": {
+   "from": "page/Part Control"
+  },
+  "page/ActionContainer": {
+   "from": "page/ActionContainer",
+   "add": [
+    "ActionContainerType"
+   ]
+  },
+  "page/ActionGroup": {
+   "from": "page/ActionGroup"
+  },
+  "page/Action": {
+   "from": "page/Action",
+   "triggers": [
+    "OnAction"
+   ]
+  },
+  "page/Separator": {
+   "from": "page/Separator"
+  },
+  "query": {
+   "from": "query/Query Object",
+   "triggers": [
+    "OnBeforeOpen"
+   ]
+  },
+  "query/DataItem": {
+   "from": "query/Query Data Item",
+   "drop": [
+    "SQLJoinType"
+   ]
+  },
+  "query/Column": {
+   "from": "query/Query Column"
+  },
+  "query/Filter": {
+   "from": "query/Query Filter Control"
+  },
+  "report": {
+   "from": "report/Report Object",
+   "add": [
+    "DefaultLayout",
+    "PreviewMode"
+   ],
+   "triggers": [
+    "OnInitReport",
+    "OnPreReport",
+    "OnPostReport"
+   ]
+  },
+  "report/DataItem": {
+   "from": "report/DataItem",
+   "triggers": [
+    "OnPreDataItem",
+    "OnAfterGetRecord",
+    "OnPostDataItem"
+   ]
+  },
+  "report/Column": {
+   "from": "report/Column"
+  },
+  "report/Label": {
+   "from": "report/Report Label"
+  },
+  "table": {
+   "from": "table/Table Object",
+   "add": [
+    "ExternalName",
+    "ExternalSchema",
+    "LookupPageID",
+    "DrillDownPageID",
+    "ReplicateData",
+    "LinkedInTransaction"
+   ],
+   "triggers": [
+    "OnInsert",
+    "OnModify",
+    "OnDelete",
+    "OnRename"
+   ]
+  },
+  "field/BLOB": {
+   "from": "table/BLOB",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/BigInteger": {
+   "from": "table/BigInteger",
+   "add": [
+    "CalcFormula",
+    "AutoIncrement",
+    "SQL Timestamp",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Boolean": {
+   "from": "table/Boolean",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Code": {
+   "from": "table/Code",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Date": {
+   "from": "table/Date",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/DateFormula": {
+   "from": "table/DateFormula",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/DateTime": {
+   "from": "table/DateTime",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Decimal": {
+   "from": "table/Decimal",
+   "add": [
+    "CalcFormula",
+    "DecimalPlaces",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Duration": {
+   "from": "table/Duration",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/GUID": {
+   "from": "table/GUID",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Integer": {
+   "from": "table/Integer",
+   "add": [
+    "CalcFormula",
+    "AutoIncrement",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Media": {
+   "from": "table/Media",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/MediaSet": {
+   "from": "table/MediaSet",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/OemCode": {
+   "from": "table/OemCode",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/OemText": {
+   "from": "table/OemText",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Option": {
+   "from": "table/Option",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/RecordID": {
+   "from": "table/RecordID",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/TableFilter": {
+   "from": "table/TableFilter",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Text": {
+   "from": "table/Text",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "field/Time": {
+   "from": "table/Time",
+   "add": [
+    "CalcFormula",
+    "ExternalName"
+   ],
+   "triggers": [
+    "OnValidate",
+    "OnLookup"
+   ]
+  },
+  "key": {
+   "from": "key/Key",
+   "add": [
+    "KeyGroups"
+   ]
+  },
+  "xmlport": {
+   "from": "xmlport/XMLport Object",
+   "add": [
+    "FieldDelimiter",
+    "FieldSeparator",
+    "RecordSeparator",
+    "TableSeparator"
+   ],
+   "triggers": [
+    "OnInitXMLport",
+    "OnPreXMLport",
+    "OnPostXMLport"
+   ],
+   "drop": [
+    "NamespacePrefix"
+   ],
+   "topics": {
+    "Format": "format-property--xmlports-"
+   }
+  },
+  "xmlport/Text Element": {
+   "from": "xmlport/Text Element",
+   "add": [
+    "VariableName",
+    "DataType",
+    "NamespacePrefix"
+   ],
+   "triggers": [
+    "Import::OnAfterAssignVariable",
+    "Export::OnBeforePassVariable"
+   ]
+  },
+  "xmlport/Table Element": {
+   "from": "xmlport/Table Element",
+   "add": [
+    "VariableName",
+    "NamespacePrefix"
+   ],
+   "triggers": [
+    "Export::OnPreXMLItem",
+    "Export::OnAfterGetRecord",
+    "Import::OnAfterInitRecord",
+    "Import::OnBeforeInsertRecord",
+    "Import::OnAfterInsertRecord",
+    "Import::OnBeforeModifyRecord",
+    "Import::OnAfterModifyRecord"
+   ]
+  },
+  "xmlport/Field Element": {
+   "from": "xmlport/Field Element",
+   "add": [
+    "DataType",
+    "NamespacePrefix"
+   ],
+   "triggers": [
+    "Import::OnAfterAssignField",
+    "Export::OnBeforePassField"
+   ]
+  },
+  "xmlport/Text Attribute": {
+   "from": "xmlport/Text Attribute",
+   "add": [
+    "VariableName",
+    "DataType"
+   ],
+   "triggers": [
+    "Import::OnAfterAssignVariable",
+    "Export::OnBeforePassVariable"
+   ]
+  },
+  "xmlport/Table Attribute": {
+   "from": "xmlport/Table Attribute",
+   "add": [
+    "VariableName"
+   ],
+   "triggers": [
+    "Export::OnPreXMLItem",
+    "Export::OnAfterGetRecord",
+    "Import::OnAfterInitRecord",
+    "Import::OnBeforeInsertRecord",
+    "Import::OnAfterInsertRecord",
+    "Import::OnBeforeModifyRecord",
+    "Import::OnAfterModifyRecord"
+   ]
+  },
+  "xmlport/Field Attribute": {
+   "from": "xmlport/Field Attribute",
+   "add": [
+    "DataType"
+   ],
+   "triggers": [
+    "Import::OnAfterAssignField",
+    "Export::OnBeforePassField"
+   ]
+  }
+ },
+ "yesNo": [
+  "Clustered",
+  "ClosingDates",
+  "Compressed",
+  "NotBlank",
+  "Numeric",
+  "Promoted",
+  "PromotedIsBig",
+  "RefreshOnActivate",
+  "LinkedInTransaction",
+  "LinkedObject",
+  "InFooterBar",
+  "SuppressDispose",
+  "TryFunction",
+  "UseDefaultNamespace",
+  "InlineSchema",
+  "DateFormula",
+  "Temporary"
+ ],
+ "values": {
+  "ExtendedDataType": [
+   "None",
+   "Phone No.",
+   "URL",
+   "E-Mail",
+   "Ratio",
+   "Masked",
+   "Person"
+  ],
+  "MinOccurs": [
+   "Once",
+   "Zero"
+  ],
+  "MaxOccurs": [
+   "Once",
+   "Unbounded"
+  ],
+  "TextType": [
+   "Text",
+   "BigText"
+  ],
+  "UpdatePropagation": [
+   "SubPart",
+   "Both"
+  ],
+  "Encoding": [
+   "UTF-8",
+   "UTF-16"
+  ],
+  "Method": [
+   "Day",
+   "Month",
+   "Year",
+   "Sum",
+   "Count",
+   "Average",
+   "Min",
+   "Max"
+  ],
+  "Format/Evaluate": [
+   "C/SIDE Format/Evaluate",
+   "XML Format/Evaluate"
+  ],
+  "HideValue": [
+   "TRUE",
+   "FALSE"
+  ],
+  "ShowMandatory": [
+   "TRUE",
+   "FALSE"
+  ],
+  "QuickEntry": [
+   "TRUE",
+   "FALSE"
+  ],
+  "format-property--xmlports-": [
+   "Xml",
+   "Variable Text",
+   "Fixed Text"
+  ],
+  "TextEncoding": [
+   "MS-DOS",
+   "UTF-8",
+   "UTF-16",
+   "WINDOWS"
+  ],
+  "TransactionType": [
+   "Browse",
+   "Snapshot",
+   "UpdateNoLocks",
+   "Update",
+   "Report"
+  ],
+  "SQL Data Type": [
+   "Varchar",
+   "Integer",
+   "BigInteger",
+   "Variant"
+  ]
+ }
+}

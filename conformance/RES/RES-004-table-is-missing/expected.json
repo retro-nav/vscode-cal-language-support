@@ -1,0 +1,10 @@
+{
+  "names": {
+    "Ghost.SETRANGE(\"No.\",'1');": ["global Ghost", "platform SETRANGE", "unknown table"],
+    "Ghost.Weight := 1;": ["global Ghost", "unknown table"],
+    "Weight := 2;": ["unknown table"],
+    "Length := 3;": ["global Length, unsure"],
+    "Length := 4;": ["global Length"],
+    "FIND;": ["platform FIND"]
+  }
+}

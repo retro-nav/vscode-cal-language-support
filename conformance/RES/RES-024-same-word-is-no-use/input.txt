@@ -1,0 +1,71 @@
+OBJECT Table 50001 Berth
+{
+  FIELDS
+  {
+    { 1   ;   ;Harbour Code        ;Code10         }
+    { 2   ;   ;Code                ;Code10         }
+    { 3   ;   ;Next                ;Code10        ;TableRelation=Berth.Code WHERE (Harbour Code=FIELD(Harbour Code)) }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50002 Harbour
+{
+  FIELDS
+  {
+    { 1   ;   ;Code                ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50003 Owner
+{
+  FIELDS
+  {
+    { 1   ;   ;Name                ;Text30         }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Report 50000 Harbours
+{
+  DATASET
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50002;
+               OnAfterGetRecord=BEGIN
+                                  Owner.SETRANGE(Name,'x');
+                                END;
+                                 }
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
+  }
+  LABELS
+  {
+  }
+  CODE
+  {
+    VAR
+      Owner@1 : Record 50003;
+
+    BEGIN
+    END.
+  }
+}

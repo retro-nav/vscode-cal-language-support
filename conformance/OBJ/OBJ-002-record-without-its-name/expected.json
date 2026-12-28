@@ -1,0 +1,22 @@
+{
+  "names": {
+    "INSERT;": [
+      "platform INSERT"
+    ],
+    "Name := '';": [
+      "field Boat.Name"
+    ],
+    "Scrape;": [
+      "function Boat.Scrape"
+    ],
+    "MODIFY;": [
+      "platform MODIFY"
+    ],
+    "Length := 1;": [
+      "field Boat.Length"
+    ],
+    "Repaint;": [
+      "function Boat.Repaint"
+    ]
+  }
+}

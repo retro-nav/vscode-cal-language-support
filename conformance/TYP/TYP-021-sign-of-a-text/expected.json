@@ -1,0 +1,21 @@
+{
+  "names": {
+    "Word[1] := 'A';": [
+      "local Word"
+    ],
+    "Sign := Word[STRLEN(Word)];": [
+      "local Sign",
+      "local Word",
+      "platform STRLEN",
+      "local Word"
+    ]
+  },
+  "writes": {
+    "Word[1] := 'A';": [
+      "Word"
+    ],
+    "Sign := Word[STRLEN(Word)];": [
+      "Sign"
+    ]
+  }
+}

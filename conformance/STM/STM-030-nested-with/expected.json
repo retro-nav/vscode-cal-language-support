@@ -1,0 +1,9 @@
+{
+  "names": {
+    "Name := 'x';": ["field Crew.Name, hides field Boat.Name"],
+    "Length := 1;": ["field Boat.Length"],
+    "Repaint(2);": ["function Boat.Repaint"],
+    "MODIFY;": ["platform MODIFY, hides platform MODIFY"],
+    "Clean(5);": ["function Tool.Clean"]
+  }
+}

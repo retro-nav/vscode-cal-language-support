@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Boats[2].Name := 'x';": ["global Boats", "field Boat.Name"],
+    "Boats[1].SETRANGE(Name);": ["global Boats", "platform SETRANGE", "field Boat.Name"]
+  }
+}

@@ -1,0 +1,56 @@
+OBJECT Report 50000 Fleet
+{
+  PROPERTIES
+  {
+  }
+  DATASET
+  {
+    { 1   ;    ;DataItem;Boats               ;
+               DataItemTable=Table50000 }
+
+    { 2   ;1   ;Column  ;BoatNo              ;
+               IncludeCaption=Yes;
+               SourceExpr="No." }
+
+    { 3   ;1   ;Column  ;BoatName            ;
+               IncludeCaption=No;
+               SourceExpr=Name }
+
+  }
+  LABELS
+  {
+    { 1   ;Title               ;CaptionML=ENU=Our Fleet }
+    { 2   ;BoatNameCaption     ;CaptionML=ENU=Called }
+  }
+  CODE
+  {
+    VAR
+      Fields@1 : Integer;
+
+    BEGIN
+    END.
+  }
+  RDLDATA
+  {
+    <?xml version="1.0" encoding="utf-8"?>
+<Report>
+  <Field Name="BoatNo">
+    <DataField>BoatNo</DataField>
+  <Field Name="LengthFormat">
+    <DataField>LengthFormat</DataField>
+  <ReportParameter Name="Title">
+  <ReportParameter Name="BoatNoCaption">
+    <Value>=Fields!BoatNo.Value &amp; Fields!BoatName.Value</Value>
+    <Value>=First(Fields!BoatName.Value, "Set")</Value>
+    <Value>=Parameters!BoatNoCaption.Value</Value>
+    <Value>=Parameters!BoatNameCaption.Value</Value>
+    <Value>=Parameters!Title.Value</Value>
+    <Value>=Parameters!BoatNo.Value</Value>
+    <Value>=Fields!Title.Value</Value>
+    <Value>=Fields!boatno.Value</Value>
+    <Value>BoatNo, MyFields!BoatNo.Value</Value>
+</Report>
+
+    END_OF_RDLDATA
+  }
+}

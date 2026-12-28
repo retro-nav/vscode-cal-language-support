@@ -1,0 +1,5 @@
+{
+  "names": {
+    "MESSAGE(SYSTEM.GETDOTNETTYPE(Value).Format);": ["platform MESSAGE", "word", "platform GETDOTNETTYPE", "parameter Value", "unknown type"]
+  }
+}

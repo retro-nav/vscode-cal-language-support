@@ -1,0 +1,15 @@
+{
+  "shapes": {
+    "Boolean INDATASET": "Type<BooleanMod<INDATASET>>",
+    "Record 50000 SECURITYFILTERING(Filtered)": "Type<Record50000Mod<SECURITYFILTERING(Filtered)>>"
+  },
+  "names": {
+    "Boat.Name := '';": [
+      "local Boat",
+      "field Boat.Name"
+    ],
+    "Shown@1001 : Boolean INDATASET;": [
+      "declares local Shown"
+    ]
+  }
+}

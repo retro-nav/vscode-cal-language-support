@@ -1,0 +1,142 @@
+OBJECT Page 50010 Harbour Card
+{
+  PROPERTIES
+  {
+    SourceTable=Table50001;
+    SourceTableView=SORTING(Full Name,Code)
+                    ORDER(Descending)
+                    WHERE(Code=FILTER(<>''));
+    CardPageID=Harbour List;
+    ActionList=ACTIONS
+    {
+      { 1   ;0   ;ActionContainer;
+                  ActionContainerType=RelatedInformation }
+      { 2   ;1   ;Action    ;
+                  RunObject=Page 50012;
+                  RunPageView=SORTING(Code);
+                  RunPageLink=Harbour Code=FIELD(Code),
+                              Kind=CONST(Motor) }
+      { 3   ;1   ;Action    ;
+                  RunObject=Report 50099;
+                  RunPageLink=No.=FIELD(Code) }
+      { 4   ;1   ;Action    ;
+                  RunObject=Page Harbour List;
+                  RunPageLink=Code=FIELD(Code) }
+    }
+  }
+  CONTROLS
+  {
+    { 10  ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 11  ;1   ;Part      ;
+                Name=Boats;
+                SubPageView=SORTING(No.);
+                SubPageLink=Code=FIELD(Code);
+                PagePartID=Page50012;
+                Visible=Rec."Full Name" <> '' }
+    { 12  ;1   ;Part      ;
+                ProviderID=11;
+                SubPageLink=Code=FIELD(Harbour Code);
+                PagePartID=Page50011 }
+    { 13  ;1   ;Part      ;
+                SubPageLink=Name=FIELD(Full Name);
+                PagePartID=Page50098 }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50011 Harbour List
+{
+  PROPERTIES
+  {
+    SourceTable=Table50001;
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50012 Boats
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Harbour
+{
+  PROPERTIES
+  {
+    DataCaptionFields=Code,Full Name;
+    LookupPageID=Page50011;
+    DrillDownPageID=Harbour List;
+  }
+  FIELDS
+  {
+    { 1   ;   ;Code                ;Code10         }
+    { 2   ;   ;Full Name           ;Text30         }
+    { 3   ;   ;Boats               ;Integer       ;FieldClass=FlowField;
+                                                   CalcFormula=Count(Boat WHERE (Harbour Code=FIELD(Code),
+                                                                                 Kind=FILTER(Motor|Sail & Oar),
+                                                                                 Date Filter=FIELD(UPPERLIMIT(Date Filter)))) }
+    { 4   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+    { 5   ;   ;First Boat          ;Code10        ;TableRelation=IF (Full Name=CONST(x)) Boat.No. WHERE (Code=FIELD(Code))
+                                                                 ELSE IF (Code=FILTER(<>'')) Boat.Code
+                                                                 ELSE Ghost.No. WHERE (Code=FIELD(Code)) }
+    { 6   ;   ;By Number           ;Code10        ;TableRelation=Table50000.Field2 WHERE (Field1=FIELD(Field2),
+                                                                                         Nothing=CONST(1)) }
+  }
+  KEYS
+  {
+    {    ;Code                                    ;SumIndexFields=Boats;
+                                                   Clustered=Yes }
+    {    ;Full Name,Code                           }
+  }
+  FIELDGROUPS
+  {
+    { 1   ;DropDown            ;Code,Full Name                           }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Code                ;Code10         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail & Oar] }
+    { 4   ;   ;Harbour Code        ;Code10        ;TableRelation=Harbour }
+    { 5   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

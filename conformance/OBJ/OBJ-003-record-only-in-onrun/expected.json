@@ -1,0 +1,7 @@
+{
+  "names": {
+    "Rec.TESTFIELD(Name);": ["system Rec", "platform TESTFIELD", "field Boat.Name"],
+    "Name := 'nobody';": ["nothing"],
+    "Rec.FIND;": ["nothing", "unknown type"]
+  }
+}

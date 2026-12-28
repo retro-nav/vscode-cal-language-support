@@ -18,6 +18,22 @@ packages/
   client/   VS Code extension                          (thin)
 ```
 
+Inside `core/src` each folder uses only folders above it, never one below:
+
+| Folder | Holds |
+| --- | --- |
+| `text/` | characters, lines, ranges |
+| `syntax/` | tokens, the lexer, the nodes of the tree |
+| `parser/` | the grammar of objects, properties and code |
+| `document/` | a text with its tree, edits, and questions about places |
+| `declarations/` | what an object declares |
+| `files/` | encodings, and large files |
+| `platform/` | what NAV itself offers, from `catalog/` |
+| `meaning/` | which declaration a name means: `binding/`, `scopes/` |
+| `features/` | answers for the editor, one folder per subject |
+
+`server/src` in the same way: `workspace/` (the index and its threads), `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests).
+
 ## What the choice must satisfy
 
 1. Install from one file on Windows, macOS and Linux, x64 and arm64, also offline. NAV shops run locked-down Windows machines.

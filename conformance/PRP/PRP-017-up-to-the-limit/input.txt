@@ -1,0 +1,30 @@
+OBJECT Table 50000 Berth
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+    { 3   ;   ;Paid to Date        ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum(Fee.Amount WHERE (Berth=FIELD(No.),
+                                                                                     Day=FIELD(UPPERLIMIT(Date Filter)))) }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Fee
+{
+  FIELDS
+  {
+    { 1   ;   ;Berth               ;Code10         }
+    { 2   ;   ;Day                 ;Date           }
+    { 3   ;   ;Amount              ;Decimal        }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,26 @@
+OBJECT Table 50000 Shelf
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Count               ;Integer        }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Fill@1();
+    BEGIN
+      Count := 1;
+      FIND;
+    END;
+
+    BEGIN
+    END.
+  }
+}

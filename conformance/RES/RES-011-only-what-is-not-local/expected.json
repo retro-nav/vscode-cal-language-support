@@ -1,0 +1,27 @@
+{
+  "names": {
+    "Other.Open;": [
+      "local Other",
+      "function Office.Open"
+    ],
+    "Other.Hidden;": [
+      "local Other",
+      "nothing"
+    ],
+    "Hidden;": [
+      "function Office.Hidden"
+    ],
+    "Other.RUN;": [
+      "local Other",
+      "platform RUN"
+    ],
+    "Card.Open;": [
+      "local Card",
+      "function Office Card.Open"
+    ],
+    "Card.RUNMODAL;": [
+      "local Card",
+      "platform RUNMODAL"
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Crew
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;Boat No.            ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+  }
+  KEYS
+  {
+    {    ;Boat No.                                ;Clustered=Yes }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Pages
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Boat@1 : Record 50000;
+      Crew@2 : Record 50001;
+
+    PROCEDURE Go@3();
+    BEGIN
+      WITH Boat DO BEGIN
+        PAGE.RUN(0,Boat,Name);
+        PAGE.RUN(0,Crew,Name);
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

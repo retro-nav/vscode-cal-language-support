@@ -1,13 +1,45 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["packages/**/*.ts", "tools/**/*.ts", "tools/**/*.cjs", "!**/dist", "!tools/spikes", "!packages/core/src/codepages.ts"] },
-  "formatter": { "enabled": false },
+  "files": {
+    "includes": [
+      "packages/**/*.ts",
+      "tools/**/*.ts",
+      "tools/**/*.cjs",
+      "!**/dist",
+      "!tools/spikes",
+      "!packages/core/src/files/codepages.ts"
+    ]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
   "assist": { "enabled": false },
   "linter": {
     "rules": {
-      "recommended": true,
-      "style": { "noNonNullAssertion": "off" },
-      "suspicious": { "noControlCharactersInRegex": "off", "noAssignInExpressions": "off" }
+      "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 15 } },
+        "noExcessiveLinesPerFunction": { "level": "error", "options": { "maxLines": 60 } },
+        "useMaxParams": { "level": "error", "options": { "max": 4 } }
+      },
+      "style": {
+        "noNestedTernary": "error",
+        "noNonNullAssertion": "error",
+        "noParameterAssign": "error",
+        "useBlockStatements": "error",
+        "useSingleVarDeclarator": "error"
+      },
+      "suspicious": { "noControlCharactersInRegex": "off", "noTemplateCurlyInString": "off" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/*/test/**", "tools/vscode-test/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noExcessiveLinesPerFunction": "off" },
+          "style": { "noNonNullAssertion": "off" }
+        }
+      }
+    }
+  ]
 }

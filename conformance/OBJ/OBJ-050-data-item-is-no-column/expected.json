@@ -1,0 +1,6 @@
+{
+  "names": {
+    "X := List.Name;": ["local X", "local List", "column Name"],
+    "X := List.Vessel;": ["local X", "local List", "unknown type"]
+  }
+}

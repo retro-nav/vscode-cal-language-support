@@ -304,7 +304,7 @@
   "subtype-property--blob-": [
    "Bitmap",
    "Memo",
-   "User-Defined"
+   "Json", "User-Defined"
   ]
  },
  "triggers": {
@@ -1011,7 +1011,7 @@
    ]
   },
   {
-   "form": "method",
+   "form": "global",
    "owners": [
     "Media"
    ],
@@ -1121,5 +1121,7 @@
    "1..2",
    "1..1"
   ]
- }
+ },
+  "stops": ["System.EVALUATE", "Record.FIND", "System.CREATE", "FilterPageBuilder.ADDRECORD", "FilterPageBuilder.ADDRECORDREF", "FilterPageBuilder.ADDTABLE", "InStream.READ", "InStream.READTEXT", "OutStream.WRITE"],
+  "neverStops": ["RecordRef.HASFILTER"]
 }

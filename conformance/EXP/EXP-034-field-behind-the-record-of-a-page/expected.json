@@ -1,0 +1,11 @@
+{
+  "assumes": "OQ-21",
+  "names": {
+    "PAGE.RUN(0,Boat,Name);": [
+      "word",
+      "platform RUN",
+      "local Boat",
+      "unknown rule"
+    ]
+  }
+}

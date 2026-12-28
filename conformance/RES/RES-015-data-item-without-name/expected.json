@@ -1,0 +1,7 @@
+{
+  "names": {
+    "SourceExpr=Boat.Length }": ["data item Boat", "field Boat.Length"],
+    "Name := 'inner';": ["unknown table"],
+    "Ghost.Name := 'far';": ["unknown table", "unknown type"]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "names": {
+    "{ 2   ;1   ;Column  ;BoatNo              ;": [
+      "declares column BoatNo"
+    ],
+    "{ 1   ;Title               ;CaptionML=ENU=Our Fleet }": [
+      "declares label Title"
+    ],
+    "<Field Name=\"BoatNo\">": [
+      "column BoatNo"
+    ],
+    "<DataField>BoatNo</DataField>": [
+      "column BoatNo"
+    ],
+    "<Field Name=\"LengthFormat\">": [],
+    "<DataField>LengthFormat</DataField>": [],
+    "<ReportParameter Name=\"Title\">": [
+      "label Title"
+    ],
+    "<ReportParameter Name=\"BoatNoCaption\">": [
+      "column BoatNo"
+    ],
+    "<Value>=Fields!BoatNo.Value &amp; Fields!BoatName.Value</Value>": [
+      "column BoatNo",
+      "column BoatName"
+    ],
+    "<Value>=First(Fields!BoatName.Value, \"Set\")</Value>": [
+      "column BoatName"
+    ],
+    "<Value>=Parameters!BoatNoCaption.Value</Value>": [
+      "column BoatNo"
+    ],
+    "<Value>=Parameters!BoatNameCaption.Value</Value>": [
+      "label BoatNameCaption"
+    ],
+    "<Value>=Parameters!Title.Value</Value>": [
+      "label Title"
+    ],
+    "<Value>=Parameters!BoatNo.Value</Value>": [],
+    "<Value>=Fields!Title.Value</Value>": [],
+    "<Value>=Fields!boatno.Value</Value>": [],
+    "<Value>BoatNo, MyFields!BoatNo.Value</Value>": []
+  },
+  "uses": {
+    "column BoatNo": [
+      37,
+      38,
+      42,
+      43,
+      45
+    ]
+  }
+}

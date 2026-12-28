@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Count := 1;": ["field Shelf.Count, hides platform COUNT"],
+    "FIND;": ["platform FIND"]
+  }
+}

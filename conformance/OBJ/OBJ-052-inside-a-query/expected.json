@@ -1,0 +1,5 @@
+{
+  "names": {
+    "SETRANGE(Name,'own');": ["platform SETRANGE", "column Name"]
+  }
+}

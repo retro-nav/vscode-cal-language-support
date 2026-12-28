@@ -1,0 +1,18 @@
+{
+  "names": {
+    "Agreed := TRUE;": [
+      "VAR parameter Agreed"
+    ],
+    "Chosen := 2;": [
+      "VAR parameter Chosen"
+    ]
+  },
+  "writes": {
+    "Chosen := 2;": [
+      "Chosen"
+    ]
+  },
+  "absent": [
+    "NotUnderstood"
+  ]
+}

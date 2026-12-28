@@ -8,7 +8,7 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 
 | Name | Where | Type |
 | --- | --- | --- |
-| `Rec` | table code; pages with `SourceTable`; codeunits with `TableNo` (in `OnRun`) | record of that table |
+| `Rec` | table code; pages with `SourceTable`; codeunits with `TableNo` (in `OnRun`); reports whose request page has `SourceTable` (OBJ-036) | record of that table |
 | `xRec` | table and page triggers | the record before the change |
 | `CurrPage` | pages and request pages | the page |
 | `CurrReport` | reports | the report |
@@ -36,16 +36,17 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 - **OBJ-020** `[MS]` Control tree: `Container` → `Group` → `Field` or `Part`. Action tree: `ActionContainer` → `ActionGroup` → `Action` or `Separator`.
 - **OBJ-021** `[MS]` `SourceExpr` is an expression over `Rec`, globals and functions. A control may have a `Name`, and is reached as `CurrPage.Name`; a part's page is `CurrPage.Part.PAGE` `[OBS]`.
 - **OBJ-022** `[MS]` Dynamic properties (`Visible`, `Editable`, `Enabled`, `StyleExpr`, `HideValue`) take a Boolean expression. A global used there is marked `INDATASET`.
-- **OBJ-023** `[MS]` `SourceTableTemporary=Yes` makes `Rec` temporary.
+- **OBJ-023** `[MS]` `SourceTableTemporary=Yes` makes `Rec` temporary. `Temporary=Yes` does the same for the record of a report's data item and of an XMLport's table element.
 
 ## Report
 
 - **OBJ-030** `[CORPUS]` `DATASET` is a tree of `DataItem`s with `Column`s. Each data item declares a **global record variable**, named by its name column or, if blank, by its table's name.
 - **OBJ-031** `[MS]` Triggers per data item: `OnPreDataItem`, `OnAfterGetRecord`, `OnPostDataItem`; per report: `OnInitReport`, `OnPreReport`, `OnPostReport`.
 - **OBJ-032** `[PRODUCT]` In a data item's trigger, names without a record belong to that data item. When an enclosing data item has the same field, the inner one wins every time. No report uses a field of an *enclosing* data item without naming it, so do not bind to one; say what the name could mean.
-- **OBJ-034** `[PRODUCT]` The RDL layout refers back to the dataset: `Fields!Name` is a column, `Parameters!Name` a label. The platform adds names that no section declares: a column with its caption included also gives `Parameters!NameCaption` (1,141 uses in the CRONUS reports), and a number may give `Fields!NameFormat` `[OBS]`. Column names are therefore used outside C/AL: a rename that ignores the layout breaks the report.
+- **OBJ-034** `[PRODUCT]` The RDL layout refers back to the dataset: `Fields!Name` is a column, `Parameters!Name` a label. In the 627 CRONUS reports all 31,630 `Fields!` are the exact name of a column, and all 1,525 `Parameters!` that of a label or of an included caption. The platform adds names that no section declares: a column `Name` with `IncludeCaption=Yes` also gives `Parameters!NameCaption`, and a number may give a field `NameFormat` `[OBS]` (11 in CRONUS). `<DataField>` and `<Field Name=…>` name columns too, `<ReportParameter Name=…>` a label or an included caption; 8 of 22,528 `<DataField>` name a column that no longer exists, so one that is not found is no error. Column names are therefore used outside C/AL: a rename that ignores the layout breaks the report.
 - **OBJ-035** `[OBS]` An RDL layout can contain Visual Basic in a `Code` element, written from column 1. Fold and indent by XML element, never by indentation.
 - **OBJ-033** `[MS]` `REQUESTPAGE` is a page inside the report, with its own controls and triggers but the report's globals.
+- **OBJ-036** `[PRODUCT]` A request page can have a `SourceTable`. Its record is then `Rec` in the whole report. In the request page and in every function of the report, names without a record mean its fields. In the triggers of a data item they mean the data item: `COPY(Rec)` copies the one into the other. `[OPEN]` [OQ-22](open-questions.md) Whether a field that only `Rec` has can be named alone there is not known, so it is unknown. Three CRONUS reports do this (742, 7314, 8621).
 
 ## XMLport
 
@@ -56,6 +57,8 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 
 - **OBJ-050** `[MS]` Data items, columns and filters. Columns are members of a query variable: `Q.OPEN; WHILE Q.READ DO x := Q.ColumnName;`.
 - **OBJ-051** `[MS]` The only trigger is `OnBeforeOpen`, and it may use local variables only. Queries are read-only.
+- **OBJ-052** `[PRODUCT]` Inside a query, its columns and functions need no name in front of them: `SETRANGE(User_ID,USERID)` in `OnBeforeOpen` filters the query itself.
+- **OBJ-053** `[MS]` `DataSource` names a field of the table of the data item around the column. `[PRODUCT]` A column without a name of its own is called after that field, with `_` for every run of other characters and none at the end: `Sales (LCY)` gives `Sales_LCY`, and with the method `Sum` it gives `Sum_Sales_LCY`. A data item is named after its table in the same way: `Country_Region`. The method `Count` needs no field, and its column is called `Count_`.
 
 ## Codeunit
 

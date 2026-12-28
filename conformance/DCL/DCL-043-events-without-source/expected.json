@@ -1,0 +1,15 @@
+{
+  "names": {
+    "[EventSubscriber(Table,50001,OnAfterValidateEvent,\"Home Harbour\",Skip,Skip)]": [
+      "word",
+      "object Table 50001",
+      "event Table.OnAfterValidateEvent",
+      "field Boat.Home Harbour"
+    ],
+    "[EventSubscriber(Table,50001,OnAfterInsertEvent)]": [
+      "word",
+      "object Table 50001",
+      "event Table.OnAfterInsertEvent"
+    ]
+  }
+}

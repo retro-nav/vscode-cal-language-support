@@ -3,42 +3,106 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 
 const SKIP = new Set(['node_modules', '.git', '.cache', 'corpus', 'dist']);
-const RULE = /(?:FMT|LEX|TYP|EXP|STM|DCL|OBJ|PRP|RES|SEM|OQ)-\d{2,3}|F-[A-Z]{3}(?:-\d+)?|F-(?:HL|NAV)-\d+|Q-[A-Z]{3}(?:-\d+)?/g;
-const problems: string[] = [];
+const CATALOG = 'catalog/README.md';
+const ID =
+  /(?:FMT|LEX|TYP|EXP|STM|DCL|OBJ|PRP|RES|SEM|OQ)-\d{2,3}|F-[A-Z]{3}(?:-\d+)?|F-(?:HL|NAV)-\d+|Q-[A-Z]{3}(?:-\d+)?/g;
+/** An ID in bold, at the start of a line, a table row, a list item or a sentence. */
+const DEFINITION = new RegExp(`(?:^\\| |^- |^|\\. |\\s)\\*\\*(${ID.source})\\*\\*`, 'gm');
 
-const files = (dir: string): string[] => readdirSync(dir).filter(n => !SKIP.has(n)).flatMap(n => {
-  const p = join(dir, n);
-  return statSync(p).isDirectory() ? files(p) : p.endsWith('.md') ? [p] : [];
-});
-const slug = (h: string) => h.toLowerCase().replace(/[`*]/g, '').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');
-const text = new Map(files('.').map(f => [normalize(f), readFileSync(f, 'utf8')]));
-const anchors = (f: string) => new Set([...text.get(f)!.matchAll(/^#{1,6} (.+)$/gm)].map(m => slug(m[1])));
-
-const defined = new Map<string, string>();
-for (const [file, body] of text) {
-  for (const m of body.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
-    if (/^(https?|mailto):/.test(m[1])) continue;
-    const [path, anchor] = m[1].split('#');
-    const target = path ? normalize(join(dirname(file), path)) : file;
-    if (!existsSync(target)) problems.push(`${file}: broken link ${m[1]}`);
-    else if (anchor && text.has(target) && !anchors(target).has(anchor)) problems.push(`${file}: no heading #${anchor} in ${target}`);
-  }
-  if (!/^(docs\/language|specs)\//.test(file)) continue;
-  for (const m of body.matchAll(new RegExp(`(?:^\\| |^- |^|\\. |\\s)\\*\\*(${RULE.source})\\*\\*`, 'gm'))) {
-    if (/^\*\*(Requirements|Rules)/.test(body.slice(body.lastIndexOf('\n', m.index) + 1))) continue;
-    if (defined.has(m[1])) problems.push(`${file}: ${m[1]} already defined in ${defined.get(m[1])}`);
-    else defined.set(m[1], file);
-  }
-}
-const ids = [...defined.keys()];
-for (const [file, body] of text)
-  for (const [id] of body.matchAll(RULE))
-    if (!defined.has(id) && !ids.some(d => d.startsWith(`${id}-`))) problems.push(`${file}: ${id} is not defined`);
-
-for (const m of text.get('catalog/README.md')!.matchAll(/^\| `([\w-]+\.json)` \| (\d+) \|/gm)) {
-  const { items } = JSON.parse(readFileSync(join('catalog', m[1]), 'utf8'));
-  if (items.length !== Number(m[2])) problems.push(`catalog/README.md: ${m[1]} has ${items.length} items, not ${m[2]}`);
+function markdownFiles(folder: string): string[] {
+  return readdirSync(folder)
+    .filter((name) => !SKIP.has(name))
+    .flatMap((name) => {
+      const path = join(folder, name);
+      if (statSync(path).isDirectory()) {
+        return markdownFiles(path);
+      }
+      return path.endsWith('.md') ? [path] : [];
+    });
 }
 
-console.log(`${text.size} documents, ${defined.size} IDs`);
-if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exit(1); }
+/** The anchor that GitHub gives a heading. */
+const anchorOf = (heading: string) =>
+  heading
+    .toLowerCase()
+    .replace(/[`*]/g, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s/g, '-');
+const anchorsIn = (body: string) =>
+  new Set([...body.matchAll(/^#{1,6} (.+)$/gm)].map(([, heading]) => anchorOf(heading)));
+
+type Documents = Map<string, string>;
+
+function linkProblems(documents: Documents, file: string, body: string): string[] {
+  const links = [...body.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)].map(([, link]) => link);
+  return links
+    .filter((link) => !/^(https?|mailto):/.test(link))
+    .flatMap((link) => {
+      const [path, anchor] = link.split('#');
+      const target = path ? normalize(join(dirname(file), path)) : file;
+      if (!existsSync(target)) {
+        return [`${file}: broken link ${link}`];
+      }
+      const targetBody = documents.get(target);
+      return anchor && targetBody !== undefined && !anchorsIn(targetBody).has(anchor)
+        ? [`${file}: no heading #${anchor} in ${target}`]
+        : [];
+    });
+}
+
+/** The IDs that one document defines. Lists of requirements and rules only name them. */
+function definitionsIn(body: string): string[] {
+  return [...body.matchAll(DEFINITION)]
+    .filter(({ index }) => !/^\*\*(Requirements|Rules)/.test(body.slice(body.lastIndexOf('\n', index) + 1)))
+    .map(([, id]) => id);
+}
+function readDefinitions(documents: Documents): { defined: Map<string, string>; problems: string[] } {
+  const defined = new Map<string, string>();
+  const problems: string[] = [];
+  for (const [file, body] of documents) {
+    if (!/^(docs\/language|specs)\//.test(file)) {
+      continue;
+    }
+    for (const id of definitionsIn(body)) {
+      const other = defined.get(id);
+      if (other) {
+        problems.push(`${file}: ${id} already defined in ${other}`);
+      } else {
+        defined.set(id, file);
+      }
+    }
+  }
+  return { defined, problems };
+}
+
+/** `F-HOV` stands for all of its requirements. */
+function undefinedIds(documents: Documents, defined: Map<string, string>): string[] {
+  const ids = [...defined.keys()];
+  const isKnown = (id: string) => defined.has(id) || ids.some((other) => other.startsWith(`${id}-`));
+  return [...documents].flatMap(([file, body]) =>
+    [...body.matchAll(ID)].filter(([id]) => !isKnown(id)).map(([id]) => `${file}: ${id} is not defined`),
+  );
+}
+
+function catalogProblems(documents: Documents): string[] {
+  const body = documents.get(CATALOG);
+  if (body === undefined) {
+    return [`${CATALOG} is missing`];
+  }
+  return [...body.matchAll(/^\| `([\w-]+\.json)` \| (\d+) \|/gm)].flatMap(([, name, count]) => {
+    const { items }: { items: unknown[] } = JSON.parse(readFileSync(join('catalog', name), 'utf8'));
+    return items.length === Number(count) ? [] : [`${CATALOG}: ${name} has ${items.length} items, not ${count}`];
+  });
+}
+
+const documents: Documents = new Map(markdownFiles('.').map((file) => [normalize(file), readFileSync(file, 'utf8')]));
+const { defined, problems } = readDefinitions(documents);
+problems.unshift(...[...documents].flatMap(([file, body]) => linkProblems(documents, file, body)));
+problems.push(...undefinedIds(documents, defined), ...catalogProblems(documents));
+
+console.log(`${documents.size} documents, ${defined.size} IDs`);
+if (problems.length) {
+  console.error([...new Set(problems)].join('\n'));
+  process.exit(1);
+}

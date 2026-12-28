@@ -1,0 +1,10 @@
+{
+  "names": {
+    "Whole := CURRENTCLIENTTYPE = CLIENTTYPE::Windows;": [
+      "local Whole",
+      "platform CURRENTCLIENTTYPE",
+      "word",
+      "option Windows=2"
+    ]
+  }
+}

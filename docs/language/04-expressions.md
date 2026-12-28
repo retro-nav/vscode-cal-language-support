@@ -57,6 +57,9 @@ Name        = Identifier | QuotedIdentifier ;
 ## Field arguments
 
 - **EXP-030** `[MS]` Parameters of type `Field` (`SETRANGE`, `CALCFIELDS`, `TESTFIELD`, `VALIDATE`, `FIELDNO` …) take a **field name resolved in the receiver**, not a value: in `Cust.SETRANGE("No.",Code)` the first argument belongs to `Cust`, and the second to the surrounding scope. `[PRODUCT]` So the same word can mean two things in one call: `Workflow.SETRANGE(Template,Template)` filters the field by the parameter. ([`functions.json`](../../catalog/functions.json) marks these `type: "Field"`.)
+- **EXP-032** `[PRODUCT]` The second field of `COPYFILTER` is not looked up in the receiver. `Customer.COPYFILTER("Currency Filter","Currency Code")` copies the filter to `Currency Code` of the record that the surrounding code works on (a `WITH`, `Rec` or the data item); another record is named: `COPYFILTER("Date Filter",Vendor."Date Filter")`. The compiled code passes that record beside the field number.
+- **EXP-033** `[PRODUCT]` The columns of a query are taken in the same way: in `WorkflowDefinition.SETRANGE(Code,Code)` the first `Code` is a column of the query, even in a table that has a field `Code`. The same goes for `SETFILTER`. `[MS]` `GETFILTER`, `COLUMNNO`, `COLUMNNAME` and `COLUMNCAPTION` take a column too; CRONUS does not use them. The catalog calls this parameter `Column`.
+- **EXP-034** `[OPEN]` [OQ-21](open-questions.md) `PAGE.RUN(0,Entry,Quantity)` and `PAGE.RUNMODAL` take a field of the record as their third argument. In the calls we know, a name on its own is a field both of that record and of the surrounding one. Where the two differ, the name is unknown.
 - **EXP-031** `[CORPUS]` The option qualifier in a *value* argument is resolved outside: `SETRANGE(Type,SalesLine.Type::Item)`.
 
 ## Option access

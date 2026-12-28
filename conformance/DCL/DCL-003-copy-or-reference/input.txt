@@ -1,0 +1,17 @@
+OBJECT Codeunit 50000 Boatyard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Paint@1(Colour@1000 : Code[10];VAR Coats@1001 : Integer);
+    BEGIN
+      Colour := 'RED';
+      Coats += 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

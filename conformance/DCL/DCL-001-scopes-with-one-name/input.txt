@@ -1,0 +1,29 @@
+OBJECT Codeunit 50000 Boatyard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Kind@1 : 'Motor,Sail';
+      Mast@2 : Integer;
+
+    PROCEDURE Rig@1(Kind@1000 : 'Steel,Wood');
+    VAR
+      Mast@1001 : Code[10];
+    BEGIN
+      IF Kind = Kind::Wood THEN;
+      Mast := 'OAK';
+    END;
+
+    PROCEDURE Launch@2();
+    BEGIN
+      IF Kind = Kind::Sail THEN;
+      Mast := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

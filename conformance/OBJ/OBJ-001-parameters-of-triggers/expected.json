@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Text := 'table';": ["field Boat.Text"],
+    "Text := 'page';": ["VAR parameter Text, hides field Boat.Text"]
+  }
+}

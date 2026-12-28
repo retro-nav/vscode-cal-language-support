@@ -1,0 +1,50 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Run
+{
+  PROPERTIES
+  {
+    TableNo=50000;
+    OnRun=BEGIN
+            Rec.TESTFIELD(Name);
+          END;
+
+  }
+  CODE
+  {
+    PROCEDURE Other@1();
+    BEGIN
+      Name := 'nobody';
+      Rec.FIND;
+    END;
+
+    BEGIN
+    END.
+  }
+}

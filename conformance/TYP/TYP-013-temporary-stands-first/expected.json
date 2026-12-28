@@ -1,0 +1,11 @@
+{
+  "shapes": {
+    "TEMPORARY Record 50000": "Type<TEMPORARY Record50000>"
+  },
+  "names": {
+    "Boat.Name := '';": [
+      "local Boat",
+      "field Boat.Name"
+    ]
+  }
+}

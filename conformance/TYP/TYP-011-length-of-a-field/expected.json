@@ -1,0 +1,16 @@
+{
+  "names": {
+    "Boat.\"No.\" := Boat.Name;": [
+      "local Boat",
+      "field Boat.No.",
+      "local Boat",
+      "field Boat.Name"
+    ],
+    "{ 1   ;   ;No.                 ;Code10         }": [
+      "declares field Boat.No."
+    ],
+    "{ 2   ;   ;Name                ;Text30         }": [
+      "declares field Boat.Name"
+    ]
+  }
+}

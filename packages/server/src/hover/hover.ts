@@ -1,0 +1,102 @@
+import { type Binding, type Bound, type Label, unproven } from '@cal/core';
+import { type HoverContext, describe, missingObject, shortName } from './hover-names.ts';
+import { calBlock, documentationLink, escapeMarkdown, listValues } from './markdown.ts';
+
+export type { HoverContext } from './hover-names.ts';
+
+/** The text of a hover, or nothing when there is nothing to say. */
+export function hoverText(binding: Binding, about: HoverContext): string | undefined {
+  const parts = describe(binding, about);
+  if (!parts) {
+    return undefined;
+  }
+  const why = reasonText(binding);
+  if (why && !binding.declares) {
+    parts.splice(1, 0, why);
+  }
+  if (binding.hides) {
+    parts.push(hiddenText(binding, binding.hides, isCalled(binding, about)));
+  }
+  if (binding.unsure) {
+    parts.push(
+      binding.unsure.is === 'unknown' && binding.unsure.why === 'rule'
+        ? 'Another record around this code has this name too. Whether that one counts here is not proven.'
+        : `${missingObject(binding.unsure.is === 'unknown' ? binding.unsure.missing : undefined, about)} It comes first here, so this name could also mean something of it.`,
+    );
+  }
+  if (!about.complete) {
+    parts.push('*The workspace has not been read completely, so something may be missing here.*');
+  }
+  return parts.join('\n\n');
+}
+
+const isCalled = ({ end }: Binding, { doc }: HoverContext) => /^\s*\(/.test(doc.text.slice(end, end + 20));
+
+/** Why the name means this and not something else (F-HOV-4). */
+function reasonText({ reason, meaning }: Bound): string | undefined {
+  if (meaning.is === 'unknown' || meaning.is === 'no member' || meaning.is === 'word') {
+    return undefined;
+  }
+  if (reason === 'with') {
+    return 'Found through the `WITH` around it.';
+  }
+  if (reason === 'implicit record') {
+    return meaning.is === 'column' ? undefined : 'Found through the record that needs no name here.';
+  }
+  if (reason === 'argument' && meaning.is === 'field') {
+    return 'This argument is the field itself, not its value: it is looked up in the record before the dot.';
+  }
+  return undefined;
+}
+
+function hiddenText(bound: Bound, hidden: Bound, called: boolean): string {
+  const what = shortName(hidden.meaning);
+  return unproven(bound, called)
+    ? `There is also ${what}. We take the one above, but which of the two NAV uses is not proven.`
+    : `Hides ${what}.`;
+}
+
+type TriggerLabel = Extract<Label, { is: 'trigger' }>;
+
+/** Properties, triggers and attributes: what they are for and what they take (F-HOV-6). */
+export function labelHover(label: Label): string {
+  switch (label.is) {
+    case 'attribute':
+      return [calBlock(`[${label.name}]`), label.text].join('\n\n');
+    case 'trigger':
+      return triggerText(label);
+    case 'property':
+      return propertyText(label.property, label.values);
+  }
+}
+
+function triggerText({ name, trigger: { params, docs } }: TriggerLabel): string {
+  const parameters = params?.map(
+    ({ byRef, name: parameter, type }) => `${byRef ? 'VAR ' : ''}${parameter}${type ? ` : ${type}` : ''}`,
+  );
+  const parts = [
+    calBlock(parameters?.length ? `${name}(${parameters.join('; ')})` : name),
+    'Trigger: the platform calls it.',
+  ];
+  if (docs) {
+    parts.push(documentationLink(docs));
+  }
+  return parts.join('\n\n');
+}
+
+export function propertyText(
+  { name, description, docs }: { name: string; description?: string; docs?: string },
+  values: string[],
+): string {
+  const parts = [calBlock(name)];
+  if (description) {
+    parts.push(escapeMarkdown(description));
+  }
+  if (values.length) {
+    parts.push(`Values: ${listValues(values)}`);
+  }
+  if (docs) {
+    parts.push(documentationLink(docs));
+  }
+  return parts.join('\n\n');
+}

@@ -1,0 +1,74 @@
+import { type HintKinds, type NumberRanges, numberRanges } from '@cal/core';
+import type { ClientCapabilities } from 'vscode-languageserver/node';
+
+/** The settings `cal.*` as the user wrote them: anything may be missing. */
+export interface WrittenSettings {
+  encoding?: unknown;
+  completeWorkspace?: unknown;
+  hints?: Partial<HintKinds>;
+  lenses?: { events?: unknown };
+  numberRanges?: unknown;
+  problems?: { off?: string[] };
+}
+/** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
+export interface InitializationOptions extends Omit<WrittenSettings, 'problems'> {
+  problemsOff?: string[];
+  cache?: unknown;
+}
+
+export interface Settings {
+  problemsOff: ReadonlySet<string>;
+  /** Undefined: found out for each file. */
+  encoding: string | undefined;
+  /** The user says that every object is in the workspace (F-WSP-8). */
+  isWorkspaceComplete: boolean;
+  hints: HintKinds;
+  showsEventLenses: boolean;
+  ownNumbers: NumberRanges;
+}
+
+export function readSettings(written: WrittenSettings = {}): Settings {
+  return {
+    problemsOff: new Set(written.problems?.off ?? []),
+    encoding: typeof written.encoding === 'string' && written.encoding !== 'auto' ? written.encoding : undefined,
+    isWorkspaceComplete: written.completeWorkspace === true,
+    hints: readHints(written.hints),
+    showsEventLenses: written.lenses?.events !== false,
+    ownNumbers: numberRanges(written.numberRanges),
+  };
+}
+
+function readHints(written: Partial<HintKinds> = {}): HintKinds {
+  const { parameterNames } = written;
+  return {
+    objectNames: written.objectNames !== false,
+    textConstants: written.textConstants !== false,
+    parameterNames: parameterNames === 'literals' || parameterNames === 'all' ? parameterNames : 'off',
+    optionNumbers: written.optionNumbers === true,
+    withRecords: written.withRecords === true,
+    temporaryRecords: written.temporaryRecords === true,
+  };
+}
+
+/** What the editor at the other end can do. */
+export interface ClientSupport {
+  progress: boolean;
+  watchedFiles: boolean;
+  workspaceFolders: boolean;
+  snippets: boolean;
+  refreshColours: boolean;
+  refreshHints: boolean;
+  refreshLenses: boolean;
+}
+
+export function readClientSupport({ window, workspace, textDocument }: ClientCapabilities = {}): ClientSupport {
+  return {
+    progress: window?.workDoneProgress === true,
+    watchedFiles: workspace?.didChangeWatchedFiles?.dynamicRegistration === true,
+    workspaceFolders: workspace?.workspaceFolders === true,
+    snippets: textDocument?.completion?.completionItem?.snippetSupport === true,
+    refreshColours: workspace?.semanticTokens?.refreshSupport === true,
+    refreshHints: workspace?.inlayHint?.refreshSupport === true,
+    refreshLenses: workspace?.codeLens?.refreshSupport === true,
+  };
+}

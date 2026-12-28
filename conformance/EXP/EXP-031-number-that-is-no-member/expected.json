@@ -1,0 +1,14 @@
+{
+  "names": {
+    "IF Kind = 1 THEN;": [
+      "parameter Kind",
+      "option Sail=1"
+    ],
+    "Kind += 1;": [
+      "parameter Kind"
+    ],
+    "IF Free = 0 THEN;": [
+      "parameter Free"
+    ]
+  }
+}

@@ -1,0 +1,98 @@
+OBJECT XMLport 50030 Boats
+{
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { [{11111111-0000-0000-0000-000000000000}];  ;Root                ;Element ;Text     }
+
+    { [{22222222-0000-0000-0000-000000000000}];1 ;Place               ;Element ;Table   ;
+                                                  SourceTable=Table50001;
+                                                  VariableName=TempHarbour;
+                                                  SourceTableView=SORTING(Field1) }
+
+    { [{33333333-0000-0000-0000-000000000000}];2 ;Craft               ;Element ;Table   ;
+                                                  SourceTable=Table50000;
+                                                  LinkTable=TempHarbour;
+                                                  LinkFields=Field4=FIELD(Field1) }
+
+    { [{44444444-0000-0000-0000-000000000000}];3 ;Number              ;Attribute;Field  ;
+                                                  DataType=Code;
+                                                  SourceField=Boat::No. }
+
+    { [{55555555-0000-0000-0000-000000000000}];3 ;Named               ;Attribute;Field  ;
+                                                  DataType=Text;
+                                                  SourceField=TempHarbour::Full Name }
+  }
+  EVENTS
+  {
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Harbour
+{
+  PROPERTIES
+  {
+    DataCaptionFields=Code,Full Name;
+    LookupPageID=Page50011;
+    DrillDownPageID=Harbour List;
+  }
+  FIELDS
+  {
+    { 1   ;   ;Code                ;Code10         }
+    { 2   ;   ;Full Name           ;Text30         }
+    { 3   ;   ;Boats               ;Integer       ;FieldClass=FlowField;
+                                                   CalcFormula=Count(Boat WHERE (Harbour Code=FIELD(Code),
+                                                                                 Kind=FILTER(Motor|Sail & Oar),
+                                                                                 Date Filter=FIELD(UPPERLIMIT(Date Filter)))) }
+    { 4   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+    { 5   ;   ;First Boat          ;Code10        ;TableRelation=IF (Full Name=CONST(x)) Boat.No. WHERE (Code=FIELD(Code))
+                                                                 ELSE IF (Code=FILTER(<>'')) Boat.Code
+                                                                 ELSE Ghost.No. WHERE (Code=FIELD(Code)) }
+    { 6   ;   ;By Number           ;Code10        ;TableRelation=Table50000.Field2 WHERE (Field1=FIELD(Field2),
+                                                                                         Nothing=CONST(1)) }
+  }
+  KEYS
+  {
+    {    ;Code                                    ;SumIndexFields=Boats;
+                                                   Clustered=Yes }
+    {    ;Full Name,Code                           }
+  }
+  FIELDGROUPS
+  {
+    { 1   ;DropDown            ;Code,Full Name                           }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Code                ;Code10         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail & Oar] }
+    { 4   ;   ;Harbour Code        ;Code10        ;TableRelation=Harbour }
+    { 5   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

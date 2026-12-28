@@ -16,6 +16,8 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run`? | RES-002 says the user's function wins, but for functions of a record it was seen only where the number of arguments differs too | show both; no diagnostic on the arguments | compile and run |
 | **OQ-19** | Does `SETFILTER` replace `%1` when the text also has `*`, `?` or `@`? | reported not to. Microsoft joins `*` and `%1` through `STRSUBSTNO`, but passes `'@%1'` directly, so at least `@` works | no diagnostic | run each combination |
 | **OQ-20** | Does `COUNT()` reach the platform function when the table has a field `Count`? | RES-003 is proven for bare names only | show both; no diagnostic | compile with such a field |
+| **OQ-21** | In `PAGE.RUN(0,Entry,Quantity)`, is the field looked up in `Entry` or in the surrounding record? | in the CRONUS calls both are the same record | unknown where they differ | compile |
+| **OQ-22** | Can a field that only the request page's `Rec` has (OBJ-036), or the record of an XMLport's element, be named alone in the trigger of a data item or element? | CRONUS always names the record | unknown | compile |
 
 ## Settled
 

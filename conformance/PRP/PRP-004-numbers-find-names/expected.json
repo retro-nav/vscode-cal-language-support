@@ -1,0 +1,14 @@
+{
+  "names": {
+    "{ 6   ;   ;By Number           ;Code10        ;TableRelation=Table50000.Field2 WHERE (Field1=FIELD(Field2),": [
+      "declares field Harbour.By Number",
+      "object Table 50000",
+      "field Boat.Code",
+      "field Boat.No.",
+      "field Harbour.Full Name"
+    ],
+    "Nothing=CONST(1)) }": [
+      "nothing"
+    ]
+  }
+}

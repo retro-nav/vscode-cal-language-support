@@ -1,0 +1,11 @@
+{
+  "names": {
+    "Boat.Kind := Boat.Kind::\" \";": [
+      "local Boat",
+      "field Boat.Kind",
+      "local Boat",
+      "field Boat.Kind",
+      "option  =0"
+    ]
+  }
+}

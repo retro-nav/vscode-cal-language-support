@@ -1,0 +1,7 @@
+{
+  "names": {
+    "Boat.Name := remark;": ["element Boat", "field Boat.Name", "element remark"],
+    "currXMLport.SKIP;": ["system currXMLport", "platform SKIP"],
+    "Mate.Name := '';": ["element Mate", "field Crew.Name"]
+  }
+}

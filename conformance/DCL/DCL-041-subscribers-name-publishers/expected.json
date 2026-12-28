@@ -1,0 +1,19 @@
+{
+  "names": {
+    "[EventSubscriber(Codeunit,50000,OnLaunch,\"\",Skip,Skip)]": [
+      "word",
+      "object Codeunit 50000",
+      "function Boatyard.OnLaunch"
+    ],
+    "[EventSubscriber(Codeunit,50000,OnSink)]": [
+      "word",
+      "object Codeunit 50000",
+      "nothing"
+    ],
+    "[EventSubscriber(Codeunit,50099,OnSink)]": [
+      "word",
+      "object Codeunit ?",
+      "unknown object"
+    ]
+  }
+}

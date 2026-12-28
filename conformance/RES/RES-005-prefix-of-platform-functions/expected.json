@@ -1,0 +1,7 @@
+{
+  "names": {
+    "DIALOG.CONFIRM('Go?');": ["word", "platform CONFIRM"],
+    "FILE.EXISTS('a');": ["word", "platform EXISTS"],
+    "File.CREATE('b');": ["local File", "platform CREATE"]
+  }
+}

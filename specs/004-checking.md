@@ -1,0 +1,63 @@
+# 004 Checking and changing
+
+Milestone 4. **Draft of 2026-12-28, for the owner to decide**, after [003](003-writing.md). Says what is wrong, and changes code across the workspace without breaking it.
+
+**Requirements:** F-DIA-2, F-DIA-3, F-DIA-5, F-DIA-7, F-REF-1, F-REF-3, F-NAV-8, F-LNS-1, F-LNS-3, F-WSP-11, F-TRN-2, F-TRN-3, F-TST-2.
+**Only if time allows (P3):** F-DIA-4, F-NAV-9, F-CMP-8, F-INL-7, F-INL-8, F-EDT-4, F-WSP-7, F-WSP-9.
+**Rules:** `SEM-003`, `SEM-004`, `SEM-008`, `SEM-010`, `SEM-011`, `SEM-013` to `015`, `SEM-051`, `SEM-053`, `SEM-055` to `058`, `SEM-066`, `SEM-072`, `SEM-073`, `SEM-080` to `082`, `SEM-100`, `SEM-101`, `TYP-030` to `033`, `TYP-040` to `051`, `RES-021`, `RES-030` to `033`, `OBJ-064`, and those that waited in [001](001-syntax.md#rules-that-wait) for milestone 4.
+
+## Behaviour
+
+1. **Only what is known is reported** (SEM-100). One unknown type or missing object, and nothing is said.
+2. **An error is what C/SIDE rejects.** Only rules proven by Microsoft's help or by the product become errors. The rules that wait for [OQ-10 and OQ-15](../docs/language/open-questions.md), SEM-005, 006, 007, 009, 012 and 016, are built and measured, but not shown.
+3. **CRONUS judges every check** (SEM-101). An error on compiled code is our bug. A warning that fires often there is off by default; the [counts](../docs/language/10-compile-time-rules.md#how-often-microsoft-does-it) say which.
+4. **Checks never delay a key.** Syntax errors come first; the others follow for the open document only (Q-PER-1).
+5. **Each check has its code, its rule, and its switch** (F-DIA-6), or is silenced in one place by a comment with a reason, behind `BEGIN`, where it survives an import (FMT-061).
+6. **Rename finds its places with the same function as references** (Q-COR-5). It shows a preview, refuses names that are taken, too long (LEX-004) or would be hidden, and warns that texts cannot be searched (RES-021). It refuses while the workspace is still being read, or when a file could not be read.
+7. **An edit changes only what it must** (FMT-060): encoding, line endings, `@` numbers and columns stay.
+8. **A number in a lens is the length of the list behind it.** It is counted only for what is visible.
+9. **"Never used" is not said without its reason** (RES-030 to 032), and nothing offers to delete.
+
+## Acceptance
+
+| # | Given | Then |
+| --- | --- | --- |
+| D1 | `cal-open-library`, NAV's exports, public projects; CRONUS (local) | no error; the number of each warning is published |
+| D2 | a misspelt name where every scope is known; the same where one table is missing | one error; silence |
+| D3 | too many and too few arguments, a skipped one, a name declared twice, `EXIT(1)` without a return value | one error each, on the right words |
+| D4 | the correct code in [*Must stay silent*](../conformance/README.md#must-stay-silent) | silence |
+| D5 | an unused local; a parameter of a subscriber that is not used | faded; silence (DCL-032) |
+| D6 | code behind `EXIT`, `ERROR` and `CurrReport.SKIP` | faded, and only the part that cannot run |
+| D7 | a field renamed that stands in each place of RES-020 | every place changes, with quotes where needed; all other bytes are the same; asking for references gives the same number as before |
+| D8 | a new name that is taken, hidden by a local, or has 129 characters | refused, with the reason |
+| D9 | each quick fix of F-REF-3 | the problem is gone, no new one comes, all other bytes are the same |
+| D10 | a function that raises an event, with two subscribers | callers and callees in both directions, the subscribers among them |
+| D11 | a lens on a function, a table and a field | its number equals the list; scrolling through 3.5 MB stays within the budget of a key |
+| D12 | an object deleted in the editor; the same through a branch switch | everything that names it is marked until it is back; nothing |
+| D13 | `%1` missing in one language; an option caption with one member too few | shown at the text, and in hover |
+| D14 | a comment that silences one check, with a reason, and without | silent; the comment itself is marked |
+| D15 | one key in an object of 3.5 MB, all checks on | 100 ms at p95 until syntax errors are shown, through the packaged server |
+| D16 | a set of files changed by rename and by each quick fix, imported in C/SIDE | compiles; needs somebody with C/SIDE ([roadblock 1](../docs/roadblocks.md)) |
+
+## Not in this milestone
+
+Lists of unused objects, missing translations, menu problems, test coverage by name (milestone 5). Checks of other extensions (F-CHK-1). Style.
+
+## Work order
+
+1. **Measure first:** SEM-003, 004 and 008 on CRONUS, as a check in `packages/core/checks`, before anything is shown. If they are not silent there, binding is repaired first.
+2. Types of expressions (TYP-040 to 051), compared with CRONUS's compiled C# as far as it shows them.
+3. Errors: D2 to D4. The frame around them: codes, switches, silencing comments (D14).
+4. Flow within one function: D5, D6, and the warnings that need it.
+5. Warnings that CRONUS shows to be safe; translations (D13).
+6. Rename (D7, D8), then quick fixes (D9).
+7. Call hierarchy, lenses, deleted objects (D10 to D12).
+8. D15 on a quiet computer; D16 with C/SIDE.
+
+## For the owner to decide
+
+| Question | Suggestion |
+| --- | --- |
+| Who can import files into C/SIDE for D16? | build everything else first; mark rename as a preview until D16 is done |
+| Do the P3 requirements belong here? | no: leave them until milestone 5 is finished, except F-DIA-4, which is nearly free, because obsolete fields are known already |
+| Which warnings are on at first? | those that CRONUS never or hardly triggers: SEM-051, 053, 055, 056, 072. The hints of the same table are off |

@@ -81,7 +81,7 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | ID | Requirement | P | M |
 | --- | --- | :-: | :-: |
 | **F-INL-1** | object name behind an id | P1 | 2 |
-| **F-INL-2** | parameter names, for literals by default | P1 | 3 |
+| **F-INL-2** | parameter names; when switched on, for literals or for every argument | P1 | 3 |
 | **F-INL-3** | option ordinals | P2 | 3 |
 | **F-INL-4** | text constant content | P1 | 2 |
 | **F-INL-5** | what a `WITH` name binds to (off) | P2 | 3 |

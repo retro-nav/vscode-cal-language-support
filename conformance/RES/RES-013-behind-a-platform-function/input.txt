@@ -1,0 +1,19 @@
+OBJECT Codeunit 50002 Net
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    PROCEDURE Go@1(Value@2 : Variant);
+    BEGIN
+      MESSAGE(SYSTEM.GETDOTNETTYPE(Value).Format);
+    END;
+
+    BEGIN
+    END.
+  }
+}

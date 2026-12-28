@@ -1,0 +1,20 @@
+{
+  "names": {
+    "IF Kind = Kind::Wood THEN;": [
+      "parameter Kind, hides global Kind",
+      "parameter Kind, hides global Kind",
+      "option Wood=1"
+    ],
+    "Mast := 'OAK';": [
+      "local Mast, hides global Mast"
+    ],
+    "IF Kind = Kind::Sail THEN;": [
+      "global Kind",
+      "global Kind",
+      "option Sail=1"
+    ],
+    "Mast := 1;": [
+      "global Mast"
+    ]
+  }
+}

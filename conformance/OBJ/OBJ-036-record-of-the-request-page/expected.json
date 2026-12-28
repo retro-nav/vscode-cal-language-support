@@ -1,0 +1,9 @@
+{
+  "names": {
+    "Name := 'inner';": ["field Crew.Name"],
+    "COPY(Rec);": ["platform COPY", "system Rec"],
+    "Rec.Length := 1;": ["system Rec", "field Boat.Length"],
+    "Name := 'request';": ["field Boat.Name"],
+    "Name := 'none';": ["field Boat.Name"]
+  }
+}

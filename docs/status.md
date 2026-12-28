@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The first audit said **not ready**; its blockers are removed, and the second audit says **ready**, once CI has passed on the newest commits: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. On the branch `milestone-2` all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md) is a draft. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -11,10 +11,13 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Area | Where | State |
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
-| Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md), the second as a [draft](../specs/002-meaning.md) |
-| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
-| Test cases | [`conformance/`](../conformance/README.md) | 165 cases written; `conformance-check` fails when a rule of milestone 1 has none |
+| Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 265 properties, 104 system tables and more |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), and [004](../specs/004-checking.md) as a draft |
+| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
+| Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
+| Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
+| Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
+| Test cases | [`conformance/`](../conformance/README.md) | 239 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -31,7 +34,8 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | When sources disagree, CRONUS decides | it shows what NAV's compiler really did | [evidence](language/README.md#cronus-decides) |
 | Written specs for the language, light ones for features | C/AL no longer changes, and mistakes in it are silent | [`specs/`](../specs/README.md) |
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
-| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry no private e-mail address | |
+| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
+| Formatter and strict lint limits for our own code | functions of at most 60 lines, 4 parameters and a complexity of 15; no nested conditional expressions, no unchecked `!` | `biome.json`; `format` applies what can be applied |
 | No style rules in the core | taste mixed with errors costs trust | [inventory](research/tooling-inventory.md#checks) |
 
 ## Open
@@ -41,7 +45,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| Access to C/SIDE on Windows | milestone 4 | settles most of the 12 [open questions](language/open-questions.md) and tests edited files |
+| Access to C/SIDE on Windows | milestone 4 | settles most of the 14 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
 
@@ -53,6 +57,19 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
+| Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
+| 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
+| 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
+| Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
+| Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
+| The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | each name is offered, and choosing the one that stands there changes nothing, with the cursor before, in and behind it. Of the properties all but these are offered: 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
+| Expressions of report layouts in CRONUS (`corpus-properties`) | 31,630 `Fields!` and 1,525 `Parameters!` in 374 reports, all lead to a column or label |
+| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 10.9 to 14.1 s; at most 1,240 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit: with other programs using six of eight cores it took 17.8 to 34 s |
+| The same again from the cache, somebody typing meanwhile | within the budget of 3 s in the run that met every budget; one file 1.8 s. On a very busy computer 3.7 to 4.1 s and 3.1 to 4.6 s |
+| Uses of a word in one file of 300 MB (`speed-index`) | up to 1.8 GB while searching, in 10,000 files 1.5 GB. The budget of 1.5 GB is about the index |
+| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 21 and 31 ms; hover in code after a key 39 ms; budget 50 (Q-PER-2). On a very busy computer up to 151 ms. With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
+| Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
+| One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
 | The same in a table with fields of 1.2 MB: name of a field; caption, property, documentation | p95 27 to 35 ms; 3 to 7 ms |
 | Replace All, 3,276 changes at once | 133 to 159 ms |
@@ -87,14 +104,70 @@ Accepted, or for the owner to decide:
 - The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
 - The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
-- F-REF-2 is met for what exists: no feature edits yet. Valid `@` numbers (DCL-004) are tested with the first feature that adds a declaration.
-- `textConstant` in the core is used only by the cases; it is there for hover in milestone 2.
+- F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `completion-declarations.test.ts`).
+- `textConstant` in the core is used only by the cases; hover and hints use it since milestone 2.
+
+## Audit of milestones 2 and 3
+
+On 2026-12-28, for the second time: **both are ready**. All rules in their scope have a case or a reason, and every check passes, CRONUS included.
+
+The speed budgets hold: one run of `speed-server` and one of `speed-index` on the final code met every one of them, while other programs were running. Such programs only add time, so a pass counts, and a failure on a busy computer says nothing. Later runs, with six of eight cores taken, failed.
+
+What this audit found, and what was done:
+
+| Found | Now |
+| --- | --- |
+| nothing tested that `Code20` is not object 20 when hovering (OBJ-082), nor every column of `Record 18` (F-NAV-1) | two tests; both passed at once |
+| CI did not run `corpus-completion`, which proves C17 | it does |
+| documents said that hints for parameters are on by default, and that three rules wait for milestone 2 | corrected |
+
+Open, and accepted unless the owner says otherwise:
+
+- Searching for uses in one file of 300 MB takes up to 1.8 GB.
+- After the audit's reviews, the whole code was refactored. Every check gave the same results before and after, but nobody reviewed the refactoring independently.
+- CI has not run on the commits since the last push.
+
+### The first audit
+
+On the same day it said that neither was ready.
+
+Milestone 2 is built, and each requirement has a named test. Two things blocked it:
+
+1. **20 of its 54 rules have no conformance case**, which the [definition of done](../specs/README.md#definition-of-done) asks for: `RES-011`, `RES-012`, `TYP-010` to `019`, `TYP-021`, `EXP-034`, `EXP-041` to `044`, `OBJ-002`, `OBJ-081`. `conformance-check` did not say so, because it enforces only the rules of milestone 1; it should enforce those of 002 as well. **Done**: 21 cases, and the check enforces 002 and 003.
+2. **Q-PER-2 and Q-PER-3 are not proven.** The computer was busy with other work (load 15 to 20 on 8 cores), and everything took two to four times as long as before: hover in a table after a key p95 130 to 150 ms (budget 50), the first index 19.8 s in 10,000 files and 37.3 s in one file (budget 15). Repeat `speed-server`, `speed-index` and `speed` on a quiet computer. Even then, hover in a table and the index of one file were close to their limits. **Done**: a key in the name of a field now takes 2 ms of processor time to read instead of 62, and its declarations 5 instead of 60; one large file is read by three threads.
+
+Milestone 3 was in progress. What the audit missed is built since: type definition, record calls, properties, snippets for triggers, report layouts, number ranges, and the case for `OBJ-034`. The search for uses is tested for its progress and for being stopped (C16); while looking into it, a fault was found and removed: a key during the search gave an empty list without a word. `DCL-004` and `DCL-046` have only unit tests, and the spec says why.
+
+An independent review of completion, signatures and hints found 13 defects. All are fixed; 12 have a test of their own. The fixes were not reviewed again. The worst:
+
+| Found | Now |
+| --- | --- |
+| a table named with a letter outside a–z, such as `Länder Region`, made completion hang for ever (Q-COR-3) | no variable is offered for it |
+| in `Record │23`, choosing *Customer* wrote `Record 1823`, another table | the whole word is replaced |
+| local functions of other objects were offered (RES-011) | not offered |
+| hints stated what hover calls uncertain (RES-004, OQ-14) | no hint there |
+
+A second review, of everything built after the audit, found ten more. All are fixed, each with a test; the worst:
+
+| Found | Now |
+| --- | --- |
+| a separator line of 40 slashes behind the cursor hung the server for seconds, a longer one for ever (Q-COR-3); it was in the first version of completion | 200 slashes take a few milliseconds |
+| a file that changed while the cache was loaded got its old declarations back, and kept them (C14) | the cache is loaded first |
+| choosing another name in a formula or view left the end of the old one behind, `SORTING(Document No. Type)`, or replaced what stood before `WHERE` | the parser says where a name ends; words have a range of their own |
+| hover said that `SourceExpr` takes `TRUE` or `FALSE` | only conditions such as `Visible` do |
+| names in the properties of a page of 2 MB took 0.7 to 2.4 s | 24 to 118 ms, on a very busy computer |
+
+The same reviewer read the fixes four times and found 18 more faults, some in the fixes and some older, all fixed with tests too, except one that is accepted. The last round proved the fixes of the round before and found one small fault, a missing list behind the parenthesis of a name such as `Tide Filter (Net)`; its fix is tested, not reviewed. The worst: on an empty line behind a finished property nothing was offered, and one of the fixes changed the open document's tree, so that everything behind `SourceExpr=` was shifted until the next key.
+
+Accepted: completion in an *empty* expression property, such as `SourceExpr=`, reads the whole object once more: about 0.2 s at 2 MB.
+
+All descriptions of properties were compared with Microsoft's help in a review of their own; about 30 were corrected.
 
 ## Next steps
 
-1. Push, see CI pass, merge the pull request (the owner).
-2. The owner decides on the [draft for milestone 2](../specs/002-meaning.md) and its open decisions.
-3. Then its first step: measure the index.
+1. The owner decides about the draft of [milestone 4](../specs/004-checking.md#for-the-owner-to-decide).
+2. Build milestone 4, then milestone 5 with a detailed spec first.
+3. Then the owner decides about a release.
 
 ## Local data
 
@@ -116,14 +189,14 @@ The best source for "what does this C/AL mean?". Find the function in `objects/<
 | --- | --- |
 | `GetFieldValueSafe(5, …)`, `SetFieldValueSafe(5, …)` | field number 5 of the record before it. This shows which record a bare name was bound to |
 | `base.Parent.x` | a global of the object; `x` alone is a local or a parameter |
-| `base.Parent.Rec` | the implicit `Rec` of a table or page |
+| `base.Parent.Rec` | the implicit `Rec` of a table or page, or of a report whose request page has a table (OBJ-036) |
 | `DataError.ThrowError`, `TrapError` | result ignored, so failure stops the code; result used, so it does not |
 | `&`, `\|` | `AND`, `OR`: both sides are evaluated |
 | `InList…`, `__candidate`, with `&&` and `\|\|` | a list in `IN` or `CASE`, **not** an `AND` or `OR` |
 | `new NavRecordHandle(this, 36, true, …)` | a record variable on table 36; `true` means temporary |
 | `new ByRef<…>(…)` | an argument passed to a `VAR` parameter |
 | `Target.Invoke(19, …)` | a call to function number 19 of another object |
-| `_a45_` in a name | the character with code 45, here `-` |
+| `_a45_` in a name | a space, the character with code 45 (`-`), a space: a space becomes `_`, any other sign `a` and its code |
 
 Traps we fell into:
 
@@ -133,10 +206,9 @@ Traps we fell into:
 
 ## Not repeatable yet
 
-`product-evidence` repeats 14 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
+`product-evidence` repeats 21 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
 
 - how often Microsoft's code triggers each check ([chapter 10](language/10-compile-time-rules.md#how-often-microsoft-does-it)); a text search, so approximate;
-- data items: the inner one wins (OBJ-032);
 - parameters named like a field of `Rec`, about 60 functions (RES-001); one of them is in `product-evidence`;
 - counts of the forms of translator's notes (DCL-016).
 

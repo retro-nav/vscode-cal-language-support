@@ -1,0 +1,11 @@
+{
+  "shapes": {
+    "DotNet \"'mscorlib'.System.String\"": "Type<DotNet\"'mscorlib'.System.String\">"
+  },
+  "names": {
+    "Words.Trim;": [
+      "local Words",
+      "unknown type"
+    ]
+  }
+}

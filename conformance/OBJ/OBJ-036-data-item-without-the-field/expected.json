@@ -1,0 +1,8 @@
+{
+  "assumes": "OQ-22",
+  "names": {
+    "Name := 'inner';": ["field Crew.Name"],
+    "Length := 1;": ["unknown rule"],
+    "SourceExpr=Length }": ["field Boat.Length"]
+  }
+}

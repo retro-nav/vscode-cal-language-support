@@ -1,0 +1,49 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50002 Filter
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    PROCEDURE Go@1(VAR Boat@2 : Record 50000;Name@3 : Text);
+    BEGIN
+      Boat.SETRANGE(Name,Name);
+      Boat.SETCURRENTKEY(Name,Length);
+      Boat.VALIDATE(Name,Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Boat.COPYFILTER(Name,Name);": ["global Boat", "platform COPYFILTER", "field Boat.Name", "field Crew.Name"],
+    "Boat.COPYFILTER(Name,Crew.Name);": ["global Boat", "platform COPYFILTER", "field Boat.Name", "global Crew", "field Crew.Name"]
+  }
+}

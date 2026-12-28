@@ -1,0 +1,17 @@
+{
+  "writes": {
+    "FOR i := 1 TO Boat.Length DO;": [
+      "i"
+    ],
+    "Coats[i] := i;": [
+      "Coats"
+    ],
+    "Boat.Length += i;": [
+      "Length"
+    ],
+    "Boat.Length := Boat.Length;": [
+      "Length"
+    ],
+    "IF i = 1 THEN;": []
+  }
+}

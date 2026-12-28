@@ -1,0 +1,20 @@
+{
+  "names": {
+    "Boat@1001 : Record 50000;": [
+      "declares local Boat",
+      "object Table 50000"
+    ],
+    "Yard@1002 : Codeunit 50010;": [
+      "declares local Yard",
+      "object Codeunit 50010"
+    ],
+    "Card@1003 : TestPage 50099;": [
+      "declares local Card",
+      "object Page ?"
+    ],
+    "Yard.Work;": [
+      "local Yard",
+      "function Yard.Work"
+    ]
+  }
+}

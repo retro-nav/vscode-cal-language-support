@@ -19,27 +19,22 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `outline` | the complete outline, one line for each item |
 | `folds` | lines that fold, counted from 1 |
 | `constants` | variable → its texts, as `ENU=…` (DCL-010 to 013) |
+| `names` | a whole line of source → what each name in it means, in order: `parameter Name`, `VAR parameter Name`, `field Boat.Name`, `function Boat.Repaint`, `platform SETRANGE`, `option Motor=1`, `object Table 50000`, `word` for one that only introduces the next, `unknown table` when we cannot see enough, `unknown rule` when the rules leave it open, `nothing` when we can and it is not there. `, hides …` is what it would mean otherwise, `declares …` that the name is given here, `, unsure` that an earlier scope could not be seen (RES-004) |
+| `writes` | a whole line of source → the names in it that get a new value |
+| `uses` | a name in the same words → the lines of all its uses, and of no others |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Written, but not the whole row
 
-A case with the rule's number exists for these rows, and `conformance-check` counts them. This part of them is still untested, mostly because it needs names, which come with milestone 2.
+A case with the rule's number exists for these rows, and `conformance-check` counts them. This part of them has no case.
 
 | Rule | Missing |
 | --- | --- |
-| PRP-013, PRP-030 | which side belongs to which table: all five link properties read alike without names |
-| PRP-031 | that `DataItemLinkReference` finds the grandparent |
-| OBJ-030 | that the table name means the unnamed data item |
 | OBJ-072 | several layers: order, inserts, unknown nodes, merged captions |
-| OBJ-082 | hovering |
-| EXP-030 | field or parameter |
-| EXP-040 | that `PAGE::"Customer Card"` is an object |
-| STM-020 | that `FOR` writes its variable |
-| DCL-016 | which notes name a placeholder |
-| PRP-002 | the names inside sorting and links |
 | FMT-022 | `WORDLAYOUT` |
 | PRP-051 | minimum and maximum: the value is one text |
-| PRP-055 | that `&` parts the conditions: the filter is one text |
+
+Tested through the server instead, because they need names: OBJ-082 when hovering (`names.test.ts`), EXP-040 for objects (B7, C6), DCL-016 for placeholders (C10).
 
 ## Text and tokens
 
@@ -134,16 +129,17 @@ Every case asks the same question from **each** position where the name occurs. 
 | RES-010 | `Rec.Code`, `Rec."Code"`, `Code` in the table, on its page, in a codeunit with `TableNo` | the unquoted field is recorded as a function |
 | RES-014 | `Buffer[1].Amount := 0;` | no answer for arrays of records |
 | RES-015 | `"G/L Account"."Income/Balance"` in a column outside that data item | only the part after the dot resolves |
-| RES-020 | one field used in all the places listed there, counted by hand | an incomplete list gets a field renamed or deleted |
 | RES-022 | `CreatePer::Location` beside `DATABASE::Location` | |
 | RES-023 | each position listed there | |
-| RES-024 | both examples there | |
 | RES-004 | `X.SETRANGE("No.")` where the table is missing | invents an error |
 | OBJ-080 | cursor on number and on name in `OBJECT Table 18 Customer`, and on both words of `Record 18` | the header answers nothing |
 | PRP-002 | cursor on each word of `Calc. Pmt. Disc. on Cr. Memos` | only one-word names work |
 | OBJ-034 | a column used in the layout, and as `…Caption` | rename breaks the report |
 | RES-030 | an object that is unnamed, only declared, run by `PAGE.RUN(50000)`, and passed to a function | |
 | RES-031 | a subscriber, a publisher with subscribers, an add-in handler, `Subtype=Upgrade` | recommended for deletion although in use |
+| OBJ-053 | a column without a name, and one that counts | *Q.Full_Name* is "not a member" |
+| PRP-034 | a part with `ProviderID` whose link names a field that only the other part's table has | resolved in the page's table: a wrong field, or none |
+| RES-004 | `SourceField=Ghost::No.` where the element is named after a table that is not here | "not found" |
 | OBJ-015 | a relation to `AllObjWithCaption."Object ID"` | "not found", or a jump to the wrong field |
 
 ## Must stay silent

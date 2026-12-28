@@ -1,0 +1,24 @@
+{
+  "names": {
+    "Ghost@1001 : Record 50099;": [
+      "declares local Ghost",
+      "object Table ?"
+    ],
+    "Ghost.Sail;": [
+      "local Ghost",
+      "unknown table"
+    ],
+    "Far.Sail;": [
+      "local Far",
+      "unknown object"
+    ],
+    "CODEUNIT.RUN(50098);": [
+      "word",
+      "platform RUN",
+      "object Codeunit ?"
+    ],
+    "Sail;": [
+      "unknown table"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "names": {
+    "Day=FIELD(UPPERLIMIT(Date Filter)))) }": [
+      "field Fee.Day",
+      "field Berth.Date Filter"
+    ]
+  }
+}

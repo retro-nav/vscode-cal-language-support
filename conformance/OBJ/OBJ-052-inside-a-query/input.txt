@@ -1,0 +1,53 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Length              ;Decimal        }
+    { 4   ;   ;Kind                ;Option        ;
+                                                OptionString=Sail,Motor }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1(Colour@2 : Integer);
+    BEGIN
+      Colour := 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Query 50005 Boat List
+{
+  PROPERTIES
+  {
+    OnBeforeOpen=BEGIN
+                   SETRANGE(Name,'own');
+                 END;
+
+  }
+  ELEMENTS
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50000 }
+
+    { 2   ;1   ;Column  ;Name                ;
+               DataSource=Name }
+
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

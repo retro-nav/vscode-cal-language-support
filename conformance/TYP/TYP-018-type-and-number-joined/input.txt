@@ -1,0 +1,31 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail] }
+    { 4   ;   ;Length              ;Decimal        }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1();
+    BEGIN
+    END;
+
+    LOCAL PROCEDURE Scrape@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50011 Boat Card
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    CardPageID=Page50011;
+  }
+}

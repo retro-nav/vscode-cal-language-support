@@ -1,0 +1,7 @@
+{
+  "names": {
+    "List.SETRANGE(Name,Name);": ["local List", "platform SETRANGE", "column Name", "field Boat.Name"],
+    "List.OPEN;": ["local List", "platform OPEN"],
+    "Name := List.Name;": ["field Boat.Name", "local List", "column Name"]
+  }
+}

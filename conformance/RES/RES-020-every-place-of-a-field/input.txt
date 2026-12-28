@@ -1,0 +1,117 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30        ;OnValidate=BEGIN
+                                                                Name := UPPERCASE(Name);
+                                                              END;
+                                                               }
+    { 3   ;   ;Twin                ;Text30        ;TableRelation=Boat.Name WHERE (No.=FIELD(No.)) }
+  }
+  KEYS
+  {
+    {    ;Name                                     ;SumIndexFields=Name }
+  }
+  FIELDGROUPS
+  {
+    { 1   ;DropDown            ;Name                                     }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50001 Boats
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    SourceTableView=SORTING(Name);
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                SourceExpr=Name }
+    { 3   ;1   ;Part      ;
+                SubPageLink=Name=FIELD(Name);
+                PagePartID=Page50001 }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT XMLport 50002 Boats Out
+{
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { [{11111111-1111-1111-1111-111111111111}];  ;Boat                ;Element ;Table   ;
+                                                  SourceTable=Table50000 }
+    { [{22222222-2222-2222-2222-222222222222}];1 ;Name                ;Element ;Field   ;
+                                                  SourceField=Boat::Name }
+  }
+  EVENTS
+  {
+  }
+  REQUESTPAGE
+  {
+    PROPERTIES
+    {
+    }
+    CONTROLS
+    {
+    }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Query 50003 Boats Counted
+{
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50000;
+               DataItemTableFilter=Name=FILTER(<>'') }
+    { 2   ;1   ;Column  ;                    ;
+               DataSource=Name }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50004 Listener
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Name@1 : Text;
+
+    [EventSubscriber(Table,50000,OnAfterValidateEvent,Name,Skip,Skip)]
+    LOCAL PROCEDURE A@1(VAR Rec@1000 : Record 50000);
+    BEGIN
+      Name := Rec.Name;
+    END;
+
+    BEGIN
+    END.
+  }
+}

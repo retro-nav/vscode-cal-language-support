@@ -1,0 +1,20 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Word@1001 : Text;
+      Sign@1002 : Char;
+    BEGIN
+      Word[1] := 'A';
+      Sign := Word[STRLEN(Word)];
+    END;
+
+    BEGIN
+    END.
+  }
+}

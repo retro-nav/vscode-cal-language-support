@@ -1,0 +1,61 @@
+import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { decode, detectEncoding, looksLikeCal } from '@cal/core';
+
+/** From this size on, a file is read in parts. */
+export const LARGE_FILE_BYTES = 1 << 24;
+/** So many bytes at the beginning say whether a file is C/AL. */
+const HEAD = 4096;
+type Reader = (from: number, to: number) => Uint8Array;
+
+/**
+ * What `use` makes of a file. Nothing when the file is not C/AL: `.cal` always is, for others the beginning decides (FMT-002).
+ * The file stays open while `later` is being read.
+ */
+export function withFile<T>(
+  path: string,
+  use: (size: number, read: Reader) => { now: Iterable<T> } | { later: Iterable<T> },
+): Iterable<T> | undefined {
+  const file = openSync(path, 'r');
+  let later: Iterable<T> | undefined;
+  try {
+    const { size } = fstatSync(file);
+    const read: Reader = (from, to) => readBytes(file, from, to);
+    if (!/\.cal$/i.test(path) && !beginsLikeCal(read(0, Math.min(size, HEAD)))) {
+      return undefined;
+    }
+    const made = use(size, read);
+    if ('now' in made) {
+      return made.now;
+    }
+    later = made.later;
+  } finally {
+    if (!later) {
+      closeSync(file);
+    }
+  }
+  return closingAfter(file, later);
+}
+
+/** Fewer bytes than asked for when the file ends before. */
+function readBytes(file: number, from: number, to: number): Uint8Array {
+  const bytes = Buffer.allocUnsafeSlow(to - from);
+  let length = 0;
+  while (length < bytes.length) {
+    const count = readSync(file, bytes, length, bytes.length - length, from + length);
+    if (!count) {
+      break;
+    }
+    length += count;
+  }
+  return bytes.subarray(0, length);
+}
+
+const beginsLikeCal = (head: Uint8Array) => looksLikeCal(decode(head, detectEncoding(head).encoding));
+
+function* closingAfter<T>(file: number, items: Iterable<T>): Generator<T> {
+  try {
+    yield* items;
+  } finally {
+    closeSync(file);
+  }
+}

@@ -1,0 +1,19 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Words@1001 : DotNet "'mscorlib'.System.String";
+      Events@1002 : DotNet "'mscorlib, Version=4.0.0.0, Culture=neutral'.System.Timers.Timer" WITHEVENTS;
+    BEGIN
+      Words.Trim;
+    END;
+
+    BEGIN
+    END.
+  }
+}

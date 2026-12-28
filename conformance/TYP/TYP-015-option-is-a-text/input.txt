@@ -1,0 +1,19 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      State@1001 : 'Open,Released, ,Closed';
+    BEGIN
+      State := State::Closed;
+      State := State::" ";
+    END;
+
+    BEGIN
+    END.
+  }
+}

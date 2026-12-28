@@ -1,0 +1,27 @@
+{
+  "names": {
+    "{ 2   ;   ;A                   ;Code20        ;TableRelation=Paper.A WHERE (Type=FILTER(<>Credit Memo&<>Return Order)) }": [
+      "declares field Paper.A",
+      "object Table 50000",
+      "field Paper.A",
+      "field Paper.Type",
+      "option Credit Memo=3",
+      "option Return Order=2"
+    ],
+    "{ 3   ;   ;B                   ;Code20        ;TableRelation=Paper.A WHERE (Type=FILTER(Order..Return Order)) }": [
+      "declares field Paper.B",
+      "object Table 50000",
+      "field Paper.A",
+      "field Paper.Type",
+      "option Order=1",
+      "option Return Order=2"
+    ],
+    "{ 4   ;   ;C                   ;Code20        ;TableRelation=Paper.A WHERE (Type=CONST( )) }": [
+      "declares field Paper.C",
+      "object Table 50000",
+      "field Paper.A",
+      "field Paper.Type",
+      "option  =0"
+    ]
+  }
+}

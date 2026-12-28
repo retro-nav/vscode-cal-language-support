@@ -1,0 +1,43 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail] }
+    { 4   ;   ;Length              ;Decimal        }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1();
+    BEGIN
+    END;
+
+    LOCAL PROCEDURE Scrape@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      No@1001 : Integer;
+    BEGIN
+      No := DATABASE::Boat;
+      CODEUNIT.RUN(CODEUNIT::Yard);
+      No := PAGE::"Not Here";
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,30 @@
+OBJECT Codeunit 50002 Missing
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Ghost@1 : Record 59999;
+      Length@2 : Integer;
+
+    PROCEDURE Go@3();
+    BEGIN
+      Ghost.SETRANGE("No.",'1');
+      Ghost.Weight := 1;
+      WITH Ghost DO BEGIN
+        Weight := 2;
+        Length := 3;
+        FIND;
+      END;
+      Length := 4;
+    END;
+
+    BEGIN
+    END.
+  }
+}

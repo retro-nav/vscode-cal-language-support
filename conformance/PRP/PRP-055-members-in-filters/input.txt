@@ -1,0 +1,15 @@
+OBJECT Table 50000 Paper
+{
+  FIELDS
+  {
+    { 1   ;   ;Type                ;Option        ;OptionString=[ ,Order,Return Order,Credit Memo] }
+    { 2   ;   ;A                   ;Code20        ;TableRelation=Paper.A WHERE (Type=FILTER(<>Credit Memo&<>Return Order)) }
+    { 3   ;   ;B                   ;Code20        ;TableRelation=Paper.A WHERE (Type=FILTER(Order..Return Order)) }
+    { 4   ;   ;C                   ;Code20        ;TableRelation=Paper.A WHERE (Type=CONST( )) }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

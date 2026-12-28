@@ -1,0 +1,16 @@
+{
+  "names": {
+    "{ 3   ;   ;Next                ;Code10        ;TableRelation=Berth.Code WHERE (Harbour Code=FIELD(Harbour Code)) }": [
+      "declares field Berth.Next",
+      "object Table 50001",
+      "field Berth.Code",
+      "field Berth.Harbour Code",
+      "field Berth.Harbour Code"
+    ],
+    "Owner.SETRANGE(Name,'x');": [
+      "global Owner",
+      "platform SETRANGE",
+      "field Owner.Name"
+    ]
+  }
+}

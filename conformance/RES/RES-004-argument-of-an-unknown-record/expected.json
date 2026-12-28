@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Ghost.SETRANGE(\"No.\",'1');": ["unknown table", "unknown type", "unknown table"],
+    "Ghost.CALCFIELDS(Name);": ["unknown table", "unknown type", "unknown table"]
+  }
+}

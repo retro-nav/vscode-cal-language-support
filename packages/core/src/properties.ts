@@ -164,8 +164,8 @@ function wordsAt(kind: string, before: string, depth: number): string[] {
 }
 /** Up to a parenthesis that was opened before: of something unfinished, the parser takes the end of what is around it too. */
 function balanced(s: string) { let n = 0; for (let i = 0; i < s.length; i++) if (s[i] === '(') n++; else if (s[i] === ')' && --n < 0) return s.slice(0, i); return s; }
-/** Is the last `FILTER(` still open? Members and groups in it have parentheses of their own. */
-const inside = (text: string, word: string) => { const at = [...text.matchAll(new RegExp(`\\b${word}\\s*\\(`, 'gi'))].at(-1); return !!at && depthOf(text.slice(at.index)) > 0; };
+/** Is the last `FILTER(` still open? Members and groups in it have parentheses of their own, and a name may hold the word itself. */
+const inside = (text: string, word: string) => { const at = [...text.matchAll(new RegExp(`(?:=|\\b(?:FIELD|UPPERLIMIT)\\s*\\()\\s*(?=${word}\\s*\\()`, 'gi'))].at(-1); return !!at && depthOf(text.slice(at.index + at[0].length)) > 0; };
 /**
  * The member of an option around `cursor`, in `CONST(…)` or as one of `several` in `FILTER(…)` (PRP-055). Members hold any sign, so a
  * known one is taken as a whole, the longest first; signs count only where none stands.

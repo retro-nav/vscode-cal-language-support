@@ -534,6 +534,9 @@ test.each([
   ['DataCaptionFields=[Si│ze [m],No.];', 'Fee', 'DataCaptionFields=[Fee,No.];'], ['DataCaptionFields=[No.,Si│ze [m]]', 'Fee', 'DataCaptionFields=[No.,Fee]'], ['DataCaptionFields=[ Si│ze [m]]', 'Fee', 'DataCaptionFields=[ Fee]'],
   ['SourceTableView=[SORTING(Si│ze [m])];', 'Fee', 'SourceTableView=[SORTING(Fee)];'], ['SourceTableView=[SORTING(Si│ze [m])]', 'Fee', 'SourceTableView=[SORTING(Fee)]'],
   ['SourceTableView=[WHERE(Si│ze [m]=CONST(1))];', 'Fee', 'SourceTableView=[WHERE(Fee=CONST(1))];'],
+  // A name with the word of a condition in it opens none (PRP-002).
+  ['SourceTableView=SORTING(Tide Filter (N│et));', 'Fee', 'SourceTableView=SORTING(Fee);'], ['SourceTableView=WHERE(Tide Filter (N│et)=CONST(1));', 'Fee', 'SourceTableView=WHERE(Fee=CONST(1));'],
+  ['DataCaptionFields=Tide Filter (N│et);', 'Fee', 'DataCaptionFields=Fee;'], ['DataCaptionFields=Tide Const (N│et);', 'Fee', 'DataCaptionFields=Fee;'],
   // Members of an option with signs in them (PRP-006, PRP-055).
   ['SourceTableView=WHERE(Kind=FILTER(Barge (Old)|=│));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER(Barge (Old)|=Plain));'], ['SourceTableView=WHERE(Kind=FILTER((Plain)|=│));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER((Plain)|=Plain));'],
   ['SourceTableView=WHERE(Kind=FILTER(<>Pla│in&<>Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(<>Mix & Match&<>Barge (Old)));'], ['SourceTableView=WHERE(Kind=FILTER(Pla│in&Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(Mix & Match&Barge (Old)));'],
@@ -541,7 +544,7 @@ test.each([
   ['SourceTableView=WHERE(Kind=CONST(Barge (E│xte));', 'Plain', 'SourceTableView=WHERE(Kind=CONST(Plain));'], ['SourceTableView=WHERE(Kind=FILTER(Plain|Barge (E│xte));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER(Plain|Plain));'],
   ['SourceTableView=[WHERE(Kind=FILTER(Plain|Barge (O│ld)))]', 'Plain', 'SourceTableView=[WHERE(Kind=FILTER(Plain|Plain))]'], ['SourceTableView=WHERE(Kind=FILTER(│Plain..Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(Mix & Match..Barge (Old)));'],
 ])('F-CMP-5: %s and %s', async (value, label, wanted) => {
-  const harbour = `OBJECT Table 50024 Hulls\n{\n  FIELDS\n  {\n    { 1   ;   ;No.                 ;Code10         }\n    { 2   ;   ;Size [m]            ;Decimal        }\n    { 3   ;   ;Fee                 ;Decimal        }\n    { 4   ;   ;Kind                ;Option        ;OptionString=Plain,Mix & Match,Barge (Old),Barge (Exte }\n  }\n}\n`;
+  const harbour = `OBJECT Table 50024 Hulls\n{\n  FIELDS\n  {\n    { 1   ;   ;No.                 ;Code10         }\n    { 2   ;   ;Size [m]            ;Decimal        }\n    { 3   ;   ;Fee                 ;Decimal        }\n    { 4   ;   ;Kind                ;Option        ;OptionString=Plain,Mix & Match,Barge (Old),Barge (Exte }\n    { 5   ;   ;Tide Filter (Net)   ;Decimal        }\n    { 6   ;   ;Tide Const (Net)    ;Decimal        }\n  }\n}\n`;
   const marked = page('').replace('Table50000;\n    ', `Table50024;\n    ${value}`), result = await changed(marked + harbour, label);
   expect(result.at(-1)).toBe(`+    ${wanted}`);
 });

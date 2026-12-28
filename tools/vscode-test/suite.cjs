@@ -36,7 +36,8 @@ const tests = {
     const page = await vscode.workspace.openTextDocument(file('page.txt'));
     await until(
       'language',
-      () => vscode.workspace.textDocuments.find((document) => document.uri.path === page.uri.path)?.languageId === 'cal',
+      () =>
+        vscode.workspace.textDocuments.find((document) => document.uri.path === page.uri.path)?.languageId === 'cal',
     );
     const letter = await vscode.workspace.openTextDocument(file('letter.txt'));
     await sleep(500);
@@ -59,7 +60,8 @@ const tests = {
           await vscode.workspace.openTextDocument(uri);
           await until(
             `C/AL for ${uri.path}`,
-            () => vscode.workspace.textDocuments.find((document) => document.uri.path === uri.path)?.languageId === 'cal',
+            () =>
+              vscode.workspace.textDocuments.find((document) => document.uri.path === uri.path)?.languageId === 'cal',
           );
           assert.ok(names(await symbols(uri)).includes('Page 50000 Case'), uri.path);
         }

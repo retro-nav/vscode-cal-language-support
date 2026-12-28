@@ -4,7 +4,16 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { Hover, Location, MarkupContent } from 'vscode-languageserver/node';
-import { connectEditor, fileNameOf, initialize, makeTemporaryFolder, openDocument, positionOf, waitUntilRead, withCrLf } from './editor.ts';
+import {
+  connectEditor,
+  fileNameOf,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  positionOf,
+  waitUntilRead,
+  withCrLf,
+} from './editor.ts';
 
 const BOAT = `OBJECT Table 50000 Boat
 {
@@ -114,10 +123,7 @@ const definitionsOf = async (lineText: string, word: string, nth?: number) => {
     [page]: PAGE,
     [uri('second.txt')]: BOAT,
   };
-  const locations = await editor.sendRequest<Location[] | null>(
-    'textDocument/definition',
-    inWord(lineText, word, nth),
-  );
+  const locations = await editor.sendRequest<Location[] | null>('textDocument/definition', inWord(lineText, word, nth));
   return (locations ?? []).map(({ uri: target, range: { start, end } }) => {
     const line = texts[target].split('\n')[start.line];
     return `${fileNameOf(target)} ${line.slice(start.character, end.character)}`;

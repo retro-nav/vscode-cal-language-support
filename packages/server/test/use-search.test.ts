@@ -8,7 +8,15 @@ import { CalDocument, Meanings, identity } from '@cal/core';
 import { LARGE_FILE_BYTES } from '../src/disk.ts';
 import { Index } from '../src/index.ts';
 import { findUsesInFiles } from '../src/uses.ts';
-import { SEEKER, WORKER, connectEditor, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from './editor.ts';
+import {
+  SEEKER,
+  WORKER,
+  connectEditor,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+} from './editor.ts';
 import { TABLE_WITH_GO, callerOfGo, contentOf, marksIn, positionOfPlace } from './uses-fixtures.ts';
 
 /** How a place is used, as the seeker writes it: declared there, and nothing else. */
@@ -111,7 +119,9 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
     await index.start([folder]);
     expect(await index.ready(20_000)).toBe(true);
     const search = {
-      identity: identity(new Meanings(new CalDocument(TABLE_WITH_GO), index).at(TABLE_WITH_GO.indexOf('Go@1'))!) as string,
+      identity: identity(
+        new Meanings(new CalDocument(TABLE_WITH_GO), index).at(TABLE_WITH_GO.indexOf('Go@1'))!,
+      ) as string,
       words: ['go'],
       open: new Map<string, string>(),
     };

@@ -4,8 +4,7 @@ import type { Location } from 'vscode-languageserver/node';
 import { atPlace, editor, openFile, placesFrom, placesOf, uriOf } from './uses-editor.ts';
 import { placeOf } from './uses-fixtures.ts';
 
-const SUBSCRIBERS = ['B@4', 'C@5'].map((name) => placeOf('code.txt', name, name))
-  .sort();
+const SUBSCRIBERS = ['B@4', 'C@5'].map((name) => placeOf('code.txt', name, name)).sort();
 
 beforeAll(async () => {
   for (const name of ['boat.txt', 'code.txt', 'page.txt']) {
@@ -14,15 +13,12 @@ beforeAll(async () => {
 });
 
 test('C4, F-NAV-3, DCL-046: from a publisher to its subscribers, from a subscriber to its publisher', async () => {
+  expect(await placesFrom('textDocument/implementation', placeOf('boat.txt', 'OnSink', 'OnSink'))).toEqual(SUBSCRIBERS);
+  expect(await placesFrom('textDocument/definition', placeOf('code.txt', 'OnSink)', 'OnSink'))).toEqual([
+    placeOf('boat.txt', 'OnSink', 'OnSink'),
+  ]);
   expect(
-    await placesFrom('textDocument/implementation', placeOf('boat.txt', 'OnSink', 'OnSink')),
-  ).toEqual(SUBSCRIBERS);
-  expect(await placesFrom('textDocument/definition', placeOf('code.txt', 'OnSink)', 'OnSink'))).toEqual(
-    [placeOf('boat.txt', 'OnSink', 'OnSink')],
-  );
-  expect(
-    await placesFrom('textDocument/implementation', placeOf('code.txt', 'OnAfterValidate', 'OnAfterValidate'),
-    ),
+    await placesFrom('textDocument/implementation', placeOf('code.txt', 'OnAfterValidate', 'OnAfterValidate')),
   ).toEqual([placeOf('code.txt', 'A@3', 'A@3')]);
 });
 
@@ -112,8 +108,14 @@ test('F-NAV-2: from a variable, a function or a part to its object', async () =>
   expect(await objectsBehind(placeOf('code.txt', 'Boats[1].Rename', 'Boats'))).toEqual(boat);
   expect(await objectsBehind(placeOf('code.txt', 'Boats@3', 'Boats'))).toEqual(boat);
   expect(await objectsBehind(placeOf('boat.txt', 'Rec.', 'Rec'))).toEqual(boat);
-  expect(await objectsBehind(placeOf('code.txt', 'Name := Harbour', 'Harbour'))).toEqual([placeOf('harbour.txt', 'OBJECT', 'Harbour')]);
+  expect(await objectsBehind(placeOf('code.txt', 'Name := Harbour', 'Harbour'))).toEqual([
+    placeOf('harbour.txt', 'OBJECT', 'Harbour'),
+  ]);
   expect(await objectsBehind(placeOf('code.txt', 'Name := Harbour', 'Name'))).toEqual([]);
-  expect(await objectsBehind(placeOf('page.txt', 'Name=Lines', 'Lines'))).toEqual([placeOf('page.txt', 'OBJECT', 'Boats')]);
-  expect(await objectsBehind(placeOf('page.txt', 'CurrPage.Lines', 'Lines'))).toEqual([placeOf('page.txt', 'OBJECT', 'Boats')]);
+  expect(await objectsBehind(placeOf('page.txt', 'Name=Lines', 'Lines'))).toEqual([
+    placeOf('page.txt', 'OBJECT', 'Boats'),
+  ]);
+  expect(await objectsBehind(placeOf('page.txt', 'CurrPage.Lines', 'Lines'))).toEqual([
+    placeOf('page.txt', 'OBJECT', 'Boats'),
+  ]);
 });

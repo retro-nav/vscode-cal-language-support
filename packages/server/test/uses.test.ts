@@ -8,7 +8,9 @@ test('C1, RES-020, RES-023, RES-024: every use of a field in each kind of place,
   expect(marksInAllFiles('«').length).toBe(19);
   await openFile('boat.txt');
   expect(await usesOf(marksIn('boat.txt', '»')[0])).toEqual(marksInAllFiles('«'));
-  expect(await usesOf(marksIn('boat.txt', '»')[0], true)).toEqual([...marksInAllFiles('«'), ...marksInAllFiles('»')].sort());
+  expect(await usesOf(marksIn('boat.txt', '»')[0], true)).toEqual(
+    [...marksInAllFiles('«'), ...marksInAllFiles('»')].sort(),
+  );
   await closeFile('boat.txt');
 });
 
@@ -91,7 +93,7 @@ test('C13, F-NAV-10, OBJ-034: a column and its uses in the layout', async () => 
   for (const place of usesInLayout) {
     expect(await placesFrom('textDocument/definition', place)).toEqual([column]);
   }
-  expect(
-    await placesFrom('textDocument/definition', placeOf('report.txt', '<Value>', 'Title')),
-  ).toEqual([placeOf('report.txt', '{ 1   ;Title', 'Title')]);
+  expect(await placesFrom('textDocument/definition', placeOf('report.txt', '<Value>', 'Title'))).toEqual([
+    placeOf('report.txt', '{ 1   ;Title', 'Title'),
+  ]);
 });

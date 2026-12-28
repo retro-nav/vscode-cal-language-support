@@ -41,7 +41,9 @@ test('C10, F-SIG-2, DCL-012, DCL-016: one parameter for each placeholder, named 
   expect(await signatureInCode("ERROR('%1 of %2',│")).toContain('‹%1›; %2)');
   expect(await signatureInCode('ERROR(Text002,│')).not.toMatch(/Value|%1|‹/); // the text takes no value
   const placeholders = Array.from({ length: 12 }, (_, i) => `%${i + 1}`).join('|');
-  expect(await signatureInCode(`Name := STRSUBSTNO('${placeholders}',${'1,'.repeat(10)}│`)).toContain('%10; ‹%11›; %12)');
+  expect(await signatureInCode(`Name := STRSUBSTNO('${placeholders}',${'1,'.repeat(10)}│`)).toContain(
+    '%10; ‹%11›; %12)',
+  );
   expect(await signatureInCode("MESSAGE('a%20b',│")).toContain('‹%1›; %2)');
   expect(await signatureInCode('IF CONFIRM(Text001,TRUE,│')).toMatch(/Default : Boolean\]; ‹%1 = customer name›/);
 });

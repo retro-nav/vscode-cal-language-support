@@ -63,7 +63,8 @@ test('F-CMP-5, PRP-013, PRP-020: names in formulas and views come from the table
 });
 
 test('F-CMP-5, F-HOV-6: a name that means something else here', async () => {
-  const xmlPortWith = (property: string) => `OBJECT XMLport 50022 Crates\n{\n  PROPERTIES\n  {\n    ${property}\n  }\n}\n`;
+  const xmlPortWith = (property: string) =>
+    `OBJECT XMLport 50022 Crates\n{\n  PROPERTIES\n  {\n    ${property}\n  }\n}\n`;
   expect(await labelsAt(xmlPortWith('Format=│'))).toEqual(['Xml', 'Variable Text', 'Fixed Text']);
   expect(await labelsAt(xmlPortWith('Name│'))).not.toContain('NamespacePrefix');
   expect(
@@ -150,10 +151,10 @@ test('F-CMP-5, PRP-055: behind >= in a filter stand members, and a group keeps i
     craneTableWith(
       `Option        ;OptionString=Barge (Old),Motor,Sailing Boat }\n    { 4   ;   ;Fee                 ;Decimal       ;CalcFormula=Lookup("Crane".Load WHERE (Load=FILTER(${value})))`,
     );
-  expect((await lastChangeOnAccept(formulaWithFilter('(Motor|Sail│ing Boat)'), 'Barge (Old)'))).toContain(
+  expect(await lastChangeOnAccept(formulaWithFilter('(Motor|Sail│ing Boat)'), 'Barge (Old)')).toContain(
     'FILTER((Motor|Barge (Old))))',
   );
-  expect((await lastChangeOnAccept(formulaWithFilter('Motor|(Sail│ing Boat)'), 'Motor'))).toContain(
+  expect(await lastChangeOnAccept(formulaWithFilter('Motor|(Sail│ing Boat)'), 'Motor')).toContain(
     'FILTER(Motor|(Motor))',
   );
 });
@@ -233,17 +234,17 @@ test('F-CMP-5, PRP-010: in a filter on a field without members nothing replaces 
 });
 
 test('F-CMP-5, FMT-031: a name in a list in brackets is replaced as a whole', async () => {
-  expect((await lastChangeOnAccept(cranePageWith('DataCaptionFields=[Ol│d Name];'), 'Name'))).toBe(
+  expect(await lastChangeOnAccept(cranePageWith('DataCaptionFields=[Ol│d Name];'), 'Name')).toBe(
     '+    DataCaptionFields=[Name];',
   );
-  expect((await lastChangeOnAccept(cranePageWith('DataCaptionFields=[No.,Ol│d Name];'), 'Name'))).toBe(
+  expect(await lastChangeOnAccept(cranePageWith('DataCaptionFields=[No.,Ol│d Name];'), 'Name')).toBe(
     '+    DataCaptionFields=[No.,Name];',
   );
   // The last property may stand without a semicolon.
-  expect((await lastChangeOnAccept(cranePageWith('DataCaptionFields=[Ol│d Name]'), 'Name'))).toBe(
+  expect(await lastChangeOnAccept(cranePageWith('DataCaptionFields=[Ol│d Name]'), 'Name')).toBe(
     '+    DataCaptionFields=[Name]',
   );
-  expect((await lastChangeOnAccept(cranePageWith('DataCaptionFields=[No.,Ol│d Name]'), 'Name'))).toBe(
+  expect(await lastChangeOnAccept(cranePageWith('DataCaptionFields=[No.,Ol│d Name]'), 'Name')).toBe(
     '+    DataCaptionFields=[No.,Name]',
   );
 });
@@ -285,7 +286,7 @@ test('F-CMP-5, FMT-031, PRP-021: names in brackets, members with parentheses, an
       `Option        ;OptionString=Barge (Old),Motor }\n    { 4   ;   ;Fee                 ;Decimal       ;CalcFormula=Lookup("Crane".Load WHERE (Load=FILTER(${value})))`,
     );
   expect((await changesOnAccept(formulaWithFilter('Barge (O│ld)|Motor'), 'Barge (Old)')).length).toBeLessThan(2); // nothing changes
-  expect((await lastChangeOnAccept(formulaWithFilter('│Barge (Old)|Motor'), 'Motor'))).toContain('FILTER(Motor|Motor)');
+  expect(await lastChangeOnAccept(formulaWithFilter('│Barge (Old)|Motor'), 'Motor')).toContain('FILTER(Motor|Motor)');
   const query = `OBJECT Query 50023 Loads\n{\n  ELEMENTS\n  {\n    { 1   ;0   ;DataItem;                   ;\n               DataItemTable=Table50000 }\n\n    { 2   ;1   ;Column  ;Title              ;\n               ColumnFilter=│;\n               DataSource=Name }\n  }\n}\n`;
   expect(await labelsAt(query)).toContain('Title');
 });

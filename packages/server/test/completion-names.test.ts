@@ -1,6 +1,18 @@
 // Completion of names in code, through the protocol (specs/003-writing.md: C5, C6, C7; F-CMP-1 to 4).
 import { expect, test } from 'vitest';
-import { acceptInCode, editOf, itemsAt, itemsInCode, labelsAt, labelsInCode, labelsOf, listAt, originOf, resolveItem, withLabel } from './completion-editor.ts';
+import {
+  acceptInCode,
+  editOf,
+  itemsAt,
+  itemsInCode,
+  labelsAt,
+  labelsInCode,
+  labelsOf,
+  listAt,
+  originOf,
+  resolveItem,
+  withLabel,
+} from './completion-editor.ts';
 import { TABLES, yardWith } from './completion-fixtures.ts';
 
 test('C5, RES-010: behind a record stand its fields, its functions and what the platform adds, in this order', async () => {
@@ -75,18 +87,9 @@ test('C6, F-CMP-2: objects by name; the last of thousands is found when enough i
 test('C7, RES-001: bare names, each with where it comes from; none of another function', async () => {
   const all = await itemsInCode('│');
   const originOfLabel = (label: string) => originOf(withLabel(all, label));
-  expect(['Boat', 'Depth', 'Ghost', 'Name', 'Total', 'Launch', 'Other', 'MESSAGE', 'DATABASE', 'IF'].map(originOfLabel)).toEqual([
-    'parameter',
-    'parameter',
-    'local',
-    'global',
-    'global',
-    'Yard',
-    'Yard',
-    'platform',
-    '',
-    undefined,
-  ]);
+  expect(
+    ['Boat', 'Depth', 'Ghost', 'Name', 'Total', 'Launch', 'Other', 'MESSAGE', 'DATABASE', 'IF'].map(originOfLabel),
+  ).toEqual(['parameter', 'parameter', 'local', 'global', 'global', 'Yard', 'Yard', 'platform', '', undefined]);
   expect(labelsOf(all)).toContain('IF');
   for (const unwanted of ['Elsewhere', 'Speed', 'Rec', 'xRec', 'No.', 'SETRANGE']) {
     expect(labelsOf(all), unwanted).not.toContain(unwanted);
@@ -96,7 +99,13 @@ test('C7, RES-001: bare names, each with where it comes from; none of another fu
 test('C7, OBJ-003: the record of a codeunit exists in OnRun only', async () => {
   const all = await itemsAt(yardWith('', '│'));
   const originOfLabel = (label: string) => originOf(withLabel(all, label));
-  expect(['Speed', 'Rec', 'No.', 'Name', 'Total'].map(originOfLabel)).toEqual(['local', 'platform', 'Boat', 'Boat', 'global']);
+  expect(['Speed', 'Rec', 'No.', 'Name', 'Total'].map(originOfLabel)).toEqual([
+    'local',
+    'platform',
+    'Boat',
+    'Boat',
+    'global',
+  ]);
   expect(labelsOf(all)).not.toContain('xRec');
   expect(labelsOf(all).filter((label) => label === 'Name')).toHaveLength(1); // the field hides the global
 });

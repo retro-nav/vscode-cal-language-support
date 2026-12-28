@@ -99,7 +99,11 @@ test('F-WSP-4: finds the C/AL in all folders, and leaves everything else alone',
 });
 
 test('files that are written, created and deleted are followed, and so are whole folders', async () => {
-  const workspace = makeWorkspace({ 'a.txt': tableText(1, 'One'), 'sub/b.txt': tableText(2, 'Two'), 'sub/c.txt': tableText(3, 'Three') });
+  const workspace = makeWorkspace({
+    'a.txt': tableText(1, 'One'),
+    'sub/b.txt': tableText(2, 'Two'),
+    'sub/c.txt': tableText(3, 'Three'),
+  });
   await workspace.read();
   workspace.write('a.txt', tableText(1, 'Uno'));
   workspace.write('d.txt', tableText(4, 'Four'));
@@ -182,9 +186,7 @@ test('OBJ-080: two files with the same object are both known, the open one first
 });
 
 test('Q-PER-4: reading can be stopped, and started again', async () => {
-  const workspace = makeWorkspace(
-    manyTables(600, (i) => `T${i}`),
-  );
+  const workspace = makeWorkspace(manyTables(600, (i) => `T${i}`));
   const reading = workspace.index.start([workspace.folder]);
   workspace.index.stop();
   await reading;
@@ -195,9 +197,7 @@ test('Q-PER-4: reading can be stopped, and started again', async () => {
 });
 
 test('Q-PER-5: a question waits for the index only as long as it says', async () => {
-  const workspace = makeWorkspace(
-    manyTables(300, (i) => `T${i}`),
-  );
+  const workspace = makeWorkspace(manyTables(300, (i) => `T${i}`));
   void workspace.index.start([workspace.folder]);
   const started = performance.now();
   expect(await workspace.index.ready(1)).toBe(false);
@@ -227,9 +227,7 @@ test('Q-COR-4: one file has one name, however its address is written', () => {
 });
 
 test('Q-PER-5: stopped while changed files are read again, the index says that it may be old', async () => {
-  const workspace = makeWorkspace(
-    manyTables(300, () => 'Old'),
-  );
+  const workspace = makeWorkspace(manyTables(300, () => 'Old'));
   await workspace.read();
   for (let i = 0; i < 300; i++) {
     workspace.write(`${i}.txt`, tableText(i + 1, 'New'));
@@ -246,9 +244,7 @@ test('Q-PER-5: stopped while changed files are read again, the index says that i
 
 test('Q-PER-4: thousands of deleted files are one pass', async () => {
   const count = 5000;
-  const workspace = makeWorkspace(
-    manyTables(count, (i) => `T${i}`),
-  );
+  const workspace = makeWorkspace(manyTables(count, (i) => `T${i}`));
   await workspace.read();
   // Processor time: the clock also counts what other programs do meanwhile.
   const millisecondsFor = (changes: { uri: string; deleted: boolean }[]) => {
@@ -258,11 +254,14 @@ test('Q-PER-4: thousands of deleted files are one pass', async () => {
     return (user + system) / 1000;
   };
   // Nothing of these is known, so it can be repeated, and the best try says how fast the code is.
-  const unknownFiles = Array.from({ length: count }, (_, i) => ({ uri: workspace.uri(`other/${i}.js`), deleted: true }));
+  const unknownFiles = Array.from({ length: count }, (_, i) => ({
+    uri: workspace.uri(`other/${i}.js`),
+    deleted: true,
+  }));
   expect(Math.min(...Array.from({ length: 5 }, () => millisecondsFor(unknownFiles)))).toBeLessThan(300); // it was 1.7 s
-  expect(millisecondsFor(Array.from({ length: count }, (_, i) => ({ uri: workspace.uri(`${i}.txt`), deleted: true })))).toBeLessThan(
-    300,
-  );
+  expect(
+    millisecondsFor(Array.from({ length: count }, (_, i) => ({ uri: workspace.uri(`${i}.txt`), deleted: true }))),
+  ).toBeLessThan(300);
   await waitUntilReady(workspace.index);
   expect(workspace.names()).toEqual([]);
 });
@@ -349,7 +348,12 @@ const replaceSecretly = (path: string, text: string) => {
 
 test('F-WSP-5, C14: after a restart only what has changed is read', async () => {
   const next = await twoSessions(
-    { 'a.txt': tableText(1, 'One', 'F'), 'b.txt': tableText(2, 'Two'), 'c.txt': tableText(3, 'Three'), 'letter.txt': 'Dear Sir' },
+    {
+      'a.txt': tableText(1, 'One', 'F'),
+      'b.txt': tableText(2, 'Two'),
+      'c.txt': tableText(3, 'Three'),
+      'letter.txt': 'Dear Sir',
+    },
     (workspace) => {
       replaceSecretly(join(workspace.folder, 'a.txt'), tableText(1, 'Uno', 'F'));
       workspace.write('b.txt', tableText(2, 'Second'));
@@ -447,15 +451,16 @@ test('Q-PER-3: a file of 16 MB and more is shared by the threads', async () => {
   const largeCodeunit = (id: number) =>
     `OBJECT Codeunit ${id} C${id}\r\n{\r\n  CODE\r\n  {\r\n    PROCEDURE P${id}@1();\r\n    BEGIN\r\n${comment.repeat(400)}    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
   const count = Math.ceil(LARGE_FILE_BYTES / largeCodeunit(1).length) + 5;
-  const workspace = makeWorkspace({ 'all.txt': Array.from({ length: count }, (_, i) => largeCodeunit(i + 1)).join('') });
+  const workspace = makeWorkspace({
+    'all.txt': Array.from({ length: count }, (_, i) => largeCodeunit(i + 1)).join(''),
+  });
   await workspace.read();
   const objects = [...workspace.index.all()].map(({ object }) => object);
   const height = largeCodeunit(1).split('\r\n').length - 1;
   expect(objects.map(({ id }) => id)).toEqual(Array.from({ length: count }, (_, i) => i + 1));
   expect(
     objects.every(
-      ({ at, functions }, i) =>
-        unpack(at).line === i * height && unpack(functions[0].at).line === i * height + 4,
+      ({ at, functions }, i) => unpack(at).line === i * height && unpack(functions[0].at).line === i * height + 4,
     ),
   ).toBe(true);
 });

@@ -1,7 +1,17 @@
 // Completion of types, new variables, statements and functions, through the protocol (specs/003-writing.md: C8, C9; F-CMP-6, F-CMP-7).
 import { expect, test } from 'vitest';
 import { InsertTextFormat } from 'vscode-languageserver/node';
-import { changesOnAccept, editOf, itemsAt, itemsInCode, labelsAt, labelsInCode, labelsOf, originOf, withLabel } from './completion-editor.ts';
+import {
+  changesOnAccept,
+  editOf,
+  itemsAt,
+  itemsInCode,
+  labelsAt,
+  labelsInCode,
+  labelsOf,
+  originOf,
+  withLabel,
+} from './completion-editor.ts';
 import { yardWith, yardWithout } from './completion-fixtures.ts';
 
 test('C8, F-CMP-6, TYP-012: an object by its name, written as its number', async () => {
@@ -140,7 +150,10 @@ test('F-CMP-7: no function between the variables of an object, but behind them',
 });
 
 test('F-CMP-7, DCL-041, DCL-042: a subscriber has the parameters of its publisher, and a free number', async () => {
-  const betweenFunctions = yardWith('; END;').replace('    LOCAL PROCEDURE Other@2', '    even│\n\n    LOCAL PROCEDURE Other@2');
+  const betweenFunctions = yardWith('; END;').replace(
+    '    LOCAL PROCEDURE Other@2',
+    '    even│\n\n    LOCAL PROCEDURE Other@2',
+  );
   const all = await itemsAt(betweenFunctions);
   const item = withLabel(all, '[EventSubscriber] OnAfterPost');
   expect(originOf(item)).toBe('Codeunit 50002 Boat-Post');

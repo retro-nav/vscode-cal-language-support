@@ -10,7 +10,15 @@ import {
   type Range,
   type SemanticTokensLegend,
 } from 'vscode-languageserver/node';
-import { connectEditor, initialize, lineWith, makeTemporaryFolder, openDocument, positionOf, withCrLf } from './editor.ts';
+import {
+  connectEditor,
+  initialize,
+  lineWith,
+  makeTemporaryFolder,
+  openDocument,
+  positionOf,
+  withCrLf,
+} from './editor.ts';
 
 const TABLE = `OBJECT Table 50000 Boat Of Mine
 {
@@ -146,10 +154,10 @@ async function coloursIn(lineText: string, range = wholeText) {
 /** The line with its hints in ‹›. */
 async function withHints(lineText: string) {
   const line = lineOf(lineText);
-  const hints = await editor.sendRequest<InlayHint[]>(
-    'textDocument/inlayHint',
-    { textDocument, range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } } },
-  );
+  const hints = await editor.sendRequest<InlayHint[]>('textDocument/inlayHint', {
+    textDocument,
+    range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } },
+  });
   let text = lines[line];
   for (const { position, label } of hints.filter((hint) => hint.position.line === line).reverse()) {
     const shown = typeof label === 'string' ? label : label[0].value;
@@ -201,7 +209,10 @@ test('F-HL-2: parameters, globals, locals, fields and platform functions differ;
   ]);
   expect(await coloursIn('Total += "My Step"')).toEqual(['variable+modification+global Total', 'parameter "My Step"']);
   expect(await coloursIn('FOR i := 1')).toEqual(['variable+modification i']);
-  expect(await coloursIn(`Boat."No." := 'x'`)).toEqual(['variable+global+temporary Boat', 'property+modification "No."']);
+  expect(await coloursIn(`Boat."No." := 'x'`)).toEqual([
+    'variable+global+temporary Boat',
+    'property+modification "No."',
+  ]);
   expect(await coloursIn('Boat.INSERT')).toEqual(['variable+global+temporary Boat', 'function+defaultLibrary INSERT']);
   expect(await coloursIn('Kind::Motor: EXIT')).toEqual(['parameter Boat', 'property Kind', 'enumMember Motor']);
 });
@@ -227,7 +238,10 @@ test('F-WSP-12: names from objects outside the number ranges; one of our fields 
     'variable+global+temporary Boat',
     'property+modification+outside "No."',
   ]);
-  expect(await coloursIn("WITH Ship DO Clash := ''")).toEqual(['variable+temporary Ship', 'property+modification Clash']);
+  expect(await coloursIn("WITH Ship DO Clash := ''")).toEqual([
+    'variable+temporary Ship',
+    'property+modification Clash',
+  ]);
   expect(await coloursIn("Paint('RED'")).toEqual([
     'function Paint',
     'variable+temporary Ship',
@@ -299,8 +313,12 @@ test('F-NAV-5: a name that is not known marks nothing, and never the words that 
 });
 
 test('F-NAV-5, STM-040, STM-041: words that belong together', async () => {
-  expect(await occurrencesOf('IF i = 5', 'IF')).toEqual(['0 IF', '0 THEN', '2 ELSE'].map((occurrence) => `${occurrence}:`));
-  expect(await occurrencesOf('FOR i', 'FOR')).toEqual(['0 FOR', '0 TO', '0 DO', '2 BREAK'].map((occurrence) => `${occurrence}:`));
+  expect(await occurrencesOf('IF i = 5', 'IF')).toEqual(
+    ['0 IF', '0 THEN', '2 ELSE'].map((occurrence) => `${occurrence}:`),
+  );
+  expect(await occurrencesOf('FOR i', 'FOR')).toEqual(
+    ['0 FOR', '0 TO', '0 DO', '2 BREAK'].map((occurrence) => `${occurrence}:`),
+  );
   expect(await occurrencesOf('FOR i', 'BEGIN')).toEqual(['0 BEGIN:', '7 END:']);
   expect(await occurrencesOf('WHILE TRUE', 'WHILE')).toEqual(['0 WHILE:', '0 DO:', '1 BREAK:']);
   expect(await occurrencesOf('CASE Boat.Kind', 'CASE')).toEqual(['0 CASE:', '0 OF:', '2 ELSE:', '3 END:']);

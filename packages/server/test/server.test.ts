@@ -74,9 +74,7 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   const link = problem.codeDescription!.href;
   const root = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/';
   expect(link.startsWith(root)).toBe(true);
-  expect(readFileSync(link.slice(root.length), 'utf8')).toContain(
-    `**${problems['semicolon-before-else'].rule}**`,
-  );
+  expect(readFileSync(link.slice(root.length), 'utf8')).toContain(`**${problems['semicolon-before-else'].rule}**`);
   const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
   for (const [code, { rule }] of Object.entries(problems)) {
     const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
@@ -109,10 +107,15 @@ test('Q-COR-4: columns count UTF-16 units, also behind letters outside the first
   const line = "IF b THEN c := '😀é'; ELSE d := 1;";
   const [problem] = await problemsOf(uri, codeunitWith(line));
   const semicolon = 6 + line.indexOf(';');
-  expect(problem.range).toEqual({ start: { line: 6, character: semicolon }, end: { line: 6, character: semicolon + 1 } });
+  expect(problem.range).toEqual({
+    start: { line: 6, character: semicolon },
+    end: { line: 6, character: semicolon + 1 },
+  });
   await tell('textDocument/didChange', {
     textDocument: { uri, version: 2 },
-    contentChanges: [{ range: { start: { line: 6, character: semicolon }, end: { line: 6, character: semicolon + 1 } }, text: '' }],
+    contentChanges: [
+      { range: { start: { line: 6, character: semicolon }, end: { line: 6, character: semicolon + 1 } }, text: '' },
+    ],
   });
   await waitUntilAnswered();
   expect(published.get(uri)).toMatchObject({ version: 2, diagnostics: [] });

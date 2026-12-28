@@ -9,6 +9,7 @@ export { type OutlineItem, type OutlineKind, outline } from './outline.ts';
 export { type Fold, folds, selections } from './ranges.ts';
 export { Parser } from './structure.ts';
 export * from './binder.ts';
+export * from './files.ts';
 export * from './platform.ts';
 export * from './scopes.ts';
 export * from './types.ts';

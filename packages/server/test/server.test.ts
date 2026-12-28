@@ -1,6 +1,9 @@
 // The server through its protocol: what an editor sends, and what it gets back.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import { StreamMessageReader, StreamMessageWriter, createConnection, createProtocolConnection } from 'vscode-languageserver/node';
 import { problems } from '@cal/core';
@@ -10,7 +13,7 @@ interface Range { start: { line: number; character: number }; end: { line: numbe
 interface Problem { code: string; range: Range; codeDescription: { href: string }; message: string }
 
 const [up, down] = [new PassThrough(), new PassThrough()];
-serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)));
+serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
 const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
 const published = new Map<string, { version?: number; diagnostics: Problem[] }>();
 editor.onNotification('textDocument/publishDiagnostics', (p: { uri: string; version?: number; diagnostics: Problem[] }) => { published.set(p.uri, p); });
@@ -108,3 +111,41 @@ test('Q-PER-1: Replace All, several cursors and changes in any order give the te
   await settle();
   expect(published.get(uri)!.diagnostics).toEqual([]);
 });
+
+test('F-WSP-4: the workspace is read in the background with progress, watched, and read again on request', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cal-')), [up, down] = [new PassThrough(), new PassThrough()], watched: { globPattern: string; kind: number }[] = [], progress: { kind: string }[] = [];
+  serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'));
+  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  editor.onRequest('client/registerCapability', ({ registrations }: { registrations: { method: string; registerOptions: { watchers: typeof watched } }[] }) => { for (const r of registrations) if (r.method === 'workspace/didChangeWatchedFiles') watched.push(...r.registerOptions.watchers); });
+  let made = 0;
+  editor.onRequest('window/workDoneProgress/create', async () => { made++; await new Promise(r => setTimeout(r, 700)); return null; }); // an editor that is still starting
+  editor.onNotification('$/progress', (p: { value: { kind: string } }) => { progress.push(p.value); });
+  editor.listen();
+  type State = { index: { state: string; files: number; objects: number } };
+  const until = async (objects: number) => { for (let i = 0; i < 400; i++) { const { index } = await editor.sendRequest<State>('cal/state', {}); if (index.state === 'ready' && index.objects === objects) return; await new Promise(r => setTimeout(r, 25)); } throw new Error(`never ${objects} objects`); };
+  try {
+    mkdirSync(join(dir, 'sub'));
+    for (let i = 0; i < 3000; i++) writeFileSync(join(dir, i % 2 ? 'sub' : '.', `${i}.txt`), body(...Array.from({ length: 300 }, (_, n) => `a := ${n};`)).replace('50000', `${50000 + i}`));
+    const uri = pathToFileURL(dir).href;
+    await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: { window: { workDoneProgress: true }, workspace: { workspaceFolders: true, didChangeWatchedFiles: { dynamicRegistration: true } } }, workspaceFolders: [{ uri, name: 'x' }] });
+    await editor.sendNotification('initialized', {});
+    await until(3000);
+    expect(watched.map(w => w.kind)).toEqual([5, 2]);
+    await new Promise(r => setTimeout(r, 1500));
+    expect(made).toBeLessThan(2);
+    expect(progress.filter(p => p.kind === 'begin')).toHaveLength(made);
+    expect(progress.filter(p => p.kind === 'end')).toHaveLength(made);
+    // The old side of a comparison counts for nothing.
+    await editor.sendNotification('textDocument/didOpen', { textDocument: { uri: 'git:/x/a.txt?{}', languageId: 'cal', version: 1, text: body() } });
+    await until(3000);
+    rmSync(join(dir, 'sub'), { recursive: true });
+    await editor.sendNotification('workspace/didChangeWatchedFiles', { changes: [{ uri: `${uri}/sub`, type: 3 }] });
+    await until(1500);
+    writeFileSync(join(dir, 'new.txt'), body());
+    await editor.sendRequest('cal/index/start', {});
+    await until(1501);
+    await editor.sendNotification('workspace/didChangeWorkspaceFolders', { event: { added: [], removed: [{ uri, name: 'x' }] } });
+    for (let i = 0; i < 100 && (await editor.sendRequest<State>('cal/state', {})).index.objects; i++) await new Promise(r => setTimeout(r, 20));
+    expect((await editor.sendRequest<State>('cal/state', {})).index).toMatchObject({ state: 'none', files: 0, objects: 0 });
+  } finally { await editor.sendRequest('shutdown'); editor.dispose(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);

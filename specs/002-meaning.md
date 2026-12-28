@@ -1,6 +1,6 @@
 # 002 Meaning
 
-Milestone 2. In progress since 2026-12-28; two questions at the end are still open and block nothing before step 7. Knows what every name and number stands for, across the workspace, and shows it.
+Milestone 2. In progress since 2026-12-28. Knows what every name and number stands for, across the workspace, and shows it.
 
 **Requirements:** F-HL-2, F-HOV-1 to 5, F-HOV-7, F-NAV-1, F-NAV-5, F-NAV-7, F-INL-1, F-INL-4, F-WSP-4, F-WSP-6, F-WSP-8, Q-COR-5, Q-PER-2 (hover and definition) to 5, Q-USE-1.
 **Rules:** `RES-001` to `005`, `RES-010` to `015`, `RES-022` to `024`, `TYP-010` to `021`, `EXP-030` to `034`, `EXP-040` to `044`, `STM-030`, `OBJ-001` to `003`, `OBJ-015`, `OBJ-030`, `OBJ-032`, `OBJ-036`, `OBJ-040`, `OBJ-050`, `OBJ-052`, `OBJ-080` to `082`, and the four that waited in [001](001-syntax.md#rules-that-wait): `DCL-001`, `DCL-003`, `PRP-032`, `PRP-052`.
@@ -48,16 +48,19 @@ Find all references, completion and signatures (milestone 3), an index that surv
 1. **Measure first:** *done.* 290 MB in 10,000 files with 672,300 functions: 9.6 s with one thread, 6.0 s with two workers, 3.9 s and 982 MB with three. TypeScript is fast enough; use up to three workers.
 2. **Try B12:** *done*, on all of CRONUS (`product-binding`). In 55,587 functions the binder finds each of the 161,235 fields that NAV's compiler used, and claims no other. What this does **not** show: 2,343 functions, empty or with a name that occurs twice; 1,568 of 13,194 fields before `::`, which the compiler drops; anything but fields; the order `WITH` before locals (OQ-14); and `scopes.ts`, because the check builds its scopes from the compiled code.
 3. Declarations of one object, and the scopes in it: *done* (`scopes.ts`). B11 holds for code and expressions in `cal-open-library` (`corpus-names`), and the cases cover each kind of object.
-4. The index, with files that change, and progress.
+4. The index, with files that change, and progress: *done* (`packages/server/src/index.ts`, `worker.ts`). Through the packaged server (`speed-index`), 290 MB take 4.6 s and 1,059 MB as 10,000 files, 10.9 s and 1,238 MB as one file; a key meanwhile takes at most 33 ms. Links and names that begin with a dot are left out. Not settled: one encoding setting counts for all folders, and names that differ only in upper and lower case are two files.
 5. The binder: code first, then properties and formulas.
 6. Hover, definition, symbol search, *Go to object*.
 7. Colours, hints, occurrences, and their settings.
 8. Measure B13 and B14 through the packaged server.
 
+## Decided by the owner, on 2026-12-28
+
+- F-NAV-5 (occurrences, matching `BEGIN`/`END`) stays in this milestone and is built last. It can move to milestone 3.
+- Hints that are on by default: object names (F-INL-1) and text constants (F-INL-4). All others are off.
+
 ## For the owner to decide
 
 | Question | Suggestion |
 | --- | --- |
-| F-NAV-5 (occurrences, matching `BEGIN`/`END`) is P2. Keep it here? | yes, but last: it can move to milestone 3 without harm |
 | Is milestone 1 released before milestone 2 is built? | yes, as a preview: real files from users are the only cure for [roadblock 2](../docs/roadblocks.md). It needs the publisher account, the public repository, and the rights to `[OBS]` rules settled |
-| Hints are on by default? | object names and text constants on, everything else off |

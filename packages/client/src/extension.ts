@@ -11,12 +11,13 @@ export async function activate(context: vscode.ExtensionContext) {
   client = new LanguageClient('cal', 'C/AL', { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } }, {
     documentSelector: [{ language: 'cal' }],
     outputChannel: log,
-    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off') },
+    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding') },
     synchronize: { configurationSection: 'cal' },
   });
   context.subscriptions.push(
     log, client,
     vscode.workspace.onDidOpenTextDocument(d => void opened(d, log)),
+    vscode.commands.registerCommand('cal.readWorkspace', () => client?.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => { const d = vscode.window.activeTextEditor?.document; if (d) { asked.delete(d.uri.toString()); await checkEncoding(d, true); } }),
   );
@@ -91,7 +92,7 @@ async function reportProblem(context: vscode.ExtensionContext) {
     file: d && { language: d.languageId, extension: /\.[^./\\]*$/.exec(d.uri.path)?.[0], scheme: d.uri.scheme, encoding: d.encoding, lineEnding: d.eol === vscode.EndOfLine.LF ? 'LF' : 'CRLF', lines: d.lineCount },
     otherExtensionsForCal: otherOwners(context).map(e => e.id),
     settings: { theme: vscode.workspace.getConfiguration('workbench').get('colorTheme'), folding: editor.get('folding'), foldingStrategy: editor.get('foldingStrategy'), cal: vscode.workspace.getConfiguration('cal') },
-    openFiles: client?.isRunning() ? await client.sendRequest('cal/state') : [],
+    state: client?.isRunning() ? await client.sendRequest('cal/state') : undefined,
   };
   const text = JSON.stringify(report, null, 2);
   await vscode.env.clipboard.writeText(text);

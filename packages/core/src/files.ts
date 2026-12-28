@@ -1,0 +1,67 @@
+import { type ObjectDeclaration, Names, declarations } from './declarations.ts';
+import { CalDocument } from './document.ts';
+import { type Encoding, decode, detectEncoding } from './encoding.ts';
+
+const HEADER = /^OBJECT[ \t]+\[?[ \t]*[A-Za-z]+[ \t]+\d/i, HEADER_LENGTH = 200;
+const NL = 10, CR = 13, J = 74, BRACE = 125;
+
+/** What a file declares. */
+export function fileDeclarations(bytes: Uint8Array, configured?: Encoding, names = new Names()): ObjectDeclaration[] {
+  return declarations(CalDocument.declarations(decode(bytes, detectEncoding(bytes, configured).encoding)), names);
+}
+
+/**
+ * The same for a file that is too large to be read at once: a complete export can be one file of 300 MB. It is cut where an object seems to
+ * begin (FMT-010): a header at column 1, after a `}` alone at column 1. Inside a comment, a text or a layout this can find objects that are
+ * none, so it is only for files that no editor opens. Places are those in the text of the whole file.
+ */
+export function* largeDeclarations(size: number, read: (from: number, to: number) => Uint8Array, configured?: Encoding, names = new Names(), window = 1 << 24): Generator<ObjectDeclaration> {
+  const encoding = encodingOf(size, read, configured, window);
+  let from = 0, offset = 0, length = window;
+  while (from < size) {
+    const bytes = read(from, Math.min(size, from + length)), last = from + bytes.length >= size, cuts = [0, ...starts(bytes, encoding, last)];
+    if (!bytes.length) return;
+    if (last) cuts.push(bytes.length);
+    else if (cuts.length === 1) { length *= 2; continue; } // an object larger than the window
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const text = decode(bytes.subarray(cuts[i], cuts[i + 1]), encoding);
+      for (const o of declarations(CalDocument.declarations(text), names)) { move(o, offset); yield o; }
+      offset += text.length;
+    }
+    from += cuts[cuts.length - 1];
+    length = window;
+  }
+}
+
+/** Every window has its say; a single one that is no UTF-8 decides against it. */
+function encodingOf(size: number, read: (from: number, to: number) => Uint8Array, configured: Encoding | undefined, window: number): Encoding {
+  let best: Encoding | undefined, sure = false;
+  for (let from = 0; from < size;) {
+    let bytes = read(from, Math.min(size, from + window));
+    if (!bytes.length) break;
+    if (from + bytes.length < size) { const end = bytes.lastIndexOf(NL) + 1; if (end) bytes = bytes.subarray(0, end); } // no letter is cut in two
+    const found = detectEncoding(bytes, configured);
+    if (from === 0 && /^utf(?:16|8bom)/.test(found.encoding)) return found.encoding;
+    if (!found.ascii && (best === undefined || best === 'utf8' || (!sure && found.certain && found.encoding !== 'utf8'))) { best = found.encoding; sure = found.certain && best !== 'utf8'; }
+    from += bytes.length;
+  }
+  return best ?? configured ?? 'cp850';
+}
+
+function* starts(bytes: Uint8Array, encoding: Encoding, last: boolean): Generator<number> {
+  const wide = encoding.startsWith('utf16') ? 2 : 1, high = encoding === 'utf16le' ? 1 : 0;
+  const unit = (i: number) => (wide === 1 ? bytes[i] : (bytes[i + high] << 8) | bytes[i + 1 - high]);
+  // The rarest letter of OBJECT is the quickest to look for.
+  for (let j = bytes.indexOf(J); j >= 0; j = bytes.indexOf(J, j + 1)) {
+    const at = j - (wide === 2 && high === 0 ? 1 : 0) - 2 * wide, end = at + HEADER_LENGTH * wide;
+    if (at < wide || at % wide || (unit(at - wide) !== NL && unit(at - wide) !== CR) || (!last && end > bytes.length)) continue;
+    let before = at - wide;
+    while (before >= 0 && (unit(before) === NL || unit(before) === CR || unit(before) === 32 || unit(before) === 9)) before -= wide;
+    if (before < 0 || unit(before) !== BRACE || (before > 0 && unit(before - wide) !== NL && unit(before - wide) !== CR)) continue;
+    if (HEADER.test(decode(bytes.subarray(at, end), wide === 1 ? 'windows1252' : encoding))) yield at;
+  }
+}
+function move(o: ObjectDeclaration, by: number) {
+  o.at += by;
+  for (const list of [o.fields, o.functions, o.columns]) for (const x of list) x.at += by;
+}

@@ -1,17 +1,18 @@
-// Measures Q-PER-3: the first index of 300 MB in 10,000 files, made from the objects of cal-open-library. `node speed-index.ts [workers …]`
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// Measures Q-PER-3 and Q-PER-4 (B13): the packaged server reads 300 MB while somebody types in an object of 3.5 MB. Run `package` first.
+import { type ChildProcess, fork } from 'node:child_process';
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { CalDocument, K, Names, type ObjectDeclaration, childrenOf, declarations, decode, detectEncoding } from '../core/src/index.ts';
+import { CalDocument, K, childrenOf } from '../core/src/index.ts';
+import { largeObject } from '../core/large.ts';
 
-const FILES = 10_000, SIZE = 300e6, dir = '/tmp/export';
+const FILES = 10_000, SIZE = 300e6, dir = '/tmp/export', whole = '/tmp/whole', SECONDS = 15, MEGABYTES = 1500, KEY = 100;
 
 /** Whole objects, their code made longer with functions of other objects, each with a number and name of its own. */
 function make() {
   const library = 'corpus/cal-open-library/BaseApp', objects: string[] = [], functions: string[] = [];
   for (const f of readdirSync(library).filter(n => /\.txt$/i.test(n)).sort()) {
     const text = readFileSync(join(library, f), 'latin1'), doc = new CalDocument(text);
-    if (doc.problems().length) continue;
+    if (doc.problems().length || !text.includes('OBJECT')) continue; // some files of the library are blank
     objects.push(text);
     for (const o of childrenOf({ node: doc.root, start: 0 })) for (const s of childrenOf(o)) if (s.node.kind === K.Section) for (const p of childrenOf(s)) if (p.node.kind === K.Function) functions.push(doc.slice(p));
   }
@@ -27,39 +28,53 @@ function make() {
   }
   return bytes;
 }
-function read(files: string[]) {
-  const names = new Names(), found: { file: string; objects: ObjectDeclaration[] }[] = [];
-  for (const f of files) { const bytes = new Uint8Array(readFileSync(join(dir, f))); found.push({ file: f, objects: declarations(CalDocument.declarations(decode(bytes, detectEncoding(bytes).encoding)), names) }); }
-  return found;
+
+interface Message { id?: number; method?: string; result?: { index: { state: string; files: number; objects: number; failed: number } }; params: { version?: number } }
+const memory = (server: ChildProcess) => Number(/VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${server.pid}/status`, 'utf8'))![1]) / 1024;
+const p95 = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length * 0.95)] ?? 0;
+const text = largeObject(), line = text.split(/\r\n|\n|\r/).findIndex((l, i) => i > 30_000 && l.includes(' := ')), character = text.split(/\r\n|\n|\r/)[line].indexOf(' := ') + 4;
+
+async function measure(what: string, folder: string): Promise<boolean> {
+  const server = fork('packages/client/dist/server.js', ['--node-ipc'], { stdio: 'inherit' }), answers = new Map<number, (r: Message['result']) => void>(), published = new Map<number, () => void>();
+  let id = 0, version = 1;
+  server.on('message', (m: Message) => {
+    if (m.id !== undefined && !m.method) { answers.get(m.id)?.(m.result); answers.delete(m.id); }
+    else if (m.method === 'textDocument/publishDiagnostics') published.get(m.params.version!)?.();
+  });
+  const tell = (method: string, params: object) => server.send({ jsonrpc: '2.0', method, params });
+  const ask = (method: string, params: object) => new Promise<Message['result']>(done => { answers.set(++id, done); server.send({ jsonrpc: '2.0', id, method, params }); });
+  const shown = () => new Promise<void>(done => { published.set(version, done); });
+  const textDocument = { uri: 'file:///large.cal' };
+  const type = async () => {
+    const start = performance.now(), size = version % 2 ? 0 : 1;
+    version++;
+    const done = shown();
+    tell('textDocument/didChange', { textDocument: { ...textDocument, version }, contentChanges: [{ range: { start: { line, character }, end: { line, character: character + size } }, text: size ? '' : '-' }] });
+    await done;
+    return performance.now() - start;
+  };
+  await ask('initialize', { processId: process.pid, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: `file://${folder}`, name: 'export' }] });
+  const opened = shown();
+  tell('textDocument/didOpen', { textDocument: { ...textDocument, languageId: 'cal', version, text } });
+  await opened;
+  for (let i = 0; i < 20; i++) await type(); // warm up
+  const start = performance.now(), keys: number[] = [];
+  tell('initialized', {});
+  let index: NonNullable<Message['result']>['index'];
+  do {
+    keys.push(await type());
+    ({ index } = (await ask('cal/state', {}))!);
+    await new Promise(r => setTimeout(r, 30));
+  } while (index.state !== 'ready');
+  const seconds = (performance.now() - start) / 1000, megabytes = memory(server), most = Math.max(...keys), usual = p95(keys);
+  console.log(`${what}: ${index.objects} objects in ${seconds.toFixed(1)} s, at most ${megabytes.toFixed(0)} MB; a key meanwhile p95 ${usual.toFixed(0)} ms, longest ${most.toFixed(0)} ms (${keys.length}); ${index.failed} files failed`);
+  server.kill();
+  return seconds < SECONDS && megabytes < MEGABYTES && usual < KEY && !index.failed;
 }
-if (!isMainThread) {
-  parentPort!.on('message', (files: string[] | null) => { if (files) parentPort!.postMessage(read(files)); else parentPort!.close(); });
-} else if (process.argv[2] === 'one') {
-  // One measurement in a process of its own, so that memory is its own as well.
-  const jobs = Number(process.argv[3]), files = readdirSync(dir), start = performance.now();
-  let all: { file: string; objects: ObjectDeclaration[] }[] = [], longest = 0;
-  if (!jobs) all = read(files);
-  else {
-    const batches: string[][] = [];
-    for (let i = 0; i < files.length; i += 100) batches.push(files.slice(i, i + 100));
-    let last = performance.now();
-    const beat = setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last - 5); last = now; }, 5);
-    await Promise.all(Array.from({ length: jobs }, () => new Promise<void>((done, failed) => {
-      const w = new Worker(new URL(import.meta.url), { workerData });
-      const next = () => { const b = batches.pop(); w.postMessage(b ?? null); };
-      w.on('message', found => { all.push(...found); next(); }); w.on('error', failed); w.on('exit', () => done());
-      next();
-    })));
-    clearInterval(beat);
-  }
-  const time = performance.now() - start;
-  let functions = 0, fields = 0;
-  for (const f of all) for (const o of f.objects) { functions += o.functions.length; fields += o.fields.length; }
-  const peak = process.resourceUsage().maxRSS / 1024;
-  globalThis.gc?.();
-  console.log(`${jobs || 'no'} worker(s): ${(time / 1000).toFixed(1)} s, peak ${peak.toFixed(0)} MB, kept ${(process.memoryUsage().heapUsed / 1e6).toFixed(0)} MB, main thread busy at most ${longest.toFixed(0)} ms; ${all.length} files, ${functions} functions, ${fields} fields`);
-} else {
-  const { execFileSync } = await import('node:child_process');
-  console.log(`${(make() / 1e6).toFixed(0)} MB in ${FILES} files`);
-  for (const jobs of process.argv.length > 2 ? process.argv.slice(2) : ['0', '1', '2', '4']) execFileSync(process.execPath, ['--expose-gc', import.meta.filename, 'one', jobs], { stdio: 'inherit' });
-}
+console.log(`${(make() / 1e6).toFixed(0)} MB`);
+let good = await measure('10,000 files', dir);
+mkdirSync(whole, { recursive: true });
+for (const f of readdirSync(dir)) appendFileSync(join(whole, 'all.txt'), readFileSync(join(dir, f)));
+rmSync(dir, { recursive: true });
+good = await measure('one file', whole) && good;
+process.exit(good ? 0 : 1);

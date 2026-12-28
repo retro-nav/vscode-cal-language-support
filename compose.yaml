@@ -137,7 +137,7 @@ services:
     network_mode: none
     command: node packages/server/speed.ts
 
-  # The first index of 300 MB, without the server (Q-PER-3). Takes about a minute.
+  # The packaged server reads 300 MB while somebody types (B13: Q-PER-3, Q-PER-4). Run `package` first. Takes about a minute.
   speed-index:
     <<: *node
     profiles: [tools]

@@ -8,5 +8,6 @@ const common = { bundle: true, platform: 'node', format: 'cjs', target: 'node20'
 await Promise.all([
   build({ ...common, entryPoints: ['packages/client/src/extension.ts'], outfile: `${out}/extension.js`, external: ['vscode'] }),
   build({ ...common, entryPoints: ['packages/server/src/main.ts'], outfile: `${out}/server.js` }),
+  build({ ...common, entryPoints: ['packages/server/src/worker.ts'], outfile: `${out}/worker.js` }),
 ]);
 copyFileSync('LICENSE', 'packages/client/LICENSE');

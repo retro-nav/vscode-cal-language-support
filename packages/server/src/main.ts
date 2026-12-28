@@ -1,7 +1,10 @@
+import { dirname, join } from 'node:path';
 import {
-  type Connection, type Diagnostic, DiagnosticSeverity, type DocumentSymbol, FoldingRangeKind, ProposedFeatures, SymbolKind, TextDocumentSyncKind, createConnection,
+  type Connection, type Diagnostic, DiagnosticSeverity, type DocumentSymbol, FoldingRangeKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { CalDocument, type Edit, Lines, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { CalDocument, type Edit, declarations, Lines, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { Index, fileOf } from './index.ts';
+import { showProgress } from './progress.ts';
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
 class Open {
@@ -30,20 +33,49 @@ const symbolKinds: Record<OutlineKind, SymbolKind> = {
   function: SymbolKind.Function, event: SymbolKind.Event, trigger: SymbolKind.Method,
 };
 
-export function serve(connection: Connection) {
+/** `worker` is the program of the threads that read the workspace. */
+export function serve(connection: Connection, worker: string) {
   const open = new Map<string, Open>();
-  let off = new Set<string>();
+  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false;
+  const index = new Index(worker, () => progress()), progress = showProgress(connection, index, () => canProgress);
+  const chosen = (setting: unknown) => (typeof setting === 'string' && setting !== 'auto' ? setting : undefined);
+  /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
+  const local = () => [...new Set(folders.filter(f => fileOf(f) !== f).map(fileOf))];
 
-  connection.onInitialize(({ initializationOptions }) => {
+  connection.onInitialize(({ initializationOptions, workspaceFolders, capabilities: { window, workspace } }) => {
     off = new Set(initializationOptions?.problemsOff ?? []);
+    encoding = chosen(initializationOptions?.encoding);
+    folders = (workspaceFolders ?? []).map(f => f.uri);
+    canProgress = window?.workDoneProgress === true;
+    canWatch = workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
+    canFolders = workspace?.workspaceFolders === true;
     return {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
+        workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
       },
       serverInfo: { name: 'cal-language-server' },
     };
   });
+
+  /** The old side of a comparison is a document too, but nothing of it is true now. */
+  const counts = (uri: string) => { const scheme = uri.slice(0, uri.indexOf(':') + 1); return scheme === 'file:' || scheme === 'untitled:' || folders.some(f => f.startsWith(scheme)); };
+  connection.onInitialized(() => {
+    // Deleting or moving a folder is one event, with the name of the folder: so everything that comes and goes is watched.
+    if (canWatch) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: [
+      { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete }, { globPattern: '**/*.{[tT][xX][tT],[cC][aA][lL],[nN][aA][vV]}', kind: WatchKind.Change }] })
+      .catch(e => connection.console.warn(`Changes of files are not followed: ${e}`));
+    if (canFolders) connection.workspace.onDidChangeWorkspaceFolders(({ added, removed }) => {
+      const gone = new Set(removed.map(f => f.uri));
+      folders = [...folders.filter(f => !gone.has(f)), ...added.map(f => f.uri)];
+      void index.start(local());
+    });
+    void index.start(local(), encoding);
+  });
+  connection.onDidChangeWatchedFiles(({ changes }) => { void index.filesChanged(changes.map(c => ({ uri: c.uri, deleted: c.type === FileChangeType.Deleted }))); });
+  /** Reads the workspace again, also after the user stopped it. */
+  connection.onRequest('cal/index/start', () => { void index.start(local(), encoding); });
 
   const publish = (uri: string) => {
     const o = open.get(uri);
@@ -64,7 +96,7 @@ export function serve(connection: Connection) {
     void connection.sendDiagnostics({ uri, version: o.version, diagnostics });
   };
 
-  connection.onDidOpenTextDocument(({ textDocument: d }) => { open.set(d.uri, new Open(d.text, d.version)); publish(d.uri); });
+  connection.onDidOpenTextDocument(({ textDocument: d }) => { const o = new Open(d.text, d.version); open.set(d.uri, o); if (counts(d.uri)) index.opened(d.uri, () => declarations(o.doc)); publish(d.uri); });
   connection.onDidChangeTextDocument(({ textDocument: d, contentChanges }) => {
     const o = open.get(d.uri);
     if (!o) return;
@@ -86,15 +118,19 @@ export function serve(connection: Connection) {
     }
     o.text = o.doc.text;
     o.version = d.version;
+    index.edited(d.uri);
     publish(d.uri); // at once: outline and folding of a large object, which the editor asks for next, would delay it
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
     open.delete(uri);
+    index.closed(uri);
     void connection.sendDiagnostics({ uri, diagnostics: [] });
   });
   connection.onDidChangeConfiguration(({ settings }) => {
     off = new Set(settings?.cal?.problems?.off ?? []);
     for (const uri of open.keys()) publish(uri);
+    const now = chosen(settings?.cal?.encoding);
+    if (now !== encoding) { encoding = now; void index.start(local(), encoding); }
   });
 
   connection.onDocumentSymbol(({ textDocument: { uri } }) => {
@@ -121,10 +157,11 @@ export function serve(connection: Connection) {
   });
 
   /** For the problem report (F-WSP-13): numbers only, no names and no source text. */
-  connection.onRequest('cal/state', () => [...open.values()].map(o => ({
+  connection.onRequest('cal/state', () => ({ index: index.status, open: [...open.values()].map(o => ({
     characters: o.doc.text.length, lines: o.lines.count, problems: o.doc.problems().length, notUnderstood: o.doc.gaps(), lastRead: o.doc.lastParse,
-  })));
+  })) }));
+  connection.onShutdown(() => index.stop());
   connection.listen();
 }
 
-if (process.env.VITEST === undefined) serve(createConnection(ProposedFeatures.all));
+if (process.env.VITEST === undefined) serve(createConnection(ProposedFeatures.all), join(dirname(process.argv[1]), 'worker.js'));

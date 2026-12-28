@@ -41,6 +41,20 @@ const tests = {
       }
     } finally { for (const uri of made) fs.rmSync(uri.fsPath); }
   },
+  async 'F-WSP-4: the workspace is read, and followed when files come and go'() {
+    const state = async () => { await vscode.commands.executeCommand('cal.reportProblem'); const { state } = JSON.parse(await vscode.env.clipboard.readText()); await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor'); return state.index; };
+    const reach = files => until(`${files} files`, async () => { const s = await state(); return s.state === 'ready' && s.files === files && s; });
+    const files = 4; // the letter is no C/AL
+    assert.ok((await reach(files)).objects >= files);
+    fs.mkdirSync(file('extra').fsPath);
+    fs.copyFileSync(file('page.txt').fsPath, file('extra/one.TXT').fsPath);
+    await reach(files + 1);
+    fs.renameSync(file('extra').fsPath, file('moved').fsPath);
+    await sleep(1000);
+    await reach(files + 1);
+    fs.rmSync(file('moved').fsPath, { recursive: true });
+    await reach(files);
+  },
   async 'F-NAV-6: outline'() { assert.deepEqual(names(await symbols(file('page.txt'))), ['Page 50000 Case', 'ACTIONS', 'ActionItems', 'Post', 'OnAction', 'CONTROLS', 'ContentArea']); },
   async 'Q-COR-4: a path with spaces, signs and letters'() {
     const uri = file('Größe, 100%/cp1252.TXT');
@@ -147,7 +161,7 @@ const tests = {
     const text = vscode.window.activeTextEditor.document.getText(), report = JSON.parse(text);
     assert.equal(report.server, 'running');
     assert.equal(report.file.encoding, 'cp850');
-    assert.ok(report.openFiles.length > 0);
+    assert.ok(report.state.open.length > 0);
     assert.ok(!text.includes('Größe') && !text.includes('Case') && !text.includes('cp850.cal'));
   },
 };

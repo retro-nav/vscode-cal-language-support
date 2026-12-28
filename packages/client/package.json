@@ -27,6 +27,7 @@
     }],
     "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false } },
     "commands": [
+      { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
     ],

@@ -1,8 +1,8 @@
 import { type Binding, findObject, labelAt } from '@cal/core';
 import { type Hover, type MarkupContent, MarkupKind } from 'vscode-languageserver/node';
-import { hoverText, labelHover } from '../hover.ts';
-import type { OpenDocument } from '../open-document.ts';
-import type { Session, TextPlace } from '../session.ts';
+import { hoverText, labelHover } from '../hover/hover.ts';
+import type { OpenDocument } from '../session/open-document.ts';
+import type { Session, TextPlace } from '../session/session.ts';
 
 export const markdown = (value: string): MarkupContent => ({ kind: MarkupKind.Markdown, value });
 

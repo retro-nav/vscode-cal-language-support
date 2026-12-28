@@ -1,7 +1,7 @@
 import { type CalDocument, problems } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
-import type { OpenDocument } from '../open-document.ts';
-import type { Session } from '../session.ts';
+import type { OpenDocument } from '../session/open-document.ts';
+import type { Session } from '../session/session.ts';
 
 const RULES_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
 /** The chapter that has the rules of each prefix. */

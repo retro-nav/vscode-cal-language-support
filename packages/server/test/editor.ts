@@ -15,8 +15,8 @@ import {
 } from 'vscode-languageserver/node';
 import { serve } from '../src/main.ts';
 
-export const WORKER = resolve('packages/server/src/worker.ts');
-export const SEEKER = resolve('packages/server/src/seeker.ts');
+export const WORKER = resolve('packages/server/src/workspace/worker.ts');
+export const SEEKER = resolve('packages/server/src/search/seeker.ts');
 
 export const makeTemporaryFolder = () => mkdtempSync(join(tmpdir(), 'cal-'));
 export const withCrLf = (text: string) => text.replaceAll('\n', '\r\n');

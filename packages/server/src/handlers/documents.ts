@@ -1,6 +1,6 @@
 import { declarations, pack } from '@cal/core';
-import { OpenDocument } from '../open-document.ts';
-import type { Session } from '../session.ts';
+import { OpenDocument } from '../session/open-document.ts';
+import type { Session } from '../session/session.ts';
 import { publishProblems } from './problems.ts';
 
 /** What the user opens, types and closes. */

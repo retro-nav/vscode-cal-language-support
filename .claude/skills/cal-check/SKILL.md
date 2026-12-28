@@ -14,8 +14,8 @@ Everything runs in Docker. The checks do not depend on each other: run the ones 
 | `docs/language`, `tools/product` | `product-evidence` |
 | `tools/catalog` | `catalog-build`, and **after** it `docs-check` |
 | code in `packages/` | `typecheck`, `lint`, `test`, `corpus-library`, `corpus-samples`, `corpus-exports`, `corpus-cronus`, `corpus-properties` |
-| what reads declarations, builds scopes or binds names: `declaration*.ts`, `object-*.ts`, `scopes.ts`, `unit-reader.ts`, `binder.ts`, `name-*.ts`, `value-binder.ts`, `types.ts`, `platform.ts` | also `corpus-declarations`, `corpus-names`, `product-binding`; with `-e SHOW=40` or `-e NAMES=1` they name what is wrong |
-| `completion.ts`, `candidate-names.ts`, `declaring.ts`, `snippets.ts`, `property-*.ts`, `value-reader.ts`, or the server's `completion-*.ts` | also `corpus-completion`; with `-e NAMES=1` it names what is missing |
+| what reads declarations, builds scopes or binds names: `declarations/`, `platform/`, `meaning/` in the core | also `corpus-declarations`, `corpus-names`, `product-binding`; with `-e SHOW=40` or `-e NAMES=1` they name what is wrong |
+| `features/completion/`, `features/properties/`, `candidate-names.ts`, or the server's `completion/` | also `corpus-completion`; with `-e NAMES=1` it names what is missing |
 | the index, or how files are read | after `package` also `speed-index`, alone: it measures the packaged server |
 | the parser, folding, outline or server | also `speed`, and after `package` also `speed-server`, each **alone**: other work spoils the numbers. A budget counts through the server (Q-PER-1) |
 | how a part is read again after an edit | also `test` with other seeds, one after another: `-e EDITS=250 -e SEED=11`, and more seeds |

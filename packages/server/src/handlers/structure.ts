@@ -7,8 +7,8 @@ import {
   type SelectionRange,
   SymbolKind,
 } from 'vscode-languageserver/node';
-import type { OpenDocument } from '../open-document.ts';
-import type { Session } from '../session.ts';
+import type { OpenDocument } from '../session/open-document.ts';
+import type { Session } from '../session/session.ts';
 
 const SYMBOL_KINDS: Record<OutlineKind, SymbolKind> = {
   object: SymbolKind.Class,

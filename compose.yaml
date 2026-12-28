@@ -98,7 +98,7 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check.ts text corpus/cal-open-library
+    command: node packages/core/checks/check.ts text corpus/cal-open-library
 
   # Public C/AL under an open licence, listed in tools/samples/sources.json. The first needs the network, once
   samples-fetch:
@@ -110,60 +110,60 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check.ts text samples
+    command: node packages/core/checks/check.ts text samples
 
   corpus-exports:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check.ts text .cache/nav2018-product/exports
+    command: node packages/core/checks/check.ts text .cache/nav2018-product/exports
 
   corpus-cronus:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check.ts listing .cache/nav2018-product/database/objects
+    command: node packages/core/checks/check.ts listing .cache/nav2018-product/database/objects
 
   # Every property of CRONUS, rebuilt from its metadata, must be read as the metadata says
   corpus-properties:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check-metadata.ts
+    command: node packages/core/checks/check-metadata.ts
 
   speed:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/speed.ts
+    command: node packages/core/speed/speed.ts
 
   # The same through the packaged server, as an editor sees it. Run `package` first.
   speed-server:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/server/speed.ts
+    command: node packages/server/speed/speed.ts
 
   # The packaged server reads 300 MB while somebody types (B13: Q-PER-3, Q-PER-4). Run `package` first. Takes about a minute.
   speed-index:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/server/speed-index.ts
+    command: node packages/server/speed/speed-index.ts
 
   # The first pass over a file skips bodies: it must find the same declarations as reading everything
   corpus-declarations:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check-declarations.ts corpus/cal-open-library conformance
+    command: node packages/core/checks/check-declarations.ts corpus/cal-open-library conformance
 
   # Every name in the code of real files must be found or unknown, never "not there" (B11)
   corpus-names:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check-names.ts corpus/cal-open-library
+    command: node packages/core/checks/check-names.ts corpus/cal-open-library
 
   # With the cursor before each name of real code, that name must be among the proposals (C17)
   corpus-completion:
@@ -171,14 +171,14 @@ services:
     profiles: [tools]
     network_mode: none
     environment: [NAMES]
-    command: node packages/core/check-completion.ts corpus/cal-open-library conformance
+    command: node packages/core/checks/check-completion.ts corpus/cal-open-library conformance
 
   # Every field in the code of CRONUS must be the one that NAV's compiler used (B12)
   product-binding:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node packages/core/check-binding.ts
+    command: node packages/core/checks/check-binding.ts
 
   # Generated files: the colour grammar and the code pages
   generate:

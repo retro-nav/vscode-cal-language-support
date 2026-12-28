@@ -1,9 +1,9 @@
 import { type FunctionDeclaration, type ObjectDeclaration, foldCase, objectTypeOf } from '@cal/core';
 import type { CodeLens, Location } from 'vscode-languageserver/node';
-import { functionLocation, declarationLocations, titleOf } from '../find.ts';
-import type { Index } from '../index.ts';
-import type { OpenDocument } from '../open-document.ts';
-import type { Session } from '../session.ts';
+import { functionLocation, declarationLocations, titleOf } from '../search/find.ts';
+import type { Index } from '../workspace/index.ts';
+import type { OpenDocument } from '../session/open-document.ts';
+import type { Session } from '../session/session.ts';
 
 type Subscription = NonNullable<FunctionDeclaration['subscribes']>;
 

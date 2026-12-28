@@ -7,8 +7,13 @@ import {
   TextDocumentSyncKind,
   WatchKind,
 } from 'vscode-languageserver/node';
-import type { Session } from '../session.ts';
-import { type InitializationOptions, type WrittenSettings, readClientSupport, readSettings } from '../settings.ts';
+import type { Session } from '../session/session.ts';
+import {
+  type InitializationOptions,
+  type WrittenSettings,
+  readClientSupport,
+  readSettings,
+} from '../session/settings.ts';
 import { publishProblems } from './problems.ts';
 
 const CAPABILITIES: ServerCapabilities = {

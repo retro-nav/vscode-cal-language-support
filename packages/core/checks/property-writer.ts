@@ -1,6 +1,6 @@
 // Writes formulas and relations from the metadata in C/SIDE's notation, and notes which names stand in them.
-import type { MetadataTables } from './metadata-tables.ts';
-import type { XmlElement } from './product-xml.ts';
+import type { MetadataTables } from './product/metadata-tables.ts';
+import type { XmlElement } from './product/product-xml.ts';
 
 /** Field names must be understood with quotes and without. */
 export const FIELD_NOTATIONS = [quoted, (name: string) => name];

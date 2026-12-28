@@ -7,9 +7,9 @@ import {
   type Position,
   type ReferenceParams,
 } from 'vscode-languageserver/node';
-import { tableMeantAt, titleOf } from '../find.ts';
-import type { Session, TextPlace } from '../session.ts';
-import { type WorkspaceUse, findInWorkspace } from '../workspace-search.ts';
+import { tableMeantAt, titleOf } from '../search/find.ts';
+import type { Session, TextPlace } from '../session/session.ts';
+import { type WorkspaceUse, findInWorkspace } from '../search/workspace-search.ts';
 
 /** Every use of a name: in the object, in the workspace, and calls on a table. */
 export function registerUses(session: Session) {

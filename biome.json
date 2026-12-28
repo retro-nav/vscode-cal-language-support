@@ -7,7 +7,7 @@
       "tools/**/*.cjs",
       "!**/dist",
       "!tools/spikes",
-      "!packages/core/src/codepages.ts"
+      "!packages/core/src/files/codepages.ts"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },

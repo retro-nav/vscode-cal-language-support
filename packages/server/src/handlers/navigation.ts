@@ -8,8 +8,8 @@ import {
   symbolInformation,
   titleOf,
   typeLocations,
-} from '../find.ts';
-import { MAX_WAIT_MS, type Session } from '../session.ts';
+} from '../search/find.ts';
+import { MAX_WAIT_MS, type Session } from '../session/session.ts';
 
 /** The message that the workspace is still being read comes at most this often. */
 const MESSAGE_PAUSE_MS = 10_000;

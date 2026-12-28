@@ -1,4 +1,4 @@
-import type { Session } from '../session.ts';
+import type { Session } from '../session/session.ts';
 
 /** For the problem report (F-WSP-13): numbers only, no names and no source text. */
 export function registerState(session: Session) {

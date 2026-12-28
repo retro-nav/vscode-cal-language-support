@@ -1,7 +1,7 @@
 import { type Signature, signatureAt } from '@cal/core';
 import type { ParameterInformation, SignatureHelp } from 'vscode-languageserver/node';
-import { titleOf } from '../find.ts';
-import { MAX_WAIT_MS, type Session, type TextPlace } from '../session.ts';
+import { titleOf } from '../search/find.ts';
+import { MAX_WAIT_MS, type Session, type TextPlace } from '../session/session.ts';
 
 /** The parameters of the call that is being written (F-SIG-1, F-SIG-2). */
 export function registerSignature(session: Session) {

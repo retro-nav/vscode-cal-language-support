@@ -13,14 +13,14 @@ import {
   valuesOf,
 } from '@cal/core';
 import type { CancellationToken, CompletionItem, CompletionList } from 'vscode-languageserver/node';
-import { type Entry, asBinding, completionItem } from '../completion-entry.ts';
-import { nameEntries, undeclaredEntries } from '../completion-names.ts';
-import { propertyEntries, valueEntries } from '../completion-properties.ts';
-import { functionEntries, statementEntries } from '../completion-snippets.ts';
-import { typeEntries } from '../completion-types.ts';
-import { propertyText } from '../hover.ts';
-import type { OpenDocument } from '../open-document.ts';
-import { MAX_WAIT_MS, type Session, type TextPlace } from '../session.ts';
+import { type Entry, asBinding, completionItem } from '../completion/completion-entry.ts';
+import { nameEntries, undeclaredEntries } from '../completion/completion-names.ts';
+import { propertyEntries, valueEntries } from '../completion/completion-properties.ts';
+import { functionEntries, statementEntries } from '../completion/completion-snippets.ts';
+import { typeEntries } from '../completion/completion-types.ts';
+import { propertyText } from '../hover/hover.ts';
+import type { OpenDocument } from '../session/open-document.ts';
+import { MAX_WAIT_MS, type Session, type TextPlace } from '../session/session.ts';
 import { describeName, markdown } from './hover.ts';
 
 type ValueAt = PropertyAt & { is: 'value' };

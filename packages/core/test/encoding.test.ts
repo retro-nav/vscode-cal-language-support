@@ -1,6 +1,6 @@
 // FMT-003, F-WSP-2: which code page a file was written in. A wrong warning would ruin a file that was right.
 import { expect, test } from 'vitest';
-import { codePages } from '../src/codepages.ts';
+import { codePages } from '../src/files/codepages.ts';
 import { decode, detectEncoding, encode } from '../src/index.ts';
 
 const detect = (text: string, encoding: string) => detectEncoding(encode(text, encoding) as Uint8Array);

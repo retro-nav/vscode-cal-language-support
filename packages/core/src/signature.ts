@@ -1,105 +1,35 @@
-import { Binder, type Binding, type Workspace } from './binder.ts';
-import { inCode } from './completion.ts';
+import { Binder, type Binding, type Meaning, type Scope, type Workspace } from './binder.ts';
+import { type OpenCall, type Token, openCall } from './call-at.ts';
+import { inCode } from './code-names.ts';
 import { textConstant } from './constant.ts';
-import { unquoted } from './declarations.ts';
-import type { CalDocument } from './document.ts';
+import type { FunctionDeclaration } from './declarations.ts';
+import type { CalDocument, Placed } from './document.ts';
 import { K } from './kinds.ts';
-import { Lexer } from './lexer.ts';
 import type { Meanings } from './meanings.ts';
-import type { PlatformFunction } from './platform.ts';
+import type { PlatformFunction, PlatformParameter } from './platform.ts';
 import { Parser } from './structure.ts';
+import { shownText, translatorNote } from './text-constants.ts';
 
 /** The call around the cursor (F-SIG-1). */
 export interface Signature {
   of: Binding;
   name: string;
   parameters: { text: string; note?: string }[];
-  returns: string /** The parameter that is being written; behind the last one when there are too many. */;
+  returns: string;
+  /** The parameter that is being written; behind the last one when there are too many. */
   active: number;
 }
+type Written = Pick<Signature, 'name' | 'parameters' | 'returns' | 'active'>;
 
-interface Token {
-  kind: number;
-  start: number;
-  end: number;
-}
-interface Open {
-  /** The name before the bracket. */ name?: Token;
-  at: number;
-  commas: number;
-  first: Token[];
-}
-/** Words that cannot stand inside brackets: what was open before them was never closed. */
-const ENDS = new Set<number>([
-  K.Semicolon,
-  K.Begin,
-  K.End,
-  K.Then,
-  K.Else,
-  K.Do,
-  K.Repeat,
-  K.Until,
-  K.If,
-  K.While,
-  K.For,
-  K.ForEach,
-  K.With,
-  K.Case,
-  K.Of,
-  K.To,
-  K.DownTo,
-  K.Exit,
-  K.Assign,
-]);
-
-function callAt(text: string): Open | undefined {
-  const lexer = new Lexer(text);
-  const open: Open[] = [];
-  let before: Token | undefined;
-  for (lexer.start(); lexer.t !== K.EOF; lexer.scan()) {
-    const token = { kind: lexer.t, start: lexer.ts, end: lexer.te };
-    const top = open.at(-1);
-    const { kind } = token;
-    if (kind === K.RParen || kind === K.RBracket) {
-      open.pop();
-    } else if (kind === K.Comma) {
-      if (top) {
-        top.commas++;
-      }
-    } else if (ENDS.has(kind)) {
-      open.length = 0;
-    } else if (top && !top.commas) {
-      top.first.push(token);
-    }
-    if (kind === K.LParen || kind === K.LBracket) {
-      open.push({
-        name: kind === K.LParen && (before?.kind === K.Ident || before?.kind === K.QuotedIdent) ? before : undefined,
-        at: token.start,
-        commas: 0,
-        first: [],
-      });
-    }
-    before = token;
-  }
-  // `F((a + b`: brackets that only group belong to the call around them.
-  return open.findLast((o) => o.name);
+/** The text that the values go into: `'%1 of %2'`. */
+interface Format {
+  text: string;
+  note: string;
 }
 
-/** The highest `%n` in a text: so many values it takes. CRONUS goes up to `%12`; `%20` is more likely a blank in an address. */
-const placeholders = (text: string) =>
-  [...text.matchAll(/%(1\d|\d)/g)].reduce((most, m) => Math.max(most, Number(m[1])), 0);
-/** What a translator's note says of each placeholder, in the three forms that can be read (DCL-016). */
-export function placeholderNotes(note: string): Map<number, string> {
-  const found = new Map<number, string>();
-  for (const m of note.matchAll(/%(1\d|\d)\s*[=:-]\s*(.*?)(?=[\s,;.]*(?:%1?\d\s*[=:-]|$))/g)) {
-    if (m[2].trim()) {
-      found.set(Number(m[1]), m[2].trim());
-    }
-  }
-  return found;
-}
+const BY_REFERENCE = 'By reference: the function can change it.';
 /** Functions whose first argument is a text with `%1` (F-SIG-2). */
-const FORMATS = new Set(['STRSUBSTNO', 'ERROR', 'MESSAGE', 'CONFIRM']);
+const FORMATTING = new Set(['STRSUBSTNO', 'ERROR', 'MESSAGE', 'CONFIRM']);
 
 export function signature(
   doc: CalDocument,
@@ -112,82 +42,131 @@ export function signature(
     return undefined;
   }
   const text = doc.text.slice(code.place.start, offset);
-  const call = callAt(text);
-  const name = call?.name;
-  if (!call || !name) {
+  const call = openCall(text);
+  if (!call) {
     return undefined;
   }
-  /** Every name up to here, read without what follows. */
-  const names = (end: number) => {
-    const part = text.slice(0, end);
-    const binder = new Binder(workspace, part, code.scope);
-    binder.code({ node: new Parser(part).fragment(code.place.node.kind), start: 0 });
-    return binder.found;
-  };
-  const of = names(name.end).findLast((b) => b.start === name.start);
-  if (!of) {
-    return undefined;
-  }
-  const m = of.meaning;
-  const found = { of, name: unquoted(text.slice(name.start, name.end)), active: call.commas };
-  if (m.is === 'function') {
-    return {
-      ...found,
-      name: m.function.name,
-      returns: m.function.returns,
-      parameters: m.function.parameters.map((p) => ({
-        text: `${p.byReference ? 'VAR ' : ''}${inCode(p.name)} : ${p.type}`,
-        note: p.byReference ? 'By reference: the function can change it.' : undefined,
-      })),
-    };
-  }
-  if (m.is !== 'platform function') {
-    return undefined;
-  }
-  const { params, returns } = fitting(m.function, call.commas);
-  const repeated = params.findIndex((p) => p.repeats);
-  const write = (p: (typeof params)[number]) =>
-    `${p.byRef ? 'VAR ' : ''}${p.name}${p.type && p.type !== 'Any' ? ` : ${p.type}` : ''}`;
-  let parameters: Signature['parameters'] = params.map((p) => ({
-    text: p.optional ? `[${write(p)}${p.repeats ? ', …' : ''}]` : `${write(p)}${p.repeats ? ', …' : ''}`,
-    note: p.byRef ? 'By reference: the function can change it.' : undefined,
-  }));
-  const given = FORMATS.has(m.function.name) && repeated > 0 ? format() : undefined;
-  if (given) {
-    const notes = placeholderNotes(given.note);
-    parameters = [
-      ...parameters.slice(0, repeated),
-      ...Array.from({ length: placeholders(given.text) }, (_, i) => ({
-        text: `%${i + 1}${notes.has(i + 1) ? ` = ${notes.get(i + 1)}` : ''}`,
-        note: given.text,
-      })),
-    ];
-  } else if (repeated >= 0) {
-    found.active = Math.min(found.active, repeated);
-  }
-  return { ...found, name: m.function.name, returns: returns?.type ?? '', parameters };
+  const reader = new CallReader(doc, text, workspace, code);
+  const of = reader.meaningAt(call.name);
+  const written = of && writtenSignature(of.meaning, call, reader);
+  return written && { of, ...written };
+}
 
-  /** The text that the values go into, when it stands there or is a text constant. */
-  function format(): { text: string; note: string } | undefined {
-    if (call!.first.length !== 1) {
+function writtenSignature(meaning: Meaning, call: OpenCall, reader: CallReader): Written | undefined {
+  switch (meaning.is) {
+    case 'function':
+      return ownSignature(meaning.function, call);
+    case 'platform function':
+      return platformSignature(meaning.function, call, reader);
+    default:
+      return undefined;
+  }
+}
+
+const ownSignature = ({ name, returns, parameters }: FunctionDeclaration, call: OpenCall): Written => ({
+  name,
+  returns,
+  active: call.commas,
+  parameters: parameters.map((parameter) => ({
+    text: `${parameter.byReference ? 'VAR ' : ''}${inCode(parameter.name)} : ${parameter.type}`,
+    note: parameter.byReference ? BY_REFERENCE : undefined,
+  })),
+});
+
+function platformSignature(called: PlatformFunction, call: OpenCall, reader: CallReader): Written {
+  const { params, returns } = fittingForm(called, call.commas);
+  const repeated = params.findIndex((parameter) => parameter.repeats);
+  const parameters = params.map((parameter) => ({
+    text: platformParameter(parameter),
+    note: parameter.byRef ? BY_REFERENCE : undefined,
+  }));
+  const written = { name: called.name, returns: returns?.type ?? '' };
+  const format = FORMATTING.has(called.name) && repeated > 0 ? reader.format(call) : undefined;
+  if (format) {
+    const values = formatParameters(format);
+    return { ...written, active: call.commas, parameters: [...parameters.slice(0, repeated), ...values] };
+  }
+  const active = repeated >= 0 ? Math.min(call.commas, repeated) : call.commas;
+  return { ...written, active, parameters };
+}
+
+/** The first form that takes so many arguments. */
+const fittingForm = ({ signatures }: PlatformFunction, commas: number) =>
+  signatures.find(({ params }) => params.length > commas || params.some((parameter) => parameter.repeats)) ??
+  signatures[0];
+
+function platformParameter({ name, type, byRef, repeats, optional }: PlatformParameter): string {
+  const typed = type && type !== 'Any' ? ` : ${type}` : '';
+  const text = `${byRef ? 'VAR ' : ''}${name}${typed}${repeats ? ', …' : ''}`;
+  return optional ? `[${text}]` : text;
+}
+
+/** One parameter for each placeholder of the text. */
+function formatParameters({ text, note }: Format): Signature['parameters'] {
+  const notes = placeholderNotes(note);
+  return Array.from({ length: highestPlaceholder(text) }, (_, i) => {
+    const meaning = notes.get(i + 1);
+    return { text: `%${i + 1}${meaning === undefined ? '' : ` = ${meaning}`}`, note: text };
+  });
+}
+
+/** CRONUS goes up to `%12`; `%20` is more likely a blank in an address. */
+const PLACEHOLDER = /%(1\d|\d)/g;
+/** `%1 = Name`, `%1: Name`, `%1-Name`, up to the next one. */
+const PLACEHOLDER_NOTE = /%(1\d|\d)\s*[=:-]\s*(.*?)(?=[\s,;.]*(?:%1?\d\s*[=:-]|$))/g;
+
+const highestPlaceholder = (text: string): number =>
+  [...text.matchAll(PLACEHOLDER)].reduce((highest, [, number]) => Math.max(highest, Number(number)), 0);
+
+/** What a translator's note says of each placeholder, in the three forms that can be read (DCL-016). */
+export function placeholderNotes(note: string): Map<number, string> {
+  const found = new Map<number, string>();
+  for (const [, number, written] of note.matchAll(PLACEHOLDER_NOTE)) {
+    const meaning = written.trim();
+    if (meaning) {
+      found.set(Number(number), meaning);
+    }
+  }
+  return found;
+}
+
+/** Reads the code before the cursor, never what follows. */
+class CallReader {
+  private readonly doc: CalDocument;
+  private readonly text: string;
+  private readonly workspace: Workspace;
+  private readonly code: { place: Placed; scope: Scope };
+
+  constructor(doc: CalDocument, text: string, workspace: Workspace, code: { place: Placed; scope: Scope }) {
+    this.doc = doc;
+    this.text = text;
+    this.workspace = workspace;
+    this.code = code;
+  }
+
+  meaningAt({ start, end }: Token): Binding | undefined {
+    const text = this.text.slice(0, end);
+    const binder = new Binder(this.workspace, text, this.code.scope);
+    binder.code({ node: new Parser(text).fragment(this.code.place.node.kind), start: 0 });
+    return binder.found.findLast((name) => name.start === start);
+  }
+
+  /** The format, when it stands there or is a text constant. */
+  format({ firstArgument, commas }: OpenCall): Format | undefined {
+    if (firstArgument.length !== 1) {
       return undefined;
     }
-    const [t] = call!.first;
-    const written = text.slice(t.start, t.end);
-    if (t.kind === K.String) {
-      return call!.commas ? { text: written, note: '' } : undefined;
+    const [argument] = firstArgument;
+    if (argument.kind === K.String) {
+      return commas ? { text: this.text.slice(argument.start, argument.end), note: '' } : undefined;
     }
-    const b = names(t.end).findLast((b) => b.start === t.start);
-    const constant = b?.meaning.is === 'variable' ? b.meaning.variable.constant : undefined;
+    const meaning = this.meaningAt(argument)?.meaning;
+    const constant = meaning?.is === 'variable' ? meaning.variable.constant : undefined;
     if (!constant) {
       return undefined;
     }
-    const all = textConstant(doc, constant);
-    const texts = all.filter((x) => x.language !== '@@@');
-    const shown = texts.find((x) => x.language === 'ENU') ?? texts[0];
-    return shown && { text: shown.text, note: all.find((x) => x.language === '@@@')?.text ?? '' };
+    const texts = textConstant(this.doc, constant);
+    const shown = shownText(texts);
+    return shown && { text: shown.text, note: translatorNote(texts) };
   }
 }
-/** The first form that takes so many arguments. */
-const fitting = (f: PlatformFunction, commas: number) =>
-  f.signatures.find((s) => s.params.length > commas || s.params.some((p) => p.repeats)) ?? f.signatures[0];

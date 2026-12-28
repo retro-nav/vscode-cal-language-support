@@ -1,8 +1,9 @@
-import type { Binding } from './binder.ts';
+import type { Binding, Meaning, Variable } from './binder.ts';
 import { type NumberRanges, isOurs } from './ours.ts';
 
-/** Only names that every theme knows (F-HL-2). `global`, `temporary` and `outside` are ours, for those who want to tell them apart. */
+/** Only names that every theme knows (F-HL-2). */
 export const COLOURS = ['parameter', 'variable', 'property', 'function', 'enumMember', 'class'] as const;
+/** `global`, `temporary` and `outside` are ours, for those who want to tell them apart. */
 export const SHADES = [
   'declaration',
   'readonly',
@@ -13,54 +14,43 @@ export const SHADES = [
   'temporary',
   'outside',
 ] as const;
+type ColourType = (typeof COLOURS)[number];
+type Shade = (typeof SHADES)[number];
 export interface Colour {
-  type: (typeof COLOURS)[number];
-  shades: (typeof SHADES)[number][];
+  type: ColourType;
+  shades: Shade[];
 }
 
 /** How a name is coloured, or undefined to leave it as the grammar has it: what is not known never looks like an error. */
-export function colour(b: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
-  const { meaning: m } = b;
-  const shades: Colour['shades'] = [];
-  const as = (type: Colour['type'], ...more: Colour['shades']): Colour => ({ type, shades: [...more, ...shades] });
-  if (b.declares) {
+export function colour(name: Binding, text: string, ranges: NumberRanges = []): Colour | undefined {
+  const own = meaningColour(name.meaning, text);
+  if (!own) {
+    return undefined;
+  }
+  const shades = [...own.shades];
+  if (name.declares) {
     shades.push('declaration');
   }
-  if (b.writes) {
+  if (name.writes) {
     shades.push('modification');
   }
-  // A field of ours in the table of somebody else is ours (F-WSP-12).
-  const ids =
-    m.is === 'field'
-      ? [m.field.id, m.table.id]
-      : m.is === 'function'
-        ? [m.object.id]
-        : m.is === 'object'
-          ? [m.object?.id ?? m.id]
-          : [];
-  if (ids.length && !ids.some((id) => isOurs(ranges, id))) {
+  if (isOutside(name.meaning, ranges)) {
     shades.push('outside');
   }
-  switch (m.is) {
-    case 'variable': {
-      const { variable: v } = m;
-      if (v.constant) {
-        shades.push('readonly');
-      }
-      if (v.type.temporary) {
-        shades.push('temporary');
-      }
-      if (v.scope === 'parameter') {
-        return as('parameter');
-      }
-      return v.scope === 'system'
-        ? as('variable', 'defaultLibrary')
-        : v.scope === 'local' || v.scope === 'return value'
-          ? as('variable')
-          : as('variable', 'global');
-    }
+  if (name.meaning.is === 'variable') {
+    shades.push(...variableShades(name.meaning.variable));
+  }
+  return { type: own.type, shades };
+}
+
+const as = (type: ColourType, ...shades: Shade[]): Colour => ({ type, shades });
+
+function meaningColour(meaning: Meaning, text: string): Colour | undefined {
+  switch (meaning.is) {
+    case 'variable':
+      return scopeColour(meaning.variable.scope);
     case 'field':
-      return m.field.obsolete || m.table.obsolete ? as('property', 'deprecated') : as('property');
+      return meaning.field.obsolete || meaning.table.obsolete ? as('property', 'deprecated') : as('property');
     case 'column':
     case 'control':
       return as('property');
@@ -73,12 +63,54 @@ export function colour(b: Binding, text: string, ranges: NumberRanges = []): Col
     case 'option':
       return /^\d+$/.test(text) ? undefined : as('enumMember');
     case 'object':
-      return /^(?:\w+\s*)?\d+$/.test(text) && text !== m.object?.name
-        ? undefined
-        : m.object?.obsolete
-          ? as('class', 'deprecated')
-          : as('class');
+      if (/^(?:\w+\s*)?\d+$/.test(text) && text !== meaning.object?.name) {
+        return undefined;
+      }
+      return meaning.object?.obsolete ? as('class', 'deprecated') : as('class');
     default:
       return undefined;
+  }
+}
+
+function scopeColour(scope: Variable['scope']): Colour {
+  switch (scope) {
+    case 'parameter':
+      return as('parameter');
+    case 'system':
+      return as('variable', 'defaultLibrary');
+    case 'local':
+    case 'return value':
+      return as('variable');
+    default:
+      return as('variable', 'global');
+  }
+}
+
+function variableShades({ constant, type }: Variable): Shade[] {
+  const shades: Shade[] = [];
+  if (constant) {
+    shades.push('readonly');
+  }
+  if (type.temporary) {
+    shades.push('temporary');
+  }
+  return shades;
+}
+
+function isOutside(meaning: Meaning, ranges: NumberRanges): boolean {
+  const ids = owningNumbers(meaning);
+  return ids.length > 0 && !ids.some((id) => isOurs(ranges, id));
+}
+function owningNumbers(meaning: Meaning): (number | undefined)[] {
+  switch (meaning.is) {
+    // A field of ours in the table of somebody else is ours (F-WSP-12).
+    case 'field':
+      return [meaning.field.id, meaning.table.id];
+    case 'function':
+      return [meaning.object.id];
+    case 'object':
+      return [meaning.object?.id ?? meaning.id];
+    default:
+      return [];
   }
 }

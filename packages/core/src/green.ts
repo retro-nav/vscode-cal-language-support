@@ -31,13 +31,13 @@ export type ProblemCode = keyof typeof problems;
 const HAS_PROBLEM = 1;
 const HAS_GAP = 2;
 
+/** What was worked out from a node and all below it. Forgotten when something inside the node is read again. */
+export const derived = new WeakMap<Green, unknown>();
+
 /**
  * An element of the syntax tree. It knows its width but not its position: an edit then changes only the elements around it,
  * and equal tokens can share one object. Together the leaves cover every character of the source.
  */
-/** What was worked out from a node and all below it. Forgotten when something inside the node is read again. */
-export const derived = new WeakMap<Green, unknown>();
-
 export class Green {
   readonly kind: number;
   width: number;
@@ -45,12 +45,13 @@ export class Green {
   problems: NodeProblem[] | null;
   flags: number;
   /** Something was reported at the token behind this element, so nothing else is reported there. */
-  spills = false;
-  constructor(kind: number, width: number, children: Green[] | null, found: NodeProblem[] | null) {
+  reportedBehind = false;
+
+  constructor(kind: number, width: number, children: Green[] | null, problems: NodeProblem[] | null) {
     this.kind = kind;
     this.width = width;
     this.children = children;
-    this.problems = found;
+    this.problems = problems;
     this.flags = 0;
     this.refresh();
   }
@@ -59,9 +60,9 @@ export class Green {
     let flags = (this.problems ? HAS_PROBLEM : 0) | (this.kind === K.NotUnderstood ? HAS_GAP : 0);
     if (this.children) {
       let width = 0;
-      for (const c of this.children) {
-        width += c.width;
-        flags |= c.flags;
+      for (const child of this.children) {
+        width += child.width;
+        flags |= child.flags;
       }
       this.width = width;
     }
@@ -75,11 +76,20 @@ export class Green {
   }
 }
 
-const SHARED = 64;
-const shared: (Green | undefined)[] = new Array(100 * SHARED);
+/** Tokens narrower than this share one object for each kind and width. */
+const SHARED_WIDTHS = 64;
+const TOKEN_KINDS = 100;
+const sharedTokens: (Green | undefined)[] = new Array(TOKEN_KINDS * SHARED_WIDTHS);
+
 export function token(kind: number, width: number): Green {
-  if (width >= SHARED) {
+  if (width >= SHARED_WIDTHS) {
     return new Green(kind, width, null, null);
   }
-  return (shared[kind * SHARED + width] ??= new Green(kind, width, null, null));
+  const place = kind * SHARED_WIDTHS + width;
+  let shared = sharedTokens[place];
+  if (!shared) {
+    shared = new Green(kind, width, null, null);
+    sharedTokens[place] = shared;
+  }
+  return shared;
 }

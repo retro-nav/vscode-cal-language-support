@@ -1,10 +1,10 @@
-import { type Green, Green as Node, type NodeProblem, type ProblemCode, token } from './green.ts';
+import { Green, type NodeProblem, type ProblemCode, token } from './green.ts';
 import { K } from './kinds.ts';
 
 interface Frame {
-  kind: number;
-  start: number;
-  children: Green[];
+  readonly kind: number;
+  readonly start: number;
+  readonly children: Green[];
   problems: NodeProblem[] | null;
 }
 
@@ -12,15 +12,16 @@ interface Frame {
 export class Builder {
   readonly text: string;
   pos: number;
-  private frames: Frame[] = [];
-  private frame: Frame = { kind: K.Document, start: 0, children: [], problems: null };
-  /** Where something unclosed begins whose end was searched for through the whole file: far-away text has influenced the tree there. */
-  readonly far = new Set<number>();
+  /** Where something begins whose end was searched for through the whole file: text far away has influenced the tree there. */
+  readonly farSearches = new Set<number>();
+  protected problemCount = 0;
+  private readonly outerFrames: Frame[] = [];
+  private frame: Frame;
 
   constructor(text: string, pos = 0) {
     this.text = text;
     this.pos = pos;
-    this.frame.start = pos;
+    this.frame = { kind: K.Document, start: pos, children: [], problems: null };
   }
 
   /** Adds a token that ends at `end`; nothing if it would be empty. */
@@ -36,16 +37,21 @@ export class Builder {
   }
 
   open(kind: number) {
-    this.frames.push(this.frame);
+    this.outerFrames.push(this.frame);
     this.frame = { kind, start: this.pos, children: [], problems: null };
   }
   close(): Green {
     const { kind, children, problems } = this.frame;
-    const node = new Node(kind, 0, children, problems);
-    this.frame = this.frames.pop()!;
-    this.frame.children.push(node);
+    const outer = this.outerFrames.pop();
+    if (!outer) {
+      throw new Error('A node was closed that was not opened');
+    }
+    const node = new Green(kind, 0, children, problems);
+    this.frame = outer;
+    outer.children.push(node);
     return node;
   }
+  /** A place among the elements of the open node, for `openAt`. */
   mark() {
     return this.frame.children.length;
   }
@@ -53,23 +59,21 @@ export class Builder {
   openAt(mark: number, kind: number) {
     const children = this.frame.children.splice(mark);
     let width = 0;
-    for (const c of children) {
-      width += c.width;
+    for (const child of children) {
+      width += child.width;
     }
-    const start = this.pos - width;
     // Problems found inside the wrapped part stay with the outer node: they are relative to it.
-    this.frames.push(this.frame);
-    this.frame = { kind, start, children, problems: null };
+    this.outerFrames.push(this.frame);
+    this.frame = { kind, start: this.pos - width, children, problems: null };
   }
-  /** How many problems were found so far. */
-  found = 0;
   problem(code: ProblemCode, at: number, width: number, detail?: string) {
-    this.found++;
-    const p: NodeProblem = { at: at - this.frame.start, width, code };
+    this.problemCount++;
+    const problem: NodeProblem = { at: at - this.frame.start, width, code };
     if (detail !== undefined) {
-      p.detail = detail;
+      problem.detail = detail;
     }
-    (this.frame.problems ??= []).push(p);
+    this.frame.problems ??= [];
+    this.frame.problems.push(problem);
   }
   /** The finished root, or the single node built by a partial parse. */
   take(): Green {

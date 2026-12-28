@@ -1,71 +1,30 @@
-// Runs the parser over real C/AL. Usage: node check.ts <text|listing> <folder> [first line pattern]
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { type Green, K, Parser, decode, detectEncoding, kindName, problems } from './src/index.ts';
+// Runs the parser over real C/AL. Usage: node check.ts <text|listing> <folder>
+// `text`: exports. `listing`: code without declarations, each part below a header line at column 1.
+import { readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { type Green, K, Parser, decode, detectEncoding, isTrivia, kindName, problems } from './src/index.ts';
 
-const [mode, dir] = process.argv.slice(2);
-const files = (d: string): string[] =>
-  readdirSync(d).flatMap((n) => {
-    const p = join(d, n);
-    return statSync(p).isDirectory() ? files(p) : [p];
-  });
-const totals = { files: 0, chars: 0, nodes: 0, problems: 0, gaps: 0, badTrivia: 0, badWidth: 0 };
-const kinds: Record<string, number> = {};
-let shown = 0;
-let ms = 0;
+const MAX_SHOWN = 25;
+const LONGEST_LINE = 130;
+const EXPORT_NAME = /\.(txt|cal|nav)$/i;
+const LISTING_NAME = /\.code$/;
+const BYTE_ORDER_MARK = /^\uFEFF/;
+const OBJECT_HEADER = /^\uFEFF?\s*OBJECT /;
+const LISTING_HEADER = /^(?=\S)[^\n]*\n?/gm;
+/** What the parser takes for space. */
+const SPACE = /[\x00-\x20\ufeff]/g;
 
-function check(root: Green, text: string, base: number, whole: string, file: string) {
-  totals.chars += text.length;
-  if (root.width !== text.length) {
-    totals.badWidth++;
-    console.log(`WIDTH ${file}: ${root.width} of ${text.length}`);
-  }
-  const stack: [Green, number][] = [[root, 0]];
-  while (stack.length) {
-    const [n, at] = stack.pop()!;
-    totals.nodes++;
-    kinds[kindName(n.kind)] = (kinds[kindName(n.kind)] ?? 0) + 1;
-    const where = (p: number) => {
-      const a = whole.lastIndexOf('\n', base + p - 1) + 1;
-      return `${file}:${whole.slice(0, base + p).split('\n').length} | ${whole
-        .slice(a, a + 130)
-        .split(/[\r\n]/)[0]
-        .trim()}`;
-    };
-    if (n.kind === K.Whitespace && /\S/.test(text.slice(at, at + n.width).replace(/[\x00-\x20\ufeff]/g, ''))) {
-      totals.badTrivia++;
-      if (shown++ < 25) {
-        console.log(`TRIVIA ${where(at)}`);
-      }
-    }
-    if (n.kind === K.NotUnderstood) {
-      totals.gaps++;
-      if (shown++ < 25) {
-        console.log(`GAP ${where(at)}`);
-      }
-    }
-    for (const p of n.problems ?? []) {
-      totals.problems++;
-      if (shown++ < 25) {
-        console.log(`${p.code} ${p.detail ?? ''} ${where(at + p.at)}`);
-      }
-      if (!problems[p.code]) {
-        throw new Error(p.code);
-      }
-    }
-    let c = at;
-    for (const child of n.children ?? []) {
-      if (child.children || child.kind === K.Whitespace || child.kind < 4) {
-        stack.push([child, c]);
-      } else {
-        kinds[kindName(child.kind)] = (kinds[kindName(child.kind)] ?? 0) + 1;
-      }
-      c += child.width;
-    }
-  }
+/** A piece of a file with the place where it begins. */
+interface Source {
+  file: string;
+  whole: string;
+  text: string;
+  start: number;
 }
+
+/** Reads statements up to the end, past everything that belongs to none. */
 class Listing extends Parser {
-  listing() {
+  listing(): Green {
     this.open(K.Block);
     this.start();
     this.statements();
@@ -80,41 +39,129 @@ class Listing extends Parser {
     return this.take();
   }
 }
-for (const f of files(dir)) {
-  if (mode === 'text') {
-    if (!/\.(txt|cal|nav)$/i.test(f)) {
-      continue;
-    }
-    const bytes = new Uint8Array(readFileSync(f));
+
+class Check {
+  readonly totals = { files: 0, chars: 0, nodes: 0, problems: 0, gaps: 0, badTrivia: 0, badWidth: 0 };
+  readonly kinds: Record<string, number> = {};
+  milliseconds = 0;
+  private shown = 0;
+
+  get isPassed(): boolean {
+    const { files, problems, gaps, badTrivia, badWidth } = this.totals;
+    return files > 0 && !problems && !gaps && !badTrivia && !badWidth;
+  }
+
+  export(path: string) {
+    const bytes = new Uint8Array(readFileSync(path));
     const text = decode(bytes, detectEncoding(bytes).encoding);
-    if (!/^\uFEFF?\s*OBJECT /.test(text)) {
-      continue;
+    if (!OBJECT_HEADER.test(text)) {
+      return;
     }
-    totals.files++;
-    const t0 = performance.now();
-    const root = new Parser(text).document();
-    ms += performance.now() - t0;
-    check(root, text, 0, text, f.split('/').pop()!);
-  } else if (f.endsWith('.code')) {
-    const text = readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
-    totals.files++;
-    const heads = [...text.matchAll(/^(?=\S)[^\n]*\n?/gm)];
-    for (const [i, h] of heads.entries()) {
-      const from = h.index + h[0].length;
-      const to = heads[i + 1]?.index ?? text.length;
-      const part = text.slice(from, to);
-      if (!part.trim()) {
-        continue;
+    this.totals.files++;
+    const root = this.timed(() => new Parser(text).document());
+    this.tree(root, { file: basename(path), whole: text, text, start: 0 });
+  }
+  listing(path: string) {
+    const whole = readFileSync(path, 'utf8').replace(BYTE_ORDER_MARK, '');
+    this.totals.files++;
+    const headers = [...whole.matchAll(LISTING_HEADER)];
+    for (const [i, header] of headers.entries()) {
+      const start = header.index + header[0].length;
+      const text = whole.slice(start, headers[i + 1]?.index);
+      if (text.trim()) {
+        const root = this.timed(() => new Listing(text).listing());
+        this.tree(root, { file: basename(path), whole, text, start });
       }
-      const t0 = performance.now();
-      const root = new Listing(part).listing();
-      ms += performance.now() - t0;
-      check(root, part, from, text, f.split('/').pop()!);
     }
   }
+  private timed(parse: () => Green): Green {
+    const started = performance.now();
+    const root = parse();
+    this.milliseconds += performance.now() - started;
+    return root;
+  }
+
+  private tree(root: Green, source: Source) {
+    this.totals.chars += source.text.length;
+    if (root.width !== source.text.length) {
+      this.totals.badWidth++;
+      console.log(`WIDTH ${source.file}: ${root.width} of ${source.text.length}`);
+    }
+    const waiting: [Green, number][] = [[root, 0]];
+    for (let next = waiting.pop(); next; next = waiting.pop()) {
+      const [node, start] = next;
+      this.node(node, start, source);
+      let at = start;
+      for (const child of node.children ?? []) {
+        if (child.children || isTrivia(child.kind)) {
+          waiting.push([child, at]);
+        } else {
+          this.count(child);
+        }
+        at += child.width;
+      }
+    }
+  }
+  private node(node: Green, start: number, source: Source) {
+    this.totals.nodes++;
+    this.count(node);
+    if (
+      node.kind === K.Whitespace &&
+      source.text
+        .slice(start, start + node.width)
+        .replace(SPACE, '')
+        .trim()
+    ) {
+      this.totals.badTrivia++;
+      this.show('TRIVIA', source, start);
+    }
+    if (node.kind === K.NotUnderstood) {
+      this.totals.gaps++;
+      this.show('GAP', source, start);
+    }
+    for (const { code, detail, at } of node.problems ?? []) {
+      if (!problems[code]) {
+        throw new Error(`Unknown problem ${code}`);
+      }
+      this.totals.problems++;
+      this.show(`${code} ${detail ?? ''}`, source, start + at);
+    }
+  }
+  private count({ kind }: Green) {
+    const name = kindName(kind);
+    this.kinds[name] = (this.kinds[name] ?? 0) + 1;
+  }
+  private show(what: string, { file, whole, start }: Source, at: number) {
+    if (this.shown++ >= MAX_SHOWN) {
+      return;
+    }
+    const place = start + at;
+    const lineStart = whole.lastIndexOf('\n', place - 1) + 1;
+    const lineNumber = whole.slice(0, place).split('\n').length;
+    const [line] = whole.slice(lineStart, lineStart + LONGEST_LINE).split(/[\r\n]/);
+    console.log(`${what} ${file}:${lineNumber} | ${line.trim()}`);
+  }
 }
-console.log(JSON.stringify({ ...totals, ms: Math.round(ms) }));
+
+const filesIn = (folder: string): string[] =>
+  readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+
+const [mode, folder] = process.argv.slice(2);
+if ((mode !== 'text' && mode !== 'listing') || !folder) {
+  throw new Error('Usage: node check.ts <text|listing> <folder>');
+}
+const check = new Check();
+for (const path of filesIn(folder)) {
+  if (mode === 'text' && EXPORT_NAME.test(path)) {
+    check.export(path);
+  } else if (mode === 'listing' && LISTING_NAME.test(path)) {
+    check.listing(path);
+  }
+}
+console.log(JSON.stringify({ ...check.totals, ms: Math.round(check.milliseconds) }));
 if (process.env.KINDS) {
-  console.log(JSON.stringify(kinds));
+  console.log(JSON.stringify(check.kinds));
 }
-process.exit(totals.files && !totals.problems && !totals.gaps && !totals.badTrivia && !totals.badWidth ? 0 : 1);
+process.exit(check.isPassed ? 0 : 1);

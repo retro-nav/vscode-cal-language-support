@@ -37,10 +37,10 @@ test('FMT-003: every byte of every code page is read as its letter, and written 
   for (const [name, upper] of Object.entries(codePages)) {
     const text = decode(bytes, name);
     expect(
-      [...text].map((c) => c.charCodeAt(0)),
+      [...text].map((letter) => letter.charCodeAt(0)),
       name,
-    ).toEqual([...bytes].map((b) => (b < 128 ? b : upper.charCodeAt(b - 128))));
-    const known = bytes.filter((b) => text[b] !== '\ufffd');
+    ).toEqual([...bytes].map((byte) => (byte < 128 ? byte : upper.charCodeAt(byte - 128))));
+    const known = bytes.filter((byte) => text[byte] !== '\ufffd');
     expect(encode(decode(known, name), name), name).toEqual(known);
     expect(decode(bytes.subarray(0, 128), name), 'only ASCII').toBe(String.fromCharCode(...bytes.subarray(0, 128)));
   }

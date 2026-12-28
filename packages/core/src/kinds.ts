@@ -1,4 +1,4 @@
-/** Kinds of tree elements. Tokens come first, nodes from `Document` on. */
+/** Kinds of tree elements. Tokens come first, nodes from `Document` on. Parsing compares ranges of them, so the order counts. */
 export const K = {
   EOF: 0,
   // trivia

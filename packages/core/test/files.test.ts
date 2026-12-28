@@ -18,12 +18,13 @@ import {
   unpack,
 } from '../src/index.ts';
 
-const dir = 'corpus/cal-open-library/BaseApp';
-const library = readdirSync(dir)
-  .filter((n) => /\.txt$/i.test(n))
-  .map((n) => decode(readFileSync(join(dir, n)), 'cp850'))
+const FOLDER = 'corpus/cal-open-library/BaseApp';
+const library = readdirSync(FOLDER)
+  .filter((name) => /\.txt$/i.test(name))
+  .map((name) => decode(readFileSync(join(FOLDER, name)), 'cp850'))
   .join('\r\n');
 const packed = (text: string) => pack(declarations(new CalDocument(text)), new Lines(text));
+/** What reading in pieces finds, and what reading at once does. */
 const both = (text: string, encoding: string) => {
   const bytes = encode(text, encoding) as Uint8Array;
   // A window smaller than most objects, so that every way of growing and cutting is used.
@@ -52,8 +53,8 @@ test.each(['cp850', 'windows1252', 'utf8', 'utf8bom', 'utf16le', 'utf16be'])(
       const { line, character } = unpack(place);
       return lines[line].slice(character);
     };
-    expect(parts.map((o) => at(o.at))).toEqual(['Größe 1', 'Größe 2', 'Größe 3']);
-    expect(parts.every((o) => at(o.functions[0].at).startsWith('Übung'))).toBe(true);
+    expect(parts.map((found) => at(found.at))).toEqual(['Größe 1', 'Größe 2', 'Größe 3']);
+    expect(parts.every((found) => at(found.functions[0].at).startsWith('Übung'))).toBe(true);
   },
 );
 test('a file of usual size is read as the editor reads it: an object in a comment, a text or a layout is none', () => {
@@ -62,7 +63,7 @@ test('a file of usual size is read as the editor reads it: an object in a commen
     const text = object(1, body) + object(2);
     const found = fileDeclarations(encode(text, 'cp850') as Uint8Array);
     expect(found).toEqual(packed(text));
-    expect(found.filter((o) => o.type === 'Codeunit').map((o) => o.id)).toEqual([1, 2]);
+    expect(found.filter(({ type }) => type === 'Codeunit').map(({ id }) => id)).toEqual([1, 2]);
   }
 });
 test.each(['\n', '\r'])('other line ends: %j', (end) => {
@@ -87,19 +88,19 @@ test.each(['cp850', 'utf8bom', 'utf16le', 'utf16be'])(
     const size = bytes.length;
     const read = (from: number, to: number) => bytes.subarray(from, to);
     const whole = packed(decode(bytes, detectEncoding(bytes).encoding));
-    for (const of of [2, 3, 7, 50]) {
+    for (const threads of [2, 3, 7, 50]) {
       for (const window of [1500, 100_000, 1 << 24]) {
-        const step = Math.ceil(size / of / 4) * 4;
-        const all: ObjectDeclaration[] = [];
+        const step = Math.ceil(size / threads / 4) * 4;
+        const together: ObjectDeclaration[] = [];
         let lines = 0;
-        for (let i = 0; i < of; i++) {
-          const section: Section = { from: i * step, to: i === of - 1 ? size : (i + 1) * step };
-          const some = [...largeDeclarations(size, read, undefined, undefined, window, section)];
-          moveDown(some, lines);
+        for (let i = 0; i < threads; i++) {
+          const section: Section = { from: i * step, to: i === threads - 1 ? size : (i + 1) * step };
+          const found = [...largeDeclarations(size, read, undefined, undefined, window, section)];
+          moveDown(found, lines);
           lines += section.lines!;
-          all.push(...some);
+          together.push(...found);
         }
-        expect(all, `${of} parts, window ${window}`).toEqual(whole);
+        expect(together, `${threads} parts, window ${window}`).toEqual(whole);
       }
     }
   },

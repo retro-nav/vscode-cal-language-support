@@ -1,6 +1,7 @@
-import type { CalDocument, Placed } from './document.ts';
+import type { CalDocument } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
 import type { Lines } from './lines.ts';
+import { type Placed, childrenOf, endOf } from './tree.ts';
 
 export interface Fold {
   start: number;
@@ -8,7 +9,7 @@ export interface Fold {
   kind?: 'comment' | 'region';
 }
 
-const KEEPS_LAST_LINE = new Set<number>([
+const FOLDS_BUT_LAST_LINE = new Set<number>([
   K.ObjectDecl,
   K.Section,
   K.Entry,
@@ -22,135 +23,170 @@ const KEEPS_LAST_LINE = new Set<number>([
   K.Set,
   K.Parameters,
 ]);
+const FOLDS_WITH_LAST_LINE = new Set<number>([K.VarSection, K.Property, K.CaseLine, K.CaseElse]);
+
+const REGION_START = /^\/\/\s*#region\b/i;
+const REGION_END = /^\/\/\s*#endregion\b/i;
+/** No more of a comment than this is looked at. */
+const LONGEST_REGION_START = 30;
+const COMMENT_OR_TAG = /<!--[\s\S]*?-->|<(\/?)([A-Za-z_][\w:.-]*)[^<>]*?(\/?)>/g;
 
 /** Folding ranges in lines (F-EDT-1). */
 export function folds(doc: CalDocument, lines: Lines): Fold[] {
-  const found: Fold[] = [];
-  const add = (from: number, to: number, keepLast: boolean, kind?: Fold['kind']) => {
-    const start = lines.lineAt(from);
-    const end = lines.lineAt(to) - (keepLast ? 1 : 0);
-    if (end > start) {
-      found.push(kind ? { start, end, kind } : { start, end });
-    }
-  };
-  const regions: number[] = [];
-  let run: { from: number; to: number; count: number } | undefined;
-  const endRun = () => {
-    if (run && run.count > 1) {
-      add(run.from, run.to, false, 'comment');
-    }
-    run = undefined;
-  };
-
-  const stack: Placed[] = [{ node: doc.root, start: 0 }];
-  while (stack.length) {
-    const { node, start } = stack.pop()!;
-    const end = start + node.width;
-    if (!node.children) {
-      if (node.kind === K.LineComment) {
-        const text = doc.text.slice(start, Math.min(end, start + 30));
-        if (/^\/\/\s*#region\b/i.test(text)) {
-          endRun();
-          regions.push(start);
-        } else if (/^\/\/\s*#endregion\b/i.test(text)) {
-          endRun();
-          const from = regions.pop();
-          if (from !== undefined) {
-            add(from, start, false, 'region');
-          }
-        } else if (run) {
-          run.to = start;
-          run.count++;
-        } else {
-          run = { from: start, to: start, count: 1 };
-        }
-      } else if (node.kind !== K.Whitespace) {
-        endRun();
-      }
-      if (node.kind === K.BlockComment) {
-        add(start, end - 1, false, 'comment');
-      }
-      if (node.kind === K.Raw) {
-        layout(doc.text, start, end, add);
-      }
-      continue;
-    }
-    let from = start;
-    if (node.kind === K.Function || node.kind === K.EventHandler) {
-      // from its name, not from its attributes
-      for (const c of node.children) {
-        if (c.kind === K.Attribute || isTrivia(c.kind)) {
-          from += c.width;
-        } else {
-          break;
-        }
-      }
-    }
-    if (KEEPS_LAST_LINE.has(node.kind)) {
-      add(from, end - 1, true);
-    } else if (
-      node.kind === K.VarSection ||
-      node.kind === K.Property ||
-      node.kind === K.CaseLine ||
-      node.kind === K.CaseElse
-    ) {
-      add(from, end - 1, false);
-    }
-    let at = end;
-    for (let i = node.children.length - 1; i >= 0; i--) {
-      at -= node.children[i].width;
-      stack.push({ node: node.children[i], start: at });
-    }
-  }
-  endRun();
-  // One fold per line: the outermost.
-  const best = new Map<number, Fold>();
-  for (const f of found) {
-    const b = best.get(f.start);
-    if (!b || f.end > b.end) {
-      best.set(f.start, f);
-    }
-  }
-  return [...best.values()].sort((a, b) => a.start - b.start);
+  return new FoldFinder(doc, lines).find();
 }
 
-/** Report layouts fold by XML element, never by indentation (OBJ-035). */
-function layout(text: string, start: number, end: number, add: (from: number, to: number, keepLast: boolean) => void) {
-  const tag = /<!--[\s\S]*?-->|<(\/?)([A-Za-z_][\w:.-]*)[^<>]*?(\/?)>/g;
-  const open: { name: string; at: number }[] = [];
-  const part = text.slice(start, end); // never look further: broken files consist of thousands of such pieces
-  for (let m = tag.exec(part); m; m = tag.exec(part)) {
-    if (!m[2] || m[3]) {
-      continue;
-    }
-    if (!m[1]) {
-      open.push({ name: m[2], at: start + m.index });
-      continue;
-    }
-    let i = open.length - 1;
-    while (i >= 0 && open[i].name !== m[2]) {
-      i--;
-    }
-    if (i < 0) {
-      continue;
-    }
-    add(open[i].at, start + m.index, true);
-    open.length = i;
+class FoldFinder {
+  private readonly doc: CalDocument;
+  private readonly lines: Lines;
+  /** One for each first line: the outermost. */
+  private readonly foldOfLine = new Map<number, Fold>();
+  /** Where the regions start that are still open. */
+  private readonly regions: number[] = [];
+  /** Line comments that follow each other. */
+  private commentRun: { from: number; to: number } | undefined;
+
+  constructor(doc: CalDocument, lines: Lines) {
+    this.doc = doc;
+    this.lines = lines;
   }
+
+  find(): Fold[] {
+    const waiting: Placed[] = [{ node: this.doc.root, start: 0 }];
+    for (let place = waiting.pop(); place; place = waiting.pop()) {
+      const { children } = place.node;
+      if (!children) {
+        this.visitToken(place);
+        continue;
+      }
+      this.visitNode(place);
+      let at = endOf(place);
+      for (let i = children.length - 1; i >= 0; i--) {
+        at -= children[i].width;
+        waiting.push({ node: children[i], start: at });
+      }
+    }
+    this.endCommentRun();
+    return [...this.foldOfLine.values()].sort((a, b) => a.start - b.start);
+  }
+
+  /** `from` and `to` are places in the text. */
+  private add(from: number, to: number, kind?: Fold['kind']) {
+    this.addLines(this.lines.lineAt(from), this.lines.lineAt(to), kind);
+  }
+  /** The last line stays visible: it closes what the first one opens. */
+  private addButLastLine(from: number, to: number) {
+    this.addLines(this.lines.lineAt(from), this.lines.lineAt(to) - 1);
+  }
+  private addLines(start: number, end: number, kind?: Fold['kind']) {
+    const known = this.foldOfLine.get(start);
+    if (end > start && (!known || end > known.end)) {
+      this.foldOfLine.set(start, kind ? { start, end, kind } : { start, end });
+    }
+  }
+
+  private visitNode(place: Placed) {
+    const { kind } = place.node;
+    if (FOLDS_BUT_LAST_LINE.has(kind)) {
+      this.addButLastLine(foldStart(place), endOf(place) - 1);
+    } else if (FOLDS_WITH_LAST_LINE.has(kind)) {
+      this.add(place.start, endOf(place) - 1);
+    }
+  }
+
+  private visitToken(place: Placed) {
+    switch (place.node.kind) {
+      case K.Whitespace:
+        return;
+      case K.LineComment:
+        this.visitLineComment(place);
+        return;
+      case K.BlockComment:
+        this.endCommentRun();
+        this.add(place.start, endOf(place) - 1, 'comment');
+        return;
+      case K.Raw:
+        this.endCommentRun();
+        this.visitLayout(place);
+        return;
+      default:
+        this.endCommentRun();
+    }
+  }
+  private visitLineComment({ node, start }: Placed) {
+    const text = this.doc.text.slice(start, start + Math.min(node.width, LONGEST_REGION_START));
+    if (REGION_START.test(text)) {
+      this.endCommentRun();
+      this.regions.push(start);
+    } else if (REGION_END.test(text)) {
+      this.endCommentRun();
+      const regionStart = this.regions.pop();
+      if (regionStart !== undefined) {
+        this.add(regionStart, start, 'region');
+      }
+    } else if (this.commentRun) {
+      this.commentRun.to = start;
+    } else {
+      this.commentRun = { from: start, to: start };
+    }
+  }
+  private endCommentRun() {
+    if (this.commentRun) {
+      this.add(this.commentRun.from, this.commentRun.to, 'comment');
+      this.commentRun = undefined;
+    }
+  }
+
+  /** Report layouts fold by XML element, never by indentation (OBJ-035). */
+  private visitLayout(place: Placed) {
+    const layout = this.doc.slice(place); // never look further: broken files consist of thousands of such pieces
+    const open: { name: string; start: number }[] = [];
+    for (const match of layout.matchAll(COMMENT_OR_TAG)) {
+      const [, closes, name, closesItself] = match;
+      if (!name || closesItself) {
+        continue;
+      }
+      const start = place.start + match.index;
+      if (!closes) {
+        open.push({ name, start });
+        continue;
+      }
+      const index = open.findLastIndex((element) => element.name === name);
+      if (index >= 0) {
+        this.addButLastLine(open[index].start, start);
+        open.length = index;
+      }
+    }
+  }
+}
+
+/** A function folds from its name, not from its attributes. */
+function foldStart(place: Placed): number {
+  if (place.node.kind !== K.Function && place.node.kind !== K.EventHandler) {
+    return place.start;
+  }
+  for (const child of childrenOf(place)) {
+    if (child.node.kind !== K.Attribute && !isTrivia(child.node.kind)) {
+      return child.start;
+    }
+  }
+  return endOf(place);
 }
 
 /** Ever larger selections around a position (F-EDT-2). */
 export function selections(doc: CalDocument, offset: number): { start: number; end: number }[] {
   const found: { start: number; end: number }[] = [];
-  for (const p of doc.pathAt(offset).reverse()) {
-    if (p.node.kind === K.Whitespace) {
+  for (const place of doc.pathAt(offset).reverse()) {
+    const { kind, width } = place.node;
+    if (kind === K.Whitespace) {
       continue;
     }
-    const range = { start: p.start, end: p.start + p.node.width };
-    if (!found.length && (p.node.kind === K.String || p.node.kind === K.QuotedIdent) && p.node.width > 2) {
+    const range = { start: place.start, end: endOf(place) };
+    const isQuoted = kind === K.String || kind === K.QuotedIdent;
+    if (!found.length && isQuoted && width > 2) {
       found.push({ start: range.start + 1, end: range.end - 1 });
     }
-    const last = found[found.length - 1];
+    const last = found.at(-1);
     if (!last || range.start !== last.start || range.end !== last.end) {
       found.push(range);
     }

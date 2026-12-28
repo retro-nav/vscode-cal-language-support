@@ -1,0 +1,10 @@
+{
+  "impossible": [
+    "35 impossible-assignment Whole := Name",
+    "36 impossible-assignment Name := Whole",
+    "37 impossible-assignment Ok := Whole",
+    "38 impossible-assignment Day := Hour",
+    "39 impossible-assignment Day := Moment",
+    "40 impossible-argument Name"
+  ]
+}

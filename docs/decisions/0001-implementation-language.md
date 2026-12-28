@@ -29,7 +29,7 @@ Inside `core/src` each folder uses only folders above it, never one below:
 | `declarations/` | what an object declares |
 | `files/` | encodings, and large files |
 | `platform/` | what NAV itself offers, from `catalog/` |
-| `meaning/` | which declaration a name means: `binding/`, `scopes/` |
+| `meaning/` | which declaration a name means: `binding/`, `scopes/`; and the types of expressions: `typing/` |
 | `features/` | answers for the editor, one folder per subject |
 
 `server/src` in the same way: `workspace/` (the index and its threads), `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests).

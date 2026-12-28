@@ -106,20 +106,31 @@ function readFunctions(routines: ListedRoutine[], declaration: ObjectDeclaration
     const parameters = parametersIn(head);
     const isTableTrigger = /^On(?:Insert|Modify|Delete|Rename)$/.test(name) && !parameters.length;
     if (!TRIGGER.test(name) && !isTableTrigger) {
-      const returns = /\) ?\S* ?: (.*?)\s*$/.exec(head)?.[1] ?? '';
-      declaration.functions.push({ name, at: 0, local: locals.has(compiledName(name)), parameters, returns });
+      declaration.functions.push({
+        name,
+        at: 0,
+        local: locals.has(compiledName(name)),
+        parameters,
+        returns: returnTypeIn(head),
+      });
     }
   }
 }
 
 /** `Post(VAR Header : Record "Sales Header";Kind : 'A,B')`. A listing does not double the quotes inside an option, so only one before `;` or `)` ends it. */
+const OPTION = "'.*?'(?=[;)])";
+const PARAMETERS = new RegExp(String.raw`\((?<list>(?:"[^"]*"|${OPTION}|[^"')])*)\)`);
+
+/** `(…) Quantity : Decimal`, where a parameter may hold brackets as well. */
+const returnTypeIn = (head: string): string =>
+  /^[^:]*: (.*?)\s*$/.exec(head.slice(head.search(PARAMETERS)).replace(PARAMETERS, ''))?.[1] ?? '';
+
 function parametersIn(head: string): ParameterDeclaration[] {
-  const option = "'.*?'(?=[;)])";
-  const list = new RegExp(String.raw`\((?<list>(?:"[^"]*"|${option}|[^"')])*)\)`).exec(head)?.groups?.list;
+  const list = PARAMETERS.exec(head)?.groups?.list;
   const parameters = (list ?? '').matchAll(/(?:"[^"]*"|'.*?'(?=;|$)|[^;"'])+/g);
   return [...parameters].map(([parameter]) => ({
     name: '',
-    type: '',
+    type: /^[^:]*: (.*)$/s.exec(parameter)?.[1].trim() ?? '',
     byReference: /^\s*VAR\s/.test(parameter),
   }));
 }

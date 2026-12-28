@@ -1,0 +1,38 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Whole@1000 : Integer;
+      Big@1001 : BigInteger;
+      Amount@1002 : Decimal;
+      Letter@1003 : Char;
+      Kind@1004 : 'Motor,Sail';
+      Name@1005 : Text[30];
+      No@1006 : Code[10];
+      Day@1007 : Date;
+      Hour@1008 : Time;
+      Moment@1009 : DateTime;
+      Span@1010 : Duration;
+      Ok@1011 : Boolean;
+      Key@1012 : GUID;
+      Any@1013 : Variant;
+      Grid@1014 : ARRAY [3,4] OF Text[30];
+      Row@1015 : ARRAY [3] OF Decimal;
+      Net@1016 : DotNet "'mscorlib'.System.Object";
+      Ghost@1017 : Record 50099;
+      Small@1018 : Byte;
+
+    PROCEDURE Calls@90();
+    BEGIN
+      Any := Hour + 1000;
+      Any := Hour - Hour;
+    END;
+
+    BEGIN
+    END.
+  }
+}

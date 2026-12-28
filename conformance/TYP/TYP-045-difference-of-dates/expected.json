@@ -1,0 +1,7 @@
+{
+  "types": {
+    "Day - 1": "Date",
+    "Day - Day": "Integer",
+    "(Day - Day) MOD 99": "Integer"
+  }
+}

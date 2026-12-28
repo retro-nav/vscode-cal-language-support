@@ -15,9 +15,9 @@ import { OBJECT_WORDS, isFunctionPrefix, isIntroducing } from './introducing-wor
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { NameLookup } from './name-lookup.ts';
 import { kindOfObject } from './object-lookup.ts';
-import { endOf, isName } from '../../document/place-queries.ts';
+import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
 import { foldCase, hasStatics, platformOption } from '../../platform/platform.ts';
-import { type Type, UNKNOWN } from '../../platform/types.ts';
+import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
 
 export * from './binding.ts';
 export { hiddenBy, isFunction, unproven } from './call-forms.ts';
@@ -242,7 +242,7 @@ export class Binder {
         break;
       case SyntaxKind.Index:
         this.code(part);
-        chain.type = chain.type.array ? { ...chain.type, array: false } : { kind: 'Char' };
+        chain.type = elementOf(chain.type, indexesIn(part));
         break;
       case SyntaxKind.Arguments:
         this.arguments(part, callOf(chain.last, chain.receiver, this.text));

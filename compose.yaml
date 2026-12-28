@@ -188,6 +188,13 @@ services:
     network_mode: none
     command: node packages/core/checks/check-binding.ts
 
+  # The types of expressions in CRONUS go together, as its compiler found
+  product-types:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/checks/check-types.ts
+
   # Generated files: the colour grammar and the code pages
   generate:
     <<: *node

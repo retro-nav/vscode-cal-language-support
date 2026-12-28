@@ -1,0 +1,7 @@
+{
+  "types": {
+    "Name + 'x'": "Text",
+    "Name + No": "Text",
+    "No + No": "Code"
+  }
+}

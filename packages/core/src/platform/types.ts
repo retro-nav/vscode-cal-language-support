@@ -10,9 +10,20 @@ export interface Type {
   object?: string;
   options?: string[];
   array?: boolean;
+  /** Of an array with several. */
+  dimensions?: number;
   temporary?: boolean;
 }
 export const UNKNOWN: Type = { kind: '' };
+
+/** What so many indexes reach: `A[1,2]` is `A[1][2]` (TYP-020), and in a text it is a `Char` (TYP-021). */
+export function elementOf({ dimensions = 1, ...type }: Type, indexes: number): Type {
+  if (!type.array) {
+    return { kind: 'Char' };
+  }
+  const left = dimensions - indexes;
+  return left > 0 ? { ...type, ...(left > 1 && { dimensions: left }) } : { ...type, array: false };
+}
 
 /** Types that name an object. Numbers behind other types are lengths (OBJ-082). */
 export const OBJECT_KINDS = wordTable({
@@ -66,9 +77,13 @@ export function typeOf(written: string, options = ''): Type {
 function readType(written: string, options: string): Type {
   let rest = written.trim();
   const type: Type = { kind: '' };
-  const array = /^ARRAY\s*\[[^\]]*\]\s*OF\s+/i.exec(rest);
+  const array = /^ARRAY\s*\[(?<sizes>[^\]]*)\]\s*OF\s+/i.exec(rest);
   if (array) {
     type.array = true;
+    const dimensions = array.groups?.sizes.split(',').length ?? 1;
+    if (dimensions > 1) {
+      type.dimensions = dimensions;
+    }
     rest = rest.slice(array[0].length);
   }
   const temporary = /^TEMPORARY\s+/i.exec(rest);

@@ -41,6 +41,8 @@ TypeName    = SimpleType [ "[" Int "]" ] | ObjectType Int | OptionString
 - **TYP-031** `[MS]` In an expression the less general operand is converted: `Char` → `Integer` → `Decimal`; `Code` → `Text`.
 - **TYP-032** `[MS]` There is no implicit conversion between groups. `FORMAT` makes text; `EVALUATE` parses it.
 - **TYP-033** `[MS]` `Variant` accepts any value. Test with `ISTEXT`, `ISRECORD` and so on.
+- **TYP-034** `[PRODUCT]` A text and a `GUID` are converted into each other: `NullGuid := '00000000-0000-0000-0000-000000000000'` and `GraphSubscription.Id := CREATEGUID`. A text that is no GUID fails when it runs.
+- **TYP-035** `[PRODUCT]` A text of one character can be assigned to a `Char` and compared with it: `FormatString[1] := '#'`, `Formula[i] = '('`. For `Byte` `[CORPUS]`. CRONUS does this only with texts in quotes; whether a text variable is accepted is not known.
 
 ### Arithmetic results
 

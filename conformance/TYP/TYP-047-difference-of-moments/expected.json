@@ -1,0 +1,6 @@
+{
+  "types": {
+    "Moment - Moment": "Duration",
+    "Moment + 1000": "DateTime"
+  }
+}

@@ -1,6 +1,14 @@
-// D1: compiled C/AL has no semantic error (SEM-101). Prints numbers, and with NAMES=1 the places. Folders are arguments.
+// D1: compiled C/AL has no semantic error (SEM-101), and all its types go together (SEM-005 to SEM-007). Prints numbers, and with NAMES=1 the places. Folders are arguments.
 import { corpusTexts, count, lineOf, workspaceOf } from './corpus.ts';
-import { CalDocument, Meanings, declarations, looksLikeCal, semanticProblems } from '../src/index.ts';
+import {
+  CalDocument,
+  ExpressionTypes,
+  Meanings,
+  declarations,
+  looksLikeCal,
+  semanticProblems,
+  typeProblems,
+} from '../src/index.ts';
 
 /** Real mistakes in published files: no compiler has seen them together. */
 const KNOWN = new Map([
@@ -13,10 +21,17 @@ const documents = [...corpusTexts(process.argv.slice(2))]
   .map(({ file, text }) => ({ file, doc: new CalDocument(text) }));
 const workspace = workspaceOf(documents.flatMap(({ doc }) => declarations(doc)));
 
+function* problemsIn(meanings: Meanings) {
+  yield* semanticProblems(meanings);
+  for (const { place, names } of meanings.code()) {
+    yield* typeProblems(place, new ExpressionTypes(names));
+  }
+}
+
 const problems = new Map<string, number>();
 let known = 0;
 for (const { file, doc } of documents) {
-  for (const { code, start, end } of semanticProblems(new Meanings(doc, workspace))) {
+  for (const { code, start, end } of problemsIn(new Meanings(doc, workspace))) {
     const place = `${file}:${lineOf(doc.text, start)}`;
     if (KNOWN.get(place) === code) {
       known++;

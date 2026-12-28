@@ -1,31 +1,13 @@
 // B12: every field that a function of CRONUS uses must be the one NAV's compiler used. The compiled C# names the table of each record
 // variable and the number of each field; the names come from the listing. Prints numbers and names of objects only.
-import {
-  type CompiledObject,
-  type CompiledVariables,
-  compiledName,
-  fieldUses,
-  fieldsWithoutTable,
-  readCompiledObject,
-  variablesIn,
-} from './product/compiled-code.ts';
-import { count, workspaceOf } from './corpus.ts';
-import { readListing } from './product/listing.ts';
-import { type ListedRoutine, readProductObjects } from './product/product-objects.ts';
-import { Binder, type Binding, type Scope, isFunction, unproven } from '../src/meaning/binding/binder.ts';
+import { type Binding, isFunction, unproven } from '../src/meaning/binding/binder.ts';
 import type { ObjectDeclaration } from '../src/declarations/declarations.ts';
-import { childrenOf, problemInCode } from '../src/index.ts';
+import { problemInCode } from '../src/index.ts';
 import { foldCase } from '../src/platform/platform.ts';
-import type { Type } from '../src/platform/types.ts';
-
-/** One function or trigger, in the listing and in C#. */
-interface CheckedRoutine {
-  object: ObjectDeclaration;
-  listed: ListedRoutine;
-  compiled: string;
-  locals: CompiledVariables;
-  globals: CompiledVariables;
-}
+import { count, workspaceOf } from './corpus.ts';
+import { fieldUses, fieldsWithoutTable } from './product/compiled-code.ts';
+import { type CompiledRoutine, bindRoutine, compiledRoutines } from './product/compiled-routines.ts';
+import { readProductObjects } from './product/product-objects.ts';
 
 /** Fields as `table.field`. One before `::` is often only a name for the compiler, and then nothing here proves it. */
 interface BoundFields {
@@ -53,10 +35,11 @@ const totals = {
 const notFound = new Map<string, number>();
 const differences: string[] = [];
 
-for (const { declaration, routines } of objects) {
-  const compiled = routines && readCompiledObject(declaration);
-  if (compiled) {
-    checkObject(declaration, routines, compiled);
+for (const routine of compiledRoutines(objects)) {
+  if (routine) {
+    checkRoutine(routine);
+  } else {
+    totals.skipped++;
   }
 }
 totals.wrong = differences.length;
@@ -68,64 +51,7 @@ process.exit(
   totals.functions && !totals.wrong && !totals.absent && !totals.wrongCalls && !totals.wrongFunctions ? 0 : 1,
 );
 
-function checkObject(object: ObjectDeclaration, routines: ListedRoutine[], compiled: CompiledObject) {
-  if (object.type === 'Codeunit') {
-    object.table = compiled.table;
-  }
-  const globals = variablesIn(compiled.globals, 'global');
-  addSystemVariables(object, globals);
-  const sameName = Map.groupBy(routines, ({ name }) => compiledName(name));
-  for (const listed of routines) {
-    const name = compiledName(listed.name);
-    const scopes = compiled.scopes.get(name) ?? [];
-    // Which of two scopes belongs to which of two functions cannot be told.
-    if (!listed.body.trim() || scopes.length !== 1 || sameName.get(name)?.length !== 1) {
-      totals.skipped++;
-      continue;
-    }
-    const locals = variablesIn(scopes[0], 'local');
-    const record = recordOf(object);
-    if (record && object.type === 'Codeunit' && listed.name === 'OnRun') {
-      addSystemVariable(locals, 'rec', { name: 'Rec', type: record });
-      addSystemVariable(locals, 'qrec', { name: 'Rec', type: record }); // `\u03b5rec` in C#
-    }
-    checkRoutine({ object, listed, compiled: scopes[0], locals, globals });
-  }
-}
-
-function recordOf({ table }: ObjectDeclaration): Type | undefined {
-  return table ? { kind: 'Record', id: table } : undefined;
-}
-
-function addSystemVariable(variables: CompiledVariables, key: string, { name, type }: { name: string; type: Type }) {
-  variables.set(key, { name, type, at: 0, scope: 'system' });
-}
-
-function addSystemVariables(object: ObjectDeclaration, globals: CompiledVariables) {
-  const add = (name: string, type: Type) => addSystemVariable(globals, foldCase(name), { name, type });
-  const record = recordOf(object);
-  if (record && object.type !== 'Codeunit') {
-    add('Rec', record);
-    add('xRec', record);
-  }
-  switch (object.type) {
-    case 'Table':
-      add('CurrFieldNo', { kind: 'Integer' });
-      break;
-    case 'Page':
-      add('CurrPage', { kind: 'CurrPage' });
-      break;
-    case 'Report':
-      add('CurrReport', { kind: 'Report' });
-      add('RequestOptionsPage', { kind: 'CurrPage' });
-      break;
-    case 'XMLport':
-      add('currXMLport', { kind: 'XMLport' });
-      break;
-  }
-}
-
-function checkRoutine(routine: CheckedRoutine) {
+function checkRoutine(routine: CompiledRoutine) {
   const { object, listed, compiled } = routine;
   const expected = compiledFields(routine);
   const { used, beforeColons } = boundFields(routine);
@@ -144,7 +70,7 @@ function checkRoutine(routine: CheckedRoutine) {
 }
 
 /** What the compiler used: the table of the variable, and the number of the field. */
-function compiledFields({ compiled, locals, globals }: CheckedRoutine): Set<string> {
+function compiledFields({ compiled, locals, globals }: CompiledRoutine): Set<string> {
   const found = new Set<string>();
   for (const { record, fields } of fieldUses(compiled)) {
     const variable = locals.get(record) ?? globals.get(record);
@@ -159,18 +85,10 @@ function compiledFields({ compiled, locals, globals }: CheckedRoutine): Set<stri
   return found;
 }
 
-function boundFields(routine: CheckedRoutine): BoundFields {
-  const { object, listed, locals, globals } = routine;
-  const { body } = listed;
-  const scope: Scope = { object, locals, globals, implicit: implicitRecord(routine) };
-  const binder = new Binder(workspace, body, scope);
-  for (const statement of childrenOf({ node: readListing(body), start: 0 })) {
-    if (statement.node.children) {
-      binder.code(statement);
-    }
-  }
+function boundFields(routine: CompiledRoutine): BoundFields {
+  const { body } = routine.listed;
   const fields: BoundFields = { used: new Set(), beforeColons: new Set() };
-  for (const binding of binder.found) {
+  for (const binding of bindRoutine(routine, workspace).names) {
     countArgumentProblem(routine, binding);
     checkClash(routine, binding);
     if (binding.meaning.is === 'field') {
@@ -184,21 +102,8 @@ function boundFields(routine: CheckedRoutine): BoundFields {
   return fields;
 }
 
-function implicitRecord({ object, listed, globals }: CheckedRoutine): Type | undefined {
-  const { type, id } = object;
-  if (type === 'Query') {
-    return { kind: 'Query', id };
-  }
-  if (type === 'Codeunit' && listed.name !== 'OnRun') {
-    return undefined;
-  }
-  // `Customer - OnAfterGetRecord`: the trigger of a data item.
-  const dataItem = type === 'Report' ? /^(.*) - /s.exec(listed.name)?.[1] : undefined;
-  return (dataItem === undefined ? undefined : globals.get(dataItem)?.type) ?? recordOf(object);
-}
-
 /** SEM-008: NAV's compiler accepted every one of these calls. */
-function countArgumentProblem({ object, listed }: CheckedRoutine, binding: Binding) {
+function countArgumentProblem({ object, listed }: CompiledRoutine, binding: Binding) {
   const { meaning, start, end } = binding;
   const isCall = meaning.is === 'function' || meaning.is === 'platform function';
   totals.calls += isCall ? 1 : 0;
@@ -214,7 +119,7 @@ function countArgumentProblem({ object, listed }: CheckedRoutine, binding: Bindi
 }
 
 /** RES-002: where the user and the platform have a function of one name, it must be the one that the compiler took. */
-function checkClash({ object, listed, compiled }: CheckedRoutine, binding: Binding) {
+function checkClash({ object, listed, compiled }: CompiledRoutine, binding: Binding) {
   const { meaning, start, end } = binding;
   if (!isFunction(meaning) || unproven(binding) || !isClash(object, binding)) {
     return;
@@ -243,7 +148,7 @@ function isClash(object: ObjectDeclaration, { meaning, hides, reason }: Binding)
   return rivals.some(({ name }) => foldCase(name) === foldCase(meaning.function.name));
 }
 
-function countNotFound({ object, listed }: CheckedRoutine, { meaning, start, end }: Binding) {
+function countNotFound({ object, listed }: CompiledRoutine, { meaning, start, end }: Binding) {
   if (meaning.is === 'unknown') {
     totals.unsure++;
     count(notFound, `unknown: ${meaning.why}`);

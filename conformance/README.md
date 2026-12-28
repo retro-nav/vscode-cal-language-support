@@ -23,6 +23,8 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `writes` | a whole line of source → the names in it that get a new value |
 | `uses` | a name in the same words → the lines of all its uses, and of no others |
 | `semantic` | line, code and name of every problem that needs the meaning of names (SEM), in order: `"24 too-few-arguments Moor"`. `[]` means there must be none |
+| `types` | an expression, as it is written → its type, everywhere it occurs; empty when it is not known (TYP-040 to 050) |
+| `impossible` | line, code and source of every pair of types that does not go together, in order. Measured, and not shown to users ([OQ-15](../docs/language/open-questions.md)) |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Written, but not the whole row

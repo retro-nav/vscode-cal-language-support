@@ -11,6 +11,8 @@ export { Parser } from './parser/structure.ts';
 export * from './meaning/binding/binder.ts';
 export * from './features/looks/colours.ts';
 export * from './features/checks/semantic-problems.ts';
+export * from './features/checks/type-problems.ts';
+export * from './meaning/typing/expression-types.ts';
 export * from './features/completion/completion.ts';
 export * from './features/completion/declaring.ts';
 export * from './features/signature/signature.ts';
@@ -29,5 +31,6 @@ export { type ValueOffer, valueOffer } from './features/properties/property-offe
 export { type Label, labelAt } from './features/hover/labels.ts';
 export { valueKind } from './parser/property-kinds.ts';
 export * from './meaning/scopes/scopes.ts';
+export * from './platform/type-rules.ts';
 export * from './platform/types.ts';
 export * from './meaning/binding/values.ts';

@@ -78,6 +78,18 @@ export class Meanings {
       }
     }
   }
+  /** Every piece of code, with the names in it. */
+  *code(): Generator<{ place: Placed; names: Binding[] }> {
+    for (const { units } of this.parts(0, this.doc.text.length)) {
+      for (const pieces of piecesBetween(units, 0, this.doc.text.length)) {
+        for (const unit of pieces.units) {
+          if ('scope' in unit) {
+            yield { place: unit.place, names: this.bindingsOf(unit) };
+          }
+        }
+      }
+    }
+  }
   private namesIn({ declared, units }: Pieces): { declared: Binding[]; code: Binding[] } {
     return { declared, code: units.filter((unit) => 'scope' in unit).flatMap((unit) => this.bindingsOf(unit)) };
   }

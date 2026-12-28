@@ -1,0 +1,6 @@
+{
+  "types": {
+    "Whole / 2": "Decimal",
+    "Whole / 2 * 3": "Decimal"
+  }
+}

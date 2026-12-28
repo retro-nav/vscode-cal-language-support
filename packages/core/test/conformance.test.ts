@@ -11,6 +11,7 @@ import {
   type ObjectDeclaration,
   type Placed,
   type Workspace,
+  ExpressionTypes,
   Meanings,
   bindings,
   childrenOf,
@@ -24,7 +25,9 @@ import {
   outline,
   semanticProblems,
   textConstant,
+  typeProblems,
 } from '../src/index.ts';
+import { endOf } from '../src/document/place-queries.ts';
 import { outlineLines, shape, walk } from './shape.ts';
 
 interface Expected {
@@ -43,6 +46,8 @@ interface Expected {
   writes?: Record<string, string[]>;
   uses?: Record<string, number[]>;
   semantic?: string[];
+  types?: Record<string, string>;
+  impossible?: string[];
 }
 const KEYS = new Set([
   'assumes',
@@ -60,6 +65,8 @@ const KEYS = new Set([
   'uses',
   'rename',
   'semantic',
+  'types',
+  'impossible',
 ]);
 
 /** What a name means, in the words of conformance/README.md. */
@@ -249,6 +256,31 @@ class Case {
       .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
     expect(found).toEqual(expected.semantic);
   }
+  /** The types of expressions, and what does not go together. */
+  checkTypes() {
+    const { doc, text, expected } = this;
+    if (!expected.types && !expected.impossible) {
+      return;
+    }
+    const found: string[] = [];
+    const typesOf = new Map<string, Set<string>>();
+    for (const { place, names } of new Meanings(doc, workspaceOf(declarations(doc))).code()) {
+      const types = new ExpressionTypes(names);
+      for (const { code, start, end } of typeProblems(place, types)) {
+        found.push(`${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+      }
+      for (const part of this.places.filter(
+        ({ start, node }) => start >= place.start && start + node.width <= endOf(place),
+      )) {
+        const source = doc.slice(part);
+        typesOf.set(source, (typesOf.get(source) ?? new Set()).add(types.of(part).kind));
+      }
+    }
+    for (const [source, wanted] of Object.entries(expected.types ?? {})) {
+      expect([...(typesOf.get(source) ?? [])], source).toEqual([wanted]);
+    }
+    expect(found).toEqual(expected.impossible ?? []);
+  }
   private bindings(): Binding[] {
     const { doc } = this;
     const objects = declarations(doc);
@@ -296,6 +328,7 @@ describe('conformance', () => {
     example.checkConstants();
     example.checkBindings();
     example.checkSemanticProblems();
+    example.checkTypes();
     example.checkRename();
   });
 });

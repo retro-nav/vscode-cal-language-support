@@ -770,6 +770,10 @@
    "Object Type": "ObjectType",
    "Object Id": "Integer"
   },
+  "selectstr-function--code--text-": {
+   "CommaString": "Text",
+   "return": "Text"
+  },
   "run-function--xmlport-": {
    "Number": "Integer",
    "ReqWindow": "Boolean",

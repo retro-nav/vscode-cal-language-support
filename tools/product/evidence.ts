@@ -84,6 +84,17 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
       !/emailItem\.Target\.ALInit/.test(compiledOf('codeunit-431')),
   ],
   [
+    'TYP-034',
+    'a text is assigned to a GUID: the empty one in codeunit 1511',
+    /NullGuid := '00000000-0000-0000-0000-000000000000';/.test(listingOf('codeunit-1511')) &&
+      /StringToGuid\(/.test(compiledOf('codeunit-1511')),
+  ],
+  [
+    'TYP-035',
+    'a text of one character is assigned to a Char and compared with it: codeunit 424, table 85',
+    /FormatString\[1\] := '#';/.test(listingOf('codeunit-424')) && /Formula\[i\] = '\('/.test(listingOf('table-85')),
+  ],
+  [
     'EXP-026',
     'assigning to a function with one parameter calls it',
     /SetHideWarrantyWarning := TRUE;/.test(listingOf('table-5902')) &&

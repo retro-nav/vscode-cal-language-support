@@ -15,7 +15,7 @@ export function hoverText(binding: Binding, about: HoverContext): string | undef
     parts.splice(1, 0, why);
   }
   if (binding.hides) {
-    parts.push(hiddenText(binding, binding.hides, isCalled(binding, about)));
+    parts.push(hiddenText(binding, binding.hides));
   }
   if (binding.unsure) {
     parts.push(
@@ -29,8 +29,6 @@ export function hoverText(binding: Binding, about: HoverContext): string | undef
   }
   return parts.join('\n\n');
 }
-
-const isCalled = ({ end }: Binding, { doc }: HoverContext) => /^\s*\(/.test(doc.text.slice(end, end + 20));
 
 /** Why the name means this and not something else (F-HOV-4). */
 function reasonText({ reason, meaning }: Bound): string | undefined {
@@ -49,9 +47,9 @@ function reasonText({ reason, meaning }: Bound): string | undefined {
   return undefined;
 }
 
-function hiddenText(bound: Bound, hidden: Bound, called: boolean): string {
+function hiddenText(binding: Binding, hidden: Bound): string {
   const what = shortName(hidden.meaning);
-  return unproven(bound, called)
+  return unproven(binding, binding.arguments)
     ? `There is also ${what}. We take the one above, but which of the two NAV uses is not proven.`
     : `Hides ${what}.`;
 }

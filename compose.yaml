@@ -165,6 +165,14 @@ services:
     network_mode: none
     command: node packages/core/checks/check-names.ts corpus/cal-open-library
 
+  # Code that C/SIDE compiled must give no semantic error (SEM-101); with NAMES=1 it names them
+  corpus-problems:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    environment: [NAMES]
+    command: node packages/core/checks/check-problems.ts corpus/cal-open-library
+
   # With the cursor before each name of real code, that name must be among the proposals (C17)
   corpus-completion:
     <<: *node

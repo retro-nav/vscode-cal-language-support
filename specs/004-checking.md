@@ -1,6 +1,6 @@
 # 004 Checking and changing
 
-Milestone 4. **Draft of 2026-12-28, for the owner to decide**, after [003](003-writing.md). Says what is wrong, and changes code across the workspace without breaking it.
+Milestone 4. In progress since 2026-12-28, after [003](003-writing.md). Says what is wrong, and changes code across the workspace without breaking it.
 
 **Requirements:** F-DIA-2, F-DIA-3, F-DIA-5, F-DIA-7, F-REF-1, F-REF-3, F-NAV-8, F-LNS-1, F-LNS-3, F-WSP-11, F-TRN-2, F-TRN-3, F-TST-2.
 **Only if time allows (P3):** F-DIA-4, F-NAV-9, F-CMP-8, F-INL-7, F-INL-8, F-EDT-4, F-WSP-7, F-WSP-9.
@@ -45,7 +45,7 @@ Lists of unused objects, missing translations, menu problems, test coverage by n
 
 ## Work order
 
-1. **Measure first:** SEM-003, 004 and 008 on CRONUS, as a check in `packages/core/checks`, before anything is shown. If they are not silent there, binding is repaired first.
+1. **Measure first:** *done* for SEM-003, 004 and 008 (`semantic-problems.ts`); nothing is shown to users yet. `product-binding` judges the names and the 253,988 calls in CRONUS, `corpus-problems` all three checks in files. The first run gave 65 wrong calls, each of them our mistake: the number of arguments decides between a user function and a platform function (RES-002, which said otherwise), assigning can call a function (EXP-026), and the catalog was wrong about `RUN` and `CurrPage.CAPTION`. Now none is left. SEM-004 cannot be judged on CRONUS, because its listings have no declarations.
 2. Types of expressions (TYP-040 to 051), compared with CRONUS's compiled C# as far as it shows them.
 3. Errors: D2 to D4. The frame around them: codes, switches, silencing comments (D14).
 4. Flow within one function: D5, D6, and the warnings that need it.
@@ -54,10 +54,10 @@ Lists of unused objects, missing translations, menu problems, test coverage by n
 7. Call hierarchy, lenses, deleted objects (D10 to D12).
 8. D15 on a quiet computer; D16 with C/SIDE.
 
-## For the owner to decide
+## Decided by the owner, on 2026-12-28
 
-| Question | Suggestion |
+| Question | Decision |
 | --- | --- |
 | Who can import files into C/SIDE for D16? | build everything else first; mark rename as a preview until D16 is done |
-| Do the P3 requirements belong here? | no: leave them until milestone 5 is finished, except F-DIA-4, which is nearly free, because obsolete fields are known already |
+| Do the P3 requirements belong here? | no: they wait until milestone 5 is finished, except F-DIA-4, which is nearly free, because obsolete fields are known already |
 | Which warnings are on at first? | those that CRONUS never or hardly triggers: SEM-051, 053, 055, 056, 072. The hints of the same table are off |

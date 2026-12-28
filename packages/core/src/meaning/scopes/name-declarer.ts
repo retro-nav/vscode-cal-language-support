@@ -15,12 +15,16 @@ export interface ObjectSource {
   workspace: Workspace;
 }
 
-/** The first one counts: what the user declares comes before what the platform adds. */
-export function addVariable(variables: Map<string, Variable>, variable: Variable) {
+/** The first one counts: what the user declares comes before what the platform adds. Says whether the name was still free. */
+export function addVariable(variables: Map<string, Variable>, variable: Variable): boolean {
   const key = foldCase(variable.name);
-  if (key && !variables.has(key)) {
+  if (key && variables.has(key)) {
+    return false;
+  }
+  if (key) {
     variables.set(key, variable);
   }
+  return true;
 }
 
 /** Something that the platform adds, and that stands nowhere in the text. */
@@ -98,7 +102,18 @@ export class NameDeclarer {
 
   addVariables(variables: Map<string, Variable>, places: Iterable<Placed>, scope: Variable['scope']) {
     for (const place of places) {
-      addVariable(variables, this.variable(place, scope));
+      const variable = this.variable(place, scope);
+      if (!addVariable(variables, variable)) {
+        this.markRepeated(variable.at);
+      }
+    }
+  }
+
+  /** The name that is given at this place was taken (SEM-004). */
+  markRepeated(at: number) {
+    const name = this.declaredNames.findLast(({ start, declares }) => declares && start === at);
+    if (name) {
+      name.repeats = true;
     }
   }
 

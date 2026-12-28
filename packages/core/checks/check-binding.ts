@@ -14,7 +14,7 @@ import { readListing } from './product/listing.ts';
 import { type ListedRoutine, readProductObjects } from './product/product-objects.ts';
 import { Binder, type Binding, type Scope } from '../src/meaning/binding/binder.ts';
 import type { ObjectDeclaration } from '../src/declarations/declarations.ts';
-import { childrenOf } from '../src/index.ts';
+import { childrenOf, problemInCode } from '../src/index.ts';
 import { foldCase } from '../src/platform/platform.ts';
 import type { Type } from '../src/platform/types.ts';
 
@@ -45,6 +45,8 @@ const totals = {
   prefixed: 0,
   unproven: 0,
   unsure: 0,
+  calls: 0,
+  wrongCalls: 0,
 };
 const notFound = new Map<string, number>();
 const differences: string[] = [];
@@ -60,7 +62,7 @@ for (const difference of differences.slice(0, Number(process.env.SHOW ?? 0))) {
   console.log(difference);
 }
 console.log(JSON.stringify({ ...totals, ...Object.fromEntries(notFound) }));
-process.exit(totals.functions && !totals.wrong && !totals.absent ? 0 : 1);
+process.exit(totals.functions && !totals.wrong && !totals.absent && !totals.wrongCalls ? 0 : 1);
 
 function checkObject(object: ObjectDeclaration, routines: ListedRoutine[], compiled: CompiledObject) {
   if (object.type === 'Codeunit') {
@@ -165,6 +167,7 @@ function boundFields(routine: CheckedRoutine): BoundFields {
   }
   const fields: BoundFields = { used: new Set(), beforeColons: new Set() };
   for (const binding of binder.found) {
+    countArgumentProblem(routine, binding);
     if (binding.meaning.is === 'field') {
       const { table, field } = binding.meaning;
       const standsBeforeColons = /^\s*::/.test(body.slice(binding.end, binding.end + 40));
@@ -187,6 +190,22 @@ function implicitRecord({ object, listed, globals }: CheckedRoutine): Type | und
   // `Customer - OnAfterGetRecord`: the trigger of a data item.
   const dataItem = type === 'Report' ? /^(.*) - /s.exec(listed.name)?.[1] : undefined;
   return (dataItem === undefined ? undefined : globals.get(dataItem)?.type) ?? recordOf(object);
+}
+
+/** SEM-008: NAV's compiler accepted every one of these calls. */
+function countArgumentProblem({ object, listed }: CheckedRoutine, binding: Binding) {
+  const { meaning, start, end } = binding;
+  const isCall = meaning.is === 'function' || meaning.is === 'platform function';
+  totals.calls += isCall ? 1 : 0;
+  const problem = isCall ? problemInCode(binding) : undefined;
+  if (problem) {
+    totals.wrongCalls++;
+    count(notFound, problem);
+    if (process.env.NAMES) {
+      const given = binding.arguments ?? 'no';
+      console.log(`${object.type} ${object.id} ${listed.name}: ${problem} ${listed.body.slice(start, end)} (${given})`);
+    }
+  }
 }
 
 function countNotFound({ object, listed }: CheckedRoutine, { meaning, start, end }: Binding) {

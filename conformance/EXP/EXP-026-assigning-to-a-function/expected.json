@@ -1,0 +1,6 @@
+{
+  "names": {
+    "Hide := TRUE;": ["function Harbour.Hide"]
+  },
+  "semantic": ["20 too-few-arguments Moor"]
+}

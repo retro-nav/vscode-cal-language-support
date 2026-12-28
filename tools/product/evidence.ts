@@ -55,6 +55,33 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
       !/ALGetUrl/i.test(compiledOf('table-130')),
   ],
   [
+    'RES-002',
+    'the platform function is meant where the number of arguments fits only that one: EVALUATE with two, although codeunit 10 has an Evaluate with four',
+    /^Evaluate\((?:[^;)]*;){3}[^;)]*\)/m.test(listingOf('codeunit-10')) &&
+      /EVALUATE\(Decimal,Text\)/.test(sourceOf('codeunit-10', 'IsNumeric')) &&
+      /\.ALEvaluate\(/.test(compiledBody('codeunit-10', 'IsNumeric')),
+  ],
+  [
+    'RES-002',
+    'the same behind CurrPage: SETSELECTIONFILTER with one argument, although page 5905 has a SetSelectionFilter without',
+    /^SetSelectionFilter\(\)/m.test(listingOf('page-5905')) &&
+      /CurrPage\.SetSelectionFilter\(servLine\.Target\)/.test(compiledOf('page-5905')),
+  ],
+  [
+    'RES-002',
+    'where both fit, the function of a table wins over that of the record: Init of table 9500',
+    /^Init\(\)/m.test(listingOf('table-9500')) &&
+      /EmailItem\.Init;/.test(listingOf('codeunit-431')) &&
+      /emailItem\.Target\.Invoke\(1, new Object\[\]\{\}\)/.test(compiledOf('codeunit-431')) &&
+      !/emailItem\.Target\.ALInit/.test(compiledOf('codeunit-431')),
+  ],
+  [
+    'EXP-026',
+    'assigning to a function with one parameter calls it',
+    /SetHideWarrantyWarning := TRUE;/.test(listingOf('table-5902')) &&
+      /Rec\.Invoke\(16, new Object\[\]\{true\}\)/.test(compiledBody('table-5902', 'Fault_Reason_Code_a45_OnValidate')),
+  ],
+  [
     'OBJ-003',
     `a codeunit's Rec exists only in OnRun: used in ${compiled.recInOnRun} OnRun triggers and ${compiled.recElsewhere} other functions`,
     compiled.recInOnRun > 200 && compiled.recElsewhere === 0,

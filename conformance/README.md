@@ -22,6 +22,7 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `names` | a whole line of source → what each name in it means, in order: `parameter Name`, `VAR parameter Name`, `field Boat.Name`, `function Boat.Repaint`, `platform SETRANGE`, `option Motor=1`, `object Table 50000`, `word` for one that only introduces the next, `unknown table` when we cannot see enough, `unknown rule` when the rules leave it open, `nothing` when we can and it is not there. `, hides …` is what it would mean otherwise, `declares …` that the name is given here, `, unsure` that an earlier scope could not be seen (RES-004) |
 | `writes` | a whole line of source → the names in it that get a new value |
 | `uses` | a name in the same words → the lines of all its uses, and of no others |
+| `semantic` | line, code and name of every problem that needs the meaning of names (SEM), in order: `"24 too-few-arguments Moor"`. `[]` means there must be none |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
 ## Written, but not the whole row

@@ -82,7 +82,7 @@ class HintFinder {
   }
   /** A hint has no room to say that it may be wrong, so it says nothing where a hover would (RES-004, OQ-14). */
   private isDoubtful(name: Binding): boolean {
-    return !!name.unsure || unproven(name, /^\s*\(/.test(this.doc.text.slice(name.end, name.end + 20)));
+    return !!name.unsure || unproven(name, name.arguments);
   }
 
   private meaningHint(name: Binding) {

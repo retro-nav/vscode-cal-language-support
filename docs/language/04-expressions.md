@@ -53,6 +53,7 @@ Name        = Identifier | QuotedIdentifier ;
 - **EXP-023** `[MS]` Many built-ins return a `Boolean` whose *use changes behaviour*: `Rec.GET(x);` stops with an error when nothing is found, `IF Rec.GET(x) THEN` does not. In the catalog these have `returns.optional`. Hover must say so.
 - **EXP-024** `[MS]` The same holds for functions marked `TryFunction`: errors are caught only when the result is used.
 - **EXP-025** `[MS]` Some built-ins read and write through one name: `x := Rec.FILTERGROUP` and `Rec.FILTERGROUP(2)`. The help also *assigns* to them: `MyNotification.MESSAGE := 'text'`. A platform function without arguments may therefore be an assignment target.
+- **EXP-026** `[PRODUCT]` Assigning to a function that has one parameter calls it with that value: `SetHideWarrantyWarning := TRUE` in table 5902 is compiled like `SetHideWarrantyWarning(TRUE)`.
 
 ## Field arguments
 

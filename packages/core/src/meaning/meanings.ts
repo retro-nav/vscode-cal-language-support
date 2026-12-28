@@ -69,6 +69,19 @@ export class Meanings {
     }
   }
 
+  /** Everything, piece by piece: the names that are given, and those in code. */
+  *pieces(): Generator<{ declared: Binding[]; code: Binding[] }> {
+    for (const { units } of this.parts(0, this.doc.text.length)) {
+      yield this.namesIn(units);
+      for (const routine of units.routines) {
+        yield this.namesIn(routine.read());
+      }
+    }
+  }
+  private namesIn({ declared, units }: Pieces): { declared: Binding[]; code: Binding[] } {
+    return { declared, code: units.filter((unit) => 'scope' in unit).flatMap((unit) => this.bindingsOf(unit)) };
+  }
+
   /** The smallest piece of code around a place, with what it can see. */
   codeAt(offset: number): { place: Placed; scope: Scope } | undefined {
     let smallest: { place: Placed; scope: Scope } | undefined;

@@ -211,13 +211,12 @@ export class NameLookup {
       return bound({ is: 'control', name: declaredName, at, type: UNKNOWN }, 'member', type);
     }
     const own = declaredNamesOf(object).functions.get(foldCase(name));
-    if (own) {
-      return boundFunction(object, own, 'member');
-    }
     const method = platformMethod('Page', name);
-    return method
-      ? bound({ is: 'platform function', function: method, owner: 'Page' }, 'member')
-      : bound({ is: 'unknown', why: 'type' }, 'member');
+    const ofPlatform = method && bound({ is: 'platform function', function: method, owner: 'Page' }, 'member');
+    if (own) {
+      return { ...boundFunction(object, own, 'member'), hides: ofPlatform };
+    }
+    return ofPlatform ?? bound({ is: 'unknown', why: 'type' }, 'member');
   }
 
   /** The function in `SYSTEM.EVALUATE(…)` and `PAGE.RUN(…)`. */

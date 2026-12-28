@@ -1,0 +1,14 @@
+{
+  "semantic": [
+    "24 too-few-arguments Moor",
+    "25 too-many-arguments Moor",
+    "26 too-few-arguments Moor",
+    "27 too-many-arguments Leave",
+    "28 too-many-arguments Moor",
+    "29 too-few-arguments STRLEN",
+    "30 too-many-arguments STRLEN",
+    "31 too-few-arguments COPYSTR",
+    "32 too-many-arguments COPYSTR",
+    "33 too-many-arguments INSERT"
+  ]
+}

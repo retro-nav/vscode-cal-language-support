@@ -1,6 +1,7 @@
 import type { FieldDeclaration, FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import type { Placed } from '../../document/document.ts';
 import type { PlatformFunction, TriggerEvent } from '../../platform/platform.ts';
+import { takes } from './call-forms.ts';
 import { type Type, UNKNOWN } from '../../platform/types.ts';
 
 /** The objects that are known. System tables need not be in it (OBJ-015). */
@@ -84,6 +85,10 @@ export interface Binding extends Bound {
   declares?: boolean;
   /** What it names gets a new value here (STM-020). */
   writes?: boolean;
+  /** How many arguments stand behind it in parentheses; none without parentheses. */
+  arguments?: number;
+  /** The name is given here although its scope has it already (SEM-004). */
+  repeats?: true;
 }
 
 /** What may stand at one place of the code, for completion: names in the order of RES-001 with their meaning, or every object of a type. */
@@ -112,14 +117,17 @@ export interface Scope {
 
 export const bound = (meaning: Meaning, reason: Reason, type: Type = UNKNOWN): Bound => ({ meaning, reason, type });
 
-/** Nobody has shown which of two names wins (OQ-14, OQ-18, OQ-20). `called`: parentheses follow. */
-export function unproven({ reason, hides }: Bound, called: boolean): boolean {
+/** Nobody has shown which of two names wins (OQ-14, OQ-18, OQ-20, OQ-23). `given`: the number of arguments, if parentheses follow. */
+export function unproven({ meaning, reason, hides }: Bound, given: number | undefined): boolean {
   if (!hides) {
     return false;
   }
   if (hides.meaning.is === 'platform function') {
+    if (meaning.is === 'function') {
+      return hides.meaning.owner !== 'Record' && takes(hides.meaning, given ?? 0); // RES-002
+    }
     const isOwnVariable = reason === 'local' || reason === 'global';
-    if (reason === 'member' || (called && !isOwnVariable)) {
+    if (reason === 'member' || (given !== undefined && !isOwnVariable)) {
       return true;
     }
   }

@@ -7,7 +7,8 @@ import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
 import type { ObjectContext, SidesOfProperty } from './object-context.ts';
 import { entriesOf, readEntry, referencedPage, saysPage, sectionName } from './object-sections.ts';
 import { type Pieces, type Routine, type Units, routineReadOnce } from './pieces.ts';
-import { platformTrigger } from '../../platform/platform.ts';
+import { declaredNamesOf } from '../binding/object-lookup.ts';
+import { foldCase, platformTrigger } from '../../platform/platform.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { namesField } from '../binding/values.ts';
 
@@ -272,6 +273,10 @@ class UnitReader {
     if (declaration) {
       const meaning = { is: 'function', object: this.context.declared, function: declaration } as const;
       this.declarer.declare(name, meaning, typeOf(declaration.returns));
+      const first = declaredNamesOf(this.context.declared).functions.get(foldCase(declaration.name));
+      if (declaration.name && first !== declaration) {
+        this.declarer.markRepeated(name.start);
+      }
     }
   }
 

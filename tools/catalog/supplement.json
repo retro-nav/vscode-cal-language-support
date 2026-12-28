@@ -332,6 +332,29 @@
     }
    ],
    "evidence": "PRODUCTNAME Functions topic (function-productname)"
+  },
+  {
+   "name": "CAPTION",
+   "form": "method",
+   "owners": [
+    "Page"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "NewCaption",
+       "type": "Text",
+       "optional": true
+      }
+     ],
+     "returns": {
+      "type": "Text",
+      "optional": true
+     }
+    }
+   ],
+   "evidence": "C/SIDE symbol 10015 or 26015; page 5911 reads and assigns CurrPage.CAPTION, compiled to CurrPage.PageCaption"
   }
  ]
 }

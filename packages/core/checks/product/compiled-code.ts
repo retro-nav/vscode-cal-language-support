@@ -52,6 +52,14 @@ export function readCompiledObject({ type, id }: ObjectDeclaration): CompiledObj
   return { globals: code.slice(0, firstScope), scopes, table };
 }
 
+/** The functions that are `LOCAL`, by their name in C#; a listing does not say which are. */
+export function localFunctionsOf({ type, id }: ObjectDeclaration): Set<string> {
+  const file = `${PRODUCT}/csharp/${foldCase(type)}-${id}.cs`;
+  const code = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const names = code.matchAll(/FunctionVisibility\.Internal\)\]\s+private [^\n(]*? @?(\w+)\(/g);
+  return new Set([...names].map(([, name]) => compiledName(name)));
+}
+
 // ---- variables
 
 const KINDS_OF_HANDLES: Record<string, string> = {

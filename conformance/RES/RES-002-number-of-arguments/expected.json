@@ -1,0 +1,10 @@
+{
+  "names": {
+    "EVALUATE(Size,Name);": ["platform EVALUATE", "global Size", "global Name"],
+    "Evaluate(Size,Name,Name,Name);": ["function Harbour.Evaluate, hides platform EVALUATE", "global Size", "global Name", "global Name", "global Name"],
+    "Boat.INIT;": ["global Boat", "function Boat.Init, hides platform INIT"],
+    "Boat.FINDFIRST;": ["global Boat", "platform FINDFIRST"],
+    "Boat.FindFirst(Name);": ["global Boat", "function Boat.FindFirst, hides platform FINDFIRST", "global Name"]
+  },
+  "semantic": []
+}

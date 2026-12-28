@@ -1,6 +1,7 @@
 // The objects of CRONUS as the check on names needs them: declarations from the metadata, and the listings of their code.
 import { readFileSync, readdirSync } from 'node:fs';
-import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
+import type { ObjectDeclaration, ParameterDeclaration } from '../../src/declarations/declarations.ts';
+import { compiledName, localFunctionsOf } from './compiled-code.ts';
 import { PRODUCT, attributesOf, unescapeXml } from './product-xml.ts';
 
 /** A function or trigger in a listing: its first line and what follows. */
@@ -100,10 +101,25 @@ function routinesIn(listing: string): ListedRoutine[] {
 }
 
 function readFunctions(routines: ListedRoutine[], declaration: ObjectDeclaration) {
+  const locals = localFunctionsOf(declaration);
   for (const { name, head } of routines) {
-    if (!TRIGGER.test(name)) {
+    const parameters = parametersIn(head);
+    const isTableTrigger = /^On(?:Insert|Modify|Delete|Rename)$/.test(name) && !parameters.length;
+    if (!TRIGGER.test(name) && !isTableTrigger) {
       const returns = /\) ?\S* ?: (.*?)\s*$/.exec(head)?.[1] ?? '';
-      declaration.functions.push({ name, at: 0, local: false, parameters: [], returns });
+      declaration.functions.push({ name, at: 0, local: locals.has(compiledName(name)), parameters, returns });
     }
   }
+}
+
+/** `Post(VAR Header : Record "Sales Header";Kind : 'A,B')`. A listing does not double the quotes inside an option, so only one before `;` or `)` ends it. */
+function parametersIn(head: string): ParameterDeclaration[] {
+  const option = "'.*?'(?=[;)])";
+  const list = new RegExp(String.raw`\((?<list>(?:"[^"]*"|${option}|[^"')])*)\)`).exec(head)?.groups?.list;
+  const parameters = (list ?? '').matchAll(/(?:"[^"]*"|'.*?'(?=;|$)|[^;"'])+/g);
+  return [...parameters].map(([parameter]) => ({
+    name: '',
+    type: '',
+    byReference: /^\s*VAR\s/.test(parameter),
+  }));
 }

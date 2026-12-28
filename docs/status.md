@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. On the branch `milestone-2` all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md) is a draft. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is in progress on the branch `milestone-4`. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -11,13 +11,13 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Area | Where | State |
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
-| Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), and [004](../specs/004-checking.md) as a draft |
+| Platform data | [`catalog/`](../catalog/README.md) | generated: 603 functions, 265 properties, 104 system tables and more |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
-| Test cases | [`conformance/`](../conformance/README.md) | 239 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 245 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -45,7 +45,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| Access to C/SIDE on Windows | milestone 4 | settles most of the 14 [open questions](language/open-questions.md) and tests edited files |
+| Access to C/SIDE on Windows | milestone 4 | settles most of the 15 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
 
@@ -58,6 +58,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
 | Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
+| Semantic checks on compiled code: unknown names, names given twice, numbers of arguments | none of 253,988 calls in CRONUS is wrong (`product-binding`); none in `cal-open-library`, 54 public files and NAV's 41 exports (`corpus-problems`), except one real mistake in Microsoft's test codeunit 146038 |
 | 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
@@ -165,8 +166,8 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. The owner decides about the draft of [milestone 4](../specs/004-checking.md#for-the-owner-to-decide).
-2. Build milestone 4, then milestone 5 with a detailed spec first.
+1. Milestone 4, step 2 of its [work order](../specs/004-checking.md#work-order): the types of expressions.
+2. Then milestone 5 with a detailed spec first.
 3. Then the owner decides about a release.
 
 ## Local data
@@ -206,7 +207,7 @@ Traps we fell into:
 
 ## Not repeatable yet
 
-`product-evidence` repeats 21 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
+`product-evidence` repeats 25 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
 
 - how often Microsoft's code triggers each check ([chapter 10](language/10-compile-time-rules.md#how-often-microsoft-does-it)); a text search, so approximate;
 - parameters named like a field of `Rec`, about 60 functions (RES-001); one of them is in `product-evidence`;

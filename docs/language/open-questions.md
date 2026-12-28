@@ -13,11 +13,12 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-10** | Is `Status::2`, or an unknown member, a compile error? | not in the help. `X::"9"` past the end of the list is reported to exist in compiled code; the digits CRONUS uses this way (`Indent::"0"`) look like member names | no diagnostic | compile |
 | **OQ-14** | Do `WITH` members win over locals? Does the implicit `Rec` win over globals? | documented only for AL; CRONUS has no such clash. The other steps are proven (RES-001) | order in RES-001; when both exist, hover shows both | compile with clashing names of different types |
 | **OQ-15** | Which type mismatches are compile errors, and which only fail at run time? | help mentions only run-time failure | no error diagnostics from SEM-005, 006, 007, 009, 012 | compile one wrong line per rule and record the message |
-| **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run`? | RES-002 says the user's function wins, but for functions of a record it was seen only where the number of arguments differs too | show both; no diagnostic on the arguments | compile and run |
+| **OQ-18** | Does `Worker.RUN(Rec)` call the platform's `RUN` when codeunit `Worker` has its own function `Run` with one parameter? The same for `CurrPage.X`. | RES-002 is proven for records, and elsewhere only where the number of arguments fits one of the two | show both; no diagnostic on the arguments | compile and run |
 | **OQ-19** | Does `SETFILTER` replace `%1` when the text also has `*`, `?` or `@`? | reported not to. Microsoft joins `*` and `%1` through `STRSUBSTNO`, but passes `'@%1'` directly, so at least `@` works | no diagnostic | run each combination |
 | **OQ-20** | Does `COUNT()` reach the platform function when the table has a field `Count`? | RES-003 is proven for bare names only | show both; no diagnostic | compile with such a field |
 | **OQ-21** | In `PAGE.RUN(0,Entry,Quantity)`, is the field looked up in `Entry` or in the surrounding record? | in the CRONUS calls both are the same record | unknown where they differ | compile |
 | **OQ-22** | Can a field that only the request page's `Rec` has (OBJ-036), or the record of an XMLport's element, be named alone in the trigger of a data item or element? | CRONUS always names the record | unknown | compile |
+| **OQ-23** | A codeunit has its own `Encrypt(Text)`. Which function does `ENCRYPT(Text)` call from another function of that codeunit: its own, or the platform's? | in codeunit 1266 it is the platform's, but the only two such calls stand inside the function of that name itself | show both; no diagnostic | compile and run |
 
 ## Settled
 

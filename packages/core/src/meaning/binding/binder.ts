@@ -7,6 +7,7 @@ import {
   visibleCandidates,
   withoutOwner,
 } from './candidate-names.ts';
+import { chosenByArguments } from './call-forms.ts';
 import { type Call, callOf, openedObjectType, takesFieldAt } from './platform-call.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { type Placed, childrenOf } from '../../document/document.ts';
@@ -42,6 +43,16 @@ const CAN_BE_FIELD = new Set<Meaning['is']>(['field', 'column', 'unknown']);
 
 const isAssignmentWithOperator = (kind: number) => kind >= SyntaxKind.PlusAssign && kind <= SyntaxKind.SlashAssign;
 const holdsNames = (place: Placed) => place.node.children !== null || isName(place);
+
+/** How many arguments follow a name: `F` and `F()` have none, and every comma adds one. */
+function argumentsIn(place: Placed | undefined): number {
+  if (place?.node.kind !== SyntaxKind.Arguments) {
+    return 0;
+  }
+  const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
+  const isEmpty = parts.every(({ node }) => node.kind === SyntaxKind.LParen || node.kind === SyntaxKind.RParen);
+  return isEmpty ? 0 : parts.filter(({ node }) => node.kind === SyntaxKind.Comma).length + 1;
+}
 
 /** Gives every name in a piece of code its meaning. The text may be a whole object or a listing. */
 export class Binder {
@@ -147,12 +158,12 @@ export class Binder {
 
   // ---- names
 
-  private name(place: Placed): Binding {
+  private name(place: Placed, next?: Placed): Binding {
     this.offerAt(place, 'nothing', () => visibleCandidates(this.lookup), this.offeredAlone);
     const written = this.slice(place);
     const meant = this.lookup.alone(unquoted(written));
     if (meant) {
-      this.last = this.put(place, meant);
+      this.last = this.put(place, chosenByArguments(meant, argumentsIn(next)));
       return this.last;
     }
     const isBreak = foldCase(written) === 'break'; // STM-040
@@ -174,19 +185,19 @@ export class Binder {
     const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
     const [first, second] = parts;
     const introduces = second !== undefined && this.introduces(first, second);
-    const chain = introduces ? this.introducedChain(first, second) : this.startChain(first);
-    for (const part of parts.slice(introduces ? 2 : 1)) {
-      this.extendChain(chain, part);
+    const chain = introduces ? this.introducedChain(first, second) : this.startChain(first, second);
+    for (let i = introduces ? 2 : 1; i < parts.length; i++) {
+      this.extendChain(chain, parts[i], parts[i + 1]);
     }
     this.last = chain.last;
     return chain.type;
   }
 
-  private startChain(first: Placed): Chain {
+  private startChain(first: Placed, next: Placed | undefined): Chain {
     if (!isName(first)) {
       return { type: this.code(first) };
     }
-    const last = this.name(first);
+    const last = this.name(first, next);
     return { type: last.type, last, receiver: this.recordAround(last, unquoted(this.slice(first))) };
   }
 
@@ -199,13 +210,13 @@ export class Binder {
     return reason === 'implicit record' ? scope.implicit : undefined;
   }
 
-  private extendChain(chain: Chain, part: Placed) {
+  private extendChain(chain: Chain, part: Placed, next: Placed | undefined) {
     switch (part.node.kind) {
       case SyntaxKind.Member:
         chain.receiver = chain.type;
         for (const name of childrenOf(part)) {
           if (isName(name)) {
-            chain.last = this.member(chain.type, name);
+            chain.last = this.member(chain.type, name, next);
             chain.type = chain.last.type;
           }
         }
@@ -225,10 +236,10 @@ export class Binder {
     }
   }
 
-  private member(type: Type, place: Placed): Binding {
+  private member(type: Type, place: Placed, next: Placed | undefined): Binding {
     const find = (name: string) => this.lookup.behindDot(type, name);
     this.offerAt(place, 'dot', () => memberCandidates(this.lookup, type), find);
-    return this.put(place, find(unquoted(this.slice(place))));
+    return this.put(place, chosenByArguments(find(unquoted(this.slice(place))), argumentsIn(next)));
   }
 
   // ---- names behind a word
@@ -325,6 +336,9 @@ export class Binder {
     let index = 0;
     let type: Type = UNKNOWN;
     let typeBefore: Type = UNKNOWN;
+    if (call.called) {
+      call.called.arguments = argumentsIn(place);
+    }
     for (const part of childrenOf(place)) {
       if (part.node.kind === SyntaxKind.Comma) {
         index++;

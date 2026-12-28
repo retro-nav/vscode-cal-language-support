@@ -27,6 +27,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Test, check types, lint; format, and apply safe lint fixes | `test`, `typecheck`, `lint`; `format` |
 | Read real C/AL without an error (CRONUS is local only) | `corpus-library`, `corpus-samples` (first `samples-fetch`: network, once), `corpus-exports`, `corpus-cronus`, `corpus-properties` |
 | Check what names mean: declarations; every name in real files; every field against NAV's compiler (local only) | `corpus-declarations`, `corpus-names`, `product-binding` |
+| Semantic checks find nothing in code that was compiled | `corpus-problems`; for calls in CRONUS `product-binding` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |
 | Measure the first index of 300 MB | `speed-index` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |
@@ -63,4 +64,4 @@ The order is always the same: evidence, rule, case, code, check, review. In Clau
 - The second field of `COPYFILTER` belongs to the surrounding record, not to the receiver (EXP-032); `SETRANGE` on a query takes its columns (EXP-033).
 - Before parsing or binding anything, read its cases in `conformance/README.md`.
 - Date literals are not always month first (LEX-027).
-- A user function hides a platform function of the same name (RES-002).
+- A user function hides a platform function of the same name only when the number of arguments fits it (RES-002).

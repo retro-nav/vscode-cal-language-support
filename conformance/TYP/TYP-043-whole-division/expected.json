@@ -2,6 +2,7 @@
   "types": {
     "Whole DIV 2": "Integer",
     "Whole MOD 7": "Integer",
-    "Big DIV 2": "BigInteger"
+    "Big DIV 2": "BigInteger",
+    "Amount DIV 2": ""
   }
 }

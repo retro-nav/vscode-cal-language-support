@@ -31,7 +31,6 @@ OBJECT Codeunit 50000 Harbour
       Any := Whole - 1;
       Any := Whole * Whole;
       Any := Whole * Amount;
-      Any := -Whole;
     END;
 
     BEGIN

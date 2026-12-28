@@ -12,7 +12,12 @@ interface WithOperand {
   written: string;
 }
 
-const resultOf = (called: PlatformFunction) => typeOf(called.signatures[0]?.returns?.type ?? '');
+/** Which of several types it is depends on the arguments, as in `ABS`; `SameAsField` is none. */
+function resultOf(called: PlatformFunction): Type {
+  const written = called.signatures[0]?.returns?.type ?? '';
+  const isText = /^(?:Text|Code)\b/.test(written);
+  return written === 'SameAsField' || (written.includes('|') && !isText) ? UNKNOWN : typeOf(written);
+}
 
 const isSameFunction = ({ meaning: a }: Bound, { meaning: b }: Bound) =>
   a.is === 'function' && b.is === 'function' && a.function === b.function;
@@ -173,7 +178,8 @@ export class NameLookup {
     const found: Bound[] = [];
     const field = type.kind === 'Record' ? names.fields.get(key) : undefined;
     if (field) {
-      found.push(bound({ is: 'field', table: owner, field }, reason, typeOf(field.type, field.options)));
+      const meant = bound({ is: 'field', table: owner, field }, reason, typeOf(field.type, field.options));
+      found.push(this.isPartlyKnown(owner) ? { ...meant, mayDiffer: true } : meant);
     }
     const declared = type.kind === 'TestPage' ? undefined : names.functions.get(key);
     if (declared && (owner === this.scope.object || !declared.local)) {

@@ -33,6 +33,11 @@ OBJECT Codeunit 50000 Harbour
       Ok := Day > 0D;
       Ok := Name = Whole;
       Ok := Day = Hour;
+      Ok := Whole = 1 = 2;
+      Ok := Whole IN [1..5,Letter];
+      Ok := Whole IN [1..Name];
+      Ok := No IN ['A',Day];
+      CASE Whole OF 1,2..3: ; Hour: ; END;
     END;
 
     BEGIN

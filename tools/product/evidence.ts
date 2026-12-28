@@ -90,6 +90,11 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
       /StringToGuid\(/.test(compiledOf('codeunit-1511')),
   ],
   [
+    'TYP-034',
+    'a GUID is assigned to a text: CREATEGUID in table 5455',
+    /GraphSubscription\.Id := CREATEGUID;/.test(listingOf('table-5455')),
+  ],
+  [
     'TYP-035',
     'a text of one character is assigned to a Char and compared with it: codeunit 424, table 85',
     /FormatString\[1\] := '#';/.test(listingOf('codeunit-424')) && /Formula\[i\] = '\('/.test(listingOf('table-85')),

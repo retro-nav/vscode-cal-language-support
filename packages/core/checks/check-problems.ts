@@ -21,17 +21,17 @@ const documents = [...corpusTexts(process.argv.slice(2))]
   .map(({ file, text }) => ({ file, doc: new CalDocument(text) }));
 const workspace = workspaceOf(documents.flatMap(({ doc }) => declarations(doc)));
 
-function* problemsIn(meanings: Meanings) {
+function* problemsIn(text: string, meanings: Meanings) {
   yield* semanticProblems(meanings);
   for (const { place, names } of meanings.code()) {
-    yield* typeProblems(place, new ExpressionTypes(names));
+    yield* typeProblems(place, new ExpressionTypes(text, names));
   }
 }
 
 const problems = new Map<string, number>();
 let known = 0;
 for (const { file, doc } of documents) {
-  for (const { code, start, end } of problemsIn(new Meanings(doc, workspace))) {
+  for (const { code, start, end } of problemsIn(doc.text, new Meanings(doc, workspace))) {
     const place = `${file}:${lineOf(doc.text, start)}`;
     if (KNOWN.get(place) === code) {
       known++;

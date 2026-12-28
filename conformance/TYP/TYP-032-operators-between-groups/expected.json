@@ -1,0 +1,12 @@
+{
+  "impossible": [
+    "35 impossible-operands 5",
+    "36 impossible-operands 2",
+    "37 impossible-operands Ok",
+    "38 impossible-operands Hour",
+    "39 impossible-operands Whole += 'a'",
+    "40 impossible-operands Day += Day",
+    "41 impossible-assignment Name",
+    "42 impossible-argument Name"
+  ]
+}

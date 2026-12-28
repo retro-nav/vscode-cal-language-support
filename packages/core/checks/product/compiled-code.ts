@@ -105,8 +105,8 @@ const FIELD_OF_CLASS =
 const OPTION = /(?<name>[\w]+)_metadata = NCLOptionMetadata\.Create\(@"(?<members>(?:[^"]|"")*)"\)/g;
 const HANDLE = /(?<name>[\w]+) = new Nav(?<handle>\w+?)Handle\(this, (?<id>\d+)/g;
 const ARRAY_OF_HANDLES = /(?<name>[\w]+) = new NavArray<Nav(?<handle>\w+?)Handle>\(new \w+\.Factory\(this, (?<id>\d+)/g;
-/** `new NavArray<NavText>(this,NavText.Default(250),3,4)` */
-const ARRAY = /(?<name>\w+) = new NavArray<(?<element>\w+)>\([^;]*?(?<sizes>(?:, ?\d+)+)\);/g;
+/** `new NavArray<NavText>(this,NavText.Default(250),3,4)`, `new NavArray<Decimal18>(this,0,3)`: the first value after `this` is what each element holds at first. */
+const ARRAY = /(?<name>\w+) = new NavArray<(?<element>\w+)>\(this, ?[\w.@"]+(?:\([^;]*?\))?(?<sizes>(?:, ?\d+)+)\);/g;
 const PARAMETER = /NavObjectId\(ObjectId = (?<id>\d+)\)\]I?Nav(?<handle>\w+?)Handle (?<name>@?\w+)/g;
 
 export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVariables {

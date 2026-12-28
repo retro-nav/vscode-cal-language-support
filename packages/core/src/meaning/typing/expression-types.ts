@@ -1,7 +1,8 @@
 import type { Binding } from '../binding/binding.ts';
+import { unproven } from '../binding/call-forms.ts';
 import { type Placed, childrenOf } from '../../document/document.ts';
-import { indexesIn, isName } from '../../document/place-queries.ts';
-import { resultOfOperator } from '../../platform/type-rules.ts';
+import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
+import { resultOfOperator, resultOfSign } from '../../platform/type-rules.ts';
 import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 
@@ -20,12 +21,17 @@ const LITERALS = new Map<number, string>([
 /** What stands in an expression, without blanks and comments. */
 export const partsOf = (place: Placed): Placed[] => [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
 
+/** A larger number is a `BigInteger` (LEX-020). */
+const LARGEST_INTEGER = 2_147_483_647;
+
 /** The types of expressions, from the names in them (TYP-040 to TYP-050). */
 export class ExpressionTypes {
   /** By where they begin. */
   private readonly names = new Map<number, Binding>();
+  private readonly text: string;
 
-  constructor(bindings: Iterable<Binding>) {
+  constructor(text: string, bindings: Iterable<Binding>) {
+    this.text = text;
     for (const binding of bindings) {
       this.names.set(binding.start, binding);
     }
@@ -35,6 +41,9 @@ export class ExpressionTypes {
   of(place: Placed): Type {
     const { kind } = place.node;
     const literal = LITERALS.get(kind);
+    if (kind === SyntaxKind.Integer && Number(this.text.slice(place.start, endOf(place))) > LARGEST_INTEGER) {
+      return { kind: 'BigInteger' };
+    }
     if (literal) {
       return { kind: literal };
     }
@@ -59,16 +68,17 @@ export class ExpressionTypes {
   }
 
   private ofName(place: Placed): Type {
-    return this.meaningOf(place)?.type ?? UNKNOWN;
+    return this.certain(place)?.type ?? UNKNOWN;
   }
 
-  /** What a name means, or the last name in `Rec.Lines[1].Amount`. */
-  meaningOf(place: Placed): Binding | undefined {
+  /** What a name means, or the last name in `Rec.Lines[1].Amount`; nothing where it could mean something else (SEM-100). */
+  certain(place: Placed): Binding | undefined {
     if (isName(place)) {
-      return this.names.get(place.start);
+      const name = this.names.get(place.start);
+      return name && !name.unsure && !name.mayDiffer && !unproven(name) ? name : undefined;
     }
     const last = partsOf(place).findLast((part) => isName(part) || part.node.kind === SyntaxKind.Member);
-    return last && this.meaningOf(last);
+    return last && this.certain(last);
   }
 
   private ofParenthesized(place: Placed): Type {
@@ -99,7 +109,7 @@ export class ExpressionTypes {
       return { kind: 'Boolean' };
     }
     const operand = parts.at(-1);
-    return operand ? this.of(operand) : UNKNOWN;
+    return operand ? resultOfSign(this.of(operand)) : UNKNOWN;
   }
 
   /** From the left (EXP-002). */

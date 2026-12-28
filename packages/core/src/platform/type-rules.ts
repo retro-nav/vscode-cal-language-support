@@ -58,7 +58,12 @@ export function resultOfOperator(operator: number, left: Type, right: Type): Typ
 }
 
 function product(operator: number, left: Type, right: Type): Type {
-  return operator === SyntaxKind.Slash ? { kind: 'Decimal' } : moreGeneral(left, right);
+  if (operator === SyntaxKind.Slash) {
+    return { kind: 'Decimal' };
+  }
+  const result = moreGeneral(left, right);
+  const isWhole = operator === SyntaxKind.Div || operator === SyntaxKind.Mod;
+  return isWhole && result.kind === 'Decimal' ? UNKNOWN : result; // TYP-043 speaks of whole numbers only
 }
 
 function sum(left: Type, right: Type): Type {
@@ -88,12 +93,48 @@ function difference(left: Type, right: Type): Type {
 
 const isMoment = (group: string | undefined) => group === 'date' || group === 'time' || group === 'datetime';
 
-/** Between a text and one of these there is a conversion in both directions (TYP-034, TYP-035). */
-const LIKE_TEXT = new Set(['text', 'code', 'guid', 'char', 'byte']);
-const isTextLike = ({ kind }: Type) => LIKE_TEXT.has(foldCase(kind));
+/** A text is converted to these and back, and none of them to another (TYP-034, TYP-035). */
+const FROM_TEXT = new Set(['guid', 'char', 'byte']);
 
-/** Undecided, and so true, when one of the two is not known. */
-export function isConvertible(from: Type, to: Type): boolean {
+/** Undefined when one of the two is not known. */
+export function isConvertible(from: Type, to: Type): boolean | undefined {
   const [source, target] = [groupOf(from), groupOf(to)];
-  return !source || !target || source === target || (isTextLike(from) && isTextLike(to));
+  if (!source || !target) {
+    return undefined;
+  }
+  return (
+    source === target ||
+    (source === 'text' && FROM_TEXT.has(foldCase(to.kind))) ||
+    (target === 'text' && FROM_TEXT.has(foldCase(from.kind)))
+  );
+}
+
+/** Does the operator take these two (TYP-040 to TYP-050)? Undefined when one of them is not known. */
+export function takesOperands(operator: number, left: Type, right: Type): boolean | undefined {
+  const [first, second] = [groupOf(left), groupOf(right)];
+  if (!first || !second) {
+    return undefined;
+  }
+  if (first === 'number' && second === 'number') {
+    return true;
+  }
+  if (operator === SyntaxKind.Plus && (first === 'text' || second === 'text')) {
+    return isConvertible(left, right);
+  }
+  const isSum = operator === SyntaxKind.Plus || operator === SyntaxKind.Minus;
+  const isDifference = operator === SyntaxKind.Minus && first === second;
+  return isSum && isMoment(first) && (second === 'number' || isDifference);
+}
+
+/** `-x` and `+x` (TYP-052) */
+export function resultOfSign(operand: Type): Type {
+  switch (foldCase(operand.kind)) {
+    case 'option':
+    case 'integer':
+      return { kind: 'Integer' };
+    case 'decimal':
+      return { kind: 'Decimal' };
+    default:
+      return UNKNOWN;
+  }
 }

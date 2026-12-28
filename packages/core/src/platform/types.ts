@@ -19,9 +19,12 @@ export const UNKNOWN: Type = { kind: '' };
 /** What so many indexes reach: `A[1,2]` is `A[1][2]` (TYP-020), and in a text it is a `Char` (TYP-021). */
 export function elementOf({ dimensions = 1, ...type }: Type, indexes: number): Type {
   if (!type.array) {
-    return { kind: 'Char' };
+    return /^(?:text|code)$/i.test(type.kind) && indexes === 1 ? { kind: 'Char' } : UNKNOWN;
   }
   const left = dimensions - indexes;
+  if (left < 0) {
+    return UNKNOWN;
+  }
   return left > 0 ? { ...type, ...(left > 1 && { dimensions: left }) } : { ...type, array: false };
 }
 

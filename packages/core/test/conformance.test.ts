@@ -265,7 +265,7 @@ class Case {
     const found: string[] = [];
     const typesOf = new Map<string, Set<string>>();
     for (const { place, names } of new Meanings(doc, workspaceOf(declarations(doc))).code()) {
-      const types = new ExpressionTypes(names);
+      const types = new ExpressionTypes(text, names);
       for (const { code, start, end } of typeProblems(place, types)) {
         found.push(`${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
       }

@@ -80,7 +80,7 @@ export interface Bound {
   temporary?: true;
   /** A scope before this one could not be seen, and might have the name as well (RES-004). */
   unsure?: Meaning;
-  /** A function whose parameters may be others: its object exists twice, or its text has errors. */
+  /** A function or field that may have other parameters or another type: its object exists twice, or its text has errors. */
   mayDiffer?: true;
 }
 

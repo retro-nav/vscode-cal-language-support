@@ -1,0 +1,116 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Mark                ;Integer        }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Mark                ;Text30         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Work@1(Rope@1000 : Text);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Work@1(Rope@1000 : Integer);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50002 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Yard@1001 : Codeunit 50001;
+      Ghost@1002 : Record 50099;
+      Title@1003 : Text;
+
+    PROCEDURE Doubtful@1();
+    BEGIN
+      Boat.Mark := 1;
+      Boat.Mark := 'a';
+      Yard.Work('a');
+      Yard.Work(1);
+      WITH Ghost DO
+        Title := 5;
+    END;
+
+    PROCEDURE Certain@2();
+    BEGIN
+      Title := 6;
+    END;
+
+    BEGIN
+    END.
+  }
+}

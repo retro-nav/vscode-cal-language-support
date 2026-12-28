@@ -7,8 +7,12 @@
   },
   "impossible": [
     "35 impossible-operands Name",
-    "36 condition-not-boolean Whole",
-    "37 condition-not-boolean Name",
-    "38 condition-not-boolean Amount"
+    "36 impossible-operands Amount",
+    "37 impossible-operands Name",
+    "38 impossible-operands Day",
+    "39 impossible-operands Whole",
+    "40 condition-not-boolean Whole",
+    "41 condition-not-boolean Name",
+    "42 condition-not-boolean Amount"
   ]
 }

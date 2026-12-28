@@ -31,6 +31,7 @@ OBJECT Codeunit 50000 Harbour
       Any := Whole DIV 2;
       Any := Whole MOD 7;
       Any := Big DIV 2;
+      Any := Amount DIV 2;
     END;
 
     BEGIN

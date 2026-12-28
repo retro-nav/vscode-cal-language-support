@@ -33,6 +33,10 @@ OBJECT Codeunit 50000 Harbour
       Any := Ok AND Ok;
       Any := Whole IN [1..5];
       Ok := Ok OR Name;
+      Ok := Amount AND Ok;
+      Ok := NOT Name;
+      Ok := Day XOR Ok;
+      Ok := Ok = Whole AND Ok;
       IF Whole THEN;
       WHILE Name DO;
       REPEAT UNTIL Amount;

@@ -81,6 +81,7 @@ export class DeclarationReader {
       fields: [],
       functions: [],
       columns: [],
+      ...(isDamaged(place.node) && { damaged: true as const }),
     };
     for (const part of childrenOf(place)) {
       if (part.node.kind === SyntaxKind.ObjectHeader) {
@@ -344,6 +345,18 @@ export class DeclarationReader {
       ? { name: 'Count_', at: method.start }
       : undefined;
   }
+}
+
+const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
+
+/** Is there a syntax error outside the code and the local variables, which nobody sees from outside? */
+function isDamaged({ kind, hasProblem, problems, children }: Green): boolean {
+  if (!hasProblem || problems) {
+    return hasProblem;
+  }
+  const isInside = (part: Green) =>
+    part.kind === SyntaxKind.Block || (part.kind === SyntaxKind.VarSection && ROUTINES.has(kind));
+  return (children ?? []).some((part) => !isInside(part) && isDamaged(part));
 }
 
 function addTo<T>(list: T[], item: T | undefined) {

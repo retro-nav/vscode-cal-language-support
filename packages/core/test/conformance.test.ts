@@ -106,6 +106,7 @@ function bindingInWords({ meaning, hides, unsure, declares }: Binding): string {
 const workspaceOf = (objects: ObjectDeclaration[]): Workspace => ({
   object: (type, id) => objects.find((object) => object.type === type && object.id === id),
   named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
+  isDoubled: ({ type, id }) => objects.filter((object) => object.type === type && object.id === id).length > 1,
 });
 
 /** One case, read by the parser. */

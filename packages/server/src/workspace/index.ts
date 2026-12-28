@@ -81,6 +81,10 @@ export class Index implements Workspace {
     this.refresh();
     return this.sorted(this.lookup.named(type, name))[0]?.object;
   }
+  isDoubled({ type, id }: ObjectDeclaration): boolean {
+    this.refresh();
+    return this.lookup.numbered(type, id).length > 1;
+  }
   /** All objects with this number: two files may have the same one (OBJ-080). Open documents come first, then the order of the paths. */
   objects(type: string, id: number): Found[] {
     this.refresh();

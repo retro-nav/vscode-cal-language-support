@@ -20,6 +20,7 @@ import { foldCase, hasStatics, platformOption } from '../../platform/platform.ts
 import { type Type, UNKNOWN } from '../../platform/types.ts';
 
 export * from './binding.ts';
+export { hiddenBy, isFunction, unproven } from './call-forms.ts';
 export { findObject, declaredNamesOf } from './object-lookup.ts';
 
 /** `Rec.Lines[1].Amount`, as far as it has been read. */
@@ -66,8 +67,13 @@ export class Binder {
   private readonly lookup: NameLookup;
   /** The name that says what was read last. */
   private last?: Binding;
+  /** Where the target of the assignment that is being read ends. */
+  private targetEnd = -1;
+  /** A call that is still being written: any number of arguments may follow, so none decides which function is meant. */
+  private readonly unfinished: number;
 
-  constructor(workspace: Workspace, text: string, scope: Scope) {
+  constructor(workspace: Workspace, text: string, scope: Scope, unfinished = -1) {
+    this.unfinished = unfinished;
     this.text = text;
     this.lookup = new NameLookup(workspace, scope);
   }
@@ -114,10 +120,7 @@ export class Binder {
         holdsOptionNumber = false; // an amount
       } else if (holdsNames(part)) {
         this.last = undefined;
-        type = this.code(part);
-        if (isTarget) {
-          this.markLastAsWritten();
-        }
+        type = isTarget ? this.target(part) : this.code(part);
         isTarget = false;
       } else if (holdsOptionNumber && part.node.kind === SyntaxKind.Integer) {
         this.optionNumber(part, type);
@@ -126,10 +129,14 @@ export class Binder {
     return type;
   }
 
-  private markLastAsWritten() {
+  /** What gets a new value. */
+  private target(place: Placed): Type {
+    this.targetEnd = endOf(place);
+    const type = this.code(place);
     if (this.last) {
       this.last.writes = true;
     }
+    return type;
   }
 
   /** `Kind = 1`: the member behind the number (F-HOV-5). */
@@ -163,14 +170,23 @@ export class Binder {
     const written = this.slice(place);
     const meant = this.lookup.alone(unquoted(written));
     if (meant) {
-      this.last = this.put(place, chosenByArguments(meant, argumentsIn(next)));
+      this.last = this.put(place, this.called(meant, place, next));
       return this.last;
     }
     const isBreak = foldCase(written) === 'break'; // STM-040
     if (place.node.kind === SyntaxKind.Ident && (isBreak || isIntroducing(written))) {
       return this.put(place, bound({ is: 'word' }, 'platform'));
     }
-    return this.put(place, bound({ is: 'no member', of: '' }, 'global'));
+    return this.put(place, this.lookup.missing());
+  }
+
+  /** The function that this call or assignment reaches (RES-002, EXP-026). */
+  private called(meant: Bound, place: Placed, next: Placed | undefined): Bound {
+    if (place.start === this.unfinished) {
+      return meant;
+    }
+    const isAssigned = !next && endOf(place) === this.targetEnd;
+    return chosenByArguments(meant, isAssigned ? 1 : argumentsIn(next));
   }
 
   private readonly offeredAlone = (name: string): Bound | undefined => {
@@ -239,7 +255,7 @@ export class Binder {
   private member(type: Type, place: Placed, next: Placed | undefined): Binding {
     const find = (name: string) => this.lookup.behindDot(type, name);
     this.offerAt(place, 'dot', () => memberCandidates(this.lookup, type), find);
-    return this.put(place, chosenByArguments(find(unquoted(this.slice(place))), argumentsIn(next)));
+    return this.put(place, this.called(find(unquoted(this.slice(place))), place, next));
   }
 
   // ---- names behind a word

@@ -30,8 +30,13 @@ function* exportsIn(path: string): Generator<string> {
 export function workspaceOf(objects: Iterable<ObjectDeclaration>): Workspace {
   const byId = new Map<string, ObjectDeclaration>();
   const byName = new Map<string, ObjectDeclaration>();
+  const doubled = new Set<string>();
   for (const object of objects) {
-    byId.set(`${object.type} ${object.id}`, object);
+    const key = `${object.type} ${object.id}`;
+    if (byId.has(key)) {
+      doubled.add(key);
+    }
+    byId.set(key, object);
     if (object.name) {
       byName.set(`${object.type} ${foldCase(object.name)}`, object);
     }
@@ -39,6 +44,7 @@ export function workspaceOf(objects: Iterable<ObjectDeclaration>): Workspace {
   return {
     object: (type, id) => byId.get(`${type} ${id}`),
     named: (type, name) => byName.get(`${type} ${foldCase(name)}`),
+    isDoubled: ({ type, id }) => doubled.has(`${type} ${id}`),
   };
 }
 

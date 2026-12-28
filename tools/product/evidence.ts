@@ -69,6 +69,14 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
   ],
   [
     'RES-002',
+    'CurrPage reaches the platform function where that of the page is LOCAL: CAPTION on page 5911, read and assigned',
+    /^Caption\(\) : Text/m.test(listingOf('page-5911')) &&
+      /private NavText Caption\(\)/.test(compiledOf('page-5911')) &&
+      /captionString = [^;]*CurrPage\.PageCaption/.test(compiledOf('page-5911')) &&
+      /CurrPage\.PageCaption = [^;]*Parent\.Caption\(\)/.test(compiledOf('page-5911')),
+  ],
+  [
+    'RES-002',
     'where both fit, the function of a table wins over that of the record: Init of table 9500',
     /^Init\(\)/m.test(listingOf('table-9500')) &&
       /EmailItem\.Init;/.test(listingOf('codeunit-431')) &&

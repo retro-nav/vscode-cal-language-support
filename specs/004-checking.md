@@ -45,7 +45,7 @@ Lists of unused objects, missing translations, menu problems, test coverage by n
 
 ## Work order
 
-1. **Measure first:** *done* for SEM-003, 004 and 008 (`semantic-problems.ts`); nothing is shown to users yet. `product-binding` judges the names and the 253,988 calls in CRONUS, `corpus-problems` all three checks in files. The first run gave 65 wrong calls, each of them our mistake: the number of arguments decides between a user function and a platform function (RES-002, which said otherwise), assigning can call a function (EXP-026), and the catalog was wrong about `RUN` and `CurrPage.CAPTION`. Now none is left. SEM-004 cannot be judged on CRONUS, because its listings have no declarations.
+1. **Measure first:** *done* for SEM-003, 004 and 008 (`semantic-problems.ts`); nothing is shown to users yet. `product-binding` judges the names and the 253,997 calls in CRONUS, `corpus-problems` all three checks in files. The first run gave 65 wrong calls, each of them our mistake: the number of arguments decides between a user function and a platform function (RES-002, which said otherwise), assigning can call a function (EXP-026), and the catalog was wrong about `RUN` and `CurrPage.CAPTION`. Now none is left. `product-binding` also compares which function each of 35 name clashes reaches. An object that exists twice, or whose declarations have syntax errors, gives no report (SEM-100). SEM-004 cannot be judged on CRONUS, because its listings have no declarations.
 2. Types of expressions (TYP-040 to 051), compared with CRONUS's compiled C# as far as it shows them.
 3. Errors: D2 to D4. The frame around them: codes, switches, silencing comments (D14).
 4. Flow within one function: D5, D6, and the warnings that need it.

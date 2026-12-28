@@ -1,0 +1,79 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Moor@1(Rope@1000 : );
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Total@1001 : Integer;
+
+    PROCEDURE Calls@1();
+    BEGIN
+      Total := Boat.Length;
+      Boat.Moor(1,2);
+      WITH Boat DO
+        Total := Length;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Pier
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Total@1000 : Integer;
+
+    PROCEDURE LocalsWithErrors@1();
+    VAR
+      Total@1000 : ;
+    BEGIN
+      Totl := 1;
+    END;
+
+    PROCEDURE CodeWithErrors@2();
+    BEGIN
+      Total := ;
+      Totl := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,4 +1,4 @@
-import type { Bound, Meaning } from './binding.ts';
+import type { Binding, Bound, Meaning, Reason } from './binding.ts';
 
 /** How many arguments one form of a function takes. */
 export interface ArgumentCount {
@@ -26,11 +26,61 @@ export function formsOf(meaning: Meaning): ArgumentCount[] {
 export const takes = (meaning: Meaning, given: number): boolean =>
   formsOf(meaning).some(({ least, most }) => given >= least && given <= most);
 
+/** A name as it is called, or assigned to. */
+type Called = Bound & Pick<Binding, 'arguments' | 'writes'>;
+
+/** How many values a call passes. Assigning passes one (EXP-026). */
+export const passedTo = ({ arguments: given, writes }: Pick<Binding, 'arguments' | 'writes'>): number =>
+  given ?? (writes ? 1 : 0);
+
+export const isFunction = ({ is }: Meaning): boolean => is === 'function' || is === 'platform function';
+
+/** What the name would mean otherwise, the nearest first. */
+export function hiddenBy(meant: Bound): Bound[] {
+  const hidden: Bound[] = [];
+  for (let next = meant.hides; next; next = next.hides) {
+    hidden.push(next);
+  }
+  return hidden;
+}
+
 /** The platform's function is called where the number of arguments fits only that one (RES-002). */
 export function chosenByArguments(meant: Bound, given: number): Bound {
-  const { hides, meaning, unsure, through, temporary } = meant;
-  const isClash = meaning.is === 'function' && hides?.meaning.is === 'platform function';
-  return isClash && !takes(meaning, given) && takes(hides.meaning, given)
-    ? { ...hides, unsure, through, temporary }
-    : meant;
+  if (meant.meaning.is !== 'function' || takes(meant.meaning, given)) {
+    return meant;
+  }
+  const fitting = hiddenBy(meant).find(({ meaning }) => isFunction(meaning) && takes(meaning, given));
+  return fitting?.meaning.is === 'platform function' ? { ...fitting, unsure: meant.unsure ?? fitting.unsure } : meant;
+}
+
+/** Nobody has shown which of two names wins (OQ-14, OQ-18, OQ-20, OQ-23). */
+export function unproven(binding: Called): boolean {
+  const { meaning, reason, hides } = binding;
+  if (!hides) {
+    return false;
+  }
+  if (isFunction(meaning)) {
+    return isOtherFunctionPossible(binding) || isOrderOpen(reason, hides.reason);
+  }
+  if (hides.meaning.is === 'platform function') {
+    const isOwnVariable = reason === 'local' || reason === 'global';
+    if (reason === 'member' || (binding.arguments !== undefined && !isOwnVariable)) {
+      return true;
+    }
+  }
+  return isOrderOpen(reason, hides.reason);
+}
+
+const isOrderOpen = (reason: Reason, hidden: Reason): boolean =>
+  (reason === 'with' && hidden === 'local') || (reason === 'implicit record' && hidden === 'global');
+
+/** RES-002 */
+function isOtherFunctionPossible(binding: Called): boolean {
+  const given = passedTo(binding);
+  if (!takes(binding.meaning, given)) {
+    return hiddenBy(binding).some(({ meaning }) => takes(meaning, given));
+  }
+  const hidden = binding.hides?.meaning;
+  const isOverPlatform = binding.meaning.is === 'function' && hidden?.is === 'platform function';
+  return isOverPlatform && hidden.owner !== 'Record' && takes(hidden, given);
 }

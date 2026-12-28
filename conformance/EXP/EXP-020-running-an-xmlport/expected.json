@@ -1,0 +1,10 @@
+{
+  "names": {
+    "XMLPORT.RUN(50030,TRUE,FALSE);": [
+      "word",
+      "platform RUN",
+      "object XMLport ?"
+    ]
+  },
+  "semantic": []
+}

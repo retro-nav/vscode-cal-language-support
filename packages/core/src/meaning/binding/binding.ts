@@ -1,13 +1,14 @@
 import type { FieldDeclaration, FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import type { Placed } from '../../document/document.ts';
 import type { PlatformFunction, TriggerEvent } from '../../platform/platform.ts';
-import { takes } from './call-forms.ts';
 import { type Type, UNKNOWN } from '../../platform/types.ts';
 
 /** The objects that are known. System tables need not be in it (OBJ-015). */
 export interface Workspace {
   object(type: string, id: number): ObjectDeclaration | undefined;
   named(type: string, name: string): ObjectDeclaration | undefined;
+  /** Is there another object with this type and number (OBJ-080)? */
+  isDoubled?(object: ObjectDeclaration): boolean;
 }
 
 export interface Variable {
@@ -25,8 +26,11 @@ export interface Variable {
 /** Why a name means what it does (RES-001). `member` stands behind a dot, `argument` is a field that a function takes by name (EXP-030). */
 export type Reason = 'with' | 'local' | 'implicit record' | 'global' | 'platform' | 'member' | 'argument';
 
-/** What cannot be seen, so that the meaning stays open; `rule`: the rules themselves leave it open. */
-export type UnknownCause = 'table' | 'object' | 'type' | 'rule';
+/**
+ * What cannot be seen, so that the meaning stays open. `rule`: the rules themselves leave it open.
+ * `text`: the object exists twice, or its text has errors, so it may have more than we know.
+ */
+export type UnknownCause = 'table' | 'object' | 'type' | 'rule' | 'text';
 
 /** Three results, never two: something, `unknown` when we cannot see enough, and `no member` when we can and it is not there. */
 export type Meaning =
@@ -76,6 +80,8 @@ export interface Bound {
   temporary?: true;
   /** A scope before this one could not be seen, and might have the name as well (RES-004). */
   unsure?: Meaning;
+  /** A function whose parameters may be others: its object exists twice, or its text has errors. */
+  mayDiffer?: true;
 }
 
 export interface Binding extends Bound {
@@ -105,6 +111,8 @@ export interface Scope {
   object: ObjectDeclaration;
   locals: Map<string, Variable>;
   globals: Map<string, Variable>;
+  /** The variables of this function have syntax errors, so there may be more of them. */
+  hasDamagedLocals?: boolean;
   /** `Rec`, or the record of the data item, whose members need no name in front of them (OBJ-002, OBJ-032). */
   implicit?: Type;
   /** Records around it, of which nobody knows whether their members can be named alone (OQ-22). */
@@ -116,20 +124,3 @@ export interface Scope {
 }
 
 export const bound = (meaning: Meaning, reason: Reason, type: Type = UNKNOWN): Bound => ({ meaning, reason, type });
-
-/** Nobody has shown which of two names wins (OQ-14, OQ-18, OQ-20, OQ-23). `given`: the number of arguments, if parentheses follow. */
-export function unproven({ meaning, reason, hides }: Bound, given: number | undefined): boolean {
-  if (!hides) {
-    return false;
-  }
-  if (hides.meaning.is === 'platform function') {
-    if (meaning.is === 'function') {
-      return hides.meaning.owner !== 'Record' && takes(hides.meaning, given ?? 0); // RES-002
-    }
-    const isOwnVariable = reason === 'local' || reason === 'global';
-    if (reason === 'member' || (given !== undefined && !isOwnVariable)) {
-      return true;
-    }
-  }
-  return (reason === 'with' && hides.reason === 'local') || (reason === 'implicit record' && hides.reason === 'global');
-}

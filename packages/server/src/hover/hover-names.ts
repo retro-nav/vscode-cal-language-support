@@ -277,6 +277,9 @@ function columnOwner({ object, label }: MeaningOf<'column' | 'control'>): string
   return label ? 'Label of this report' : 'Column of this report';
 }
 
+export const PARTLY_KNOWN =
+  'What this belongs to exists twice in this workspace, or its text has errors, so not everything about it is known.';
+
 function describeUnknown({ why, missing }: MeaningOf<'unknown'>, about: HoverContext): string[] | undefined {
   switch (why) {
     case 'table':
@@ -284,6 +287,8 @@ function describeUnknown({ why, missing }: MeaningOf<'unknown'>, about: HoverCon
       return [missingObject(missing, about)];
     case 'rule':
       return ['Which record this name belongs to here is not proven, so it is left open.'];
+    case 'text':
+      return [PARTLY_KNOWN];
     case 'type':
       return undefined;
   }

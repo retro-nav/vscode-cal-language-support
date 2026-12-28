@@ -1,0 +1,65 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Strlen@1(A@1000 : Text;B@1001 : Text);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Length@1001 : Integer;
+
+    PROCEDURE Insert@1(A@1000 : Integer;B@1001 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE Reset@2(A@1000 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE Strlen@3(A@1000 : Text;B@1001 : Text;C@1002 : Text);
+    BEGIN
+    END;
+
+    PROCEDURE Calls@4();
+    BEGIN
+      WITH Boat DO BEGIN
+      Insert(1,2);
+      Reset(5);
+      Length := STRLEN('x');
+      FINDLAST(1);
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

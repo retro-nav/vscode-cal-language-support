@@ -21,6 +21,8 @@ export interface ObjectDeclaration {
   /** The columns of a query (OBJ-050). */
   columns: ColumnDeclaration[];
   obsolete?: ObsoleteState;
+  /** What declares its parts has syntax errors, so something may be missing here. */
+  damaged?: true;
 }
 /** Objects and fields that are not obsolete have none (OBJ-014). */
 export type ObsoleteState = 'Pending' | 'Removed';

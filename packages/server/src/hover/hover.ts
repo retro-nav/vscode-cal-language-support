@@ -1,5 +1,5 @@
-import { type Binding, type Bound, type Label, unproven } from '@cal/core';
-import { type HoverContext, describe, missingObject, shortName } from './hover-names.ts';
+import { type Binding, type Bound, type Label, type Meaning, unproven } from '@cal/core';
+import { type HoverContext, PARTLY_KNOWN, describe, missingObject, shortName } from './hover-names.ts';
 import { calBlock, documentationLink, escapeMarkdown, listValues } from './markdown.ts';
 
 export type { HoverContext } from './hover-names.ts';
@@ -18,16 +18,23 @@ export function hoverText(binding: Binding, about: HoverContext): string | undef
     parts.push(hiddenText(binding, binding.hides));
   }
   if (binding.unsure) {
-    parts.push(
-      binding.unsure.is === 'unknown' && binding.unsure.why === 'rule'
-        ? 'Another record around this code has this name too. Whether that one counts here is not proven.'
-        : `${missingObject(binding.unsure.is === 'unknown' ? binding.unsure.missing : undefined, about)} It comes first here, so this name could also mean something of it.`,
-    );
+    parts.push(unsureText(binding.unsure, about));
   }
   if (!about.complete) {
     parts.push('*The workspace has not been read completely, so something may be missing here.*');
   }
   return parts.join('\n\n');
+}
+
+function unsureText(unseen: Meaning, about: HoverContext): string {
+  if (unseen.is === 'unknown' && unseen.why === 'rule') {
+    return 'Another record around this code has this name too. Whether that one counts here is not proven.';
+  }
+  const why =
+    unseen.is === 'unknown' && unseen.why === 'text'
+      ? PARTLY_KNOWN
+      : missingObject(unseen.is === 'unknown' ? unseen.missing : undefined, about);
+  return `${why} It comes first here, so this name could also mean something of it.`;
 }
 
 /** Why the name means this and not something else (F-HOV-4). */
@@ -49,7 +56,7 @@ function reasonText({ reason, meaning }: Bound): string | undefined {
 
 function hiddenText(binding: Binding, hidden: Bound): string {
   const what = shortName(hidden.meaning);
-  return unproven(binding, binding.arguments)
+  return unproven(binding)
     ? `There is also ${what}. We take the one above, but which of the two NAV uses is not proven.`
     : `Hides ${what}.`;
 }

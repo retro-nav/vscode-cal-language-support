@@ -12,7 +12,7 @@ import {
 import { count, workspaceOf } from './corpus.ts';
 import { readListing } from './product/listing.ts';
 import { type ListedRoutine, readProductObjects } from './product/product-objects.ts';
-import { Binder, type Binding, type Scope } from '../src/meaning/binding/binder.ts';
+import { Binder, type Binding, type Scope, isFunction, unproven } from '../src/meaning/binding/binder.ts';
 import type { ObjectDeclaration } from '../src/declarations/declarations.ts';
 import { childrenOf, problemInCode } from '../src/index.ts';
 import { foldCase } from '../src/platform/platform.ts';
@@ -47,6 +47,8 @@ const totals = {
   unsure: 0,
   calls: 0,
   wrongCalls: 0,
+  clashes: 0,
+  wrongFunctions: 0,
 };
 const notFound = new Map<string, number>();
 const differences: string[] = [];
@@ -62,7 +64,9 @@ for (const difference of differences.slice(0, Number(process.env.SHOW ?? 0))) {
   console.log(difference);
 }
 console.log(JSON.stringify({ ...totals, ...Object.fromEntries(notFound) }));
-process.exit(totals.functions && !totals.wrong && !totals.absent && !totals.wrongCalls ? 0 : 1);
+process.exit(
+  totals.functions && !totals.wrong && !totals.absent && !totals.wrongCalls && !totals.wrongFunctions ? 0 : 1,
+);
 
 function checkObject(object: ObjectDeclaration, routines: ListedRoutine[], compiled: CompiledObject) {
   if (object.type === 'Codeunit') {
@@ -168,6 +172,7 @@ function boundFields(routine: CheckedRoutine): BoundFields {
   const fields: BoundFields = { used: new Set(), beforeColons: new Set() };
   for (const binding of binder.found) {
     countArgumentProblem(routine, binding);
+    checkClash(routine, binding);
     if (binding.meaning.is === 'field') {
       const { table, field } = binding.meaning;
       const standsBeforeColons = /^\s*::/.test(body.slice(binding.end, binding.end + 40));
@@ -206,6 +211,36 @@ function countArgumentProblem({ object, listed }: CheckedRoutine, binding: Bindi
       console.log(`${object.type} ${object.id} ${listed.name}: ${problem} ${listed.body.slice(start, end)} (${given})`);
     }
   }
+}
+
+/** RES-002: where the user and the platform have a function of one name, it must be the one that the compiler took. */
+function checkClash({ object, listed, compiled }: CheckedRoutine, binding: Binding) {
+  const { meaning, start, end } = binding;
+  if (!isFunction(meaning) || unproven(binding) || !isClash(object, binding)) {
+    return;
+  }
+  const name = listed.body.slice(start, end);
+  const ofPlatform = new RegExp(String.raw`\bAL${name}\b|\bCurrPage\.(?:Page)?${name}\b`, 'i');
+  totals.clashes++;
+  if (ofPlatform.test(compiled) !== (meaning.is === 'platform function')) {
+    totals.wrongFunctions++;
+    if (process.env.NAMES) {
+      console.log(`${object.type} ${object.id} ${listed.name}: ${name} is not that of the ${meaning.is}`);
+    }
+  }
+}
+
+function isClash(object: ObjectDeclaration, { meaning, hides, reason }: Binding): boolean {
+  if (meaning.is === 'function') {
+    return hides?.meaning.is === 'platform function';
+  }
+  if (meaning.is !== 'platform function') {
+    return false;
+  }
+  const isOnThisObject = reason !== 'member' || (object.type === 'Page' && meaning.owner === 'Page');
+  const table = meaning.table === undefined ? undefined : workspace.object('Table', meaning.table);
+  const rivals = [...(isOnThisObject ? object.functions : []), ...(table?.functions ?? [])];
+  return rivals.some(({ name }) => foldCase(name) === foldCase(meaning.function.name));
 }
 
 function countNotFound({ object, listed }: CheckedRoutine, { meaning, start, end }: Binding) {

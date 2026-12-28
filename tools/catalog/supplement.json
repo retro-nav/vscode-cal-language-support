@@ -355,6 +355,39 @@
     }
    ],
    "evidence": "C/SIDE symbol 10015 or 26015; page 5911 reads and assigns CurrPage.CAPTION, compiled to CurrPage.PageCaption"
+  },
+  {
+   "name": "RUN",
+   "form": "static",
+   "owners": [
+    "XMLPORT"
+   ],
+   "signatures": [
+    {
+     "params": [
+      {
+       "name": "Number",
+       "type": "Integer"
+      },
+      {
+       "name": "ReqWindow",
+       "type": "Boolean",
+       "optional": true
+      },
+      {
+       "name": "Import",
+       "type": "Boolean",
+       "optional": true
+      },
+      {
+       "name": "Record",
+       "type": "Record",
+       "optional": true
+      }
+     ]
+    }
+   ],
+   "evidence": "syntax block of the RUN Function (XMLport) topic; C/SIDE symbol 24003"
   }
  ]
 }

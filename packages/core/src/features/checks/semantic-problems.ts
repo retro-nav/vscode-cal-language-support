@@ -1,5 +1,5 @@
-import { type Binding, unproven } from '../../meaning/binding/binding.ts';
-import { formsOf, takes } from '../../meaning/binding/call-forms.ts';
+import type { Binding } from '../../meaning/binding/binding.ts';
+import { formsOf, passedTo, takes, unproven } from '../../meaning/binding/call-forms.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
 
 /** What C/SIDE rejects although the syntax is right (chapter 10). */
@@ -34,11 +34,12 @@ export function problemInCode(binding: Binding): SemanticProblemCode | undefined
 
 /** SEM-008 */
 function argumentProblem(binding: Binding): SemanticProblemCode | undefined {
-  const { meaning, writes, unsure } = binding;
+  const { meaning, writes, unsure, mayDiffer } = binding;
   const isPlatformValue = writes && meaning.is === 'platform function'; // `Message.MESSAGE := 'text'` (EXP-025)
-  const given = binding.arguments ?? (writes ? 1 : 0); // assigning calls a function of the user's (EXP-026)
+  const given = passedTo(binding);
   const forms = formsOf(meaning);
-  if (!forms.length || isPlatformValue || unsure || unproven(binding, binding.arguments) || takes(meaning, given)) {
+  const isUncertain = unsure || mayDiffer || unproven(binding);
+  if (!forms.length || isPlatformValue || isUncertain || takes(meaning, given)) {
     return undefined;
   }
   return forms.every(({ most }) => given > most) ? 'too-many-arguments' : 'too-few-arguments';

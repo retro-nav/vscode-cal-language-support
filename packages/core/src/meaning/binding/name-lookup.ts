@@ -1,4 +1,5 @@
 import { type Bound, type Meaning, type Reason, type Scope, type Workspace, bound } from './binding.ts';
+import { hiddenBy } from './call-forms.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import { isFunctionPrefix } from './introducing-words.ts';
 import { findObject, declaredNamesOf } from './object-lookup.ts';
@@ -11,9 +12,6 @@ interface WithOperand {
   written: string;
 }
 
-const boundFunction = (object: ObjectDeclaration, declared: FunctionDeclaration, reason: Reason) =>
-  bound({ is: 'function', object, function: declared }, reason, typeOf(declared.returns));
-
 const resultOf = (called: PlatformFunction) => typeOf(called.signatures[0]?.returns?.type ?? '');
 
 const isSameFunction = ({ meaning: a }: Bound, { meaning: b }: Bound) =>
@@ -25,6 +23,8 @@ export class NameLookup {
   readonly withs: WithOperand[] = [];
   readonly scope: Scope;
   private readonly workspace: Workspace;
+  /** Completion asks for thousands of names of the same few objects. */
+  private readonly partlyKnown = new Map<ObjectDeclaration, boolean>();
 
   constructor(workspace: Workspace, scope: Scope) {
     this.workspace = workspace;
@@ -50,27 +50,41 @@ export class NameLookup {
     return first ?? unseen;
   }
 
-  /** The first scope that has the name, with the next one that it hides; and the first scope before it that could not be seen. */
+  /** Two versions of an object, or a text with errors: what it seems to lack may be there after all (SEM-100). */
+  private isPartlyKnown(object: ObjectDeclaration): boolean {
+    let isPartly = this.partlyKnown.get(object);
+    if (isPartly === undefined) {
+      const isOwn = object === this.scope.object;
+      isPartly = !!object.damaged || (!isOwn && !!this.workspace.isDoubled?.(object));
+      this.partlyKnown.set(object, isPartly);
+    }
+    return isPartly;
+  }
+
+  private function(object: ObjectDeclaration, declared: FunctionDeclaration, reason: Reason): Bound {
+    const found = bound({ is: 'function', object, function: declared }, reason, typeOf(declared.returns));
+    return this.isPartlyKnown(object) ? { ...found, mayDiffer: true } : found;
+  }
+
+  /** The first scope that has the name, with the next ones that it hides; and the first scope before it that could not be seen. */
   private firstMeaning(name: string): { first?: Bound; unseenBefore?: Bound } {
     let first: Bound | undefined;
+    let last: Bound | undefined;
     let unseenBefore: Bound | undefined;
     for (const candidate of this.candidates(name)) {
-      if (first) {
-        // A table's own function is found twice: through its record and as a global.
-        if (candidate.meaning.is === 'unknown' || isSameFunction(first, candidate)) {
-          continue;
-        }
-        first.hides = candidate;
-        break;
-      }
       if (candidate.meaning.is === 'unknown') {
-        unseenBefore ??= candidate;
+        unseenBefore ??= first ? undefined : candidate;
         continue;
       }
-      first = candidate;
-      if (first.hides) {
-        break;
+      // A table's own function is found twice: through its record and as a global.
+      if (first && isSameFunction(first, candidate)) {
+        continue;
       }
+      if (last) {
+        last.hides = candidate;
+      }
+      first ??= candidate;
+      last = hiddenBy(candidate).at(-1) ?? candidate;
     }
     return { first, unseenBefore };
   }
@@ -90,7 +104,9 @@ export class NameLookup {
       const { type, written } = this.withs[i];
       const member = this.member(type, name, 'with');
       if (member) {
-        member.through = written;
+        for (const found of [member, ...hiddenBy(member)]) {
+          found.through = written;
+        }
         yield member;
       }
     }
@@ -105,7 +121,7 @@ export class NameLookup {
     }
     const own = declaredNamesOf(scope.object).functions.get(key);
     if (own) {
-      yield boundFunction(scope.object, own, 'global');
+      yield this.function(scope.object, own, 'global');
     }
     const platform = platformFunction(name);
     if (platform) {
@@ -141,14 +157,13 @@ export class NameLookup {
     if (!found.length) {
       return this.missingMember(type, owner, reason);
     }
-    const [first, hidden] = found;
-    if (hidden) {
-      first.hides = hidden;
+    for (const [i, member] of found.entries()) {
+      member.hides = found[i + 1];
+      if (type.temporary) {
+        member.temporary = true;
+      }
     }
-    if (type.temporary) {
-      first.temporary = true;
-    }
-    return first;
+    return found[0];
   }
 
   private declaredMembers(owner: ObjectDeclaration, type: Type, wanted: { name: string; reason: Reason }): Bound[] {
@@ -162,7 +177,7 @@ export class NameLookup {
     }
     const declared = type.kind === 'TestPage' ? undefined : names.functions.get(key);
     if (declared && (owner === this.scope.object || !declared.local)) {
-      found.push(boundFunction(owner, declared, reason));
+      found.push(this.function(owner, declared, reason));
     }
     const column = names.columns.get(key);
     if (column) {
@@ -176,6 +191,9 @@ export class NameLookup {
     const isRecord = type.kind === 'Record';
     if (!owner && OBJECT_KINDS[foldCase(type.kind)]) {
       return bound({ is: 'unknown', why: isRecord ? 'table' : 'object', missing: type }, reason);
+    }
+    if (owner && this.isPartlyKnown(owner)) {
+      return bound({ is: 'unknown', why: 'text' }, reason);
     }
     // Members of .NET types and of test pages are not visible from here (RES-013).
     return isRecord || type.kind === 'Codeunit' ? undefined : bound({ is: 'unknown', why: 'type' }, reason);
@@ -213,10 +231,19 @@ export class NameLookup {
     const own = declaredNamesOf(object).functions.get(foldCase(name));
     const method = platformMethod('Page', name);
     const ofPlatform = method && bound({ is: 'platform function', function: method, owner: 'Page' }, 'member');
-    if (own) {
-      return { ...boundFunction(object, own, 'member'), hides: ofPlatform };
+    const ofPage = own && this.function(object, own, 'member');
+    // A `LOCAL` function cannot be reached from outside, and this is how the platform's is called then (RES-002).
+    if (ofPage && ofPlatform) {
+      return own.local ? { ...ofPlatform, hides: ofPage } : { ...ofPage, hides: ofPlatform };
     }
-    return ofPlatform ?? bound({ is: 'unknown', why: 'type' }, 'member');
+    return ofPage ?? ofPlatform ?? bound({ is: 'unknown', why: 'type' }, 'member');
+  }
+
+  /** A name that is nowhere. The object itself may have it where its text could not be read. */
+  missing(): Bound {
+    const { object, hasDamagedLocals } = this.scope;
+    const mayExist = hasDamagedLocals || this.isPartlyKnown(object);
+    return bound(mayExist ? { is: 'unknown', why: 'text' } : { is: 'no member', of: '' }, 'global');
   }
 
   /** The function in `SYSTEM.EVALUATE(…)` and `PAGE.RUN(…)`. */

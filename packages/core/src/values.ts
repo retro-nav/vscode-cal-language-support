@@ -97,6 +97,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
         else if (name && sides.column && fold(property) === 'columnfilter') {
           const { column } = sides, mine = [column.name, column.field].some(n => fold(n) === fold(slice(name)));
           known = column.type;
+          if (wanted?.at === name.start) wanted.offer = { options: [column.name] };
           put(name, bound(mine ? { is: 'column', name: column.name, at: column.at, type: column.type } : { is: 'unknown', why: 'rule' }, 'member', known));
         } else { field(name, left); known = found[found.length - 1]?.type; of = found[found.length - 1]?.meaning; }
         seen = true;

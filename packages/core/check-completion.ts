@@ -50,7 +50,7 @@ for (const { file, doc } of docs) {
     const m = b.meaning;
     const has = m.is === 'field' ? offer?.fields?.fields.some(f => f === m.field || f.id === m.field.id) : m.is === 'option' ? offer?.values.some(v => fold(v.trim()) === written) : m.is === 'object' ? offer?.objects?.types.includes(m.type) : offer?.records?.some(r => fold(r) === fold((m as { variable: { name: string } }).variable.name));
     // Whoever chooses the name that stands there changes nothing, wherever the cursor is in it.
-    if (has && m.is !== 'object' && written) for (const cursor of [b.start, b.start + Math.ceil((b.end - b.start) / 2), b.end]) {
+    if (has && written && (m.is !== 'object' || ['CalcFormula', 'TableRelation'].includes(at.property))) for (const cursor of [b.start, b.start + Math.ceil((b.end - b.start) / 2), b.end]) {
       const again = propertyAt(doc, cursor), o = again?.is === 'value' ? valueOffer(doc, cursor, again, workspace, part.declared) : undefined;
       if (o && o.start === b.start && o.end === b.end) continue;
       damaged++; miss(b.start, `range in ${at.property}: ${m.is} ${process.env.NAMES ? `${JSON.stringify(doc.text.slice(b.start, b.end))} at ${cursor - b.start}: ${o ? JSON.stringify(doc.text.slice(o.start, o.end)) : 'nothing'}` : ''}`);

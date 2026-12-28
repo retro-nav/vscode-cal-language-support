@@ -505,6 +505,37 @@ test('F-CMP-5, PRP-002: the whole old name is replaced, and nothing else', async
   expect(await at(table('Decimal       ;TableRelation=IF (Load=CONST(1)) Boat\n                    │'))).toEqual(expect.arrayContaining(['WHERE', 'ELSE']));
   expect(await at(table('Decimal       ;NotBlank=Yes\n                    │'))).toEqual([]);
 });
+test('F-CMP-5: on an empty line behind a finished property the next one is offered', async () => {
+  for (const before of ['Editable=No;', 'SourceTableView=SORTING(No.);', 'OnOpenPage=BEGIN\n               END;\n', 'DataCaptionFields=No.;']) {
+    const all = await at(page(`${before}\n    │`));
+    expect(all, before).toEqual(expect.arrayContaining(['CaptionML', 'PageType']));
+    expect(all, before).not.toContain('WHERE');
+    expect(all, before).not.toContain(before.split('=')[0]);
+  }
+  expect(await at(table('Decimal       ;MinValue=0; │'))).toContain('DecimalPlaces');
+  expect(await at(table('Decimal       ;MinValue=0;│'))).toContain('DecimalPlaces');
+});
+test('F-CMP-5, PRP-010: right of = only words, and the parentheses around it stay', async () => {
+  const field = (value: string) => table(`Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (${value}))`);
+  expect(await at(field('No.=│'), '=')).toEqual(['FIELD', 'CONST', 'FILTER']);
+  expect(await changed(field('No.=│'), 'FIELD')).toEqual([expect.anything(), '+    { 3   ;   ;Load                ;Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD($0))) }']);
+  expect(await changed(field('No.=FIELD(│)'), 'Load')).toEqual([expect.anything(), '+    { 3   ;   ;Load                ;Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(Load))) }']);
+});
+test('F-CMP-5: no range goes over the end of a line', async () => {
+  const all = (await list(table('Decimal       ;TableRelation=IF (Load=CONST(1)) Boat\n                    │')))!.items;
+  for (const i of all) { const { range } = i.textEdit as { range: { start: { line: number }; end: { line: number } } }; expect(range.start.line).toBe(range.end.line); }
+  expect(names(all)).toEqual(['WHERE', 'ELSE']);
+});
+test('F-CMP-5, FMT-031, PRP-021: names in brackets, members with parentheses, and the column of its own filter', async () => {
+  const port = (value: string) => `OBJECT XMLport 50022 Crates\n{\n  ELEMENTS\n  {\n    { [{1}];  ;Root                ;Element ;Text     }\n\n    { [{2}];1 ;Boat                ;Element ;Table   ;\n                                                  VariableName=[Hull];\n                                                  SourceTable=Table50000 }\n\n    { [{3}];2 ;No                  ;Element ;Field   ;\n                                                  SourceField=${value} }\n  }\n}\n`;
+  expect(await at(port('│'))).toContain('Hull');
+  expect(await at(port('Hull::│'))).toContain('Old Name');
+  const old = (value: string) => table(`Option        ;OptionString=Barge (Old),Motor }\n    { 4   ;   ;Fee                 ;Decimal       ;CalcFormula=Lookup("Crane".Load WHERE (Load=FILTER(${value})))`);
+  expect((await changed(old('Barge (O│ld)|Motor'), 'Barge (Old)')).length).toBeLessThan(2); // nothing changes
+  expect((await changed(old('│Barge (Old)|Motor'), 'Motor')).at(-1)).toContain('FILTER(Motor|Motor)');
+  const query = `OBJECT Query 50023 Loads\n{\n  ELEMENTS\n  {\n    { 1   ;0   ;DataItem;                   ;\n               DataItemTable=Table50000 }\n\n    { 2   ;1   ;Column  ;Title              ;\n               ColumnFilter=│;\n               DataSource=Name }\n  }\n}\n`;
+  expect(await at(query)).toContain('Title');
+});
 test('F-CMP-5, PRP-001: an empty expression takes what code takes; only conditions say TRUE and FALSE', async () => {
   const source = page('').replace('SourceExpr=Name', 'SourceExpr=│'), all = await at(source, '=');
   expect(all).toEqual(expect.arrayContaining(['No.', 'Name', 'Rec']));

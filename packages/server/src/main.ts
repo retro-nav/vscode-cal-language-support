@@ -269,9 +269,10 @@ export function serve(connection: Connection, worker: string, seeker: string, /*
         if (open_) found = here(open.get(uri));
         if (!found) return null;
         if (found.property.is === 'value' && !found.offer) { // an expression that is still empty: read as if its first letter stood there
-          const { o, at, property } = found, { text } = o.doc;
+          const { o, at, property } = found, { text } = o.doc, copy = o.doc.copy();
           if (valueKind(property.property) !== 'expression' || by === '(' || by === ',' || text.slice(property.start, at).trim() || /^[^\r\n;}]*\S/.test(text.slice(at, property.end))) return null;
-          const copy = new CalDocument(`${text.slice(0, at)}x${text.slice(at)}`), names = completion(copy, new Meanings(copy, index), index, at);
+          copy.edit({ start: at, end: at, text: 'x' });
+          const names = completion(copy, new Meanings(copy, index), index, at);
           if (!names) return null;
           const { list, more } = entries(names, index);
           return offers(o, at, [...valuesOf(property.property, property.element).map(name => ({ name })), ...list.filter(e => e.name !== 'TRUE' && e.name !== 'FALSE')], at, at, false, more || !ready);

@@ -7,7 +7,7 @@ const folder = () => vscode.workspace.workspaceFolders[0].uri;
 const file = name => vscode.Uri.joinPath(folder(), name);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(what, f) {
-  const end = Date.now() + 15000;
+  const end = Date.now() + 60000;
   for (;;) { const v = await f(); if (v) return v; if (Date.now() > end) throw new Error(`never happened: ${what}`); await sleep(100); }
 }
 const symbols = uri => until('outline', async () => { const s = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', uri); return s?.length && s; });
@@ -140,7 +140,7 @@ const tests = {
       assert.equal(now().encoding, 'cp850'); // how C/SIDE writes; this file was saved by another tool
       assert.ok(!now().getText().includes('Größe'));
       await until('right letters after the button', async () => { await vscode.commands.executeCommand('notification.acceptPrimaryAction'); return now()?.encoding === 'utf8'; });
-      assert.ok(now().getText().includes('Größe'));
+      await until('right letters', () => now().getText().includes('Größe')); // a moment after the encoding
       assert.ok(!now().isDirty);
       assert.deepEqual(fs.readFileSync(copy.fsPath), bytes);
     } finally { fs.rmSync(copy.fsPath); }

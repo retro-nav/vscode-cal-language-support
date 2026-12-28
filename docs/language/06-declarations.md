@@ -36,7 +36,7 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 - **DCL-024** `[CORPUS]` The function's number can be missing in hand-edited files (`PROCEDURE SetAction(SoapAction@50014 : Text);`). Accept it.
 - **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`. `[OBS]` In exports of older versions the number can stand there without a name: `… ) @1000 : Boolean;`. Then the value has no name.
 - **DCL-026** `[OBS]` A *named* return value is returned by `EXIT` without a value, and also at the final `END`. So a function that only assigns the name does return something.
-- **DCL-022** `[OBS]` No overloading: one name, one function per object.
+- **DCL-022** `[OBS]` No overloading: one name, one function per object. No object of CRONUS and of the public files has a name twice, but no source says that C/SIDE rejects it, so it is not reported.
 - **DCL-023** `[MS]` A trigger body in a property has its own local `VAR`, but no signature in the text. Parameters and returns come from [`triggers.json`](../../catalog/triggers.json).
 
 ## Attributes

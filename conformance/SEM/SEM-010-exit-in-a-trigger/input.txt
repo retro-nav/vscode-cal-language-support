@@ -1,0 +1,23 @@
+OBJECT Page 50000 Boat Card
+{
+  PROPERTIES
+  {
+    OnOpenPage=BEGIN
+                 EXIT(TRUE);
+               END;
+
+    OnInsertRecord=BEGIN
+                     EXIT(FALSE);
+                   END;
+
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

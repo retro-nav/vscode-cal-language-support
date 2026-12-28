@@ -1,4 +1,5 @@
 // Measures Q-PER-1 as an editor sees it: from the change to the diagnostics, through the packaged server in a process of its own.
+import { setTimeout as delay } from 'node:timers/promises';
 import { largeObject, largeTable } from '../../core/speed/large.ts';
 import { type Change, type Position, SpeedClient, inLine, linesOf, percentile } from './speed-client.ts';
 
@@ -80,6 +81,24 @@ async function isTypingFast(): Promise<boolean> {
   return slowest < BUDGET.key;
 }
 
+/** After a pause the server looks for problems in the whole object; the next key comes in the middle of that. */
+async function isTypingDuringSearchFast(): Promise<boolean> {
+  const pause = 320;
+  const times: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    const { line, character } = spread(assignments, i);
+    await client.change(OBJECT, [inLine(line, character, character, ' ')]);
+    await delay(pause + i * 10);
+    const start = performance.now();
+    await client.change(OBJECT, [inLine(line, character, character + 1, '')]);
+    times.push(performance.now() - start);
+  }
+  const start = performance.now();
+  await client.searched();
+  console.log(`all problems of the object, after the last key: ${(performance.now() - start).toFixed(0)} ms`);
+  return report('one key while the whole object is searched for problems', times) < BUDGET.key;
+}
+
 interface Question {
   name: string;
   method: string;
@@ -112,7 +131,7 @@ const QUESTIONS: Question[] = [
 
 /** A blank comes in with every even key, and goes with the next one. */
 async function pressKey(n: number) {
-  const { line, character } = spread(assignments, n);
+  const { line, character } = spread(assignments, n - (n % 2));
   await client.change(OBJECT, [inLine(line, character, character + (n % 2), n % 2 ? '' : ' ')]);
 }
 
@@ -205,7 +224,7 @@ async function replaceAllInTable() {
 }
 
 await openObject();
-const results = [await isTypingFast(), await areAnswersFast()];
+const results = [await isTypingFast(), await isTypingDuringSearchFast(), await areAnswersFast()];
 await client.open(TABLE, table.text);
 results.push(await isTypingInTableFast(), await isHoverInTableFast());
 await replaceAllInTable();

@@ -1,0 +1,46 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    [Integration]
+    PROCEDURE OnMoored@1(Pier@1000 : Integer);
+    BEGIN
+      // Raised when a boat lies still
+    END;
+
+    [Business(TRUE)]
+    PROCEDURE OnLeft@2();
+    VAR
+      ;
+    BEGIN
+    END;
+
+    [Integration(TRUE,TRUE)]
+    PROCEDURE OnSunk@3() : Boolean;
+    VAR
+      Count@1000 : Integer;
+    BEGIN
+      Count := 1;
+    END;
+
+    [Business]
+    PROCEDURE OnPainted@4();
+    BEGIN
+      MESSAGE('Hi');
+    END;
+
+    PROCEDURE Moor@5() : Boolean;
+    VAR
+      Length@1000 : Integer;
+    BEGIN
+      Length := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -16,6 +16,13 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     Found := FALSE;
   ```
 
+- **Errors that C/SIDE would report**: a name that does not exist, too many or too few arguments, a variable declared twice, `EXIT(value)` where nothing is returned, code in an event publisher. Only what is certain: when a table or object is not in your folder, nothing is said about it. Each kind can be switched off in `cal.problems.off`, or for one function with a comment and a reason behind its `BEGIN`:
+
+  ```
+  BEGIN
+    // cal-off unknown-name: comes with the add-in
+  ```
+
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links. *Go to Type Definition* leads from a variable to its table, page or codeunit, and `Fields!` in a report layout to its column.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.

@@ -1,0 +1,45 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Silent@1();
+    BEGIN
+      // Moored by hand.
+      // cal-off unknown-name, too-many-arguments: made by an add-in
+      Totl := 1;
+      Silent(1);
+      IF 1 THEN;
+    END;
+
+    PROCEDURE NoReason@2();
+    BEGIN
+      // cal-off unknown-name
+      Total1 := 1;
+    END;
+
+    PROCEDURE NoSuchCode@3();
+    BEGIN
+      // cal-off unknown-nme: a slip
+      Total2 := 1;
+    END;
+
+    PROCEDURE TooLate@4();
+    BEGIN
+      CLEARALL;
+      // cal-off unknown-name: not behind BEGIN
+      Total3 := 1;
+    END;
+
+    PROCEDURE NoCode@5();
+    BEGIN
+      // cal-off
+    END;
+
+    BEGIN
+    END.
+  }
+}

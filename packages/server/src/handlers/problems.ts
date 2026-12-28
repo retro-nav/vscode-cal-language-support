@@ -1,4 +1,4 @@
-import { type CalDocument, problems } from '@cal/core';
+import { type CalDocument, type CodeProblem, problems, reportedProblems } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
@@ -15,34 +15,40 @@ const CHAPTERS: Record<string, string> = {
   SEM: '10-compile-time-rules',
 };
 
-type Problem = ReturnType<CalDocument['problems']>[number];
+const RULES: Record<string, { rule: string; message: string; isWarning?: true }> = { ...problems, ...reportedProblems };
 
+type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
+
+/** Errors of syntax are found at once; the others are those of the last search. */
 export function publishProblems({ connection, settings }: Session, document: OpenDocument) {
-  const diagnostics = document.doc
-    .problems()
+  const { text } = document.doc;
+  const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
+  const diagnostics = found
     .filter(({ code }) => !settings.problemsOff.has(code))
     .map((problem) => toDiagnostic(document, problem));
   void connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics });
 }
 
-function toDiagnostic(document: OpenDocument, problem: Problem): Diagnostic {
-  const { rule, message } = problems[problem.code];
-  const { start, end } = visibleRange(document.doc.text, problem);
+function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }: CodeProblem): Diagnostic {
+  const { rule, message, isWarning } = RULES[code];
   return {
-    range: document.range(start, Math.min(end, document.doc.text.length)),
-    severity: DiagnosticSeverity.Error,
+    range: document.range(start, end),
+    severity: isWarning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
     source: 'C/AL',
-    code: problem.code,
+    code,
     codeDescription: { href: `${RULES_URL}${CHAPTERS[rule.slice(0, 3)]}.md` },
-    message: message.replace('{0}', problem.detail ?? ''),
+    message: message.replace(/\{(\d)\}/g, (_, index) => details[Number(index)] ?? ''),
   };
 }
 
 /** Where something is missing there is nothing to underline, so the character before it is marked. */
-function visibleRange(text: string, { start, width }: Problem): { start: number; end: number } {
+function withPlace(text: string, { code, start, width, detail = '' }: SyntaxProblem): CodeProblem {
+  const details = [detail];
   if (width > 0) {
-    return { start, end: start + width };
+    return { code, start, end: Math.min(start + width, text.length), details };
   }
   const followsText = start > 0 && !/\s/.test(text[start - 1]);
-  return followsText ? { start: start - 1, end: start } : { start, end: start + 1 };
+  return followsText
+    ? { code, start: start - 1, end: start, details }
+    : { code, start, end: Math.min(start + 1, text.length), details };
 }

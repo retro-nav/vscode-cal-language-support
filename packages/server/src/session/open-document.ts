@@ -1,9 +1,11 @@
 import {
   CalDocument,
+  type CodeProblem,
   type Edit,
   Lines,
   Meanings,
   type ObjectDeclaration,
+  type ReportedProblemCode,
   type Workspace,
   applyEdits,
   declarations,
@@ -20,6 +22,7 @@ interface Derived<T> {
   edits: number;
   generation: number;
 }
+type FoundProblem = CodeProblem<ReportedProblemCode>;
 type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
 /** The index with a number that grows whenever other files declare something else. */
@@ -37,6 +40,9 @@ export class OpenDocument {
   edits = 0;
   /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
   private text: string;
+  /** Found by the last search, and moved with the text since. */
+  private foundProblems: FoundProblem[] = [];
+  private searchedState?: Derived<true>;
   private derivedMeanings?: Derived<Meanings>;
   private derivedObjects?: Derived<ObjectDeclaration[]>;
 
@@ -77,6 +83,20 @@ export class OpenDocument {
     return this.derivedMeanings.value;
   }
 
+  /** Problems that depend on what names mean. A search takes time, so these may be as old as the last pause in typing. */
+  get problemsOfMeaning(): readonly FoundProblem[] {
+    return this.foundProblems;
+  }
+
+  isSearched(generation: number): boolean {
+    return this.isFresh(this.searchedState, generation);
+  }
+
+  keepProblems(found: FoundProblem[], generation: number) {
+    this.foundProblems = found;
+    this.searchedState = this.derive(true, generation);
+  }
+
   /** Replace All and several cursors send many changes, from the last in the text to the first. Those are read together. */
   apply(changes: readonly TextDocumentContentChangeEvent[], version: number) {
     let batch: Edit[] = [];
@@ -84,6 +104,7 @@ export class OpenDocument {
     for (const change of changes) {
       if (!('range' in change)) {
         batch = [];
+        this.foundProblems = [];
         this.show(change.text);
         mustReadAll = true;
         continue;
@@ -97,6 +118,7 @@ export class OpenDocument {
         edit = this.toEdit(change);
       }
       batch.push(edit);
+      this.foundProblems = this.foundProblems.flatMap((problem) => movedBy(edit, problem));
     }
     if (mustReadAll) {
       if (batch.length) {
@@ -138,4 +160,13 @@ export class OpenDocument {
   private isFresh<T>(derived: Derived<T> | undefined, generation: number): derived is Derived<T> {
     return derived?.doc === this.doc && derived.edits === this.edits && derived.generation === generation;
   }
+}
+
+/** Where a problem stands after an edit; none where the edit touches it. */
+function movedBy({ start, end, text }: Edit, problem: FoundProblem): FoundProblem[] {
+  if (problem.end < start) {
+    return [problem];
+  }
+  const shift = text.length - (end - start);
+  return problem.start > end ? [{ ...problem, start: problem.start + shift, end: problem.end + shift }] : [];
 }

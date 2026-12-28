@@ -59,6 +59,12 @@ const CATALOG_SPELLING = wordTable({
   blob: 'BLOB',
 });
 
+const ARRAY = /^ARRAY\s*\[(?<sizes>[^\]]*)\]\s*OF\s+/i;
+
+/** `[2, 3]` for `ARRAY [2,3] OF Text`; none when it is no array (TYP-014). */
+export const sizesOfArray = (written: string): number[] =>
+  ARRAY.exec(written)?.groups?.sizes.split(',').map(Number) ?? [];
+
 const MOST_TYPES = 50_000;
 const typesAsWritten = new Map<string, Type>();
 
@@ -80,10 +86,10 @@ export function typeOf(written: string, options = ''): Type {
 function readType(written: string, options: string): Type {
   let rest = written.trim();
   const type: Type = { kind: '' };
-  const array = /^ARRAY\s*\[(?<sizes>[^\]]*)\]\s*OF\s+/i.exec(rest);
+  const array = ARRAY.exec(rest);
   if (array) {
     type.array = true;
-    const dimensions = array.groups?.sizes.split(',').length ?? 1;
+    const dimensions = sizesOfArray(rest).length;
     if (dimensions > 1) {
       type.dimensions = dimensions;
     }

@@ -67,6 +67,7 @@ export function registerLifecycle(session: Session) {
   connection.onRequest('cal/index/start', () => session.readWorkspace({ again: true }));
   connection.onShutdown(() => {
     session.refresher.stop();
+    session.problemSearch.stop();
     session.index.stop();
   });
 }

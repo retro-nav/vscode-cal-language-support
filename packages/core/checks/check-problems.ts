@@ -2,10 +2,12 @@
 import { corpusTexts, count, lineOf, workspaceOf } from './corpus.ts';
 import {
   CalDocument,
+  type CodeProblem,
   ExpressionTypes,
   Meanings,
   declarations,
   looksLikeCal,
+  problemsToReport,
   semanticProblems,
   typeProblems,
 } from '../src/index.ts';
@@ -21,7 +23,15 @@ const documents = [...corpusTexts(process.argv.slice(2))]
   .map(({ file, text }) => ({ file, doc: new CalDocument(text) }));
 const workspace = workspaceOf(documents.flatMap(({ doc }) => declarations(doc)));
 
-function* problemsIn(text: string, meanings: Meanings) {
+/** What is shown and what is only measured, each once. */
+function problemsIn(doc: CalDocument): Iterable<CodeProblem> {
+  const meanings = new Meanings(doc, workspace);
+  const shown: CodeProblem[] = [...problemsToReport(doc, meanings)].flat();
+  const found = [...shown, ...measuredProblems(doc.text, meanings)];
+  return new Map(found.map((problem) => [`${problem.code} ${problem.start}`, problem])).values();
+}
+
+function* measuredProblems(text: string, meanings: Meanings): Generator<CodeProblem> {
   yield* semanticProblems(meanings);
   for (const { place, names } of meanings.code()) {
     yield* typeProblems(place, new ExpressionTypes(text, names));
@@ -31,7 +41,7 @@ function* problemsIn(text: string, meanings: Meanings) {
 const problems = new Map<string, number>();
 let known = 0;
 for (const { file, doc } of documents) {
-  for (const { code, start, end } of problemsIn(doc.text, new Meanings(doc, workspace))) {
+  for (const { code, start, end } of problemsIn(doc)) {
     const place = `${file}:${lineOf(doc.text, start)}`;
     if (KNOWN.get(place) === code) {
       known++;

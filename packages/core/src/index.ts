@@ -10,6 +10,8 @@ export { type Fold, folds, selections } from './features/structure/ranges.ts';
 export { Parser } from './parser/structure.ts';
 export * from './meaning/binding/binder.ts';
 export * from './features/looks/colours.ts';
+export * from './features/checks/code-problem.ts';
+export * from './features/checks/reported-problems.ts';
 export * from './features/checks/semantic-problems.ts';
 export * from './features/checks/type-problems.ts';
 export * from './meaning/typing/expression-types.ts';

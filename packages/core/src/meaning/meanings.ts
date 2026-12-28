@@ -16,6 +16,17 @@ export interface Part {
   units: Units;
 }
 
+export interface CodeWithNames {
+  place: Placed;
+  names: Binding[];
+}
+
+/** A function or field, or what stands outside of them: the names that are given there, and its code. */
+export interface Piece {
+  declared: Binding[];
+  code: CodeWithNames[];
+}
+
 /**
  * What stands at a place of a document. Hover, definition, colours and hints all ask here, so that they cannot disagree (Q-COR-5).
  * True for one text and one state of the workspace; made new when either changes. Only what is asked for is read.
@@ -70,7 +81,7 @@ export class Meanings {
   }
 
   /** Everything, piece by piece: the names that are given, and those in code. */
-  *pieces(): Generator<{ declared: Binding[]; code: Binding[] }> {
+  *pieces(): Generator<Piece> {
     for (const { units } of this.parts(0, this.doc.text.length)) {
       yield this.namesIn(units);
       for (const routine of units.routines) {
@@ -79,19 +90,14 @@ export class Meanings {
     }
   }
   /** Every piece of code, with the names in it. */
-  *code(): Generator<{ place: Placed; names: Binding[] }> {
-    for (const { units } of this.parts(0, this.doc.text.length)) {
-      for (const pieces of piecesBetween(units, 0, this.doc.text.length)) {
-        for (const unit of pieces.units) {
-          if ('scope' in unit) {
-            yield { place: unit.place, names: this.bindingsOf(unit) };
-          }
-        }
-      }
+  *code(): Generator<CodeWithNames> {
+    for (const { code } of this.pieces()) {
+      yield* code;
     }
   }
-  private namesIn({ declared, units }: Pieces): { declared: Binding[]; code: Binding[] } {
-    return { declared, code: units.filter((unit) => 'scope' in unit).flatMap((unit) => this.bindingsOf(unit)) };
+  private namesIn({ declared, units }: Pieces): Piece {
+    const code = units.filter((unit) => 'scope' in unit);
+    return { declared, code: code.map((unit) => ({ place: unit.place, names: this.bindingsOf(unit) })) };
   }
 
   /** The smallest piece of code around a place, with what it can see. */

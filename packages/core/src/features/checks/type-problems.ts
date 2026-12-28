@@ -4,16 +4,14 @@ import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-t
 import { isConvertible, resultOfOperator, takesOperands } from '../../platform/type-rules.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
+import type { CodeProblem } from './code-problem.ts';
 
-/** SEM-005, SEM-006, SEM-007 */
+/** SEM-005, SEM-006, SEM-007, SEM-014 */
 export type TypeProblemCode =
-  'impossible-assignment' | 'impossible-argument' | 'impossible-operands' | 'condition-not-boolean';
+  'impossible-assignment' | 'impossible-argument' | 'impossible-operands' | 'condition-not-boolean' | 'case-on-record';
 
-/** Two types that have to go together. */
-export interface TypePair {
-  code: TypeProblemCode;
-  start: number;
-  end: number;
+/** Two types that have to go together: what is wanted or stands first, and what is given or stands behind it. */
+export interface TypePair extends CodeProblem<TypeProblemCode> {
   types: [Type, Type];
   /** Undefined when one of them is not known. */
   fits: boolean | undefined;
@@ -137,13 +135,15 @@ function* boundPairs(place: Placed, types: ExpressionTypes): Generator<TypePair>
 
 function* casePairs(place: Placed, types: ExpressionTypes): Generator<TypePair> {
   const [, selector, ...lines] = partsOf(place);
+  const type = types.of(selector);
+  yield pairOf('case-on-record', selector, [type, type], type.kind ? type.kind !== 'Record' : undefined);
   for (const line of lines.filter(({ node }) => node.kind === SyntaxKind.CaseLine)) {
     const parts = partsOf(line);
     const values = parts.slice(
       0,
       parts.findIndex(({ node }) => node.kind === SyntaxKind.Colon),
     );
-    yield* elementPairs(values, types.of(selector), types);
+    yield* elementPairs(values, type, types);
   }
 }
 

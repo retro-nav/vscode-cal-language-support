@@ -23,6 +23,7 @@ import {
   folds,
   kindName,
   outline,
+  problemsToReport,
   semanticProblems,
   textConstant,
   typeProblems,
@@ -46,6 +47,7 @@ interface Expected {
   writes?: Record<string, string[]>;
   uses?: Record<string, number[]>;
   semantic?: string[];
+  shown?: string[];
   types?: Record<string, string>;
   impossible?: string[];
 }
@@ -65,6 +67,7 @@ const KEYS = new Set([
   'uses',
   'rename',
   'semantic',
+  'shown',
   'types',
   'impossible',
 ]);
@@ -256,6 +259,18 @@ class Case {
       .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
     expect(found).toEqual(expected.semantic);
   }
+  /** What the user sees beside the errors of syntax. */
+  checkShownProblems() {
+    const { doc, text, expected } = this;
+    if (!expected.shown) {
+      return;
+    }
+    const found = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))]
+      .flat()
+      .sort((a, b) => a.start - b.start)
+      .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+    expect(found).toEqual(expected.shown);
+  }
   /** The types of expressions, and what does not go together. */
   checkTypes() {
     const { doc, text, expected } = this;
@@ -328,6 +343,7 @@ describe('conformance', () => {
     example.checkConstants();
     example.checkBindings();
     example.checkSemanticProblems();
+    example.checkShownProblems();
     example.checkTypes();
     example.checkRename();
   });

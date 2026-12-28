@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import type { FoldingRange, PublishDiagnosticsParams } from 'vscode-languageserver/node';
-import { problems } from '@cal/core';
+import { problems, reportedProblems } from '@cal/core';
 import { connectEditor, initialize, makeTemporaryFolder, openDocument } from './editor.ts';
 
 const editor = connectEditor('');
@@ -75,15 +75,16 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   const root = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/';
   expect(link.startsWith(root)).toBe(true);
   expect(readFileSync(link.slice(root.length), 'utf8')).toContain(`**${problems['semicolon-before-else'].rule}**`);
+  const known = { ...problems, ...reportedProblems };
   const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
-  for (const [code, { rule }] of Object.entries(problems)) {
+  for (const [code, { rule }] of Object.entries(known)) {
     const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
     expect(readFileSync(`docs/language/${file}.md`, 'utf8'), code).toContain(`**${rule}**`);
   }
   const offered = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration.properties[
     'cal.problems.off'
   ].items.enum;
-  expect([...offered].sort()).toEqual(Object.keys(problems).sort());
+  expect([...offered].sort()).toEqual(Object.keys(known).sort());
 });
 
 test.each([

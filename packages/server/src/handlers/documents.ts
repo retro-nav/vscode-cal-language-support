@@ -13,6 +13,7 @@ export function registerDocuments(session: Session) {
       session.index.opened(uri, () => pack(declarations(document.doc), document.lines));
     }
     publishProblems(session, document);
+    session.problemSearch.schedule();
   });
   connection.onDidChangeTextDocument(({ textDocument: { uri, version }, contentChanges }) => {
     const document = documents.get(uri);
@@ -26,10 +27,12 @@ export function registerDocuments(session: Session) {
     }
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
     publishProblems(session, document);
+    session.problemSearch.schedule();
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
     documents.delete(uri);
     session.index.closed(uri);
+    session.problemSearch.schedule();
     void connection.sendDiagnostics({ uri, diagnostics: [] });
   });
 }

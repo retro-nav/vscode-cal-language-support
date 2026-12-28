@@ -1,0 +1,8 @@
+{
+  "shown": [
+    "23 publisher-with-return-value : Boolean",
+    "25 publisher-with-variables Count@1000 : Integer;",
+    "27 publisher-with-code Count := 1",
+    "33 publisher-with-code MESSAGE('Hi')"
+  ]
+}

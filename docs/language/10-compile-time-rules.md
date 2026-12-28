@@ -6,20 +6,23 @@ What C/SIDE rejects, so what may be shown as an **error**. Style and best practi
 | --- | --- | --- |
 | **SEM-001** | syntax not allowed by chapters 01–06 | `[MS]` |
 | **SEM-002** | `;` before `ELSE` in an `IF` | `[MS]` |
-| **SEM-003** | unknown name, when every scope searched is fully known (RES-004) | `[MS]` |
-| **SEM-004** | duplicate name in one scope | `[MS]` |
+| **SEM-003** | unknown name, when every scope searched is fully known (RES-004) | `[PRODUCT]` 509 |
+| **SEM-004** | two variables of one name in one scope. Two *functions* of one name: DCL-022 | `[PRODUCT]` 510 |
 | **SEM-005** | assignment or argument between type groups with no conversion | `[OBS]` |
-| **SEM-006** | operator applied to a type it does not accept, including `A = 1 AND B = 2` | `[OBS]` |
-| **SEM-007** | condition of `IF`, `WHILE`, `UNTIL` is not `Boolean` | `[OBS]` |
-| **SEM-008** | too few or too many arguments; a skipped optional argument | `[MS]` |
-| **SEM-009** | `VAR` argument is not a variable (EXP-022) | `[OBS]` |
-| **SEM-010** | `EXIT(value)` where nothing is returned | `[MS]` |
-| **SEM-011** | publisher with code, variables or a return value | `[MS]` |
+| **SEM-006** | operator applied to a type it does not accept, including `A = 1 AND B = 2` | `[PRODUCT]` 202 and 216 say that it happens; for which types, `[OBS]` |
+| **SEM-007** | condition of `IF`, `WHILE`, `UNTIL` is not `Boolean` | `[PRODUCT]` 200, 201 |
+| **SEM-008** | too few or too many arguments; a skipped optional argument | `[PRODUCT]` 207, 210; skipped `[MS]` |
+| **SEM-009** | `VAR` argument is not a variable (EXP-022) | `[OBS]`; a column of a query `[PRODUCT]` 287 |
+| **SEM-010** | `EXIT(value)` where nothing is returned (STM-041) | `[MS]` |
+| **SEM-011** | publisher with code, variables or a return value | `[PRODUCT]` 800, 801, 802 |
 | **SEM-012** | subscriber signature does not fit a known publisher | `[OBS]` |
-| **SEM-013** | `TryFunction` with its own return value | `[MS]` |
-| **SEM-014** | `CASE` on a record | `[MS]` |
-| **SEM-015** | array with over 10 dimensions or 1,000,000 elements | `[MS]` |
+| **SEM-013** | `TryFunction` with its own return value | `[PRODUCT]` 431 |
+| **SEM-014** | `CASE` on a record | `[MS]` ([CASE](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-conditional-statements)) |
+| **SEM-015** | array with over 10 dimensions or 1,000,000 elements | `[MS]`, elements `[PRODUCT]` 272 |
 | **SEM-016** | unknown option member where the option is fully known | `[OPEN]` [OQ-10](open-questions.md) |
+| **SEM-017** | subscriber with a return value | `[PRODUCT]` 804 |
+
+Numbers behind `[PRODUCT]` are messages of the compiler and editors of C/SIDE (`fin.etx`, section `C/AL_Edit`). Such a message proves that C/SIDE rejects this, not where exactly the line runs.
 
 The help describes failed conversions as run-time errors only. C/SIDE also rejects impossible ones when compiling; rules tagged `[OBS]` need a compile test before they become error diagnostics ([OQ-15](open-questions.md)).
 

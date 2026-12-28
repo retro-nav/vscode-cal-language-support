@@ -1,5 +1,5 @@
-import { type CompletionItem, CompletionItemKind, CompletionItemTag, InsertTextFormat, type Range } from 'vscode-languageserver/node';
-import { STATEMENTS, type Snippet, type TypeAt, VARIABLE_TYPES, functionSnippets, newLocal, subscriber, typeWord, variableName, type functionAt, type CalDocument, type Edit, type Binding, type Bound, type Completion, type ObjectDeclaration, fold, inCode, systemTables } from '@cal/core';
+import { type CompletionItem, CompletionItemKind, CompletionItemTag, InsertTextFormat, InsertTextMode, type Range } from 'vscode-languageserver/node';
+import { type PlatformProperty, type PropertyAt, type ValueOffer, columnOf, propertyNames, unquoted, STATEMENTS, type Snippet, type TypeAt, VARIABLE_TYPES, functionSnippets, newLocal, subscriber, typeWord, variableName, type functionAt, type CalDocument, type Edit, type Binding, type Bound, type Completion, type ObjectDeclaration, fold, inCode, systemTables } from '@cal/core';
 import type { Index } from './index.ts';
 
 /** More than this helps nobody; the rest comes when more is typed. */
@@ -44,7 +44,8 @@ const rank = (name: string, typed: string) => { const at = name.indexOf(typed); 
 /** One line of the list, and what is behind it. */
 export interface Entry { name: string; bound?: Bound; object?: ObjectDeclaration;
   /** What is written instead of the name, and what is compared with the typed letters. */ insert?: string; filter?: string; description?: string; detail?: string;
-  snippet?: boolean; /** Another change that comes with it. */ also?: Edit; /** The next list is wanted at once. */ next?: boolean }
+  snippet?: boolean; /** Another change that comes with it. */ also?: Edit; /** The next list is wanted at once. */ next?: boolean;
+  kind?: CompletionItemKind; /** For the text beside the list. */ property?: PlatformProperty; element?: string }
 export function entries(c: Completion, index: Index): { list: Entry[]; more: boolean } {
   const typed = fold(c.typed);
   let all: Entry[] = c.names.map(({ name, ...bound }) => ({ name, bound }));
@@ -126,19 +127,53 @@ export function functions(at: NonNullable<ReturnType<typeof functionAt>>, index:
   return { list: fits.slice(0, MOST).map(s => ({ ...ofSnippet(s), filter: at.typed.startsWith('[') ? `[${s.label.replace('[', '')}` : s.label.replace(/[[\]]/g, '') })), more: fits.length > MOST };
 }
 
-export function item({ name, bound, object, insert, filter, description, detail: more, snippet, next }: Entry, n: number, quoted: boolean, range: Range, data: unknown): CompletionItem {
+export function item({ name, bound, object, insert, filter, description, detail: more, snippet, next, kind }: Entry, n: number, quoted: boolean, range: Range, data: unknown): CompletionItem {
   const m = bound?.meaning, broken = m?.is === 'platform function' && m.function.name === 'BREAK' && !m.function.owners.includes('DEBUGGER'); // LEX-012
   const written = insert ?? (broken ? name : bound || object ? inCode(name.trim() ? name.trim() : name) : name), label = name.trim() ? name : '" "';
   const gone = bound?.meaning.is === 'field' && bound.meaning.field.obsolete;
   return {
-    label, kind: snippet ? CompletionItemKind.Snippet : object ? CompletionItemKind.Module : bound ? KINDS[bound.meaning.is] : CompletionItemKind.Keyword, data,
+    label, kind: kind ?? (snippet ? CompletionItemKind.Snippet : object ? CompletionItemKind.Module : bound ? KINDS[bound.meaning.is] : CompletionItemKind.Keyword), data,
     labelDetails: { detail: more ?? (bound && detail(bound)), description: description ?? (object ? `${object.type} ${object.id}` : bound && origin(bound)) },
     // The editor compares with what is typed, and that begins with the quote.
     filterText: filter ?? (quoted ? `"${name}"` : name), sortText: String(n).padStart(5, '0'),
     textEdit: { range, newText: quoted && !written.startsWith('"') ? `"${written}"` : written },
-    ...(gone && { tags: [CompletionItemTag.Deprecated] }), ...(snippet && { insertTextFormat: InsertTextFormat.Snippet }),
+    ...(gone && { tags: [CompletionItemTag.Deprecated] }), ...(snippet && { insertTextFormat: InsertTextFormat.Snippet, ...(kind && { insertTextMode: InsertTextMode.asIs }) }),
     ...(next && { command: { title: '', command: 'editor.action.triggerSuggest' } }),
   };
+}
+/** Properties and triggers that this element can still get (F-CMP-5, F-CMP-7). */
+export function propertyEntries(doc: CalDocument, at: PropertyAt): Entry[] {
+  const { properties, triggers } = propertyNames(at), has = doc.text[at.end] === '=', column = columnOf(doc, at.start);
+  return [
+    ...properties.map((p): Entry => ({ name: p.name, insert: has ? p.name : `${p.name}=`, kind: CompletionItemKind.Property, next: !has, property: p, element: at.element })),
+    // Its END stands under its BEGIN, whatever stands before the name on this line.
+    ...(has ? [] : triggers.map(({ name }): Entry => { const under = ' '.repeat(column + name.length + 1); return { name, insert: `${name}=BEGIN\n${under}  $0\n${under}END;\n`, snippet: true, kind: CompletionItemKind.Event, description: 'trigger' }; })),
+  ];
+}
+const CAN_FILL = new Set(['FIELD', 'CONST', 'FILTER', 'SORTING', 'Sum', 'Average', 'Exist', 'Count', 'Min', 'Max', 'Lookup']);
+/** What can stand in the value of a property (F-CMP-5). */
+export function valueEntries(doc: CalDocument, offer: ValueOffer, spaced: boolean, index: Index): { list: Entry[]; more: boolean } {
+  const quote = doc.text[offer.start] === '"' ? '"' : '', typed = fold(unquoted(offer.typed).replace(/^"/, '').trim()), all: Entry[] = [];
+  const add = (e: Entry) => all.push(quote ? { ...e, filter: `"${e.filter ?? e.name}` } : e);
+  for (const name of offer.values) add({ name, insert: name, kind: CompletionItemKind.EnumMember });
+  // Names of fields stand here without quotes, whatever they hold (PRP-002).
+  for (const f of offer.fields?.fields ?? []) add({ name: f.name, insert: f.name, bound: { meaning: { is: 'field', table: offer.fields!, field: f }, reason: 'member', type: { kind: '' } } });
+  for (const name of offer.records ?? []) add({ name, insert: name, kind: CompletionItemKind.Variable });
+  if (offer.objects) {
+    const { types, as } = offer.objects, seen = new Set<string>();
+    const look = (o: ObjectDeclaration) => {
+      if (!types.includes(o.type) || !o.name || seen.has(`${o.type} ${o.id}`)) return;
+      seen.add(`${o.type} ${o.id}`);
+      const insert = as === 'number' ? `${o.id}` : as === 'joined' ? `${o.type}${o.id}` : as === 'spaced' ? `${o.type} ${o.id}` : as === 'permission' ? `TableData ${o.id}${doc.text[offer.end] === '=' ? '' : '='}` : /^\w+$/.test(o.name) ? o.name : `"${o.name}"`;
+      add({ name: o.name, object: o, insert, filter: `${o.name} ${o.id} ${as === 'name' ? '' : insert}` });
+    };
+    for (const { object } of index.all()) look(object);
+    if (types.includes('Table')) for (const o of systemTables()) look(o);
+  }
+  for (const w of offer.words) add(doc.text[offer.end] === '(' || (!CAN_FILL.has(w) && w !== 'WHERE' && w !== 'IF') ? { name: w } : { name: w, insert: w === 'IF' ? 'IF ($1) $0' : `${w}${spaced && w === 'WHERE' ? ' ' : ''}($0)`, snippet: true, kind: CompletionItemKind.Keyword });
+  if (all.length <= MOST) return { list: all, more: false };
+  const best = all.map((e, i) => ({ e, i, text: fold(e.filter ?? e.name) })).filter(x => holds(x.text, typed)).map(x => ({ ...x, r: rank(x.text, typed) })).sort((a, b) => a.r - b.r || a.i - b.i);
+  return { list: best.slice(0, MOST).map(x => x.e), more: true };
 }
 /** An entry as a name in the text, for the words of a hover. */
 export function asBinding({ bound, object }: Entry): Binding | undefined {

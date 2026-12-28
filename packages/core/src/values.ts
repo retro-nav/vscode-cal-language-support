@@ -29,8 +29,11 @@ export const namesField = (property: string) => PLAIN.has(fold(property));
 /** What a number without a word stands for: `TableNo=18` (PRP-001). */
 const kindOf = (property: string) => (/page|form/i.test(property) ? 'Page' : 'Table');
 
+/** Somebody is writing a name at `at`; what could stand there is put into `offer`. */
+export interface Wanted { at: number; offer?: { fields?: ObjectDeclaration; objects?: string; records?: true; options?: string[]; /** The object whose names belong here could not be seen. */ unseen?: true } }
+
 /** The meaning of the names in one property value that is not code. */
-export function valueBindings(workspace: Workspace, text: string, value: Placed, property: string, sides: Sides): Binding[] {
+export function valueBindings(workspace: Workspace, text: string, value: Placed, property: string, sides: Sides, wanted?: Wanted): Binding[] {
   const found: Binding[] = [];
   const slice = (p: Placed) => text.slice(p.start, p.start + p.node.width);
   const put = (p: Placed, b: Bound) => { found.push({ ...b, start: p.start, end: p.start + p.node.width }); };
@@ -39,6 +42,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
   function field(place: Placed | undefined, type: Type | undefined) {
     if (!place) return;
     const name = unquoted(slice(place)), owner = type && findObject(workspace, sides.object, type);
+    if (wanted?.at === place.start) wanted.offer = owner && type.kind === 'Record' ? { fields: owner } : { unseen: true };
     if (!owner || type.kind !== 'Record') { put(place, bound({ is: 'unknown', why: type && type.kind !== 'Record' ? 'object' : 'table', missing: type }, 'member')); return; }
     const number = /^Field(\d+)$/i.exec(name); // PRP-004
     const f = named(owner).fields.get(fold(name)) ?? (number ? owner.fields.find(x => x.id === Number(number[1])) : undefined);
@@ -47,6 +51,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
   }
   /** An object by number, or by name (PRP-004, PRP-005). */
   function object(place: Placed, kind: string, written = unquoted(slice(place))): Type {
+    if (wanted?.at === place.start) wanted.offer = { objects: kind };
     const number = new RegExp(`^(?:${kind})?\\s*(\\d+)$`, 'i').exec(written);
     const type: Type = { kind: kind === 'Table' ? 'Record' : kind, ...(number ? { id: Number(number[1]) } : { object: written }) };
     let o = findObject(workspace, sides.object, number ? { ...type, object: undefined } : type);
@@ -58,6 +63,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
   function element(place: Placed): Type | undefined {
     const name = leaf(place);
     if (!name) return undefined;
+    if (wanted?.at === name.start) wanted.offer = { records: true };
     const v = sides.records.get(fold(unquoted(slice(name)))) ?? sides.records.get(fold(slice(name)));
     put(name, v ? bound({ is: 'variable', variable: v }, 'member', v.type) : bound(sides.hidden ? { is: 'unknown', why: 'table', missing: sides.hidden } : { is: 'no member', of: '' }, 'member'));
     return v?.type;
@@ -65,6 +71,7 @@ export function valueBindings(workspace: Workspace, text: string, value: Placed,
   /** `CONST(Item)` and `FILTER(Order|Invoice)`: members of the option on the left (PRP-055). */
   function constant(place: Placed, type: Type, of?: Meaning) {
     if (type.kind !== 'Option' || !type.options) return;
+    if (wanted && wanted.at >= place.start && wanted.at < place.start + place.node.width) wanted.offer = { options: type.options };
     const written = slice(place), options = type.options.map(o => fold(o.trim()));
     const one = (from: number, to: number) => {
       while (from < to && written[from] === ' ') from++;

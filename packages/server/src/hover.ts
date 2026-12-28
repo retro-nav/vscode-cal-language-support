@@ -1,4 +1,4 @@
-import { type Binding, type Bound, type CalDocument, type Meaning, type PlatformFunction, type Type, formulaInWords, type ObjectDeclaration, OBJECT_KINDS, fold, members, textConstant, unproven, unquoted, inCode as quoted } from '@cal/core';
+import { type Labelled, type Binding, type Bound, type CalDocument, type Meaning, type PlatformFunction, type Type, formulaInWords, type ObjectDeclaration, OBJECT_KINDS, fold, members, textConstant, unproven, unquoted, inCode as quoted } from '@cal/core';
 
 /** What a hover needs to know besides the name. */
 export interface About {
@@ -148,4 +148,16 @@ function platform(f: PlatformFunction, owner: string): string[] {
   if (f.undocumented) parts.push('Known to C/SIDE, but Microsoft does not describe it.');
   if (f.docs) parts.push(`[Microsoft's documentation](${f.docs})`);
   return parts;
+}
+
+/** Properties, triggers and attributes: what they are for and what they take (F-HOV-6). */
+export function labelHover(l: Labelled): string {
+  const link = (docs?: string) => (docs ? [`[Microsoft's documentation](${docs})`] : []);
+  if (l.is === 'attribute') return [code(`[${l.name}]`), l.text].join('\n\n');
+  if (l.is === 'trigger') return [code(l.trigger.params?.length ? `${l.name}(${l.trigger.params.map(p => `${p.byRef ? 'VAR ' : ''}${p.name}${p.type ? ` : ${p.type}` : ''}`).join('; ')})` : l.name), 'Trigger: the platform calls it.', ...link(l.trigger.docs)].join('\n\n');
+  return propertyText(l.property, l.values);
+}
+export function propertyText(p: { name: string; description?: string; docs?: string }, values: string[]): string {
+  const shown = values.slice(0, MOST_OPTIONS).map(v => `\`${v}\``).join(' · ');
+  return [code(p.name), ...(p.description ? [plain(p.description)] : []), ...(shown ? [`Values: ${shown}${values.length > MOST_OPTIONS ? ' · …' : ''}`] : []), ...(p.docs ? [`[Microsoft's documentation](${p.docs})`] : [])].join('\n\n');
 }

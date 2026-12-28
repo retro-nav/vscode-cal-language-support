@@ -21,6 +21,7 @@ export * from './hints.ts';
 export * from './meanings.ts';
 export * from './pairs.ts';
 export * from './platform.ts';
+export * from './properties.ts';
 export * from './scopes.ts';
 export * from './types.ts';
 export * from './values.ts';

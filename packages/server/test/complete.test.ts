@@ -396,3 +396,96 @@ test('C10, F-SIG-2, DCL-012, DCL-016: one parameter for each placeholder, named 
   expect(await help("MESSAGE('a%20b',│")).toContain('‹%1›; %2)');
   expect(await help('IF CONFIRM(Text001,TRUE,│')).toMatch(/Default : Boolean\]; ‹%1 = customer name›/);
 });
+
+// ---- properties (F-CMP-5, F-CMP-7, F-HOV-6)
+
+const table = (entry: string, properties = '') => `OBJECT Table 50020 Crane
+{
+  PROPERTIES
+  {
+    ${properties}
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Boat No.            ;Code10         }
+    { 3   ;   ;Load                ;${entry} }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+}
+`;
+const page = (line: string, control = '') => `OBJECT Page 50021 Crane List
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    ${line}
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                SourceExpr=Name${control} }
+  }
+}
+`;
+const at = async (marked: string, trigger?: string) => names((await list(marked, trigger))?.items ?? []);
+test('F-CMP-5, FMT-041: properties of this kind of field that it does not have yet', async () => {
+  const all = await at(table('Decimal       ;MinValue=0;Dec│'));
+  expect(all).toEqual(expect.arrayContaining(['DecimalPlaces', 'CaptionML', 'CalcFormula']));
+  for (const no of ['MinValue', 'OptionString', 'SourceTable', 'Caption']) expect(all, no).not.toContain(no);
+  expect(await at(table('Option        ;│'))).toContain('OptionString');
+  expect(await at(table('Dec│'))).not.toContain('DecimalPlaces');
+  expect(await at(table('Decimal', 'Look│'))).toContain('LookupPageID');
+  expect(await changed(table('Decimal       ;Dec│'), 'DecimalPlaces')).toEqual(['-    { 3   ;   ;Load                ;Decimal       ;Dec }', '+    { 3   ;   ;Load                ;Decimal       ;DecimalPlaces= }']);
+  expect(await changed(table('Decimal       ;Dec│=2:5'), 'DecimalPlaces')).toEqual(['-    { 3   ;   ;Load                ;Decimal       ;Dec=2:5 }', '+    { 3   ;   ;Load                ;Decimal       ;DecimalPlaces=2:5 }']);
+  expect(await at(page('', ';\n                Vis│'))).toContain('Visible');
+});
+test('F-CMP-7, FMT-030: a trigger with its END under its BEGIN', async () => {
+  const one = (await list(table('Decimal', 'OnIns│')))!.items.find(i => i.label === 'OnInsert')!;
+  expect((one.textEdit as { newText: string }).newText).toBe('OnInsert=BEGIN\n               $0\n             END;\n');
+  expect(one.insertTextMode).toBe(1);
+  expect(await at(table('Decimal       ;On│'))).toContain('OnValidate');
+});
+test('F-CMP-5: values that a property allows', async () => {
+  expect(await at(table('Decimal       ;NotBlank=│', ''), '=')).toEqual(['Yes', 'No']);
+  expect(await at(table('Decimal       ;FieldClass=│'))).toEqual(expect.arrayContaining(['Normal', 'FlowField', 'FlowFilter']));
+  expect(await changed(table('Decimal       ;NotBlank=N│o'), 'Yes')).toEqual(['-    { 3   ;   ;Load                ;Decimal       ;NotBlank=No }', '+    { 3   ;   ;Load                ;Decimal       ;NotBlank=Yes }']);
+  expect(await items('Total :=│', '=')).toEqual([]);
+});
+test('F-CMP-5, PRP-001: objects in the spelling of their property', async () => {
+  expect(await changed(table('Decimal', 'LookupPageID=Boat│;'), 'Boat Card')).toEqual(['-    LookupPageID=Boat;', '+    LookupPageID=Page50010;']);
+  expect(await changed(page('Permissions=TableData 18=r,Harb│'), 'Harbour Master')).toEqual(['-    Permissions=TableData 18=r,Harb', '+    Permissions=TableData 18=r,TableData 50001=']);
+  const run = unit('').replace('TableNo=50000', 'TableNo=Harb│');
+  expect(await changed(run, 'Harbour Master')).toEqual(['-    TableNo=Harb;', '+    TableNo=50001;']);
+});
+test('F-CMP-5, PRP-013, PRP-020: names in formulas and views come from the table that they belong to', async () => {
+  const field = (value: string) => table(`Decimal       ;${value}`);
+  expect(await at(field('CalcFormula=│'))).toEqual(expect.arrayContaining(['Sum', 'Lookup', 'Exist']));
+  expect(await at(field('CalcFormula=Lookup(Harb│'))).toContain('Harbour Master');
+  expect(await changed(field('TableRelation=Harb│'), 'Harbour Master')).toEqual(['-    { 3   ;   ;Load                ;Decimal       ;TableRelation=Harb }', '+    { 3   ;   ;Load                ;Decimal       ;TableRelation="Harbour Master" }']);
+  expect(await at(field('CalcFormula=Lookup(Boat.│'), '.')).toEqual(['No.', 'Name', 'Kind', 'To', 'Old Name']);
+  expect(await at(field('CalcFormula=Lookup(Boat.Name WHERE (N│'))).toContain('No.');
+  const own = await at(field('CalcFormula=Lookup(Boat.Name WHERE (No.=FIELD(│'));
+  expect(own).toEqual(['No.', 'Boat No.', 'Load']);
+  expect(await at(field('CalcFormula=Lookup(Boat.Name WHERE (Kind=CONST(│'))).toEqual(expect.arrayContaining(['Motor', 'Sailing Boat']));
+  expect(await at(page('SourceTableView=SORTING(│)'), '(')).toEqual(['No.', 'Name', 'Kind', 'To', 'Old Name']);
+  expect(await at(page('SourceTableView=SORTING(No.) WHERE(Kind=FILTER(Motor|│'))).toContain('Sailing Boat');
+  expect(await at(field('TableRelation=Unheard.│'))).toEqual([]);
+  expect(await at(field('TableRelation=IF (│'), '(')).toEqual(['No.', 'Boat No.', 'Load']);
+  expect(await at(field('TableRelation=IF (Load=CONST(1)) Harb│'))).toContain('Harbour Master');
+});
+test('F-CMP-5: nothing in captions and in comments', async () => {
+  expect(await at(page('CaptionML=ENU=Vis│'))).toEqual([]);
+});
+test('F-HOV-6: what a property, a trigger and an attribute are for', async () => {
+  const about = async (marked: string) => { await list(marked); const before = marked.slice(0, marked.indexOf('│')).split('\n'); return ((await editor.sendRequest('textDocument/hover', { textDocument, position: { line: before.length - 1, character: before[before.length - 1].length } })) as { contents: { value: string } } | null)?.contents.value; };
+  expect(await about(table('Decimal       ;Field│Class=FlowField'))).toMatch(/FieldClass[\s\S]*Values: `Normal` · `FlowField` · `FlowFilter`[\s\S]*learn\.microsoft/);
+  expect(await about(table('Decimal', '│OnInsert=BEGIN\n             END;\n'))).toContain('Trigger');
+  expect(await about(unit('').replace('    LOCAL PROCEDURE Other', '    [Try│Function]\n    LOCAL PROCEDURE Other'))).toContain('Catches errors');
+  expect(await about(table('Decimal       ;FieldClass=Flow│Field'))).toBeUndefined();
+});

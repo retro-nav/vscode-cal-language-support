@@ -10,6 +10,8 @@ const OUT = 'catalog';
 const sources: Record<string, string[]> = JSON.parse(readFileSync('tools/catalog/sources.json', 'utf8')).nav2018;
 const overrides = JSON.parse(readFileSync('tools/catalog/overrides.json', 'utf8'));
 const descriptions: Record<string, string> = JSON.parse(readFileSync('tools/catalog/descriptions.json', 'utf8')).items;
+const propertyTexts: Record<string, string> = JSON.parse(readFileSync('tools/catalog/property-descriptions.json', 'utf8')).items;
+const exported = JSON.parse(readFileSync('tools/catalog/exported.json', 'utf8'));
 const supplement = JSON.parse(readFileSync('tools/catalog/supplement.json', 'utf8'));
 const product = JSON.parse(readFileSync('tools/catalog/product.json', 'utf8'));
 const problems: string[] = [];
@@ -246,12 +248,16 @@ sortBy(functions, f => `${f.form}\u0000${f.owners.join()}\u0000${f.name}\u0000${
 // --- properties ------------------------------------------------------------------------------------------------
 
 const exportName = (title: string, slug: string) => overrides.propertyNames[slug] ?? title.replace(/\s*\(.*\)$/, '').replace(/ Property$/i, '').trim();
+const unusedTexts = new Set(Object.keys(propertyTexts));
 const properties = sources.property.filter(s => !overrides.notProperties.includes(s)).map(slug => {
   const p = page(slug);
   const applies = section(p, 'applies to');
   const appliesTo = overrides.propertyAppliesTo[slug] ?? (bullets(applies).length > 0 ? bullets(applies) : applies.split('\n').map(plain).filter(Boolean).slice(0, 1).flatMap(t => t.replace(/\.$/, '').split(/,\s*(?:and )?/)));
-  return compact({ name: exportName(p.title, slug), appliesTo, values: slug in overrides.propertyValues ? overrides.propertyValues[slug] ?? undefined : product.propertyValues[exportName(p.title, slug)] ?? values(p), docs: BASE + slug });
+  const name = exportName(p.title, slug), text = [slug, name].find(k => k in propertyTexts);
+  if (text) unusedTexts.delete(text); else problems.push(`property-descriptions.json: nothing for ${name}`);
+  return compact({ name, description: text && propertyTexts[text], appliesTo, values: slug in overrides.propertyValues ? overrides.propertyValues[slug] ?? undefined : product.propertyValues[exportName(p.title, slug)] ?? exported.values[name] ?? values(p) ?? (exported.yesNo.includes(name) ? ['Yes', 'No'] : yesNo(p)), docs: BASE + slug });
 });
+for (const key of unusedTexts) problems.push(`property-descriptions.json: no property ${key}`);
 sortBy(properties, x => `${x.name.toLowerCase()}\u0000${x.docs}`);
 
 function values(p: Page): string[] | undefined {
@@ -261,15 +267,22 @@ function values(p: Page): string[] | undefined {
   return list.every(v => v.length > 0 && v.length <= 32 && !/[<>.]/.test(v)) ? list : undefined;
 }
 
+/** `Yes if …; otherwise, No.` */
+function yesNo(p: Page): string[] | undefined { return /(?:\*\*|\b)Yes(?:\*\*)?\s*(?:\(|\/|if|to)[\s\S]*\bNo\b/.test(section(p, 'property value', 'property values', 'values')) ? ['Yes', 'No'] : undefined; }
+
 // --- element/property matrix -----------------------------------------------------------------------------------
 
 const bySlug = new Map(sources.property.map(s => [s, page(s)]));
+/** The topic that each element means: some names have several. */
+const topics = new Map<string, string>();
 const matrix = sources['property-index'].flatMap(slug => {
   const p = page(slug);
   const objectType = slug.replace(/-properties$/, '');
   return [...p.body.matchAll(/^## (.+?)\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].flatMap(m => {
     const names = [...m[2].matchAll(/\]\(([^)#]+)\)/g)].map(l => l[1].toLowerCase()).filter(l => bySlug.has(l)).map(l => exportName(bySlug.get(l)!.title, l));
-    return names.length ? [{ index: objectType, element: decode(m[1]).replace(/ Properties$/, '').trim(), properties: [...new Set(names)].sort() }] : [];
+    const element = decode(m[1]).replace(/ Properties$/, '').trim();
+    for (const l of m[2].matchAll(/\]\(([^)#]+)\)/g)) { const slug = l[1].toLowerCase(); if (bySlug.has(slug)) topics.set(`${objectType}/${element} ${exportName(bySlug.get(slug)!.title, slug)}`, slug); }
+    return names.length ? [{ index: objectType, element, properties: [...new Set(names)].sort() }] : [];
   });
 });
 
@@ -288,6 +301,21 @@ const triggers = sources.trigger.filter(s => !overrides.notTriggers.includes(s))
   return compact({ name: p.title.replace(/\s*\([^)]*\)/, '').replace(/ Trigger$/, '').replace(/ -$/, '').trim(), appliesTo: appliesTo.length ? appliesTo : inTitle ? [inTitle] : [], params: s?.params, returns: s?.returns, ...forced, docs: BASE + slug });
 });
 sortBy(triggers, t => `${t.name}\u0000${t.docs}`);
+
+// What stands in exports, element by element: the matrix in other words (F-HOV-6, F-CMP-5).
+const topicsOf = Map.groupBy(properties, x => x.name as string), known = new Set(matrix.map(m => `${m.index}/${m.element}`)), triggerNames = new Set(triggers.map(t => (t.name as string).toLowerCase()));
+const elements = Object.entries(exported.elements as Record<string, { from: string; add?: string[]; drop?: string[]; triggers?: string[] }>).map(([element, { from, add = [], drop = [], triggers: own }]) => {
+  if (!known.has(from)) problems.push(`exported.json: ${element}: the help has no ${from}`);
+  const listed = matrix.filter(m => `${m.index}/${m.element}` === from).flatMap(m => m.properties), isColumn = (n: string) => (exported.columns[n] ?? []).some((e: string) => e === '*' || e === element);
+  for (const n of add) if (!topicsOf.has(n) && !(n in exported.onlyInExports)) problems.push(`exported.json: ${element}: no property ${n}`);
+  for (const t of own ?? []) if (t !== 'OnRun' && !triggerNames.has(t.replace(/^\w+::/, '').toLowerCase())) problems.push(`exported.json: ${element}: the help has no trigger ${t}`);
+  const names = [...new Set([...listed, ...add])].filter(n => !exported.notProperties.includes(n) && !drop.includes(n) && !isColumn(n) && (n !== 'Name' || exported.named.includes(element)));
+  const written = names.map(n => ({ name: exported.spellingHere[element]?.[n] ?? exported.spelling[n] ?? n, of: n, topic: (topicsOf.get(n)?.length ?? 0) > 1 ? topics.get(`${from} ${n}`) : undefined }));
+  return compact({ element, properties: sortBy(written, w => w.name.toLowerCase()).map(w => w.name), triggers: own, topics: Object.fromEntries(written.filter(w => w.topic).map(w => [w.name, BASE + w.topic])) });
+});
+for (const [name, description] of Object.entries(exported.onlyInExports as Record<string, string>)) properties.push(compact({ name, description, evidence: 'real exports; not in the help' }) as never);
+for (const x of properties as { name: string }[]) x.name = exported.spelling[x.name] ?? x.name;
+sortBy(properties, x => `${x.name.toLowerCase()}\u0000${x.docs}`);
 
 const eventPage = page('event-types');
 const events = [...eventPage.body.matchAll(/^\| `(On\w+)\(([^`]*)\)` \|/gm)].map(m => ({
@@ -309,6 +337,7 @@ const emit = (name: string, items: unknown[]) => { writeFileSync(join(OUT, `${na
 emit('functions', functions);
 emit('properties', properties);
 emit('property-matrix', matrix);
+emit('elements', elements);
 emit('triggers', triggers);
 emit('trigger-events', events);
 emit('types', types);

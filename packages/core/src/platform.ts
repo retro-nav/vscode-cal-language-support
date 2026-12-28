@@ -61,7 +61,7 @@ const events = new Map((eventCatalog.items as TriggerEvent[]).map(e => [`${fold(
 export const triggerEvent = (publisher: string, name: string) => events.get(`${fold(publisher)} ${fold(name)}`);
 export const triggerEvents = () => events.values();
 
-interface PlatformTrigger { name: string; appliesTo: string[]; params?: PlatformParameter[]; docs?: string }
+export interface PlatformTrigger { name: string; appliesTo: string[]; params?: PlatformParameter[]; docs?: string }
 const triggers = Map.groupBy(triggerCatalog.items as PlatformTrigger[], t => fold(t.name));
 /** A trigger with its parameters, which the text of an object never shows. */
 export function platformTrigger(name: string, inTable: boolean): PlatformTrigger | undefined {

@@ -5,8 +5,8 @@ import { K } from './kinds.ts';
 import { isTriggerName, isTriggerSpelling, valueKind } from './property-kinds.ts';
 
 /** Number of positional columns before the properties of an entry (FMT-041). */
-const COLUMNS: Record<string, number> = { FIELDS: 4, KEYS: 2, FIELDGROUPS: 3, CONTROLS: 3, ACTIONS: 3, DATASET: 4, LABELS: 2, ELEMENTS: 5, MENUNODES: 2, EVENTS: 2 };
-const QUERY_COLUMNS = 4;
+export const COLUMNS: Record<string, number> = { FIELDS: 4, KEYS: 2, FIELDGROUPS: 3, CONTROLS: 3, ACTIONS: 3, DATASET: 4, LABELS: 2, ELEMENTS: 5, MENUNODES: 2, EVENTS: 2 };
+export const QUERY_COLUMNS = 4;
 const PROPERTY_SECTIONS = new Set(['OBJECT-PROPERTIES', 'PROPERTIES']);
 const OBJECT_START = /OBJECT[ \t]+\[?[ \t]*[A-Za-z]+[ \t]+\d/iy;
 const SECTION_START = /[ \t]*([A-Z][A-Z-]+)[ \t]*(?:\r\n|\n|\r)\s*\{/y;

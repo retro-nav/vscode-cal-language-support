@@ -20,7 +20,7 @@ const BYTE_ORDER_MARKS: readonly (readonly [Encoding, readonly number[]])[] = [
 
 /** The bytes from here on are what differs between code pages. */
 const UPPER_HALF = 0x80;
-/** Asked for every byte of 300 MB: a number here is faster than a constant, which the engine reads from memory each time. */
+/** Asked for every byte of 300 MB: the engine reads a constant from memory each time, but not a number. */
 const isAscii = (byte: number) => byte < 0x80;
 
 /** An export does not say its encoding: byte order mark, then valid UTF-8, then the code page (FMT-003, OQ-01). */
@@ -50,8 +50,9 @@ export function detectEncoding(bytes: Uint8Array, configured?: string): Detected
 
 /** Where the first byte outside ASCII stands, or the length. */
 function firstOutsideAscii(bytes: Uint8Array): number {
+  const { length } = bytes;
   let at = 0;
-  while (at < bytes.length && isAscii(bytes[at])) {
+  while (at < length && isAscii(bytes[at])) {
     at++;
   }
   return at;

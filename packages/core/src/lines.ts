@@ -1,26 +1,25 @@
 import { CARRIAGE_RETURN, LINE_FEED } from './chars.ts';
 
-/** Where lines start that follow a line end between `from` and `to`. */
-function lineStartsBetween(text: string, from: number, to: number): number[] {
-  const starts: number[] = [];
+/** Adds the starts of the lines that follow a line end between `from` and `to`. */
+function addLineStarts(starts: number[], text: string, from: number, to: number) {
+  const lineFeed = LINE_FEED; // read once: this loop sees every character of 300 MB
+  const carriageReturn = CARRIAGE_RETURN;
   for (let i = from; i < to; i++) {
     const code = text.charCodeAt(i);
-    if (code === LINE_FEED || (code === CARRIAGE_RETURN && text.charCodeAt(i + 1) !== LINE_FEED)) {
+    if (code === lineFeed || (code === carriageReturn && text.charCodeAt(i + 1) !== lineFeed)) {
       starts.push(i + 1);
     }
   }
-  return starts;
 }
 
 /** Line starts of a text. Only CR LF, LF and CR end a line (FMT-005). */
 export class Lines {
-  private readonly starts: number[];
+  private readonly starts: number[] = [0];
   private length: number;
 
   constructor(text: string) {
     this.length = text.length;
-    this.starts = lineStartsBetween(text, 0, text.length);
-    this.starts.unshift(0);
+    addLineStarts(this.starts, text, 0, text.length);
   }
 
   /** Follows an edit without reading the whole text again. `text` is the new text. */
@@ -40,7 +39,8 @@ export class Lines {
         starts[i] += shift;
       }
     }
-    const fresh = lineStartsBetween(text, from, to);
+    const fresh: number[] = [];
+    addLineStarts(fresh, text, from, to);
     if (fresh.length || firstKept > firstChanged) {
       starts.splice(firstChanged, firstKept - firstChanged, ...fresh);
     }

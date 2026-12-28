@@ -9,21 +9,25 @@ export interface Fold {
   kind?: 'comment' | 'region';
 }
 
-const FOLDS_BUT_LAST_LINE = new Set<number>([
-  K.ObjectDecl,
-  K.Section,
-  K.Entry,
-  K.Function,
-  K.EventHandler,
-  K.Block,
-  K.CaseStatement,
-  K.RepeatStatement,
-  K.TriggerBody,
-  K.ActionList,
-  K.Set,
-  K.Parameters,
+/** The nodes that fold, and whether their last line does too. It stays visible where it closes what the first one opens. */
+const FOLDS_LAST_LINE = new Map<number, boolean>([
+  [K.ObjectDecl, false],
+  [K.Section, false],
+  [K.Entry, false],
+  [K.Function, false],
+  [K.EventHandler, false],
+  [K.Block, false],
+  [K.CaseStatement, false],
+  [K.RepeatStatement, false],
+  [K.TriggerBody, false],
+  [K.ActionList, false],
+  [K.Set, false],
+  [K.Parameters, false],
+  [K.VarSection, true],
+  [K.Property, true],
+  [K.CaseLine, true],
+  [K.CaseElse, true],
 ]);
-const FOLDS_WITH_LAST_LINE = new Set<number>([K.VarSection, K.Property, K.CaseLine, K.CaseElse]);
 
 const REGION_START = /^\/\/\s*#region\b/i;
 const REGION_END = /^\/\/\s*#endregion\b/i;
@@ -74,7 +78,6 @@ class FoldFinder {
   private add(from: number, to: number, kind?: Fold['kind']) {
     this.addLines(this.lines.lineAt(from), this.lines.lineAt(to), kind);
   }
-  /** The last line stays visible: it closes what the first one opens. */
   private addButLastLine(from: number, to: number) {
     this.addLines(this.lines.lineAt(from), this.lines.lineAt(to) - 1);
   }
@@ -86,11 +89,11 @@ class FoldFinder {
   }
 
   private visitNode(place: Placed) {
-    const { kind } = place.node;
-    if (FOLDS_BUT_LAST_LINE.has(kind)) {
-      this.addButLastLine(foldStart(place), endOf(place) - 1);
-    } else if (FOLDS_WITH_LAST_LINE.has(kind)) {
+    const foldsLastLine = FOLDS_LAST_LINE.get(place.node.kind);
+    if (foldsLastLine) {
       this.add(place.start, endOf(place) - 1);
+    } else if (foldsLastLine === false) {
+      this.addButLastLine(foldStart(place), endOf(place) - 1);
     }
   }
 

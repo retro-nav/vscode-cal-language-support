@@ -199,7 +199,7 @@ class CompletionHandler {
     const declared = this.session.objectAt(document, offset);
     const offer =
       property.is === 'value' && declared
-        ? valueOffer(document.doc, offset, property, this.session.index, declared)
+        ? valueOffer(document.doc, offset, property, { workspace: this.session.index, declared })
         : undefined;
     return { ...cursor, property, offer };
   }

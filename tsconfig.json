@@ -3,5 +3,6 @@
     "target": "es2024", "module": "nodenext", "strict": true, "noEmit": true, "erasableSyntaxOnly": true, "allowImportingTsExtensions": true,
     "noUnusedLocals": true, "noImplicitOverride": true, "skipLibCheck": true, "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/*.ts", "tools/build", "tools/encodings", "tools/conformance", "tools/samples"]
+  "include": ["packages/*/src", "packages/*/test", "packages/*/*.ts", "tools"],
+  "exclude": ["tools/spikes"]
 }

@@ -20,8 +20,8 @@ export function registerLooks(session: Session) {
       return [];
     }
     const { index, settings } = session;
-    const [start, end] = [document.offset(range.start), document.offset(range.end)];
-    return hints(document.doc, document.meanings(index), start, end, settings.hints).map((hint) =>
+    const visible = { start: document.offset(range.start), end: document.offset(range.end) };
+    return hints(document.doc, document.meanings(index), visible, settings.hints).map((hint) =>
       toInlayHint(index, document, hint),
     );
   });

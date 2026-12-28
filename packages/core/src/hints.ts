@@ -3,6 +3,7 @@ import { textConstant } from './constant.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
 import type { Meanings } from './meanings.ts';
+import type { TextRange } from './option-member.ts';
 import { endOf, solidChildrenOf } from './placed.ts';
 import type { PlatformParameter } from './platform.ts';
 import { shownText } from './text-constants.ts';
@@ -32,20 +33,20 @@ const onOneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 const CHANGES = new Set(['INSERT', 'MODIFY', 'MODIFYALL', 'DELETE', 'DELETEALL', 'RENAME']);
 
 /** What the source leaves out, in this part of the text only, in the order of the text. */
-export function hints(doc: CalDocument, meanings: Meanings, start: number, end: number, kinds: HintKinds): Hint[] {
+export function hints(doc: CalDocument, meanings: Meanings, range: TextRange, kinds: HintKinds): Hint[] {
   const isAnyWanted = Object.values(kinds).some((kind) => kind !== false && kind !== 'off');
-  return isAnyWanted ? new HintFinder(doc, meanings, { start, end }, kinds).find() : [];
+  return isAnyWanted ? new HintFinder(doc, meanings, range, kinds).find() : [];
 }
 
 class HintFinder {
   private readonly doc: CalDocument;
   private readonly meanings: Meanings;
-  private readonly range: { start: number; end: number };
+  private readonly range: TextRange;
   private readonly kinds: HintKinds;
   private readonly found: Hint[] = [];
   private readonly names = new Map<number, Binding>();
 
-  constructor(doc: CalDocument, meanings: Meanings, range: { start: number; end: number }, kinds: HintKinds) {
+  constructor(doc: CalDocument, meanings: Meanings, range: TextRange, kinds: HintKinds) {
     this.doc = doc;
     this.meanings = meanings;
     this.range = range;

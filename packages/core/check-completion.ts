@@ -204,7 +204,7 @@ class CompletionCheck {
   private checkValue(source: SourceFile, name: Binding, at: PropertyValue, declared: ObjectDeclaration) {
     const { doc } = source;
     const started = performance.now();
-    const offer = valueOffer(doc, name.start, at, this.workspace, declared);
+    const offer = valueOffer(doc, name.start, at, { workspace: this.workspace, declared });
     this.values.slowest = Math.max(this.values.slowest, performance.now() - started);
     const written = fold(unquoted(doc.text.slice(name.start, name.end)).trim());
     if (!isOffered(name, written, offer)) {
@@ -222,7 +222,8 @@ class CompletionCheck {
     const middle = name.start + Math.ceil((name.end - name.start) / 2);
     for (const cursor of [name.start, middle, name.end]) {
       const at = propertyAt(doc, cursor);
-      const offer = at?.is === 'value' ? valueOffer(doc, cursor, at, this.workspace, declared) : undefined;
+      const offer =
+        at?.is === 'value' ? valueOffer(doc, cursor, at, { workspace: this.workspace, declared }) : undefined;
       if (offer?.start === name.start && offer.end === name.end) {
         continue;
       }

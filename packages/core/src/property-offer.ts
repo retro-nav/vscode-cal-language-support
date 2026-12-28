@@ -67,8 +67,7 @@ export function valueOffer(
   doc: CalDocument,
   offset: number,
   at: PropertyValueAt,
-  workspace: Workspace,
-  declared: ObjectDeclaration,
+  { workspace, declared }: { workspace: Workspace; declared: ObjectDeclaration },
 ): ValueOffer | undefined {
   const value = writtenValue(doc, offset, at);
   const { kind, property, element, before } = value;

@@ -1,46 +1,52 @@
-/** Line starts of a text. Only CR LF, LF and CR end a line (FMT-005). */
-export class Lines {
-  private starts: number[] = [0];
-  private length: number;
-  constructor(text: string) {
-    this.length = text.length;
-    this.find(text, 0, text.length, this.starts);
-  }
-  private find(text: string, from: number, to: number, into: number[]) {
-    for (let i = from; i < to; i++) {
-      const c = text.charCodeAt(i);
-      if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) {
-        into.push(i + 1);
-      }
+import { CARRIAGE_RETURN, LINE_FEED } from './chars.ts';
+
+/** Adds the starts of the lines that follow a line end between `from` and `to`. */
+function addLineStarts(starts: number[], text: string, from: number, to: number) {
+  const lineFeed = LINE_FEED; // read once: this loop sees every character of 300 MB
+  const carriageReturn = CARRIAGE_RETURN;
+  for (let i = from; i < to; i++) {
+    const code = text.charCodeAt(i);
+    if (code === lineFeed || (code === carriageReturn && text.charCodeAt(i + 1) !== lineFeed)) {
+      starts.push(i + 1);
     }
   }
+}
+
+/** Line starts of a text. Only CR LF, LF and CR end a line (FMT-005). */
+export class Lines {
+  private readonly starts: number[] = [0];
+  private length: number;
+
+  constructor(text: string) {
+    this.length = text.length;
+    addLineStarts(this.starts, text, 0, text.length);
+  }
+
   /** Follows an edit without reading the whole text again. `text` is the new text. */
   edit(start: number, end: number, width: number, text: string) {
     const { starts } = this;
-    const delta = width - (end - start);
     // One character more on each side: CR and LF may have been joined or parted.
     const from = Math.max(0, start - 1);
     const to = Math.min(text.length, start + width + 1);
-    let first = this.lineAt(from) + 1;
-    let last = first;
-    while (last < starts.length && starts[last] <= end + 1) {
-      last++;
+    const firstChanged = this.lineAt(from) + 1;
+    let firstKept = firstChanged;
+    while (firstKept < starts.length && starts[firstKept] <= end + 1) {
+      firstKept++;
     }
-    while (first < last && starts[first] <= from) {
-      first++;
-    }
-    const found: number[] = [];
-    this.find(text, from, to, found);
-    if (delta) {
-      for (let i = last; i < starts.length; i++) {
-        starts[i] += delta;
+    const shift = width - (end - start);
+    if (shift) {
+      for (let i = firstKept; i < starts.length; i++) {
+        starts[i] += shift;
       }
     }
-    if (found.length || last > first) {
-      starts.splice(first, last - first, ...found);
+    const fresh: number[] = [];
+    addLineStarts(fresh, text, from, to);
+    if (fresh.length || firstKept > firstChanged) {
+      starts.splice(firstChanged, firstKept - firstChanged, ...fresh);
     }
     this.length = text.length;
   }
+
   get count() {
     return this.starts.length;
   }
@@ -48,11 +54,11 @@ export class Lines {
     let low = 0;
     let high = this.starts.length - 1;
     while (low < high) {
-      const mid = (low + high + 1) >> 1;
-      if (this.starts[mid] <= offset) {
-        low = mid;
+      const middle = (low + high + 1) >> 1;
+      if (this.starts[middle] <= offset) {
+        low = middle;
       } else {
-        high = mid - 1;
+        high = middle - 1;
       }
     }
     return low;

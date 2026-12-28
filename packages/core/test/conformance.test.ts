@@ -1,12 +1,14 @@
 // Runs every case in conformance/. The format is described in conformance/README.md.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   CalDocument,
   Lines,
   K,
-  type Bound,
+  type Binding,
+  type Meaning,
+  type Placed,
   type Workspace,
   bindings,
   childrenOf,
@@ -54,153 +56,227 @@ const KEYS = new Set([
   'uses',
   'rename',
 ]);
+
 /** What a name means, in the words of conformance/README.md. */
-function meaning({ meaning: m, hides, unsure, declares }: Bound & { declares?: boolean }, last = false): string {
-  const words =
-    m.is === 'variable'
-      ? `${m.variable.scope === 'parameter' && m.variable.byReference ? 'VAR ' : ''}${m.variable.scope} ${m.variable.name}`
-      : m.is === 'field'
-        ? `field ${m.table.name}.${m.field.name}`
-        : m.is === 'function'
-          ? `function ${m.object.name}.${m.function.name}`
-          : m.is === 'platform function'
-            ? `platform ${m.function.name}`
-            : m.is === 'option'
-              ? `option ${m.name}=${m.ordinal}`
-              : m.is === 'object'
-                ? `object ${m.type} ${m.object?.id ?? '?'}`
-                : m.is === 'column' || m.is === 'control'
-                  ? `${'label' in m && m.label ? 'label' : m.is} ${m.name}`
-                  : m.is === 'trigger event'
-                    ? `event ${m.type}.${m.event.name}`
-                    : m.is === 'unknown'
-                      ? `unknown ${m.why}`
-                      : m.is === 'no member'
-                        ? 'nothing'
-                        : m.is;
-  return last
-    ? words
-    : (declares ? 'declares ' : '') +
-        words +
-        (hides ? `, hides ${meaning(hides, true)}` : '') +
-        (unsure ? ', unsure' : '');
+function inWords(meaning: Meaning): string {
+  switch (meaning.is) {
+    case 'variable': {
+      const { scope, name, byReference } = meaning.variable;
+      return `${scope === 'parameter' && byReference ? 'VAR ' : ''}${scope} ${name}`;
+    }
+    case 'field':
+      return `field ${meaning.table.name}.${meaning.field.name}`;
+    case 'function':
+      return `function ${meaning.object.name}.${meaning.function.name}`;
+    case 'platform function':
+      return `platform ${meaning.function.name}`;
+    case 'option':
+      return `option ${meaning.name}=${meaning.ordinal}`;
+    case 'object':
+      return `object ${meaning.type} ${meaning.object?.id ?? '?'}`;
+    case 'column':
+    case 'control':
+      return `${meaning.label ? 'label' : meaning.is} ${meaning.name}`;
+    case 'trigger event':
+      return `event ${meaning.type}.${meaning.event.name}`;
+    case 'unknown':
+      return `unknown ${meaning.why}`;
+    case 'no member':
+      return 'nothing';
+    case 'word':
+      return meaning.is;
+  }
 }
-const root = 'conformance';
-const cases = readdirSync(root, { withFileTypes: true })
-  .filter((d) => d.isDirectory())
-  .flatMap((d) => readdirSync(join(root, d.name)).map((n) => join(root, d.name, n)));
+function bindingInWords({ meaning, hides, unsure, declares }: Binding): string {
+  const words = [`${declares ? 'declares ' : ''}${inWords(meaning)}`];
+  if (hides) {
+    words.push(`hides ${inWords(hides.meaning)}`);
+  }
+  if (unsure) {
+    words.push('unsure');
+  }
+  return words.join(', ');
+}
+
+/** One case, read by the parser. */
+class Case {
+  readonly bytes: Uint8Array;
+  readonly expected: Expected;
+  readonly encoding: string;
+  readonly text: string;
+  readonly doc: CalDocument;
+  readonly lines: Lines;
+  readonly places: Placed[];
+
+  constructor(folder: string) {
+    this.bytes = new Uint8Array(readFileSync(join(folder, 'input.txt')));
+    this.expected = JSON.parse(readFileSync(join(folder, 'expected.json'), 'utf8'));
+    this.encoding = detectEncoding(this.bytes).encoding;
+    this.text = decode(this.bytes, this.encoding);
+    this.doc = new CalDocument(this.text);
+    this.lines = new Lines(this.text);
+    this.places = [...walk(this.doc)];
+  }
+  /** Counted from 1. */
+  lineOf(at: number): number {
+    return this.lines.position(at).line + 1;
+  }
+  /** The numbers of the lines that hold this and nothing else. */
+  linesThatAre(source: string): number[] {
+    const found = this.text.split(/\r\n|\r|\n/).flatMap((line, i) => (line.trim() === source ? [i + 1] : []));
+    expect(found.length, `missing: ${source}`).toBeGreaterThan(0);
+    return found;
+  }
+
+  checkFormat() {
+    for (const key of Object.keys(this.expected)) {
+      expect(KEYS, `unknown key ${key}`).toContain(key);
+    }
+  }
+  checkEncoding() {
+    if (this.expected.encoding) {
+      expect(this.encoding).toBe(this.expected.encoding);
+    }
+    expect(encode(this.text, this.encoding)).toEqual(this.bytes);
+  }
+  checkProblems() {
+    const { doc, expected } = this;
+    expect(doc.root.width).toBe(this.text.length);
+    expect(doc.problems().map(({ start, code }) => `${this.lineOf(start)} ${code}`)).toEqual(expected.problems ?? []);
+    expect(doc.gaps()).toBe(expected.gaps ?? 0);
+  }
+  checkShapes() {
+    for (const [source, wanted] of Object.entries(this.expected.shapes ?? {})) {
+      // Everywhere this source stands; where several nodes cover exactly it, the outermost.
+      const found = this.places
+        .filter((place) => place.node.children && this.doc.slice(place) === source)
+        .filter((place, i, same) => place.start !== same[i - 1]?.start);
+      expect(found.length, `missing: ${source}`).toBeGreaterThan(0);
+      for (const place of found) {
+        expect(shape(this.doc, place), source).toBe(wanted);
+      }
+    }
+  }
+  checkNodes() {
+    const nodes = new Set(this.places.map((place) => `${kindName(place.node.kind)} ${this.doc.slice(place)}`));
+    for (const wanted of this.expected.nodes ?? []) {
+      expect(nodes.has(wanted), `missing: ${wanted}`).toBe(true);
+    }
+    for (const unwanted of this.expected.absent ?? []) {
+      const isKind = !unwanted.includes(' ');
+      const found = [...nodes].filter((node) => node === unwanted || (isKind && node.startsWith(`${unwanted} `)));
+      expect(found).toEqual([]);
+    }
+  }
+  checkOutline() {
+    if (this.expected.outline) {
+      expect(outlineLines(outline(this.doc))).toEqual(this.expected.outline);
+    }
+  }
+  checkFolds() {
+    if (!this.expected.folds) {
+      return;
+    }
+    const found = folds(this.doc, this.lines).map(
+      ({ start, end, kind }) => `${start + 1}-${end + 1}${kind ? ` ${kind}` : ''}`,
+    );
+    for (const fold of this.expected.folds) {
+      expect(found).toContain(fold);
+    }
+  }
+  checkConstants() {
+    const { doc } = this;
+    for (const [name, wanted] of Object.entries(this.expected.constants ?? {})) {
+      const declared = this.places.find(
+        (place) => place.node.kind === K.VarDecl && doc.slice(place).startsWith(`${name}@`),
+      );
+      const constant = declared && [...childrenOf(declared)].find(({ node }) => node.kind === K.TextConst);
+      const texts = constant && textConstant(doc, constant).map(({ language, text }) => `${language}=${text}`);
+      expect(texts, name).toEqual(wanted);
+    }
+  }
+
+  checkBindings() {
+    const { names, writes, uses } = this.expected;
+    if (!names && !writes && !uses) {
+      return;
+    }
+    const found = this.bindings();
+    const onLine = Map.groupBy(found, ({ start }) => this.lineOf(start));
+    for (const [source, wanted] of Object.entries(names ?? {})) {
+      for (const line of this.linesThatAre(source)) {
+        const inOrder = (onLine.get(line) ?? []).sort((a, b) => a.start - b.start);
+        expect(inOrder.map(bindingInWords), source).toEqual(wanted);
+      }
+    }
+    for (const [name, wanted] of Object.entries(uses ?? {})) {
+      const lines = found
+        .filter(({ declares, meaning }) => !declares && inWords(meaning) === name)
+        .map(({ start }) => this.lineOf(start));
+      expect(
+        lines.sort((a, b) => a - b),
+        name,
+      ).toEqual(wanted);
+    }
+    for (const [source, wanted] of Object.entries(writes ?? {})) {
+      for (const line of this.linesThatAre(source)) {
+        const written = (onLine.get(line) ?? []).filter((binding) => binding.writes);
+        expect(
+          written.map(({ start, end }) => this.text.slice(start, end)),
+          source,
+        ).toEqual(wanted);
+      }
+    }
+  }
+  private bindings(): Binding[] {
+    const { doc } = this;
+    const objects = declarations(doc);
+    const workspace: Workspace = {
+      object: (type, id) => objects.find((object) => object.type === type && object.id === id),
+      named: (type, name) => objects.find((object) => object.type === type && fold(object.name) === fold(name)),
+    };
+    return [...childrenOf({ node: doc.root, start: 0 })]
+      .filter(({ node }) => node.kind === K.ObjectDecl)
+      .flatMap((place, i) => bindings(doc, place, objects[i], workspace));
+  }
+
+  /** An edit changes these characters and no others (FMT-060). */
+  checkRename() {
+    if (!this.expected.rename) {
+      return;
+    }
+    const { bytes, text, doc } = this;
+    const { from, to } = this.expected.rename;
+    const start = text.indexOf(from);
+    const end = start + from.length;
+    doc.edit({ start, end, text: to });
+    const encoded = (part: string) => [...(encode(part, this.encoding) as Uint8Array)];
+    expect(encoded(doc.text)).toEqual([
+      ...bytes.slice(0, encoded(text.slice(0, start)).length),
+      ...encoded(to),
+      ...bytes.slice(bytes.length - encoded(text.slice(end)).length),
+    ]);
+  }
+}
+
+const ROOT = 'conformance';
+const cases = readdirSync(ROOT, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .flatMap((entry) => readdirSync(join(ROOT, entry.name)).map((name) => join(ROOT, entry.name, name)));
 
 describe('conformance', () => {
   test('there are cases', () => expect(cases.length).toBeGreaterThan(0));
-  test.each(cases)('%s', (dir) => {
-    const bytes = new Uint8Array(readFileSync(join(dir, 'input.txt')));
-    const expected: Expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));
-    for (const k of Object.keys(expected)) {
-      expect(KEYS, `unknown key ${k}`).toContain(k);
-    }
-    const { encoding } = detectEncoding(bytes);
-    if (expected.encoding) {
-      expect(encoding).toBe(expected.encoding);
-    }
-    const text = decode(bytes, encoding);
-    expect(encode(text, encoding)).toEqual(bytes);
-
-    const doc = new CalDocument(text);
-    const lines = new Lines(text);
-    expect(doc.root.width).toBe(text.length);
-    const line = (at: number) => lines.position(at).line + 1;
-    expect(doc.problems().map((p) => `${line(p.start)} ${p.code}`)).toEqual(expected.problems ?? []);
-    expect(doc.gaps()).toBe(expected.gaps ?? 0);
-
-    const all = [...walk(doc)];
-    for (const [source, wanted] of Object.entries(expected.shapes ?? {})) {
-      // Everywhere this source stands; where several nodes cover exactly it, the outermost.
-      const found = all
-        .filter((p) => p.node.children && doc.slice(p) === source)
-        .filter((p, i, same) => p.start !== same[i - 1]?.start);
-      expect(found.length, `missing: ${source}`).toBeGreaterThan(0);
-      for (const f of found) {
-        expect(shape(doc, f), source).toBe(wanted);
-      }
-    }
-    const seen = new Set(all.map((p) => `${kindName(p.node.kind)} ${doc.slice(p)}`));
-    for (const n of expected.nodes ?? []) {
-      expect(seen.has(n), `missing: ${n}`).toBe(true);
-    }
-    for (const n of expected.absent ?? []) {
-      expect([...seen].filter((s) => s === n || (!n.includes(' ') && s.startsWith(`${n} `)))).toEqual([]);
-    }
-    if (expected.outline) {
-      expect(outlineLines(outline(doc))).toEqual(expected.outline);
-    }
-    if (expected.folds) {
-      const got = folds(doc, lines).map((f) => `${f.start + 1}-${f.end + 1}${f.kind ? ` ${f.kind}` : ''}`);
-      for (const f of expected.folds) {
-        expect(got).toContain(f);
-      }
-    }
-    for (const [name, wanted] of Object.entries(expected.constants ?? {})) {
-      const declared = all.find((p) => p.node.kind === K.VarDecl && doc.slice(p).startsWith(`${name}@`));
-      const constant = declared && [...childrenOf(declared)].find((p) => p.node.kind === K.TextConst);
-      expect(constant && textConstant(doc, constant).map((t) => `${t.language}=${t.text}`), name).toEqual(wanted);
-    }
-    if (expected.names || expected.writes || expected.uses) {
-      const objects = declarations(doc);
-      const places = [...childrenOf({ node: doc.root, start: 0 })].filter((p) => p.node.kind === K.ObjectDecl);
-      const workspace: Workspace = {
-        object: (type, id) => objects.find((o) => o.type === type && o.id === id),
-        named: (type, name) => objects.find((o) => o.type === type && fold(o.name) === fold(name)),
-      };
-      const found = Map.groupBy(
-        places.flatMap((p, i) => bindings(doc, p, objects[i], workspace)),
-        (b) => line(b.start),
-      );
-      const rows = text.split(/\r\n|\r|\n/);
-      const whole = (source: string) => rows.flatMap((r, i) => (r.trim() === source ? [i + 1] : []));
-      for (const [source, wanted] of Object.entries(expected.names ?? {})) {
-        const at = whole(source);
-        expect(at.length, `missing: ${source}`).toBeGreaterThan(0);
-        for (const n of at) {
-          expect(
-            (found.get(n) ?? []).sort((a, b) => a.start - b.start).map((b) => meaning(b)),
-            source,
-          ).toEqual(wanted);
-        }
-      }
-      for (const [name, wanted] of Object.entries(expected.uses ?? {})) {
-        expect(
-          [...found.values()]
-            .flat()
-            .filter((b) => !b.declares && meaning(b, true) === name)
-            .map((b) => line(b.start))
-            .sort((a, b) => a - b),
-          name,
-        ).toEqual(wanted);
-      }
-      for (const [source, wanted] of Object.entries(expected.writes ?? {})) {
-        const at = whole(source);
-        expect(at.length, `missing: ${source}`).toBeGreaterThan(0);
-        for (const n of at) {
-          expect(
-            (found.get(n) ?? []).filter((b) => b.writes).map((b) => text.slice(b.start, b.end)),
-            source,
-          ).toEqual(wanted);
-        }
-      }
-    }
-    if (expected.rename) {
-      // an edit changes these characters and no others (FMT-060)
-      const { from, to } = expected.rename;
-      const at = text.indexOf(from);
-      doc.edit({ start: at, end: at + from.length, text: to });
-      const out = encode(doc.text, encoding) as Uint8Array;
-      const part = (t: string) => [...(encode(t, encoding) as Uint8Array)];
-      expect([...out]).toEqual([
-        ...bytes.slice(0, part(text.slice(0, at)).length),
-        ...part(to),
-        ...bytes.slice(bytes.length - part(text.slice(at + from.length)).length),
-      ]);
-    }
-    expect(existsSync(dir)).toBe(true);
+  test.each(cases)('%s', (folder) => {
+    const example = new Case(folder);
+    example.checkFormat();
+    example.checkEncoding();
+    example.checkProblems();
+    example.checkShapes();
+    example.checkNodes();
+    example.checkOutline();
+    example.checkFolds();
+    example.checkConstants();
+    example.checkBindings();
+    example.checkRename();
   });
 });

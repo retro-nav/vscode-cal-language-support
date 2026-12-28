@@ -158,6 +158,14 @@ services:
     network_mode: none
     command: node packages/core/check-names.ts corpus/cal-open-library
 
+  # With the cursor before each name of real code, that name must be among the proposals (C17)
+  corpus-completion:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    environment: [NAMES]
+    command: node packages/core/check-completion.ts corpus/cal-open-library conformance
+
   # Every field in the code of CRONUS must be the one that NAV's compiler used (B12)
   product-binding:
     <<: *node

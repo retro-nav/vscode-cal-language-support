@@ -825,6 +825,12 @@ export class Parser extends CodeParser {
     else { this.inProperty = false; this.start(); this.documentationOrFunction(true); }
     return this.take();
   }
+  /** Reads code that somebody is still writing: a block, or the expression of a property. It ends anywhere. */
+  fragment(kind: number): Green {
+    this.start();
+    if (kind === K.Block) this.block(); else { this.open(K.ExpressionValue); this.expression(); this.close(); }
+    return this.take();
+  }
   /** Reads the declarations from `pos` up to one that `known` recognises; null if there is none. The result only holds them together. */
   run(known: (at: number) => boolean): Green | null {
     this.leave();

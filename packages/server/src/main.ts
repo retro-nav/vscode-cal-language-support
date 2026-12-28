@@ -1,8 +1,9 @@
 import { dirname, join } from 'node:path';
 import {
-  type CodeLens, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
+  type CodeLens, type CompletionList, type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, type Location, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, type ObjectDeclaration, SHADES, fold, objectWord, colour, completion, hints, identity, isShared, pairs, spellings, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Entry, asBinding, entries, item } from './complete.ts';
 import { SLICE, functionAt, places, search, subscribers, symbol, titleOf, uriOf } from './find.ts';
 import { hover } from './hover.ts';
 import { Index, fileOf } from './index.ts';
@@ -85,7 +86,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
-        hoverProvider: true, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
+        hoverProvider: true, completionProvider: { triggerCharacters: ['.', ':', '"', '(', ','], resolveProvider: true }, definitionProvider: true, referencesProvider: true, implementationProvider: true, codeLensProvider: {}, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
         // Only what is on the screen: colouring 3.5 MB after every key would delay everything else.
         semanticTokensProvider: { legend: { tokenTypes: [...COLOURS], tokenModifiers: [...SHADES] }, range: true, full: false },
         workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
@@ -216,6 +217,30 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const { o, name, complete } = found, [part] = o.meanings(index).parts(name.start, name.end);
     const value = hover(name, { doc: o.doc, complete: complete || !local().length, whole, find: type => findObject(index, part.declared, type) });
     return value ? { contents: { kind: MarkupKind.Markdown, value }, range: o.range(name.start, name.end) } : null;
+  });
+  /** The list shown last, for the text beside it. */
+  let offered: { list: Entry[]; uri: string; at: number; id: number } = { list: [], uri: '', at: 0, id: 0 };
+  connection.onCompletion(async ({ textDocument: { uri }, position, context }, token): Promise<CompletionList | null> => {
+    const ask = () => { const o = open.get(uri), at = o?.offset(position), found = o && completion(o.doc, o.meanings(index), index, at!); return o && found && { o, at: at!, found }; };
+    let now = ask();
+    // Nothing to show may only mean that the object has not been read yet (Q-PER-5).
+    const wait = now && !now.found.objects && !now.found.unseen ? 0 : WAIT, edits = now?.o.edits, ready = await index.ready(wait);
+    if (token.isCancellationRequested) return null;
+    if (wait || !now || now.o.edits !== edits) now = ask();
+    // A bracket or a comma opens the list only where a field must stand; one colon says nothing.
+    const by = context?.triggerCharacter;
+    if (!now || ((by === '(' || by === ',') && now.found.after !== 'argument') || (by === ':' && now.found.after !== 'colons')) return null;
+    const { o, found, at } = now, { list, more } = entries(found, index), id = offered.id + 1;
+    offered = { list, uri, at, id };
+    const range = o.range(found.start, found.end);
+    return { isIncomplete: more || (!ready && (found.unseen || found.objects !== undefined)), items: list.map((e, n) => item(e, n, found, range, [id, n])) };
+  });
+  connection.onCompletionResolve(chosen => {
+    const [id, n] = chosen.data as [number, number], o = open.get(offered.uri), name = id === offered.id ? asBinding(offered.list[n]) : undefined;
+    if (!o || !name) return chosen;
+    const [part] = o.meanings(index).parts(offered.at, offered.at);
+    const value = part && hover(name, { doc: o.doc, complete: true, whole, find: type => findObject(index, part.declared, type) });
+    return value ? { ...chosen, documentation: { kind: MarkupKind.Markdown, value } } : chosen;
   });
   /** Every use in this document, in pieces (Q-PER-4). Undefined when it is no longer wanted. */
   async function usesIn(uri: string, wanted: unknown, words: string[], stopped: () => boolean): Promise<Binding[] | undefined> {

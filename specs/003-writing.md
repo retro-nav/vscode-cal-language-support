@@ -11,7 +11,7 @@ Milestone 3. Next after [002](002-meaning.md). Helps while code is written, and 
 2. **An incomplete answer says so.** While the workspace is being read, or after a file could not be read, the list comes with a message.
 3. **References never block.** They run in short pieces, show progress, and can be stopped (Q-PER-4).
 4. **Events are links.** A publisher leads to its subscribers and a subscriber to its publisher, also for the trigger events that no source mentions (DCL-043). Element arguments of subscribers are uses of that field or action.
-5. **Completion offers what can stand there**, in the order of RES-001, and says where each name comes from. Where the record is not known it offers nothing, instead of everything.
+5. **Completion offers what can stand there**, in the order of RES-001, and says where each name comes from. Where the table is not known it offers only what every record has, and no fields.
 6. **Completion works in unfinished code.** The text before the cursor decides, and a missing `;`, `)` or `END` changes nothing.
 7. **What is inserted compiles:** names are quoted only where they must be (LEX-002), and objects are inserted as numbers.
 8. **A new variable gets a free `@` number** (DCL-004), at the end of the right `VAR` section. All other bytes stay (FMT-060).
@@ -48,7 +48,7 @@ Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4
 
 1. References: *done* (`uses.test.ts`, RES-020). Three threads read, search and bind (`seeker.ts`) and ask the editor's thread only for declarations. In 300 MB, 125,864 uses of `ERROR` take 16.5 s and 5,027 of `GETLASTERRORTEXT` 4.1 s, on a computer busy with other work; a key meanwhile p95 13 ms. Menu items (`RunObjectID`) are missing: no export shows how they are written.
 2. Events: *done*; C4. Elements that are actions or controls of pages stay unknown, because the index has no controls.
-3. Completion after `.` and `::`, in arguments, and of bare names; C5 to C7, C15, C17.
+3. Completion: *done*; C5 to C7 in `complete.test.ts`. C17: `corpus-completion` puts the cursor before 28,936 names of `cal-open-library` and our cases, and 61,167 names of all local C/AL; every one is proposed (a record repeated in a field argument, `Boat.SETRANGE(Boat."No.",…)`, is left out by F-CMP-4). C15: p95 23 ms in 3.5 MB directly after a key, on a busy computer.
 4. Objects in declarations, and adding a variable; C8, C9.
 5. Signatures, with placeholders; C10.
 6. Hints F-INL-2, 3, 5, 6; type definition; record calls (F-NAV-11); properties in hover and completion; C11, C12.

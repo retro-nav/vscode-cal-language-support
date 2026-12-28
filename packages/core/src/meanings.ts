@@ -1,4 +1,4 @@
-import type { Binding, Workspace } from './binder.ts';
+import type { Binding, Scope, Workspace } from './binder.ts';
 import { type ObjectDeclaration, declarations, identifier } from './declarations.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K } from './kinds.ts';
@@ -39,6 +39,14 @@ export class Meanings {
       for (const p of [u, ...u.routines.filter(r => touches(r.place, start, end)).map(r => r.read())]) { add(p.declared); for (const unit of p.units) if (touches(unit.place, start, end)) add(this.of(unit)); }
       yield* found.sort((a, b) => a.start - b.start || b.end - a.end);
     }
+  }
+  /** The smallest piece of code around a place, with what it can see. */
+  codeAt(offset: number): { place: Placed; scope: Scope } | undefined {
+    let best: { place: Placed; scope: Scope } | undefined;
+    for (const { units: u } of this.parts(offset, offset)) for (const p of [u, ...u.routines.filter(r => touches(r.place, offset, offset)).map(r => r.read())]) for (const unit of p.units) {
+      if ('scope' in unit && touches(unit.place, offset, offset) && (!best || unit.place.node.width < best.place.node.width)) best = unit;
+    }
+    return best;
   }
   private of(unit: Unit) {
     let found = this.bound.get(unit);

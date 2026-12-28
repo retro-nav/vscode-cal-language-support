@@ -8,6 +8,7 @@ const WORDS: Record<string, number> = {
   LOCAL: K.Local, MOD: K.Mod, NOT: K.Not, OF: K.Of, OR: K.Or, PROCEDURE: K.Procedure, REPEAT: K.Repeat, TEMPORARY: K.Temporary,
   THEN: K.Then, TO: K.To, TRUE: K.True, UNTIL: K.Until, VAR: K.Var, WHILE: K.While, WITH: K.With, XOR: K.Xor,
 };
+export const reservedWords = Object.keys(WORDS);
 // A small hash table over case-folded characters: no string is created for an identifier.
 const SIZE = 1024;
 const hashOf = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + (s.charCodeAt(i) | 32)) | 0; return h & (SIZE - 1); };

@@ -128,6 +128,8 @@ const dir = mkdtempSync(join(tmpdir(), 'cal-')), uri = (name: string) => pathToF
 const [up, down] = [new PassThrough(), new PassThrough()];
 serve(createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)), resolve('packages/server/src/worker.ts'), resolve('packages/server/src/seeker.ts'));
 const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const said: string[] = [];
+editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => { said.push(message); return null; });
 editor.listen();
 interface Place { uri: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } }
 /** The places of the marks in a file. */
@@ -137,13 +139,15 @@ const shown = (list: Place[] | null) => (list ?? []).map(l => `${l.uri.slice(l.u
 const open = (name: string) => editor.sendNotification('textDocument/didOpen', { textDocument: { uri: uri(name), languageId: 'cal', version: 1, text: crlf(FILES[name]) } });
 const close = (name: string) => editor.sendNotification('textDocument/didClose', { textDocument: { uri: uri(name) } });
 const at = (place: string) => { const [, name, line, character] = /^(\S+) (\d+):(\d+)$/.exec(place)!; return { textDocument: { uri: uri(name) }, position: { line: Number(line), character: Number(character) } }; };
-const uses = async (place: string, includeDeclaration = false) => shown(await editor.sendRequest('textDocument/references', { ...at(place), context: { includeDeclaration } }));
+const uses = async (place: string, includeDeclaration = false) => { const list = shown(await editor.sendRequest('textDocument/references', { ...at(place), context: { includeDeclaration } })); expect(said).toEqual([]); return list; };
 const find = (name: string, row: string, word: string) => { const rows = clean(FILES[name]).split('\n'), line = rows.findIndex(r => r.includes(row)); return `${name} ${line}:${rows[line].indexOf(word, rows[line].indexOf(row))}`; };
 
 beforeAll(async () => {
   for (const [name, text] of Object.entries(FILES)) writeFileSync(join(dir, name), crlf(text));
   await editor.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }] });
   await editor.sendNotification('initialized', {});
+  // On a busy computer reading takes longer than a search waits; what it says then is no part of these tests.
+  for (let state = ''; state !== 'ready'; await new Promise(next => setTimeout(next, 20))) ({ index: { state } } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
 });
 afterAll(() => { editor.dispose(); rmSync(dir, { recursive: true, force: true }); });
 

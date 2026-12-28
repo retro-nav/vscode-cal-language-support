@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. Milestone 2 (meaning) is in progress on the branch `milestone-2`: all steps of its [work order](../specs/002-meaning.md#work-order) are built. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. On the branch `milestone-2` all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and [milestone 3](../specs/003-writing.md#work-order) (writing) is in progress. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -13,8 +13,8 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
-| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences; tested as a package in VS Code |
-| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; not yet the arguments of attributes |
+| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion; tested as a package in VS Code |
+| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins |
 | Test cases | [`conformance/`](../conformance/README.md) | 216 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
@@ -58,6 +58,8 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
 | 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
 | 92,865 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
+| Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
+| Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit |
 | Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy with other work: **to be measured again**; budget 50 (Q-PER-2) |
 | Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
@@ -101,7 +103,7 @@ Accepted, or for the owner to decide:
 
 ## Next steps
 
-1. [Milestone 3](../specs/003-writing.md#work-order): references first.
+1. [Milestone 3](../specs/003-writing.md#work-order): references, events and completion are built; next is adding objects and variables (step 4).
 2. Milestones 4 and 5, each with a detailed spec first.
 3. Then the owner decides about a release.
 

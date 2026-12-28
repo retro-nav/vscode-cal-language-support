@@ -10,6 +10,7 @@ export { type Fold, folds, selections } from './ranges.ts';
 export { Parser } from './structure.ts';
 export * from './binder.ts';
 export * from './colours.ts';
+export * from './completion.ts';
 export * from './events.ts';
 export * from './files.ts';
 export * from './formulas.ts';

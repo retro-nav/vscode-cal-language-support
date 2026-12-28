@@ -173,6 +173,8 @@ const tests = {
     assert.deepEqual(marks.map(m => doc.getText(m.range)), ['Owner', 'Owner']);
     const uses = await ask('executeReferenceProvider', at);
     assert.deepEqual(uses.map(u => doc.getText(u.range)), ['Name', 'Name']); // the declaration and the call
+    const list = await ask('executeCompletionItemProvider', at);
+    assert.deepEqual(list.items.map(i => i.label.label ?? i.label), ['Name']); // the only field of the table
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
   },

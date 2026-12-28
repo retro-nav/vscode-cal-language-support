@@ -1,7 +1,7 @@
 import { type FieldDeclaration, type FunctionDeclaration, type ObjectDeclaration, unquoted } from './declarations.ts';
 import { type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
-import { type PlatformFunction, type TriggerEvent, fold, hasStatics, platformFunction, platformMethod, platformOption, systemTable, systemTableNamed } from './platform.ts';
+import { type PlatformFunction, type TriggerEvent, fold, hasStatics, optionTypes, platformFunction, platformFunctions, platformMethod, platformMethods, platformOption, staticOwners, systemTable, systemTableNamed } from './platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from './types.ts';
 
 /** The objects that are known. System tables need not be in it (OBJ-015). */
@@ -29,6 +29,9 @@ export type Meaning =
 export interface Bound { meaning: Meaning; reason: Reason; type: Type; /** What the name would mean if it did not mean this; also shown where the order is not proven (OQ-14). */ hides?: Bound;
   /** A scope before this one could not be seen, and might have the name as well (RES-004). */ unsure?: Meaning }
 export interface Binding extends Bound { start: number; end: number; /** The name is given here, and not used. */ declares?: boolean; /** What it names gets a new value here (STM-020). */ writes?: boolean }
+
+/** What may stand at one place of the code, for completion: names in the order of RES-001 with their meaning, or every object of a type. */
+export interface Offer { after: 'nothing' | 'dot' | 'colons' | 'argument'; names: (Bound & { name: string })[]; objects?: string; /** An object whose names belong here could not be seen (RES-004). */ unseen?: boolean }
 
 /** What the code of one function or trigger can see. */
 export interface Scope {
@@ -81,6 +84,9 @@ export class Binder {
   readonly found: Binding[] = [];
   /** The name that says what the last name or chain of names stands for: `Amount` in `Rec.Amount`. */
   private last?: Binding;
+  /** Where somebody is writing a name, and what could stand there. The name itself may be anything. */
+  wanted = -1;
+  offer?: Offer;
 
   constructor(workspace: Workspace, text: string, scope: Scope) { this.workspace = workspace; this.text = text; this.scope = scope; }
 
@@ -139,6 +145,51 @@ export class Binder {
     return first ?? unseen;
   }
 
+  // ---- what could stand here instead (F-CMP). Each name is looked up like one that is written, so that both agree (Q-COR-5)
+
+  private offers(place: Placed, after: Offer['after'], names: () => Iterable<string>, find: (name: string) => Bound | undefined) {
+    if (place.start !== this.wanted) return;
+    const seen = new Set<string>(), found: Offer['names'] = [];
+    this.unseen = false;
+    for (const name of names()) {
+      const key = fold(name);
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      const b = find(name);
+      if (b && b.meaning.is !== 'unknown' && b.meaning.is !== 'no member') found.push({ ...b, name });
+    }
+    this.offer = { after, names: found, unseen: this.unseen };
+  }
+  private unseen = false;
+  private *namesOf(type: Type): Generator<string> {
+    if (type.kind === 'CurrPage') {
+      for (const c of this.scope.controls?.values() ?? []) yield c.name;
+      for (const f of this.scope.object.functions) yield f.name;
+      yield* platformMethods('Page');
+      return;
+    }
+    if (type.kind === 'Part') { yield 'PAGE'; return; }
+    const owner = this.object(type);
+    if (!owner && OBJECT_KINDS[fold(type.kind)]) this.unseen = true;
+    if (owner) for (const list of [type.kind === 'Record' ? owner.fields : [], owner.functions, owner.columns]) for (const x of list) yield x.name;
+    yield* platformMethods(type.kind);
+    if (type.kind === 'TestPage') yield 'FILTER';
+    if (type.kind === 'Codeunit') yield* platformMethods('Codeunit', 'static');
+  }
+  private *names(): Generator<string> {
+    const { scope } = this;
+    for (const type of this.withs.toReversed()) yield* this.namesOf(type);
+    for (const v of scope.locals.values()) yield v.name;
+    if (scope.implicit) yield* this.namesOf(scope.implicit);
+    for (const v of scope.globals.values()) yield v.name;
+    for (const f of scope.object.functions) yield f.name;
+    yield* platformFunctions();
+    for (const word of [...Object.keys(OBJECT_WORDS), ...PREFIXES]) yield word.toUpperCase();
+    yield* staticOwners();
+    yield* optionTypes();
+  }
+  private static readonly introducing = bound({ is: 'word' }, 'platform');
+
   // ---- code
 
   /** Reads statements and expressions; gives the type of an expression. */
@@ -168,6 +219,7 @@ export class Binder {
     if (opened) this.withs.pop();
   }
   private name(place: Placed): Type {
+    this.offers(place, 'nothing', () => this.names(), name => { const b = this.lookup(name); return b && b.meaning.is !== 'unknown' ? b : Binder.introducing; });
     const written = this.slice(place), b = this.lookup(unquoted(written));
     if (b) { const type = this.put(place, b); this.last = this.found[this.found.length - 1]; return type; }
     if (place.node.kind === K.Ident && (fold(written) === 'break' /* STM-040 */ || OBJECT_WORDS[fold(written)] || platformOption(written) || hasStatics(written))) return this.put(place, bound({ is: 'word' }, 'platform'));
@@ -205,19 +257,22 @@ export class Binder {
     return type;
   }
   private memberAt(type: Type, place: Placed): Type {
-    const name = unquoted(this.slice(place));
+    this.offers(place, 'dot', () => this.namesOf(type), name => this.behindDot(type, name));
+    return this.put(place, this.behindDot(type, unquoted(this.slice(place))));
+  }
+  private behindDot(type: Type, name: string): Bound {
     if (type.kind === 'CurrPage') {
       const control = this.scope.controls?.get(fold(name));
-      if (control) return this.put(place, bound({ is: 'control', name: control.name, at: control.at, type: UNKNOWN }, 'member', { kind: 'Part', id: control.part }));
+      if (control) return bound({ is: 'control', name: control.name, at: control.at, type: UNKNOWN }, 'member', { kind: 'Part', id: control.part });
       const method = platformMethod('Page', name), own = named(this.scope.object).functions.get(fold(name));
-      if (own) return this.put(place, bound({ is: 'function', object: this.scope.object, function: own }, 'member', typeOf(own.returns)));
-      return this.put(place, method ? bound({ is: 'platform function', function: method, owner: 'Page' }, 'member') : bound({ is: 'unknown', why: 'type' }, 'member'));
+      if (own) return bound({ is: 'function', object: this.scope.object, function: own }, 'member', typeOf(own.returns));
+      return method ? bound({ is: 'platform function', function: method, owner: 'Page' }, 'member') : bound({ is: 'unknown', why: 'type' }, 'member');
     }
-    if (type.kind === 'Part' && fold(name) === 'page') return this.put(place, bound({ is: 'word' }, 'member', type.id === undefined ? UNKNOWN : { kind: 'Page', id: type.id }));
+    if (type.kind === 'Part' && fold(name) === 'page') return bound({ is: 'word' }, 'member', type.id === undefined ? UNKNOWN : { kind: 'Page', id: type.id });
     // The filter of a test page, or of a part of one, takes fields by name.
-    if (fold(name) === 'filter' && (!type.kind || type.kind === 'TestPage')) return this.put(place, bound(type.kind ? { is: 'word' } : { is: 'unknown', why: 'type' }, 'member', { kind: 'TestPage Filter' }));
-    if (!type.kind || type.kind === 'Part') return this.put(place, bound({ is: 'unknown', why: 'type' }, 'member'));
-    return this.put(place, this.member(type, name, 'member') ?? bound({ is: 'no member', of: type.kind }, 'member'));
+    if (fold(name) === 'filter' && (!type.kind || type.kind === 'TestPage')) return bound(type.kind ? { is: 'word' } : { is: 'unknown', why: 'type' }, 'member', { kind: 'TestPage Filter' });
+    if (!type.kind || type.kind === 'Part') return bound({ is: 'unknown', why: 'type' }, 'member');
+    return this.member(type, name, 'member') ?? bound({ is: 'no member', of: type.kind }, 'member');
   }
 
   /** `DATABASE::…`, `PAGE.RUN(…)`, `SYSTEM.EVALUATE(…)`, `TEXTENCODING::UTF8`: unless a variable of that name is meant (RES-022). */
@@ -234,12 +289,17 @@ export class Binder {
     const written = unquoted(this.slice(name));
     if (p.node.kind === K.OptionAccess) {
       const of = OBJECT_WORDS[fold(word)];
+      if (of && name.start === this.wanted) this.offer = { after: 'colons', names: [], objects: of };
       if (!of) return this.member0(platformOption(word)!.values, written, name);
       const object = this.object({ kind: of === 'Table' ? 'Record' : of, object: written });
       return this.put(name, bound({ is: 'object', type: of, object, name: written, id: object?.id }, 'member', { kind: 'Integer' }));
     }
-    const f = PREFIXES.has(fold(word)) ? platformFunction(written) : platformMethod(word, written, 'static');
-    return this.put(name, f ? bound({ is: 'platform function', function: f, owner: word }, 'member', typeOf(f.signatures[0]?.returns?.type ?? '')) : bound({ is: 'unknown', why: 'type' }, 'member'));
+    const find = (written: string): Bound => {
+      const f = PREFIXES.has(fold(word)) ? platformFunction(written) : platformMethod(word, written, 'static');
+      return f ? bound({ is: 'platform function', function: f, owner: word }, 'member', typeOf(f.signatures[0]?.returns?.type ?? '')) : bound({ is: 'unknown', why: 'type' }, 'member');
+    };
+    this.offers(name, 'dot', () => (PREFIXES.has(fold(word)) ? platformFunctions() : platformMethods(word, 'static')), find);
+    return this.put(name, find(written));
   }
   private option(type: Type, place: Placed, of?: Meaning): Type {
     const name = [...childrenOf(place)].find(isName);
@@ -249,6 +309,8 @@ export class Binder {
     return type;
   }
   private member0(values: string[], name: string, place: Placed, of?: Meaning): Type {
+    // Two members may have one name; the first one is meant.
+    this.offers(place, 'colons', () => values, v => { const ordinal = values.indexOf(v); return bound({ is: 'option', name: v, ordinal, of }, 'member', { kind: 'Option', options: values }); });
     const ordinal = values.findIndex(v => fold(v.trim()) === fold(name.trim()));
     // A member that the list does not have may still compile (OQ-10).
     return this.put(place, bound(ordinal < 0 ? { is: 'unknown', why: 'type' } : { is: 'option', name: values[ordinal], ordinal, of }, 'member', { kind: 'Option', options: values }));
@@ -285,6 +347,7 @@ export class Binder {
         else if (field && !(last.meaning.is === 'field' && last.meaning.table === this.object(record))) { last.meaning = { is: 'unknown', why: 'rule' }; last.hides = undefined; }
         continue;
       }
+      if (!perhaps) this.offers(c, 'argument', () => { const o = this.object(receiver!); this.unseen = !o; return (receiver!.kind === 'Query' ? o?.columns : o?.fields)?.map(f => f.name) ?? []; }, name => { const b = this.member(receiver!, name, 'argument'); return b?.meaning.is === 'field' || b?.meaning.is === 'column' ? b : undefined; });
       if (perhaps) { this.put(c, bound({ is: 'unknown', why: 'table' }, 'argument')); continue; }
       const m = this.member(receiver!, unquoted(this.slice(c)), 'argument');
       this.put(c, m && (m.meaning.is === 'field' || m.meaning.is === 'column' || m.meaning.is === 'unknown') ? m : bound({ is: 'no member', of: receiver!.kind }, 'argument'));

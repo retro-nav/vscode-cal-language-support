@@ -77,6 +77,7 @@ for (const keys of [false, true]) {
   await asked('definition', 'textDocument/definition', position, 50, keys);
   await asked('colours of one screen', 'textDocument/semanticTokens/range', screen, BUDGET, keys);
   await asked('hints of one screen', 'textDocument/inlayHint', screen, BUDGET, keys);
+  await asked('completion of a bare name', 'textDocument/completion', position, BUDGET, keys);
   await asked('occurrences', 'textDocument/documentHighlight', position, 250, keys);
 }
 

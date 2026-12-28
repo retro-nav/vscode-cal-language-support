@@ -31,6 +31,11 @@ for (const f of functionCatalog.items as unknown as PlatformFunction[]) {
 export const platformFunction = (name: string) => globals.get(fold(name));
 /** `Rec.FIND`, or with `static` as in `PAGE.RUN(21)`. */
 export const platformMethod = (owner: string, name: string, form: 'method' | 'static' = 'method') => byOwner.get(`${form} ${fold(owner)}`)?.get(fold(name));
+/** Their names as Microsoft writes them. */
+export function* platformFunctions() { for (const f of globals.values()) yield f.name; }
+export function* platformMethods(owner: string, form: 'method' | 'static' = 'method') { for (const f of byOwner.get(`${form} ${fold(owner)}`)?.values() ?? []) yield f.name; }
+export function* staticOwners() { for (const key of byOwner.keys()) if (key.startsWith('static ')) yield key.slice(7).toUpperCase(); }
+export function* optionTypes() { for (const o of options.values()) yield o.name; }
 export const hasStatics = (name: string) => byOwner.has(`static ${fold(name)}`);
 
 const options = new Map((optionCatalog.items as { name: string; values: string[] }[]).map(o => [fold(o.name), o]));

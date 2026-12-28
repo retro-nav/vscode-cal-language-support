@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit said **not ready**; three of its four blockers are removed, and the last needs the pull request: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit said **not ready**; its four blockers are removed since, and the audit has to be repeated: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -68,7 +68,7 @@ On 2026-12-28, by `/cal-milestone`: **not ready**. What blocked it, and what hap
 1. **Q-PER-1 was missed** through the server (p95 121 and 193 ms). Removed: the server no longer waits, and a change between functions or in a name no longer reads the whole object. `speed-server` measures it.
 2. **Rules without a case.** Removed: every rule in scope has a case, or [waits for a named milestone](../specs/001-syntax.md#rules-that-wait). `conformance-check` enforces it.
 3. **Requirements built but not tested.** Removed: tests for F-DIA-6, F-WSP-2 (the button is pressed in VS Code), F-EDT-1, F-EDT-3 and Q-COR-4.
-4. **CI has never run** (`.github/workflows/ci.yml`). **Still open**: it starts with the pull request.
+4. **CI had never run** (`.github/workflows/ci.yml`). Removed: it passes on commit `1f84e65`, as the owner reported. Its first run found a link to a file that only packaging creates.
 
 Accepted or to be decided by the owner:
 
@@ -80,7 +80,7 @@ Accepted or to be decided by the owner:
 
 ## Next steps
 
-1. Open the pull request, see CI pass, run `/cal-milestone` again.
+1. Run `/cal-milestone` again; if it says ready, the owner merges the pull request.
 2. Then write the spec of milestone 2 (names, hover, definition). Measure the index early.
 
 ## Local data

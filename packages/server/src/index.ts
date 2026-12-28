@@ -1,10 +1,11 @@
-import { type Dirent, type Stats, promises as fs } from 'node:fs';
-import { join, sep } from 'node:path';
+import { type Stats, promises as fs } from 'node:fs';
+import { sep } from 'node:path';
 import type { FunctionDeclaration, ObjectDeclaration, Workspace } from '@cal/core';
 import { type Kept, load, save } from './cache.ts';
 import { FileReader, type ReadFile } from './file-reader.ts';
 import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
-import { fileOf, foldersAround, isHidden, isInside, mayBeCal, normalized } from './paths.ts';
+import { listFiles } from './folders.ts';
+import { fileOf, foldersAround, isHidden, isInside, mayBeCal } from './paths.ts';
 import type { Stamp } from './worker.ts';
 
 export type { Found, FoundFunction } from './object-lookup.ts';
@@ -25,7 +26,6 @@ const MANY_FILES = 500;
 const MANY_ONE_OF = 20;
 
 const isSame = (stamp: Stamp | undefined, stats: Stats) => stamp?.size === stats.size && stamp.time === stats.mtimeMs;
-const errorCode = (error: unknown) => (error as NodeJS.ErrnoException).code;
 
 /** The objects of the whole workspace. What is open in the editor counts, and not its file. */
 export class Index implements Workspace {
@@ -318,7 +318,10 @@ export class Index implements Workspace {
 
   /** Wants every file of a folder that is not known as it is now, neither here nor in the cache. */
   private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
-    const files = await this.filesIn(folder, run);
+    const files = await listFiles(folder, {
+      isWanted: () => run === this.run,
+      failed: (unreadable, error) => this.folderFailed(unreadable, error),
+    });
     if (!files) {
       return;
     }
@@ -335,40 +338,10 @@ export class Index implements Workspace {
       });
     }
   }
-  /** Undefined when another start has made the answer useless. Links are not followed: they may lead in circles. */
-  private async filesIn(folder: string, run: number): Promise<string[] | undefined> {
-    const folders = [folder];
-    const files: string[] = [];
-    for (let current = folders.pop(); current !== undefined; current = folders.pop()) {
-      const entries = await this.entriesOf(current, run);
-      if (!entries) {
-        continue;
-      }
-      if (run !== this.run) {
-        return undefined;
-      }
-      for (const entry of entries) {
-        if (isHidden(entry.name)) {
-          continue;
-        }
-        if (entry.isDirectory()) {
-          folders.push(normalized(join(current, entry.name)));
-        } else if (entry.isFile() && mayBeCal(entry.name)) {
-          files.push(normalized(join(current, entry.name)));
-        }
-      }
-    }
-    return files;
-  }
-  private async entriesOf(folder: string, run: number): Promise<Dirent[] | undefined> {
-    try {
-      return await fs.readdir(folder, { withFileTypes: true });
-    } catch (error) {
-      // A folder that was just deleted is no failure, unless it is one of the workspace itself.
-      if (run === this.run && (errorCode(error) !== 'ENOENT' || this.folders.includes(folder))) {
-        this.unreadable.add(folder);
-      }
-      return undefined;
+  /** A folder that was just deleted is no failure, unless it is one of the workspace itself. */
+  private folderFailed(folder: string, error: unknown) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || this.folders.includes(folder)) {
+      this.unreadable.add(folder);
     }
   }
   private wantIfNew(file: string, stats: Stats | undefined, kept: Kept | undefined) {

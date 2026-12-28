@@ -223,7 +223,9 @@ function relationText(relation: string): string[] {
 function functionLines({ local, name, parameters, returns }: FunctionDeclaration): string[] {
   const begin = `${local ? 'LOCAL ' : ''}PROCEDURE ${inCode(name)}(`;
   const end = `)${returns ? ` : ${returns}` : ''}`;
-  const written = parameters.map((p) => `${p.byReference ? 'VAR ' : ''}${inCode(p.name)} : ${p.type}`);
+  const written = parameters.map(
+    (parameter) => `${parameter.byReference ? 'VAR ' : ''}${inCode(parameter.name)} : ${parameter.type}`,
+  );
   const line = `${begin}${written.join('; ')}${end}`;
   if (written.length <= 1 || line.length <= MAX_LINE) {
     return [line];
@@ -261,7 +263,7 @@ function describeObject(object: ObjectDeclaration): string[] {
 const countOf = ({ length }: unknown[], what: string) => (length ? `${length} ${what}${length === 1 ? '' : 's'}` : '');
 
 function describeTriggerEvent({ event, type }: MeaningOf<'trigger event'>): string[] {
-  const parameters = event.params.map((p) => `${p.byRef ? 'VAR ' : ''}${p.name} : ${p.type}`);
+  const parameters = event.params.map(({ byRef, name, type: written }) => `${byRef ? 'VAR ' : ''}${name} : ${written}`);
   return [
     calBlock(`${event.name}(${parameters.join('; ')})`),
     `Published by every ${type.toLowerCase()}, without any source text.`,

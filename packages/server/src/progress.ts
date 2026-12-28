@@ -1,90 +1,122 @@
 import type { Connection, WorkDoneProgressServerReporter } from 'vscode-languageserver/node';
 import type { Index } from './index.ts';
 
-/** Reading that is over sooner is not worth a message. */
+/** Reading that is over sooner is not worth a message, in milliseconds. */
 export const PATIENCE = 500;
-const PAUSE = 200;
+/** So often the numbers are brought up to date, in milliseconds. */
+const INTERVAL = 200;
+const TITLE = 'C/AL';
+
+const percent = (part: number) => Math.floor(part * 100);
+const countText = (done: number, all: number) => `${done.toLocaleString('en')} of ${all.toLocaleString('en')} files`;
+
+/** Undefined when the editor refuses: work goes on without a message. */
+const createReporter = (connection: Connection): Promise<WorkDoneProgressServerReporter | undefined> =>
+  connection.window.createWorkDoneProgress().catch(() => undefined);
 
 /** Shows in the editor that files are being read, and lets the user stop it (F-WSP-4). Call the result whenever something changed. */
 export function showProgress(connection: Connection, index: Index, able: () => boolean): () => void {
-  let shown: WorkDoneProgressServerReporter | undefined;
-  let timer: NodeJS.Timeout | undefined;
-  let most = 0;
-  let asking = false;
-  let refused = false;
-  const tick = async () => {
-    timer = undefined;
-    if (!index.busy) {
-      shown?.done();
-      shown = undefined;
-      most = 0;
-      return;
-    }
-    if (!shown) {
-      asking = true;
-      const made = await connection.window.createWorkDoneProgress().catch(() => undefined);
-      asking = false;
-      if (!made) {
-        refused = true;
-        return;
-      }
-      shown = made;
-      shown.begin('C/AL', 0, 'Reading the workspace', true);
-      shown.token.onCancellationRequested(() => index.stop());
-    }
-    const { waiting } = index;
-    most = Math.max(most, waiting);
-    if (most) {
-      shown.report(
-        Math.floor((1 - waiting / most) * 100),
-        `${(most - waiting).toLocaleString('en')} of ${most.toLocaleString('en')} files`,
-      );
-    }
-    timer = setTimeout(tick, PAUSE);
-  };
+  const progress = new ReadingProgress(connection, index);
   return () => {
-    if (able() && !refused && !asking && !timer && !shown && index.busy) {
-      timer = setTimeout(tick, PATIENCE);
+    if (able()) {
+      progress.startSoon();
     }
   };
 }
 
+class ReadingProgress {
+  private readonly connection: Connection;
+  private readonly index: Index;
+  private reporter: WorkDoneProgressServerReporter | undefined;
+  private timer: NodeJS.Timeout | undefined;
+  private isAsking = false;
+  private isRefused = false;
+  /** The most files that waited at once: they count as all. */
+  private mostWaiting = 0;
+
+  constructor(connection: Connection, index: Index) {
+    this.connection = connection;
+    this.index = index;
+  }
+
+  startSoon() {
+    const isUnderway = this.reporter || this.timer || this.isAsking;
+    if (!isUnderway && !this.isRefused && this.index.busy) {
+      this.updateAfter(PATIENCE);
+    }
+  }
+  private updateAfter(milliseconds: number) {
+    this.timer = setTimeout(() => void this.update(), milliseconds);
+  }
+  private async update() {
+    this.timer = undefined;
+    if (!this.index.busy) {
+      this.end();
+      return;
+    }
+    this.reporter ??= await this.begin();
+    if (this.reporter) {
+      this.report(this.reporter);
+      this.updateAfter(INTERVAL);
+    }
+  }
+  private async begin(): Promise<WorkDoneProgressServerReporter | undefined> {
+    this.isAsking = true;
+    const reporter = await createReporter(this.connection);
+    this.isAsking = false;
+    if (!reporter) {
+      this.isRefused = true;
+      return undefined;
+    }
+    reporter.begin(TITLE, 0, 'Reading the workspace', true);
+    reporter.token.onCancellationRequested(() => this.index.stop());
+    return reporter;
+  }
+  private report(reporter: WorkDoneProgressServerReporter) {
+    const { waiting } = this.index;
+    this.mostWaiting = Math.max(this.mostWaiting, waiting);
+    if (this.mostWaiting) {
+      const done = this.mostWaiting - waiting;
+      reporter.report(percent(1 - waiting / this.mostWaiting), countText(done, this.mostWaiting));
+    }
+  }
+  private end() {
+    this.reporter?.done();
+    this.reporter = undefined;
+    this.mostWaiting = 0;
+  }
+}
+
 /** Progress of one piece of work that somebody waits for; shown only when it takes a while. The user can stop it (Q-PER-4). */
 export function longWork(connection: Connection, title: string, able: boolean, patience: number) {
-  let shown: WorkDoneProgressServerReporter | undefined;
-  let over = false;
-  let stopped = false;
-  const timer =
-    able &&
-    setTimeout(async () => {
-      const made = await connection.window.createWorkDoneProgress().catch(() => undefined);
-      if (!made) {
-        return;
-      }
-      made.begin('C/AL', 0, title, true);
-      if (over) {
-        made.done();
-        return;
-      }
-      shown = made;
-      made.token.onCancellationRequested(() => {
-        stopped = true;
-      });
-    }, patience);
+  let reporter: WorkDoneProgressServerReporter | undefined;
+  let isOver = false;
+  let isStopped = false;
+  const begin = async () => {
+    const created = await createReporter(connection);
+    if (!created) {
+      return;
+    }
+    created.begin(TITLE, 0, title, true);
+    if (isOver) {
+      created.done();
+      return;
+    }
+    reporter = created;
+    created.token.onCancellationRequested(() => {
+      isStopped = true;
+    });
+  };
+  const timer = able ? setTimeout(() => void begin(), patience) : undefined;
   return {
     report(done: number, all: number) {
-      shown?.report(
-        Math.floor((done / all) * 100),
-        `${title}: ${done.toLocaleString('en')} of ${all.toLocaleString('en')} files`,
-      );
+      reporter?.report(percent(done / all), `${title}: ${countText(done, all)}`);
     },
-    stopped: () => stopped,
+    stopped: () => isStopped,
     done() {
-      over = true;
-      if (timer) {
-        clearTimeout(timer);
-      }
-      shown?.done();
+      isOver = true;
+      clearTimeout(timer);
+      reporter?.done();
     },
   };
 }

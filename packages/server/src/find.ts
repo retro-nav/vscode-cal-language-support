@@ -37,7 +37,10 @@ export function places(meaning: Meaning, index: Index, asker: Asker): Location[]
     }
     case 'field': {
       const { id, name } = meaning.field;
-      return inEveryFile(meaning.table, ({ fields }) => fields.find((f) => f.id === id) ?? byName(fields, name));
+      return inEveryFile(
+        meaning.table,
+        ({ fields }) => fields.find((field) => field.id === id) ?? byName(fields, name),
+      );
     }
     case 'function':
       return inEveryFile(meaning.object, ({ functions }) => byName(functions, meaning.function.name));

@@ -71,7 +71,9 @@ export function labelHover(label: Labelled): string {
 }
 
 function triggerText({ name, trigger: { params, docs } }: TriggerLabel): string {
-  const parameters = params?.map((p) => `${p.byRef ? 'VAR ' : ''}${p.name}${p.type ? ` : ${p.type}` : ''}`);
+  const parameters = params?.map(
+    ({ byRef, name: parameter, type }) => `${byRef ? 'VAR ' : ''}${parameter}${type ? ` : ${type}` : ''}`,
+  );
   const parts = [
     calBlock(parameters?.length ? `${name}(${parameters.join('; ')})` : name),
     'Trigger: the platform calls it.',

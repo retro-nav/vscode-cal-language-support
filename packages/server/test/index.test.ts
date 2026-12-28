@@ -156,12 +156,10 @@ test('Q-PER-5: stopped while changed files are read again, the index says that i
 test('Q-PER-4: thousands of deleted files are one pass', async () => {
   const n = 5000, f = folder(Object.fromEntries(Array.from({ length: n }, (_, i) => [`${i}.txt`, table(i + 1, `T${i}`)])));
   await f.read();
-  let started = performance.now();
-  void f.index.filesChanged(Array.from({ length: n }, (_, i) => ({ uri: f.uri(`other/${i}.js`), deleted: true })));
-  expect(performance.now() - started).toBeLessThan(300); // it was 1.7 s
-  started = performance.now();
-  void f.index.filesChanged(Array.from({ length: n }, (_, i) => ({ uri: f.uri(`${i}.txt`), deleted: true })));
-  expect(performance.now() - started).toBeLessThan(300);
+  // Processor time: the clock also counts what other programs do meanwhile.
+  const work = (changes: { uri: string; deleted: boolean }[]) => { const before = process.cpuUsage(); void f.index.filesChanged(changes); const { user, system } = process.cpuUsage(before); return (user + system) / 1000; };
+  expect(work(Array.from({ length: n }, (_, i) => ({ uri: f.uri(`other/${i}.js`), deleted: true })))).toBeLessThan(300); // it was 1.7 s
+  expect(work(Array.from({ length: n }, (_, i) => ({ uri: f.uri(`${i}.txt`), deleted: true })))).toBeLessThan(300);
   await settled(f.index);
   expect(f.names()).toEqual([]);
 });

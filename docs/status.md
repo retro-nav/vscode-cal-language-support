@@ -11,7 +11,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Area | Where | State |
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
-| Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 264 properties, 104 system tables and more |
+| Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 265 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
@@ -60,7 +60,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
-| The same for 1,269 properties and for 470 names in formulas, views, links and permissions of `cal-open-library` and our cases; 2,280 and 270 in public files, 1,067 and 220 in NAV's exports | all offered, except 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
+| The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | all offered, except 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
 | Expressions of report layouts in CRONUS (`corpus-properties`) | 31,630 `Fields!` and 1,525 `Parameters!` in 374 reports, all lead to a column or label |
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit. On a very busy computer (load 16 on 8 cores) 18.9 s and, since three threads share a large file, 22.9 s instead of 37 to 45 s: **to be measured again on a quiet one** |
 | The same again from the cache, somebody typing without rest meanwhile, load 16 to 50 | 7.4 s; 10.6 s; budget 3 s, **to be measured again**. Loading the cache alone takes 1.2 to 2 s |

@@ -71,10 +71,11 @@
   "ActionList": "The actions of the page or group: `ACTIONS { … }`.",
   "UsageCategory": "Where the search of the web client lists the page.",
   "TestPermissions": "The permissions that tests run with.",
-  "DataType": "The type of the value in the XML document.",
+  "DataType": "The C/AL type of the value, such as `Code` or `Option`.",
   "VariableName": "The name of the element in code.",
   "KeyGroups": "The groups to which the key belongs. A group can be switched off to save time.",
-  "ReplicateData": "Whether the table is copied when the database is replicated."
+  "ReplicateData": "Seen in exports only as `No`; its help is not available here.",
+  "ActionContainerType": "Where the client shows the actions inside, such as `ActionItems` or `RelatedInformation`."
  },
  "elements": {
   "codeunit": {
@@ -123,7 +124,8 @@
   "page/Field": {
    "from": "page/Field Control",
    "add": [
-    "TableRelation"
+    "TableRelation",
+    "Image"
    ],
    "triggers": [
     "OnValidate",
@@ -131,13 +133,19 @@
     "OnDrillDown",
     "OnAssistEdit",
     "OnControlAddIn"
-   ]
+   ],
+   "topics": {
+    "Image": "image-property--fields-"
+   }
   },
   "page/Part": {
    "from": "page/Part Control"
   },
   "page/ActionContainer": {
-   "from": "page/ActionContainer"
+   "from": "page/ActionContainer",
+   "add": [
+    "ActionContainerType"
+   ]
   },
   "page/ActionGroup": {
    "from": "page/ActionGroup"
@@ -202,7 +210,8 @@
     "ExternalSchema",
     "LookupPageID",
     "DrillDownPageID",
-    "ReplicateData"
+    "ReplicateData",
+    "LinkedInTransaction"
    ],
    "triggers": [
     "OnInsert",
@@ -453,13 +462,20 @@
     "OnInitXMLport",
     "OnPreXMLport",
     "OnPostXMLport"
-   ]
+   ],
+   "drop": [
+    "NamespacePrefix"
+   ],
+   "topics": {
+    "Format": "format-property--xmlports-"
+   }
   },
   "xmlport/Text Element": {
    "from": "xmlport/Text Element",
    "add": [
     "VariableName",
-    "DataType"
+    "DataType",
+    "NamespacePrefix"
    ],
    "triggers": [
     "Import::OnAfterAssignVariable",
@@ -469,7 +485,8 @@
   "xmlport/Table Element": {
    "from": "xmlport/Table Element",
    "add": [
-    "VariableName"
+    "VariableName",
+    "NamespacePrefix"
    ],
    "triggers": [
     "Export::OnPreXMLItem",
@@ -484,7 +501,8 @@
   "xmlport/Field Element": {
    "from": "xmlport/Field Element",
    "add": [
-    "DataType"
+    "DataType",
+    "NamespacePrefix"
    ],
    "triggers": [
     "Import::OnAfterAssignField",
@@ -543,7 +561,8 @@
   "SuppressDispose",
   "TryFunction",
   "UseDefaultNamespace",
-  "InlineSchema"
+  "InlineSchema",
+  "DateFormula"
  ],
  "values": {
   "ExtendedDataType": [
@@ -600,6 +619,30 @@
   "QuickEntry": [
    "TRUE",
    "FALSE"
+  ],
+  "format-property--xmlports-": [
+   "Xml",
+   "Variable Text",
+   "Fixed Text"
+  ],
+  "TextEncoding": [
+   "MS-DOS",
+   "UTF-8",
+   "UTF-16",
+   "WINDOWS"
+  ],
+  "TransactionType": [
+   "Browse",
+   "Snapshot",
+   "UpdateNoLocks",
+   "Update",
+   "Report"
+  ],
+  "SQL Data Type": [
+   "Varchar",
+   "Integer",
+   "BigInteger",
+   "Variant"
   ]
  }
 }

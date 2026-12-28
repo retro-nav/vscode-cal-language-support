@@ -304,7 +304,7 @@
   "subtype-property--blob-": [
    "Bitmap",
    "Memo",
-   "User-Defined"
+   "Json", "User-Defined"
   ]
  },
  "triggers": {

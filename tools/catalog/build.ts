@@ -255,7 +255,7 @@ const properties = sources.property.filter(s => !overrides.notProperties.include
   const appliesTo = overrides.propertyAppliesTo[slug] ?? (bullets(applies).length > 0 ? bullets(applies) : applies.split('\n').map(plain).filter(Boolean).slice(0, 1).flatMap(t => t.replace(/\.$/, '').split(/,\s*(?:and )?/)));
   const name = exportName(p.title, slug), text = [slug, name].find(k => k in propertyTexts);
   if (text) unusedTexts.delete(text); else problems.push(`property-descriptions.json: nothing for ${name}`);
-  return compact({ name, description: text && propertyTexts[text], appliesTo, values: slug in overrides.propertyValues ? overrides.propertyValues[slug] ?? undefined : product.propertyValues[exportName(p.title, slug)] ?? exported.values[name] ?? values(p) ?? (exported.yesNo.includes(name) ? ['Yes', 'No'] : yesNo(p)), docs: BASE + slug });
+  return compact({ name, description: text && propertyTexts[text], appliesTo, values: slug in overrides.propertyValues ? overrides.propertyValues[slug] ?? undefined : product.propertyValues[exportName(p.title, slug)] ?? exported.values[slug] ?? exported.values[name] ?? values(p) ?? (exported.yesNo.includes(name) ? ['Yes', 'No'] : yesNo(p)), docs: BASE + slug });
 });
 for (const key of unusedTexts) problems.push(`property-descriptions.json: no property ${key}`);
 sortBy(properties, x => `${x.name.toLowerCase()}\u0000${x.docs}`);
@@ -304,16 +304,16 @@ sortBy(triggers, t => `${t.name}\u0000${t.docs}`);
 
 // What stands in exports, element by element: the matrix in other words (F-HOV-6, F-CMP-5).
 const topicsOf = Map.groupBy(properties, x => x.name as string), known = new Set(matrix.map(m => `${m.index}/${m.element}`)), triggerNames = new Set(triggers.map(t => (t.name as string).toLowerCase()));
-const elements = Object.entries(exported.elements as Record<string, { from: string; add?: string[]; drop?: string[]; triggers?: string[] }>).map(([element, { from, add = [], drop = [], triggers: own }]) => {
+const elements = Object.entries(exported.elements as Record<string, { from: string; add?: string[]; drop?: string[]; triggers?: string[]; topics?: Record<string, string> }>).map(([element, { from, add = [], drop = [], triggers: own, topics: meant }]) => {
   if (!known.has(from)) problems.push(`exported.json: ${element}: the help has no ${from}`);
   const listed = matrix.filter(m => `${m.index}/${m.element}` === from).flatMap(m => m.properties), isColumn = (n: string) => (exported.columns[n] ?? []).some((e: string) => e === '*' || e === element);
   for (const n of add) if (!topicsOf.has(n) && !(n in exported.onlyInExports)) problems.push(`exported.json: ${element}: no property ${n}`);
   for (const t of own ?? []) if (t !== 'OnRun' && !triggerNames.has(t.replace(/^\w+::/, '').toLowerCase())) problems.push(`exported.json: ${element}: the help has no trigger ${t}`);
   const names = [...new Set([...listed, ...add])].filter(n => !exported.notProperties.includes(n) && !drop.includes(n) && !isColumn(n) && (n !== 'Name' || exported.named.includes(element)));
-  const written = names.map(n => ({ name: exported.spellingHere[element]?.[n] ?? exported.spelling[n] ?? n, of: n, topic: (topicsOf.get(n)?.length ?? 0) > 1 ? topics.get(`${from} ${n}`) : undefined }));
+  const written = names.map(n => ({ name: exported.spellingHere[element]?.[n] ?? exported.spelling[n] ?? n, of: n, topic: (topicsOf.get(n)?.length ?? 0) > 1 ? meant?.[n] ?? topics.get(`${from} ${n}`) : undefined }));
   return compact({ element, properties: sortBy(written, w => w.name.toLowerCase()).map(w => w.name), triggers: own, topics: Object.fromEntries(written.filter(w => w.topic).map(w => [w.name, BASE + w.topic])) });
 });
-for (const [name, description] of Object.entries(exported.onlyInExports as Record<string, string>)) properties.push(compact({ name, description, evidence: 'real exports; not in the help' }) as never);
+for (const [name, description] of Object.entries(exported.onlyInExports as Record<string, string>)) properties.push(compact({ name, description, values: product.propertyValues[name] ?? exported.values[name], evidence: 'real exports; not in the help' }) as never);
 for (const x of properties as { name: string }[]) x.name = exported.spelling[x.name] ?? x.name;
 sortBy(properties, x => `${x.name.toLowerCase()}\u0000${x.docs}`);
 

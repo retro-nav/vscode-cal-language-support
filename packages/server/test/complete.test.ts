@@ -479,6 +479,12 @@ test('F-CMP-5, PRP-013, PRP-020: names in formulas and views come from the table
   expect(await at(field('TableRelation=IF (│'), '(')).toEqual(['No.', 'Boat No.', 'Load']);
   expect(await at(field('TableRelation=IF (Load=CONST(1)) Harb│'))).toContain('Harbour Master');
 });
+test('F-CMP-5, F-HOV-6: a name that means something else here', async () => {
+  const port = (line: string) => `OBJECT XMLport 50022 Crates\n{\n  PROPERTIES\n  {\n    ${line}\n  }\n}\n`;
+  expect(await at(port('Format=│'))).toEqual(['Xml', 'Variable Text', 'Fixed Text']);
+  expect(await at(port('Name│'))).not.toContain('NamespacePrefix');
+  expect(await at(page('ActionList=ACTIONS\n    {\n      { 3   ;0   ;ActionContainer;\n                      ActionContainerType=│ }\n    }'))).toContain('RelatedInformation');
+});
 test('F-CMP-5: nothing in captions and in comments', async () => {
   expect(await at(page('CaptionML=ENU=Vis│'))).toEqual([]);
 });

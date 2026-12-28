@@ -34,9 +34,9 @@ export type PropertyAt = { element: string; /** Properties and triggers that sta
 
 /** The name of a property at a place, or its value. Undefined in code, in columns, and where the kind of the entry is not known. */
 export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undefined {
-  const path = pathTo(doc, offset), at = path.findLastIndex(p => p.node.kind === K.Entry || p.node.kind === K.Section), container = path[at], object = path.find(p => p.node.kind === K.ObjectDecl);
+  const path = pathTo(doc, offset), at = path.findLastIndex(p => p.node.kind === K.Entry || isSection(p)), container = path[at], object = path.find(p => p.node.kind === K.ObjectDecl);
   if (!container || !object) return undefined;
-  const sections = path.slice(0, at + 1).filter(p => p.node.kind === K.Section).map(p => sectionName(doc, p)), section = sections[sections.length - 1], type = sections.includes('REQUESTPAGE') || section === 'ACTIONS' ? 'Page' : typeOfObject(doc, object);
+  const sections = path.slice(0, at + 1).filter(isSection).map(p => sectionName(doc, p)), section = sections[sections.length - 1], type = sections.includes('REQUESTPAGE') || section === 'ACTIONS' ? 'Page' : typeOfObject(doc, object);
   const element = container.node.kind === K.Entry ? entryElement(doc, container, section, type, offset) : section === 'PROPERTIES' ? fold(type) : undefined;
   if (!element || !elements.has(fold(element))) return undefined;
   const all = [...childrenOf(container)].filter(p => p.node.kind === K.Property), property = path.slice(at + 1).find(p => p.node.kind === K.Property), nameOf = (p: Placed) => [...childrenOf(p)][0];
@@ -53,7 +53,9 @@ export function propertyAt(doc: CalDocument, offset: number): PropertyAt | undef
   const typed = before[2]?.length ?? 0, rest = /^[A-Za-z:]*/.exec(doc.text.slice(offset, offset + 50))![0];
   return { ...found, is: 'name', start: offset - typed, end: offset + (typed && !doc.text.slice(offset + rest.length).startsWith('=') ? rest.length : 0) };
 }
-function sectionName(doc: CalDocument, section: Placed) { for (const p of childrenOf(section)) if (p.node.kind === K.SectionName) return doc.slice(p); return ''; }
+/** The actions of a page are the value of its property `ActionList`, and written like a section. */
+const isSection = (p: Placed) => p.node.kind === K.Section || p.node.kind === K.ActionList;
+function sectionName(doc: CalDocument, section: Placed) { if (section.node.kind === K.ActionList) return 'ACTIONS'; for (const p of childrenOf(section)) if (p.node.kind === K.SectionName) return doc.slice(p); return ''; }
 function typeOfObject(doc: CalDocument, object: Placed) { const header = [...childrenOf(object)].find(p => p.node.kind === K.ObjectHeader); return header ? [...childrenOf(header)].filter(p => p.node.kind === K.Word).map(p => doc.slice(p))[1] ?? '' : ''; }
 /** The entry of the catalog for one of a section, when the cursor is behind its columns (FMT-041). */
 function entryElement(doc: CalDocument, entry: Placed, section: string, type: string, offset: number): string | undefined {
@@ -165,8 +167,8 @@ const ATTRIBUTES: Record<string, string> = {
   tryfunction: 'Catches errors: if its result is used, an error gives `FALSE` instead of stopping the code. The Boolean result is not declared.',
   integration: 'Publishes an integration event. Arguments: may subscribers see the publisher (`IncludeSender`), and its global variables (`GlobalVarAccess`)? `TRUE` or `FALSE`.',
   business: 'Publishes a business event. The argument says whether subscribers see the publisher (`IncludeSender`): `TRUE` or `FALSE`.',
-  eventsubscriber: 'Runs when an event is published. Arguments: type and number of the publisher, event, element (a field or an action), and what happens without a licence and without a permission: `Skip` or `Error`.',
-  test: 'A test. The test runner calls it.',
+  eventsubscriber: 'Runs when an event is raised. Arguments: type and number of the publisher, event, element (a field or an action), and what happens without a licence and without a permission: `Skip` or `Error`.',
+  test: 'A test. It runs when its codeunit is run.',
   handlerfunctions: 'Functions of this codeunit that answer messages, pages and requests while the test runs. Each of them must be called.',
   transactionmodel: 'How this test treats the changes that it makes in the database.',
   testpermissions: 'With which permissions this test runs.',

@@ -20,19 +20,22 @@ const workspace: Workspace = { object: (type, id) => byId.get(`${type} ${id}`), 
 const counts = (b: Binding) => !b.declares && b.meaning.is !== 'unknown' && b.meaning.is !== 'no member' && b.meaning.is !== 'object';
 let asked = 0, missing = 0, slowest = 0;
 const after = new Map<string, number>(), unknown = new Map<string, number>();
-let labels = 0, values = 0, unoffered = 0, slowestValue = 0;
+let labels = 0, values = 0, unoffered = 0, lost = 0, slowestValue = 0;
 for (const { file, doc } of docs) {
   const meanings = new Meanings(doc, workspace);
   const miss = (offset: number, what: string) => { unknown.set(what, (unknown.get(what) ?? 0) + 1); if (process.env.NAMES) console.log(`${file}:${doc.text.slice(0, offset).split(/\r\n|\r|\n/).length} ${what}`); };
   // F-CMP-5: every property that stands in an export is offered at its place.
   const each = (place: Placed) => {
     for (const p of childrenOf(place)) {
-      if (p.node.kind !== K.Property) { if (p.node.children) each(p); continue; }
+      if (p.node.children) each(p); // the actions of a page are the value of `ActionList`
+      if (p.node.kind !== K.Property) continue;
       const name = doc.slice([...childrenOf(p)][0]), at = propertyAt(doc, p.start + 1);
       if (!at) continue;
       labels++;
       const { properties, triggers } = propertyNames(at);
-      if (![...properties, ...triggers].some(x => x.name === name)) miss(p.start, `${at.element}: ${name}`);
+      if ([...properties, ...triggers].some(x => x.name === name)) continue;
+      miss(p.start, `${at.element}: ${name}`);
+      if (file.startsWith('corpus/cal-open-library')) lost++; // our own cases put some properties where C/SIDE does not
     }
   };
   each({ node: doc.root, start: 0 });
@@ -67,4 +70,4 @@ for (const { file, doc } of docs) {
 for (const [what, n] of [...unknown].sort((a, b) => b[1] - a[1]).slice(0, 60)) console.log(`${n} × ${what}`);
 console.log(JSON.stringify({ properties: labels, 'not offered': [...unknown.values()].reduce((a, b) => a + b, 0), values, unoffered, 'slowest value': `${slowestValue.toFixed(0)} ms` }));
 console.log(JSON.stringify({ files: docs.length, asked, missing, slowest: `${slowest.toFixed(0)} ms`, ...Object.fromEntries(after) }));
-process.exit((asked || process.env.ONLY) && !missing && !unoffered ? 0 : 1);
+process.exit((asked || process.env.ONLY) && !missing && !unoffered && !lost ? 0 : 1);

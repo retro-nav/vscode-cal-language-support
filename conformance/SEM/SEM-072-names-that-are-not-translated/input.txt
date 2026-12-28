@@ -1,0 +1,57 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Title@1001 : Text;
+
+    PROCEDURE Calls@1();
+    BEGIN
+      MESSAGE('%1',Boat.FIELDNAME(Name));
+      ERROR('Wrong: ' + Boat.TABLENAME);
+      IF CONFIRM('%1',TRUE,Boat.TABLENAME) THEN;
+      MESSAGE(STRSUBSTNO('%1',Boat.FIELDNAME(Line)));
+      MESSAGE('%1',Boat.FIELDCAPTION(Name));
+      Title := Boat.FIELDNAME(Name);
+      Title := STRSUBSTNO('%1',Boat.TABLENAME);
+    END;
+
+    BEGIN
+    END.
+  }
+}

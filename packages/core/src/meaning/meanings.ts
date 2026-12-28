@@ -1,4 +1,5 @@
 import type { Binding, Scope, Variable, Workspace } from './binding/binder.ts';
+import { type LanguageText, textConstant } from '../declarations/constant.ts';
 import { type ObjectDeclaration, declarations } from '../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
@@ -48,6 +49,17 @@ export class Meanings {
       place,
       declared: declared[index],
     }));
+  }
+
+  /** A table of which everything is known (SEM-100). */
+  table(id: number): ObjectDeclaration | undefined {
+    const table = this.workspace.object('Table', id);
+    return table && !table.damaged && !this.workspace.isDoubled?.(table) ? table : undefined;
+  }
+
+  /** The texts of a text constant; none for any other variable. */
+  textsOf({ constant }: Variable): LanguageText[] {
+    return constant ? textConstant(this.doc, constant) : [];
   }
 
   /** The objects that reach into this part of the text. */

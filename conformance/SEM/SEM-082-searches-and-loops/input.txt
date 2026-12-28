@@ -1,0 +1,103 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Total@1001 : Decimal;
+
+    PROCEDURE Loops@1();
+    BEGIN
+      IF Boat.FINDFIRST THEN // one record
+        REPEAT
+          Total += 1;
+        UNTIL Boat.NEXT = 0;
+    END;
+
+    PROCEDURE Correct@2();
+    BEGIN
+      IF NOT Boat.FINDSET THEN
+        EXIT;
+      REPEAT
+        Total += 1;
+      UNTIL Boat.NEXT = 0;
+    END;
+
+    PROCEDURE OtherSearch@3();
+    BEGIN
+      IF Boat.FINDFIRST THEN
+        Total := 0;
+      IF Boat.FINDSET THEN
+        REPEAT
+          Total += 1;
+        UNTIL Boat.NEXT = 0;
+    END;
+
+    PROCEDURE OneRecord@4();
+    BEGIN
+      IF Boat.FINDFIRST THEN;
+    END;
+
+    PROCEDURE NoLoop@5();
+    VAR
+      Found@1000 : Record 50000;
+    BEGIN
+      IF Found.FINDSET THEN
+        Total := Found.Line;
+    END;
+
+    PROCEDURE LoopElsewhere@6(VAR Given@1000 : Record 50000);
+    VAR
+      Passed@1001 : Record 50000;
+    BEGIN
+      IF Boat.FINDSET THEN;
+      IF Given.FINDSET THEN;
+      Passed.FINDSET;
+      LoopElsewhere(Passed);
+    END;
+
+    PROCEDURE Locks@7();
+    VAR
+      Found@1000 : Record 50000;
+    BEGIN
+      IF Found.FINDSET(TRUE) THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

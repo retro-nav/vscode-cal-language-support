@@ -1,0 +1,56 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Calls@1();
+    BEGIN
+      Boat.SETRANGE(Name,'A*');
+      Boat.SETRANGE(Name,'A..B');
+      Boat.SETRANGE(Name,'A','B');
+      Boat.SETRANGE(Name,'More...');
+      Boat.SETFILTER(Name,'*Adatum*');
+      Boat.SETFILTER(Name,'A..B');
+      Boat.SETRANGE(Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

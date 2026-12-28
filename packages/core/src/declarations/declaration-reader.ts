@@ -130,13 +130,19 @@ export class DeclarationReader {
           }
           break;
         case SyntaxKind.Entry:
-          if (name === 'FIELDS') {
-            addTo(object.fields, this.readOnce(child, this.readField));
-          } else if (name === 'ELEMENTS' && object.type === 'Query') {
-            addTo(object.columns, this.readQueryColumn(child));
-          }
+          this.readEntryOf(name, child, object);
           break;
       }
+    }
+  }
+
+  private readEntryOf(section: string, entry: Placed, object: ObjectDeclaration) {
+    if (section === 'FIELDS') {
+      addTo(object.fields, this.readOnce(entry, this.readField));
+    } else if (section === 'KEYS') {
+      object.keyLength ??= lengthOfKey(entry);
+    } else if (section === 'ELEMENTS' && object.type === 'Query') {
+      addTo(object.columns, this.readQueryColumn(entry));
     }
   }
 
@@ -345,6 +351,11 @@ export class DeclarationReader {
       ? { name: 'Count_', at: method.start }
       : undefined;
   }
+}
+
+function lengthOfKey(entry: Placed): number | undefined {
+  const fields = firstOfKind(entry, SyntaxKind.FieldList);
+  return fields && [...eachOfKind(fields, SyntaxKind.FieldReference)].length;
 }
 
 const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);

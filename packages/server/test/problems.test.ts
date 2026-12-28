@@ -155,3 +155,74 @@ test('SEM-101: the old side of a comparison is not judged by what is true now', 
   await untilSearched();
   expect(codesOf(uri)).toEqual([]);
 });
+
+const BOAT = `OBJECT Table 50003 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Old Name            ;Text30        ;ObsoleteState=Pending }
+  }
+  KEYS
+  {
+    {    ;No.                                      }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+`;
+const withBoat = (...lines: string[]) => harbour(...lines).replace('Codeunit 50001', 'Record 50003');
+
+test('F-DIA-5, SEM-053: a call that fails when it runs is a warning, known from the key in another file', async () => {
+  await openDocument(editor, uriOf('boat.txt'), BOAT);
+  const uri = uriOf('warnings.txt');
+  await openDocument(editor, uri, withBoat("Pier.GET('A',1);"));
+  await waitFor(uri, ['too-many-key-values']);
+  expect(errorsOf(uri)[0]).toMatchObject({
+    severity: DiagnosticSeverity.Warning,
+    message: "GET gets 2 values, but the primary key of table 'Boat' has 1.",
+  });
+});
+
+test('F-DIA-6, SEM-101: what Microsoft does as well is shown only to those who ask for it', async () => {
+  const showAlso = (on: string[]) =>
+    editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { problems: { on } } } });
+  const uri = uriOf('hints.txt');
+  await openDocument(editor, uri, withBoat('IF Pier.COUNT = 0 THEN COMMIT;', 'Totl := 1;'));
+  await waitFor(uri, ['unknown-name']);
+  await showAlso(['count-compared-with-zero']);
+  await waitFor(uri, ['unknown-name', 'count-compared-with-zero']);
+  expect(errorsOf(uri)[1].severity).toBe(DiagnosticSeverity.Information);
+  await showAlso([]);
+  await waitFor(uri, ['unknown-name']);
+});
+
+test('F-DIA-4: a field that is obsolete is struck through', async () => {
+  const uri = uriOf('obsolete.txt');
+  await openDocument(editor, uri, withBoat(`Pier."Old Name" := '';`));
+  const struck = () => diagnosticsOf(uri).filter(({ tags }) => tags?.includes(DiagnosticTag.Deprecated));
+  await expect
+    .poll(() => struck().map(({ message }) => message), { timeout: 5000 })
+    .toEqual([`'"Old Name"' is obsolete: Pending.`]);
+});
+
+test('D13, DCL-015: a translation that lost a placeholder is marked, and hover says it wherever the text is used', async () => {
+  const uri = uriOf('translated.txt');
+  const text = harbour('MESSAGE(Sunk,Total);').replace(
+    'Total@1001 : Integer;',
+    `Total@1001 : Integer;\n      Sunk@1002 : TextConst 'ENU=%1 has sunk.;DEU=Gesunken.';`,
+  );
+  await openDocument(editor, uri, text);
+  await waitFor(uri, ['placeholders-differ']);
+  expect(errorsOf(uri)[0].message).toBe('Unlike the original, the DEU text lacks %1.');
+  const line = lineWith(text.split('\n'), 'MESSAGE(Sunk');
+  const hover = await editor.sendRequest('textDocument/hover', {
+    textDocument: { uri },
+    position: { line, character: text.split('\n')[line].indexOf('Sunk') },
+  });
+  expect(JSON.stringify(hover)).toContain('`DEU` lacks %1');
+});

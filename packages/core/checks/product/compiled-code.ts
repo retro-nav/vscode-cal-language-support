@@ -1,6 +1,8 @@
 // What NAV's compiler wrote into its C#: the type and number behind each variable, and the numbers of the fields that code uses.
 import { existsSync, readFileSync } from 'node:fs';
 import type { Variable } from '../../src/meaning/binding/binder.ts';
+import type { LanguageText } from '../../src/declarations/constant.ts';
+import { NOTE } from '../../src/declarations/text-constants.ts';
 import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
 import { foldCase } from '../../src/platform/platform.ts';
 import { type Type, typeOf } from '../../src/platform/types.ts';
@@ -58,6 +60,31 @@ export function localFunctionsOf({ type, id }: ObjectDeclaration): Set<string> {
   const code = existsSync(file) ? readFileSync(file, 'utf8') : '';
   const names = code.matchAll(/FunctionVisibility\.Internal\)\]\s+private [^\n(]*? @?(\w+)\(/g);
   return new Set([...names].map(([, name]) => compiledName(name)));
+}
+
+// ---- text constants
+
+const TEXT_CONSTANT =
+  /NavTextConstant (?<name>@?\w+) = new NavTextConstant\([^{]*\{(?<languages>[^}]*)\}, new String\[\] \{(?<texts>[^\n]*)\}\);/g;
+
+/** Windows numbers the languages; NAV keeps the note to the translator as language 1. */
+const NOTE_LANGUAGE = '1';
+
+/** The texts of all constants, by their name in C#. Beside its notes, CRONUS has one language. */
+export function constantsIn(code: string): Map<string, LanguageText[]> {
+  const constants = new Map<string, LanguageText[]>();
+  for (const { groups = {} } of code.matchAll(TEXT_CONSTANT)) {
+    const languages = groups.languages.split(',').map((language) => language.trim());
+    const texts = [...groups.texts.matchAll(/@"((?:[^"]|"")*)"/g)];
+    constants.set(
+      compiledName(groups.name),
+      texts.map(([, text], i) => ({
+        language: languages[i] === NOTE_LANGUAGE ? NOTE : 'ENU',
+        text: text.replace(/""/g, '"'),
+      })),
+    );
+  }
+  return constants;
 }
 
 // ---- variables

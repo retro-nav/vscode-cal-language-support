@@ -21,8 +21,22 @@ const LITERALS = new Map<number, string>([
 /** What stands in an expression, without blanks and comments. */
 export const partsOf = (place: Placed): Placed[] => [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
 
+const SEPARATORS = new Set<number>([
+  SyntaxKind.LParen,
+  SyntaxKind.RParen,
+  SyntaxKind.LBracket,
+  SyntaxKind.RBracket,
+  SyntaxKind.Comma,
+  SyntaxKind.DotDot,
+]);
+export const isSeparator = ({ node }: Placed): boolean => SEPARATORS.has(node.kind);
+/** The values in brackets or in a range. */
+export const valuesIn = (place: Placed): Placed[] => partsOf(place).filter((part) => !isSeparator(part));
+
 /** A larger number is a `BigInteger` (LEX-020). */
 const LARGEST_INTEGER = 2_147_483_647;
+
+const LONGEST_INDEX = 100;
 
 /** The types of expressions, from the names in them (TYP-040 to TYP-050). */
 export class ExpressionTypes {
@@ -35,6 +49,17 @@ export class ExpressionTypes {
     for (const binding of bindings) {
       this.names.set(binding.start, binding);
     }
+  }
+
+  /** As it is written; of a text what stands between its quotes. */
+  textOf(place: Placed): string {
+    const written = this.text.slice(place.start, endOf(place));
+    return place.node.kind === SyntaxKind.String ? written.replace(/^'|'$/g, '').replace(/''/g, "'") : written;
+  }
+
+  /** `Rec.Name` and `Rec[1].Name`: only a member of it is used. */
+  isFollowedByDot(end: number): boolean {
+    return /^(?:\[[^\]]*\])?\s*\./.test(this.text.slice(end, end + LONGEST_INDEX));
   }
 
   /** `kind` is empty when the type is not known. */

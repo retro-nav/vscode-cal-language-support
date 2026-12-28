@@ -6,7 +6,8 @@ import {
   ExpressionTypes,
   Meanings,
   declarations,
-  isFaded,
+  isOnAtFirst,
+  lookOf,
   looksLikeCal,
   problemsToReport,
   semanticProblems,
@@ -17,6 +18,8 @@ import {
 const KNOWN = new Map([
   // Codeunit 3038 declares Transform with three parameters, and this test passes two.
   ['corpus/cal-open-library/Test/COD146038.txt:36', 'too-few-arguments'],
+  // The Spanish text belongs to another message.
+  ['corpus/nav-exports/modified/COD9999.TXT:22', 'placeholders-differ'],
 ]);
 
 const documents = [...corpusTexts(process.argv.slice(2))]
@@ -40,8 +43,9 @@ function* measuredProblems(text: string, meanings: Meanings): Generator<CodeProb
 }
 
 const problems = new Map<string, number>();
-/** Without effect, and no mistakes. */
-const faded = new Map<string, number>();
+/** No mistakes, or nothing that is shown without being asked for. */
+const others = new Map<string, number>();
+const isMistake = (code: string) => isOnAtFirst(code) && !['faded', 'struck'].includes(lookOf(code) ?? '');
 let known = 0;
 for (const { file, doc } of documents) {
   for (const { code, start, end } of problemsIn(doc)) {
@@ -50,13 +54,18 @@ for (const { file, doc } of documents) {
       known++;
       continue;
     }
-    count(isFaded(code) ? faded : problems, code);
+    count(isMistake(code) ? problems : others, code);
     if (process.env.NAMES) {
       console.log(`${place} ${code} ${doc.text.slice(start, end)}`);
     }
   }
 }
 console.log(
-  JSON.stringify({ files: documents.length, known, ...Object.fromEntries(problems), faded: Object.fromEntries(faded) }),
+  JSON.stringify({
+    files: documents.length,
+    known,
+    ...Object.fromEntries(problems),
+    others: Object.fromEntries(others),
+  }),
 );
 process.exit(documents.length && !problems.size ? 0 : 1);

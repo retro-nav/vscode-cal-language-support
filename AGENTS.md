@@ -28,6 +28,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Read real C/AL without an error (CRONUS is local only) | `corpus-library`, `corpus-samples` (first `samples-fetch`: network, once), `corpus-exports`, `corpus-cronus`, `corpus-properties` |
 | Check what names mean: declarations; every name in real files; every field against NAV's compiler (local only) | `corpus-declarations`, `corpus-names`, `product-binding` |
 | Semantic checks find nothing in code that was compiled | `corpus-problems`; in CRONUS `product-binding` for calls, `product-types` for types |
+| Count what the warnings find in CRONUS | `product-warnings` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |
 | Measure the first index of 300 MB | `speed-index` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |

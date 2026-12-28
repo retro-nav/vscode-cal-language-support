@@ -115,7 +115,7 @@ const declarationOf = ({ id, name, fields }: CatalogTable): ObjectDeclaration =>
     name: field.name,
     at: -1,
     type: `${field.type}${field.length ?? ''}`,
-    class: 'Normal',
+    class: '', // the help does not name it
     options: field.options?.join(',') ?? '',
     caption: '',
   })),

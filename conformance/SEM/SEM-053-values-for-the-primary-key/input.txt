@@ -1,0 +1,62 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Missing@1001 : Record 60000;
+      User@1002 : Record 2000000120;
+
+    PROCEDURE Calls@1();
+    VAR
+      Id@1001 : RecordID;
+      Ref@1002 : RecordRef;
+    BEGIN
+      Boat.GET;
+      Boat.GET('A');
+      Boat.GET('A',1);
+      Boat.GET(Id);
+      IF Boat.GET('A',1,2) THEN;
+      Ref.GET(Id);
+      Missing.GET(1,2,3,4);
+      User.GET(1,2,3);
+    END;
+
+    BEGIN
+    END.
+  }
+}

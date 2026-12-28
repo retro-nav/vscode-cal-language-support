@@ -1,0 +1,74 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE ReadFirst@1();
+    BEGIN
+      Boat.GET('A',1);
+      Boat.LOCKTABLE;
+      Boat.MODIFY;
+    END;
+
+    PROCEDURE ReadAgain@2();
+    BEGIN
+      Boat.GET('A',1);
+      Boat.LOCKTABLE;
+      Boat.GET('A',1);
+      Boat.MODIFY;
+    END;
+
+    PROCEDURE LockFirst@3();
+    BEGIN
+      Boat.LOCKTABLE;
+      IF Boat.FINDLAST THEN;
+    END;
+
+    PROCEDURE OtherRecord@4();
+    VAR
+      Other@1000 : Record 50000;
+    BEGIN
+      Other.FINDFIRST;
+      Boat.LOCKTABLE;
+    END;
+
+    BEGIN
+    END.
+  }
+}

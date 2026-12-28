@@ -27,7 +27,7 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 - **DCL-012** `[PRODUCT]` `@@@=` is a translator's note, not a language. It often names the placeholders: `@@@="%1=customer name"`. Use it in hover and signature help; never treat it as a translation.
 - **DCL-013** `[OBS]` Long constants are split over lines, each fragment in its own quotes, with or without a comma: `'ENU=…',` `'DEU=…';`. All fragments form one value.
 - **DCL-014** `[OBS]` A constant can have no value (`Text001@1 : TextConst;`), no language (`'Nothing to post.'`), or only a note (`'@@@=not used'`). The first and last have no text to show.
-- **DCL-015** `[OBS]` Every language should use the same **set** of placeholders. Their order and number may differ, since word order does. `%1` serves `STRSUBSTNO` and messages, `#1####` and `@1@@@@` serve `Dialog`. `% 1` with a space is a typing error: it is printed as it stands. So is a lone `%` as in `50% off`, which is correct.
+- **DCL-015** `[CORPUS]` Every language should use the same **set** of placeholders. Their order and number may differ, since word order does. `%1` serves `STRSUBSTNO` and messages, `#1####` and `@1@@@@` serve `Dialog`. `% 1` with a space is a typing error: it is printed as it stands. So is a lone `%` as in `50% off`, which is correct.
 - **DCL-016** `[PRODUCT]` Of the 2,786 notes in CRONUS, 997 name placeholders as `%1 = name`, 194 as `%1 - name`, 37 as `%1: name`, and 954 say `{Locked}` (*do not translate*). Some 170 are sentences such as `%1 is the name of an add-in`, and 431 have no placeholder. Read only the first three forms; show the rest as text.
 
 ## Functions

@@ -23,6 +23,8 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     // cal-off unknown-name: comes with the add-in
   ```
 
+- **Warnings** about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, a translation that lost its `%1`, option captions that do not fit the options. More can be switched on in `cal.problems.on`, such as `COMMIT` in a loop or `COUNT` where `ISEMPTY` is faster; they are off because Microsoft's own code has them.
+- **Struck through**: tables and fields that are obsolete.
 - **Faded**: local variables and parameters that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links. *Go to Type Definition* leads from a variable to its table, page or codeunit, and `Fields!` in a report layout to its column.

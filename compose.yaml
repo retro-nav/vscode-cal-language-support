@@ -195,6 +195,14 @@ services:
     network_mode: none
     command: node packages/core/checks/check-types.ts
 
+  # How often the warnings fire in CRONUS, which decides whether they are on (chapter 10)
+  product-warnings:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    environment: [NAMES]
+    command: node packages/core/checks/check-warnings.ts
+
   # Generated files: the colour grammar and the code pages
   generate:
     <<: *node

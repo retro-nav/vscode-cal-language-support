@@ -1,13 +1,14 @@
 // The functions of CRONUS, each with its listing and with the C# that NAV's compiler made of it.
 import { Binder, type Binding, type Scope, type Workspace } from '../../src/meaning/binding/binder.ts';
 import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
-import { type Placed, childrenOf } from '../../src/index.ts';
+import { type LanguageText, type Placed, childrenOf, unquoted } from '../../src/index.ts';
 import { foldCase } from '../../src/platform/platform.ts';
 import type { Type } from '../../src/platform/types.ts';
 import {
   type CompiledObject,
   type CompiledVariables,
   compiledName,
+  constantsIn,
   readCompiledObject,
   variablesIn,
 } from './compiled-code.ts';
@@ -21,6 +22,7 @@ export interface CompiledRoutine {
   compiled: string;
   locals: CompiledVariables;
   globals: CompiledVariables;
+  constants: Map<string, LanguageText[]>;
 }
 
 /** Undefined stands for a function that cannot be compared. */
@@ -33,16 +35,24 @@ export function* compiledRoutines(objects: ProductObject[]): Generator<CompiledR
   }
 }
 
+interface BoundRoutine {
+  whole: Placed;
+  /** The statements of `whole`. */
+  code: Placed[];
+  names: Binding[];
+}
+
 /** The statements of a function, and the meaning of the names in them. */
-export function bindRoutine(routine: CompiledRoutine, workspace: Workspace): { code: Placed[]; names: Binding[] } {
+export function bindRoutine(routine: CompiledRoutine, workspace: Workspace): BoundRoutine {
   const { object, listed, locals, globals } = routine;
   const scope: Scope = { object, locals, globals, implicit: implicitRecord(routine) };
   const binder = new Binder(workspace, listed.body, scope);
-  const code = [...childrenOf({ node: readListing(listed.body), start: 0 })].filter(({ node }) => node.children);
+  const whole = { node: readListing(listed.body), start: 0 };
+  const code = [...childrenOf(whole)].filter(({ node }) => node.children);
   for (const statement of code) {
     binder.code(statement);
   }
-  return { code, names: binder.found };
+  return { whole, code, names: binder.found };
 }
 
 function* routinesOf(
@@ -55,6 +65,7 @@ function* routinesOf(
   }
   const globals = variablesIn(compiled.globals, 'global');
   addSystemVariables(object, globals);
+  const constantsOfObject = constantsIn(compiled.globals);
   const sameName = Map.groupBy(routines, ({ name }) => compiledName(name));
   for (const listed of routines) {
     const name = compiledName(listed.name);
@@ -65,12 +76,24 @@ function* routinesOf(
       continue;
     }
     const locals = variablesIn(scopes[0], 'local');
+    markReferences(listed.head, locals);
     const record = recordOf(object);
     if (record && object.type === 'Codeunit' && listed.name === 'OnRun') {
       addSystemVariable(locals, 'rec', { name: 'Rec', type: record });
       addSystemVariable(locals, 'qrec', { name: 'Rec', type: record }); // `\u03b5rec` in C#
     }
-    yield { object, listed, compiled: scopes[0], locals, globals };
+    const constants = new Map([...constantsOfObject, ...constantsIn(scopes[0])]);
+    yield { object, listed, compiled: scopes[0], locals, globals, constants };
+  }
+}
+
+/** Only the listing says it for records. */
+function markReferences(head: string, locals: CompiledVariables) {
+  for (const [, name] of head.matchAll(/\bVAR ("[^"]*"|\w+) :/g)) {
+    const variable = locals.get(unquoted(name));
+    if (variable) {
+      variable.byReference = true;
+    }
   }
 }
 

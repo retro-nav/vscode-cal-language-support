@@ -12,7 +12,9 @@ import {
   foldCase,
   formulaInWords,
   asWrittenInCode,
+  differenceInWords,
   optionMembers,
+  placeholderDifferences,
   textConstant,
   unquoted,
 } from '@cal/core';
@@ -163,6 +165,8 @@ function constantTexts(doc: CalDocument, constant: Placed): string[] {
     .filter((text) => text !== note)
     .map(({ language, text }) => `${language ? `\`${language}\` ` : ''}${escapeMarkdown(text)}`);
   const parts = [lines.length ? lines.join('  \n') : 'Has no text.'];
+  const differences = placeholderDifferences(doc, constant);
+  parts.push(...differences.map((each) => `Unlike the original, \`${each.language}\` ${differenceInWords(each)}.`));
   if (note) {
     parts.push(`Note for translators: ${escapeMarkdown(note.text)}`);
   }

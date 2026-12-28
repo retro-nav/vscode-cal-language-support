@@ -1,6 +1,6 @@
 import type { Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
-import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-types.ts';
+import { type ExpressionTypes, isSeparator, partsOf, valuesIn } from '../../meaning/typing/expression-types.ts';
 import { isConvertible, resultOfOperator, takesOperands } from '../../platform/type-rules.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -19,14 +19,6 @@ export interface TypePair extends CodeProblem<TypeProblemCode> {
 
 const HAS_CONDITION = new Set<number>([SyntaxKind.IfStatement, SyntaxKind.WhileStatement, SyntaxKind.RepeatStatement]);
 const LOGICAL = new Set<number>([SyntaxKind.And, SyntaxKind.Or, SyntaxKind.Xor]);
-const SEPARATORS = new Set<number>([
-  SyntaxKind.LParen,
-  SyntaxKind.RParen,
-  SyntaxKind.LBracket,
-  SyntaxKind.RBracket,
-  SyntaxKind.Comma,
-  SyntaxKind.DotDot,
-]);
 /** `+=` calculates with `+`. */
 const OPERATOR_OF_ASSIGNMENT = new Map<number, number>([
   [SyntaxKind.PlusAssign, SyntaxKind.Plus],
@@ -95,9 +87,6 @@ const pairOf = (code: TypeProblemCode, place: Placed, types: [Type, Type], fits:
 const conversion = (code: TypeProblemCode, place: Placed, from: Type, to: Type) =>
   pairOf(code, place, [to, from], isConvertible(from, to));
 
-/** The values in brackets or in a range. */
-const valuesIn = (place: Placed) => partsOf(place).filter(({ node }) => !SEPARATORS.has(node.kind));
-
 // ---- statements
 
 function* conditionPairs(place: Placed, types: ExpressionTypes): Generator<TypePair> {
@@ -154,7 +143,7 @@ function* elementPairs(places: Placed[], wanted: Type, types: ExpressionTypes): 
   for (const place of places) {
     if (place.node.kind === SyntaxKind.Range) {
       yield* elementPairs(valuesIn(place), wanted, types);
-    } else if (!SEPARATORS.has(place.node.kind)) {
+    } else if (!isSeparator(place)) {
       yield conversion('impossible-operands', place, types.of(place), wanted);
     }
   }

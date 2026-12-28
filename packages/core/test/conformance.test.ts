@@ -21,8 +21,8 @@ import {
   encode,
   foldCase,
   folds,
-  isFaded,
   kindName,
+  lookOf,
   outline,
   problemsToReport,
   semanticProblems,
@@ -273,9 +273,9 @@ class Case {
       problems
         .sort((a, b) => a.start - b.start)
         .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
-    expect(inWords(all.filter(({ code }) => !isFaded(code)))).toEqual(expected.shown ?? []);
+    expect(inWords(all.filter(({ code }) => lookOf(code) !== 'faded'))).toEqual(expected.shown ?? []);
     if (expected.faded) {
-      expect(inWords(all.filter(({ code }) => isFaded(code)))).toEqual(expected.faded);
+      expect(inWords(all.filter(({ code }) => lookOf(code) === 'faded'))).toEqual(expected.faded);
     }
   }
   /** The types of expressions, and what does not go together. */

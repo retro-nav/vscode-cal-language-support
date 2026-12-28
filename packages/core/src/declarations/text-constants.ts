@@ -1,6 +1,7 @@
 import type { LanguageText } from './constant.ts';
 
-const NOTE = '@@@';
+/** What stands where a language would, in front of a note to the translator (DCL-012). */
+export const NOTE = '@@@';
 
 /** The text in the development language, or else the first (DCL-010). */
 export function shownText(texts: LanguageText[]): LanguageText | undefined {

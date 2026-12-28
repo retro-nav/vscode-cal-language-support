@@ -90,8 +90,13 @@
         },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "incomplete-silencing", "cannot-be-silenced"] },
+          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "field-not-calculated", "too-many-key-values", "filter-as-value", "formula-in-one-language", "placeholder-without-value", "placeholders-differ", "option-captions-differ", "untranslated-name", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop", "obsolete-name", "incomplete-silencing", "cannot-be-silenced"] },
           "description": "Problems that are not shown, by the code that stands beside each one."
+        },
+        "cal.problems.on": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "enum": ["placeholder-without-value", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop"] },
+          "description": "Warnings and hints that are shown only if you name them here, because Microsoft's own code has some of each."
         }
       }
     }

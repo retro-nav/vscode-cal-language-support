@@ -10,6 +10,7 @@ import {
 import { type OpenCall, type Token, openCall } from './call-at.ts';
 import { asWrittenInCode } from '../completion/code-names.ts';
 import { textConstant } from '../../declarations/constant.ts';
+import { valueNumbersIn } from '../../declarations/placeholders.ts';
 import type { FunctionDeclaration } from '../../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { formsOf } from '../../meaning/binding/call-forms.ts';
@@ -131,19 +132,14 @@ function platformParameter({ name, type, byRef, repeats, optional }: PlatformPar
 /** One parameter for each placeholder of the text. */
 function formatParameters({ text, note }: Format): Signature['parameters'] {
   const notes = placeholderNotes(note);
-  return Array.from({ length: highestPlaceholder(text) }, (_, i) => {
+  return Array.from({ length: Math.max(0, ...valueNumbersIn(text)) }, (_, i) => {
     const meaning = notes.get(i + 1);
     return { text: `%${i + 1}${meaning === undefined ? '' : ` = ${meaning}`}`, note: text };
   });
 }
 
-/** CRONUS goes up to `%12`; `%20` is more likely a blank in an address. */
-const PLACEHOLDER = /%(1\d|\d)/g;
 /** `%1 = Name`, `%1: Name`, `%1-Name`, up to the next one. */
 const PLACEHOLDER_NOTE = /%(1\d|\d)\s*[=:-]\s*(.*?)(?=[\s,;.]*(?:%1?\d\s*[=:-]|$))/g;
-
-const highestPlaceholder = (text: string): number =>
-  [...text.matchAll(PLACEHOLDER)].reduce((highest, [, number]) => Math.max(highest, Number(number)), 0);
 
 /** What a translator's note says of each placeholder, in the three forms that can be read (DCL-016). */
 export function placeholderNotes(note: string): Map<number, string> {

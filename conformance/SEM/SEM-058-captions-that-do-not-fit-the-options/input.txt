@@ -1,0 +1,33 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Kind                ;Option        ;OptionCaptionML=[ENU=" ,Sail,Motor";DEU=" ,Segel"];
+                                                   OptionString= ,Sail,Motor }
+    { 3   ;   ;State               ;Option        ;OptionCaptionML=ENU=Moored,Sunk,Sold;
+                                                   OptionString=Moored,Sunk }
+    { 4   ;   ;Colour              ;Option        ;OptionCaptionML=[@@@=Two colours;ENU=Red,Blue];
+                                                   OptionString=Red,Blue }
+    { 5   ;   ;Rope                ;Option        ;OptionCaptionML=ENU={Locked};
+                                                   OptionString=Thin,Thick,Long }
+    { 6   ;   ;Rig                 ;Option        ;OptionCaptionML=ENU=[ ,Sloop,,Ketch];
+                                                   OptionString=[ ,Sloop,,Ketch] }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

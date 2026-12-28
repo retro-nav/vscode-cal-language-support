@@ -1,7 +1,8 @@
-import { type CalDocument, type CodeProblem, problems, reportedProblems } from '@cal/core';
+import { type CalDocument, type CodeProblem, type Look, isOnAtFirst, problems, reportedProblems } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
+import type { Settings } from '../session/settings.ts';
 
 const RULES_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
 /** The chapter that has the rules of each prefix. */
@@ -12,11 +13,20 @@ const CHAPTERS: Record<string, string> = {
   EXP: '04-expressions',
   STM: '05-statements',
   DCL: '06-declarations',
+  OBJ: '07-objects',
   SEM: '10-compile-time-rules',
 };
 
-type Look = 'warning' | 'faded';
-const SEVERITY = { warning: DiagnosticSeverity.Warning, faded: DiagnosticSeverity.Hint };
+const SEVERITY: Record<Look, DiagnosticSeverity> = {
+  warning: DiagnosticSeverity.Warning,
+  hint: DiagnosticSeverity.Information,
+  faded: DiagnosticSeverity.Hint,
+  struck: DiagnosticSeverity.Hint,
+};
+const TAGS: { [look in Look]?: DiagnosticTag[] } = {
+  faded: [DiagnosticTag.Unnecessary],
+  struck: [DiagnosticTag.Deprecated],
+};
 
 const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
 
@@ -27,17 +37,21 @@ export function publishProblems({ connection, settings }: Session, document: Ope
   const { text } = document.doc;
   const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
   const diagnostics = found
-    .filter(({ code }) => !settings.problemsOff.has(code))
+    .filter(({ code }) => isShown(code, settings))
     .map((problem) => toDiagnostic(document, problem));
   void connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics });
 }
 
+const isShown = (code: string, { problemsOff, problemsOn }: Settings) =>
+  !problemsOff.has(code) && (isOnAtFirst(code) || problemsOn.has(code));
+
 function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }: CodeProblem): Diagnostic {
   const { rule, message, look } = RULES[code];
+  const tags = look && TAGS[look];
   return {
     range: document.range(start, end),
     severity: look ? SEVERITY[look] : DiagnosticSeverity.Error,
-    ...(look === 'faded' && { tags: [DiagnosticTag.Unnecessary] }),
+    ...(tags && { tags }),
     source: 'C/AL',
     code,
     codeDescription: { href: `${RULES_URL}${CHAPTERS[rule.slice(0, 3)]}.md` },

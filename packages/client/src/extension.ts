@@ -49,6 +49,7 @@ function createClient(context: vscode.ExtensionContext, log: vscode.LogOutputCha
       initializationOptions: {
         cache: cachePath(context),
         problemsOff: settings.get('problems.off'),
+        problemsOn: settings.get('problems.on'),
         encoding: settings.get('encoding'),
         completeWorkspace: settings.get('completeWorkspace'),
         hints: settings.get('hints'),

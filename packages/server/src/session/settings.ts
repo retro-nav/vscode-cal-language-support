@@ -8,16 +8,19 @@ export interface WrittenSettings {
   hints?: Partial<HintKinds>;
   lenses?: { events?: unknown };
   numberRanges?: unknown;
-  problems?: { off?: string[] };
+  problems?: { off?: string[]; on?: string[] };
 }
 /** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
 export interface InitializationOptions extends Omit<WrittenSettings, 'problems'> {
   problemsOff?: string[];
+  problemsOn?: string[];
   cache?: unknown;
 }
 
 export interface Settings {
   problemsOff: ReadonlySet<string>;
+  /** Those that are off at first. */
+  problemsOn: ReadonlySet<string>;
   /** Undefined: found out for each file. */
   encoding: string | undefined;
   /** The user says that every object is in the workspace (F-WSP-8). */
@@ -30,6 +33,7 @@ export interface Settings {
 export function readSettings(written: WrittenSettings = {}): Settings {
   return {
     problemsOff: new Set(written.problems?.off ?? []),
+    problemsOn: new Set(written.problems?.on ?? []),
     encoding: typeof written.encoding === 'string' && written.encoding !== 'auto' ? written.encoding : undefined,
     isWorkspaceComplete: written.completeWorkspace === true,
     hints: readHints(written.hints),

@@ -1,0 +1,22 @@
+{
+  "names": {
+    "SourceTableView=SORTING(Field1) }": [
+      "field Harbour.Code"
+    ],
+    "LinkTable=TempHarbour;": [
+      "element TempHarbour"
+    ],
+    "LinkFields=Field4=FIELD(Field1) }": [
+      "field Boat.Harbour Code",
+      "field Harbour.Code"
+    ],
+    "SourceField=Boat::No. }": [
+      "element Boat",
+      "field Boat.No."
+    ],
+    "SourceField=TempHarbour::Full Name }": [
+      "element TempHarbour",
+      "field Harbour.Full Name"
+    ]
+  }
+}

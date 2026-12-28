@@ -1,0 +1,16 @@
+{
+  "names": {
+    "DataItemTableFilter=Full Name=FILTER(<>'') }": [
+      "field Harbour.Full Name"
+    ],
+    "DataItemLink=Harbour Code=Harbour.Code }": [
+      "field Boat.Harbour Code",
+      "data item Harbour",
+      "field Harbour.Code"
+    ],
+    "ColumnFilter=Kind=CONST(Motor) }": [
+      "column Kind",
+      "option Motor=1"
+    ]
+  }
+}

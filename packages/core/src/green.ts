@@ -26,6 +26,9 @@ const HAS_PROBLEM = 1, HAS_GAP = 2;
  * An element of the syntax tree. It knows its width but not its position: an edit then changes only the elements around it,
  * and equal tokens can share one object. Together the leaves cover every character of the source.
  */
+/** What was worked out from a node and all below it. Forgotten when something inside the node is read again. */
+export const derived = new WeakMap<Green, unknown>();
+
 export class Green {
   readonly kind: number;
   width: number;

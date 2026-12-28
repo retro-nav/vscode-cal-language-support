@@ -7,6 +7,10 @@ import type { ObjectDeclaration } from './declarations.ts';
 export interface PlatformParameter { name: string; type?: string; optional?: boolean; byRef?: boolean; repeats?: boolean }
 export interface PlatformFunction {
   name: string; form: string; owners: string[]; signatures: { params: PlatformParameter[]; returns?: { type?: string; optional?: boolean } }[]; docs?: string; undocumented?: boolean;
+  /** In our own words. */
+  description?: string;
+  /** When its result is not used, a failure stops the code (EXP-023). */
+  stops?: boolean;
 }
 
 /** Names are compared without case (LEX-003). */
@@ -41,6 +45,8 @@ for (const t of tableCatalog.items as { id: number; name: string; fields: { id: 
 }
 /** Tables of the platform, which exports do not contain (OBJ-015). */
 export const systemTable = (id: number) => tables.get(id);
+const tableNames = new Map([...tables.values()].map(t => [fold(t.name), t]));
+export const systemTableNamed = (name: string) => tableNames.get(fold(name));
 export const systemTables = () => tables.values();
 
 interface PlatformTrigger { name: string; appliesTo: string[]; params?: PlatformParameter[]; docs?: string }

@@ -1,7 +1,7 @@
 import { type FieldDeclaration, type FunctionDeclaration, type ObjectDeclaration, unquoted } from './declarations.ts';
 import { type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
-import { type PlatformFunction, fold, hasStatics, platformFunction, platformMethod, platformOption, systemTable } from './platform.ts';
+import { type PlatformFunction, fold, hasStatics, platformFunction, platformMethod, platformOption, systemTable, systemTableNamed } from './platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from './types.ts';
 
 /** The objects that are known. System tables need not be in it (OBJ-015). */
@@ -9,7 +9,7 @@ export interface Workspace {
   object(type: string, id: number): ObjectDeclaration | undefined;
   named(type: string, name: string): ObjectDeclaration | undefined;
 }
-export interface Variable { name: string; type: Type; at: number; scope: 'local' | 'parameter' | 'return value' | 'global' | 'data item' | 'element' | 'system'; byReference?: boolean; /** The texts of a text constant. */ constant?: Placed }
+export interface Variable { name: string; type: Type; at: number; scope: 'local' | 'parameter' | 'return value' | 'global' | 'data item' | 'element' | 'system'; byReference?: boolean; /** The type as it is written. */ written?: string; /** The texts of a text constant. */ constant?: Placed }
 
 /** Why a name means what it does (RES-001). `member` stands behind a dot, `argument` is a field that a function takes by name (EXP-030). */
 export type Reason = 'with' | 'local' | 'implicit record' | 'global' | 'platform' | 'member' | 'argument';
@@ -20,14 +20,14 @@ export type Meaning =
   | { is: 'function'; object: ObjectDeclaration; function: FunctionDeclaration }
   | { is: 'platform function'; function: PlatformFunction; owner: string }
   | { is: 'option'; name: string; ordinal: number }
-  | { is: 'object'; type: string; object?: ObjectDeclaration; name: string }
-  | { is: 'column' | 'control'; name: string; at: number; type: Type }
+  | { is: 'object'; type: string; object?: ObjectDeclaration; name: string; id?: number }
+  | { is: 'column' | 'control'; name: string; at: number; type: Type; /** The query that has the column. */ object?: ObjectDeclaration }
   | { is: 'word' } // DATABASE, a platform option type and the like: they only introduce what follows
   | { is: 'unknown'; why: 'table' | 'object' | 'type' | /** The rules leave it open. */ 'rule'; missing?: Type }
   | { is: 'no member'; of: string };
 export interface Bound { meaning: Meaning; reason: Reason; type: Type; /** What the name would mean if it did not mean this; also shown where the order is not proven (OQ-14). */ hides?: Bound;
   /** A scope before this one could not be seen, and might have the name as well (RES-004). */ unsure?: Meaning }
-export interface Binding extends Bound { start: number; end: number }
+export interface Binding extends Bound { start: number; end: number; /** The name is given here, and not used. */ declares?: boolean; /** What it names gets a new value here (STM-020). */ writes?: boolean }
 
 /** What the code of one function or trigger can see. */
 export interface Scope {
@@ -44,20 +44,30 @@ export interface Scope {
   controls?: Map<string, { name: string; at: number; part?: number }>;
 }
 
-const OBJECT_WORDS: Record<string, string> = { database: 'Table', codeunit: 'Codeunit', page: 'Page', report: 'Report', xmlport: 'XMLport', query: 'Query' };
-const bound = (meaning: Meaning, reason: Reason, type: Type = UNKNOWN): Bound => ({ meaning, reason, type });
+const OBJECT_WORDS: Record<string, string | undefined> = { __proto__: null!, database: 'Table', codeunit: 'Codeunit', page: 'Page', report: 'Report', xmlport: 'XMLport', query: 'Query' };
+export const bound = (meaning: Meaning, reason: Reason, type: Type = UNKNOWN): Bound => ({ meaning, reason, type });
 /** Words that may stand before a platform function (RES-002, RES-005). */
 const PREFIXES = new Set(['system', 'dialog', 'file']);
 /** What an object declares, by name; the first of a name counts. */
 interface Named { fields: Map<string, FieldDeclaration>; functions: Map<string, FunctionDeclaration>; columns: Map<string, ObjectDeclaration['columns'][number]> }
 const indexed = new WeakMap<ObjectDeclaration, Named>();
-function named(o: ObjectDeclaration): Named {
+export function named(o: ObjectDeclaration): Named {
   let n = indexed.get(o);
   if (!n) {
     const by = <T extends { name: string }>(list: T[]) => { const m = new Map<string, T>(); for (const x of list) if (!m.has(fold(x.name))) m.set(fold(x.name), x); return m; };
     indexed.set(o, n = { fields: by(o.fields), functions: by(o.functions), columns: by(o.columns) });
   }
   return n;
+}
+/** The object that a type names. The text that is open is newer than the index. */
+export function findObject(workspace: Workspace, self: ObjectDeclaration, type: Type): ObjectDeclaration | undefined {
+  const kind = OBJECT_KINDS[fold(type.kind)];
+  if (!kind) return undefined;
+  if (type.id === self.id && kind === self.type) return self;
+  if (type.id !== undefined) return workspace.object(kind, type.id) ?? (kind === 'Table' ? systemTable(type.id) : undefined);
+  if (type.object === undefined) return undefined;
+  if (kind === self.type && fold(type.object) === fold(self.name)) return self;
+  return workspace.named(kind, type.object) ?? (kind === 'Table' ? systemTableNamed(type.object) : undefined);
 }
 const isName = (p: Placed) => p.node.kind === K.Ident || p.node.kind === K.QuotedIdent;
 
@@ -68,6 +78,8 @@ export class Binder {
   private readonly scope: Scope;
   private readonly withs: Type[] = [];
   readonly found: Binding[] = [];
+  /** The name that says what the last name or chain of names stands for: `Amount` in `Rec.Amount`. */
+  private last?: Binding;
 
   constructor(workspace: Workspace, text: string, scope: Scope) { this.workspace = workspace; this.text = text; this.scope = scope; }
 
@@ -76,18 +88,7 @@ export class Binder {
 
   // ---- objects
 
-  private table(type: Type): ObjectDeclaration | undefined {
-    if (type.id !== undefined) return this.workspace.object('Table', type.id) ?? systemTable(type.id);
-    return type.object === undefined ? undefined : this.workspace.named('Table', type.object);
-  }
-  private object(type: Type): ObjectDeclaration | undefined {
-    const kind = OBJECT_KINDS[fold(type.kind)];
-    if (!kind) return undefined;
-    // The text that is open is newer than the index.
-    if (type.id === this.scope.object.id && kind === this.scope.object.type) return this.scope.object;
-    if (kind === 'Table') return this.table(type);
-    return type.id !== undefined ? this.workspace.object(kind, type.id) : type.object === undefined ? undefined : this.workspace.named(kind, type.object);
-  }
+  private object(type: Type) { return findObject(this.workspace, this.scope.object, type); }
 
   // ---- names
 
@@ -101,7 +102,7 @@ export class Binder {
       const f = type.kind !== 'TestPage' && named(owner).functions.get(key);
       if (f && (own || !f.local)) found.push(bound({ is: 'function', object: owner, function: f }, reason, typeOf(f.returns)));
       const c = named(owner).columns.get(key);
-      if (c) found.push(bound({ is: 'column', name: c.name, at: c.at, type: UNKNOWN }, reason));
+      if (c) found.push(bound({ is: 'column', name: c.name, at: c.at, type: UNKNOWN, object: owner }, reason));
     }
     const method = platformMethod(type.kind, name) ?? (type.kind === 'Codeunit' ? platformMethod('Codeunit', name, 'static') : undefined);
     if (method) found.push(bound({ is: 'platform function', function: method, owner: type.kind }, reason, typeOf(method.signatures[0]?.returns?.type ?? '')));
@@ -145,9 +146,16 @@ export class Binder {
     if (kind === K.Ident || kind === K.QuotedIdent) return this.name(place);
     if (kind === K.Postfix) return this.postfix(place);
     if (kind === K.WithStatement) { this.with(place); return UNKNOWN; }
-    let only: Type = UNKNOWN;
-    for (const c of childrenOf(place)) if (c.node.children || isName(c)) only = this.code(c);
+    let only: Type = UNKNOWN, target = kind === K.Assignment || kind === K.ForStatement || kind === K.ForEachStatement;
+    let compares = kind === K.Comparison || kind === K.Assignment;
+    for (const c of childrenOf(place)) if (c.node.kind >= K.PlusAssign && c.node.kind <= K.SlashAssign) compares = false; // an amount
+      else if (c.node.children || isName(c)) { this.last = undefined; only = this.code(c); if (target && this.last) (this.last as Binding).writes = true; target = false; } else if (compares && c.node.kind === K.Integer) this.ordinal(c, only);
     return kind === K.Parenthesized ? only : UNKNOWN;
+  }
+  /** `Kind = 1`: the member behind the number (F-HOV-5). */
+  private ordinal(place: Placed, type: Type) {
+    const n = Number(this.slice(place));
+    if (type.kind === 'Option' && type.options && n < type.options.length) this.put(place, bound({ is: 'option', name: type.options[n], ordinal: n }, 'member', type));
   }
   private with(place: Placed) {
     let opened = false;
@@ -160,7 +168,7 @@ export class Binder {
   }
   private name(place: Placed): Type {
     const written = this.slice(place), b = this.lookup(unquoted(written));
-    if (b) return this.put(place, b);
+    if (b) { const type = this.put(place, b); this.last = this.found[this.found.length - 1]; return type; }
     if (place.node.kind === K.Ident && (fold(written) === 'break' /* STM-040 */ || OBJECT_WORDS[fold(written)] || platformOption(written) || hasStatics(written))) return this.put(place, bound({ is: 'word' }, 'platform'));
     return this.put(place, bound({ is: 'no member', of: '' }, 'global'));
   }
@@ -192,6 +200,7 @@ export class Binder {
       else if (p.node.kind === K.Arguments) this.arguments(p, last, receiver);
       else this.code(p);
     }
+    this.last = last;
     return type;
   }
   private memberAt(type: Type, place: Placed): Type {
@@ -225,8 +234,8 @@ export class Binder {
     if (p.node.kind === K.OptionAccess) {
       const of = OBJECT_WORDS[fold(word)];
       if (!of) return this.member0(platformOption(word)!.values, written, name);
-      const object = this.workspace.named(of, written);
-      return this.put(name, bound({ is: 'object', type: of, object, name: written }, 'member', { kind: 'Integer' }));
+      const object = this.object({ kind: of === 'Table' ? 'Record' : of, object: written });
+      return this.put(name, bound({ is: 'object', type: of, object, name: written, id: object?.id }, 'member', { kind: 'Integer' }));
     }
     const f = PREFIXES.has(fold(word)) ? platformFunction(written) : platformMethod(word, written, 'static');
     return this.put(name, f ? bound({ is: 'platform function', function: f, owner: word }, 'member', typeOf(f.signatures[0]?.returns?.type ?? '')) : bound({ is: 'unknown', why: 'type' }, 'member'));
@@ -251,8 +260,15 @@ export class Binder {
     const perhaps = meaning?.is === 'unknown' && !receiver?.kind ? platformMethod('Record', unquoted(this.text.slice(called!.start, called!.end))) : undefined;
     const params = (known ?? perhaps)?.signatures[0]?.params ?? [];
     let n = 0, before: Type = UNKNOWN, record: Type = UNKNOWN;
+    // `PAGE.RUN(21)`, `RecRef.OPEN(18)`: the object behind the number (RES-020).
+    const runs = known?.form === 'static' ? OBJECT_WORDS[fold(known.owners[0])] : known?.name === 'OPEN' && known.owners[0] === 'RecordRef' ? 'Table' : undefined;
     for (const c of childrenOf(place)) {
       if (c.node.kind === K.Comma) { n++; record = before; continue; }
+      if (runs && n === 0 && c.node.kind === K.Integer && this.slice(c) !== '0') {
+        const type: Type = { kind: runs === 'Table' ? 'Record' : runs, id: Number(this.slice(c)) }, object = this.object(type);
+        this.put(c, bound({ is: 'object', type: runs, object, name: object?.name ?? '', id: type.id }, 'argument', type));
+        continue;
+      }
       if (!c.node.children && !isName(c)) continue;
       const wanted = params[Math.min(n, params.length - 1)];
       const taken = wanted?.type === 'Field' || (receiver?.kind === 'Query' && wanted?.name === 'Column'); // EXP-033

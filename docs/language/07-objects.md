@@ -58,6 +58,7 @@ Which property is allowed on which element is data: [`property-matrix.json`](../
 - **OBJ-050** `[MS]` Data items, columns and filters. Columns are members of a query variable: `Q.OPEN; WHILE Q.READ DO x := Q.ColumnName;`.
 - **OBJ-051** `[MS]` The only trigger is `OnBeforeOpen`, and it may use local variables only. Queries are read-only.
 - **OBJ-052** `[PRODUCT]` Inside a query, its columns and functions need no name in front of them: `SETRANGE(User_ID,USERID)` in `OnBeforeOpen` filters the query itself.
+- **OBJ-053** `[MS]` `DataSource` names a field of the table of the data item around the column. `[PRODUCT]` A column without a name of its own is called after that field, with `_` for every run of other characters and none at the end: `Sales (LCY)` gives `Sales_LCY`, and with the method `Sum` it gives `Sum_Sales_LCY`. A data item is named after its table in the same way: `Country_Region`. The method `Count` needs no field, and its column is called `Count_`.
 
 ## Codeunit
 

@@ -1,0 +1,18 @@
+{
+  "names": {
+    "SubPageView=SORTING(No.);": [
+      "field Boat.No."
+    ],
+    "SubPageLink=Code=FIELD(Code);": [
+      "field Boat.Code",
+      "field Harbour.Code"
+    ],
+    "PagePartID=Page50012;": [
+      "object Page 50012"
+    ],
+    "Visible=Rec.\"Full Name\" <> '' }": [
+      "system Rec",
+      "field Harbour.Full Name"
+    ]
+  }
+}

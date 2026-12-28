@@ -4,7 +4,7 @@ A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV
 
 Independent project, not affiliated with Microsoft.
 
-**Status:** milestone 1 is built and not released: colours, outline, folding, selection, syntax errors and care for encodings. Hover, navigation and completion follow in milestones 2 and 3.
+**Status:** milestones 1 and 2 are built and not released: colours, outline, folding, syntax errors, encodings, hover, go to definition, search for objects, and hints. Completion, references and events follow in milestone 3.
 
 ## Where to start
 
@@ -22,7 +22,7 @@ Independent project, not affiliated with Microsoft.
 | [Tooling inventory](docs/research/tooling-inventory.md) | everything C/AL tools can do, and what we take on |
 | [Engineering lessons](docs/research/engineering-lessons.md) | what makes such tools slow, wrong or silent |
 | [Editor features](docs/research/editor-features.md) | what other language plugins offer, and what C/AL needs |
-| [001 Syntax](specs/001-syntax.md) | the first milestone in detail |
+| [001 Syntax](specs/001-syntax.md) | the first milestone in detail; then [002 Meaning](specs/002-meaning.md) and [003 Writing](specs/003-writing.md) |
 
 ## Decisions
 

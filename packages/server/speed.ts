@@ -53,6 +53,33 @@ const plain = await type('1 + ', 120), comment = await type('{', 40), any = awai
 const worst = Math.max(report('one key anywhere, until its problems are shown', any.shown), report('one key, until its problems are shown', plain.shown), report('opening a comment, until its problems are shown', comment.shown));
 report('one key, until outline and folding are there too', plain.outlined);
 
+// What the editor asks about names: directly after a key, when nothing is known any more, and with the cursor going round (Q-PER-2, B14).
+const place = (n: number) => { const [line, character] = spots[Math.floor(spots.length * ((n * 0.618) % 0.98))]; return { line, character }; };
+async function asked(name: string, method: string, params: (n: number) => object, budget: number, keys: boolean) {
+  const times: number[] = [];
+  for (let i = 0; i < 100; i++) {
+    if (keys) {
+      const { line, character } = place(i), done = diagnostics(++version);
+      tell('textDocument/didChange', { textDocument: { ...textDocument, version }, contentChanges: [{ range: { start: { line, character }, end: { line, character: character + i % 2 } }, text: i % 2 ? '' : ' ' }] });
+      await done;
+    }
+    start = performance.now();
+    await ask(method, { textDocument, ...params(i) });
+    times.push(performance.now() - start);
+  }
+  if (report(`${name}${keys ? ', directly after a key' : ''}`, times) > budget) slow++;
+}
+let slow = 0;
+const position = (n: number) => ({ position: place(n) });
+const screen = (n: number) => { const { line } = place(n); return { range: { start: { line: Math.max(0, line - 30), character: 0 }, end: { line: line + 30, character: 0 } } }; };
+for (const keys of [false, true]) {
+  await asked('hover', 'textDocument/hover', position, 50, keys);
+  await asked('definition', 'textDocument/definition', position, 50, keys);
+  await asked('colours of one screen', 'textDocument/semanticTokens/range', screen, BUDGET, keys);
+  await asked('hints of one screen', 'textDocument/inlayHint', screen, BUDGET, keys);
+  await asked('occurrences', 'textDocument/documentHighlight', position, 250, keys);
+}
+
 // A table: the places outside code, and Replace All in every field at once.
 const table = largeTable(), other = { uri: 'file:///table.cal' };
 const send = (contentChanges: object[]) => { const done = diagnostics(++version); start = performance.now(); tell('textDocument/didChange', { textDocument: { ...other, version }, contentChanges }); return done.then(d => { if (d.length) throw new Error('the change made a problem'); return performance.now() - start; }); };
@@ -70,8 +97,20 @@ for (const [name, at] of Object.entries(table.places)) {
   }
   outside.push(report(`one key in ${name}, until its problems are shown`, times));
 }
+{ // one key in the name of a field, then a hover in the table's code
+  const before = table.text.slice(0, table.places['the name of a field']).split(/\r\n|\n|\r/), line = before.length - 1, character = before[line].length, times: number[] = [];
+  const code = tableLines.map((l, i) => [i, l.indexOf(' := ') - 1]).filter(([i, c]) => c > 0 && i > tableLines.length / 2);
+  for (let i = 0; i < 110; i++) {
+    await send([{ range: { start: { line, character }, end: { line, character: character + i % 2 } }, text: i % 2 ? '' : 'x' }]);
+    const [at, column] = code[(i * 97) % code.length];
+    start = performance.now();
+    await ask('textDocument/hover', { textDocument: other, position: { line: at, character: column } });
+    if (i >= 10) times.push(performance.now() - start);
+  }
+  if (report('hover in a table, directly after a key', times) > 50) slow++;
+}
 const everyField = tableLines.flatMap((l, line) => { const c = l.indexOf(';Code20 '); return c < 0 ? [] : [{ range: { start: { line, character: c + 1 }, end: { line, character: c + 7 } }, text: 'Code30' }]; }).reverse();
 console.log(`Replace All, ${everyField.length} changes: ${(await send(everyField)).toFixed(0)} ms`);
 server.removeAllListeners('exit');
 server.kill();
-process.exit(Math.max(worst, ...outside) < BUDGET ? 0 : 1);
+process.exit(Math.max(worst, ...outside) < BUDGET && !slow ? 0 : 1);

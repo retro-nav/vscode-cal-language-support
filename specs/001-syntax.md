@@ -43,10 +43,6 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 
 | Rule | Milestone | Needs |
 | --- | :-: | --- |
-| DCL-001 | 2 | scopes |
-| DCL-003 | 2 | hover that says *by value* or `VAR` |
-| PRP-032 | 2 | what `Rec` means on a control |
-| PRP-052 | 2 | captions in hover |
 | DCL-004 | 3 | the first edit that adds a declaration (F-CMP-6) |
 | DCL-031 | 3 | references from attributes |
 | DCL-040 | 3 | publishers and subscribers (F-NAV-3) |

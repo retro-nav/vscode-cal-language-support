@@ -1,0 +1,10 @@
+{
+  "names": {
+    "Colour := 'RED';": [
+      "parameter Colour"
+    ],
+    "Coats += 1;": [
+      "VAR parameter Coats"
+    ]
+  }
+}

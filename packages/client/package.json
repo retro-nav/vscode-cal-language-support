@@ -25,8 +25,13 @@
       "language": "cal", "scopeName": "source.cal", "path": "./syntaxes/cal.tmLanguage.json", "embeddedLanguages": { "meta.embedded.block.xml": "xml" },
       "balancedBracketScopes": ["*"], "unbalancedBracketScopes": ["string", "comment", "entity.name.tag.column", "variable.other.property", "keyword.other.formula", "variable.other.quoted"]
     }],
-    "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false } },
+    "configurationDefaults": { "[cal]": { "files.encoding": "cp850", "editor.wordWrap": "off", "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "files.trimTrailingWhitespace": false, "files.insertFinalNewline": false, "editor.semanticHighlighting.enabled": true } },
+    "semanticTokenModifiers": [
+      { "id": "global", "description": "A variable of the whole object, in C/AL" },
+      { "id": "temporary", "description": "A record that is only in memory, in C/AL" }
+    ],
     "commands": [
+      { "command": "cal.goToObject", "title": "Go to Object…", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
@@ -38,6 +43,18 @@
           "type": "string", "default": "auto", "scope": "resource",
           "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
           "markdownDescription": "The code page of your NAV exports: the OEM code page of the machine that runs C/SIDE. `auto` tells Unicode, 850 and 1252 apart; choose one yourself outside Western Europe."
+        },
+        "cal.completeWorkspace": {
+          "type": "boolean", "default": false,
+          "description": "This workspace holds every object of the database. Then an object that is not here is said to be missing, instead of not known."
+        },
+        "cal.hints.objectNames": {
+          "type": "boolean", "default": true,
+          "markdownDescription": "Show the name of an object behind its number: `Record 18` ‹Customer›."
+        },
+        "cal.hints.textConstants": {
+          "type": "boolean", "default": true,
+          "markdownDescription": "Show what a text constant says where it is used: `ERROR(Text001` ‹%1 is blocked.›`)`."
         },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,

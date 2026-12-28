@@ -1,0 +1,57 @@
+# 003 Writing
+
+Milestone 3. Next after [002](002-meaning.md). Helps while code is written, and shows everything that uses a name.
+
+**Requirements:** F-CMP-1 to 7, F-SIG-1, F-SIG-2, F-NAV-2 to 4, F-NAV-10, F-NAV-11, F-HOV-6, F-INL-2, F-INL-3, F-INL-5, F-INL-6, F-LNS-2, F-WSP-5, F-WSP-12, Q-PER-2 (completion), Q-PER-3 (from the cache).
+**Rules:** `RES-020`, `RES-021`, `DCL-004`, `DCL-031`, `DCL-040` to `044`, `DCL-046`, `DCL-047`, `OBJ-034`, `STM-001`.
+
+## Behaviour
+
+1. **References are found by identity.** Files that hold the word or the number are read, and each name in them is bound with the same function as for hover (Q-COR-5). A word that only looks the same is not a use (RES-024). There is no second index that could disagree.
+2. **An incomplete answer says so.** While the workspace is being read, or after a file could not be read, the list comes with a message.
+3. **References never block.** They run in short pieces, show progress, and can be stopped (Q-PER-4).
+4. **Events are links.** A publisher leads to its subscribers and a subscriber to its publisher, also for the trigger events that no source mentions (DCL-043). Element arguments of subscribers are uses of that field or action.
+5. **Completion offers what can stand there**, in the order of RES-001, and says where each name comes from. Where the record is not known it offers nothing, instead of everything.
+6. **Completion works in unfinished code.** The text before the cursor decides, and a missing `;`, `)` or `END` changes nothing.
+7. **What is inserted compiles:** names are quoted only where they must be (LEX-002), and objects are inserted as numbers.
+8. **A new variable gets a free `@` number** (DCL-004), at the end of the right `VAR` section. All other bytes stay (FMT-060).
+9. **The cache is only a shortcut.** It holds declarations, never source text. A file counts as unchanged when its size and time are the same. A cache that is damaged, or of another version, is thrown away without a message.
+10. **Hints for literals only** (F-INL-2). A hint that repeats what the argument says is left out.
+
+## Acceptance
+
+| # | Given | Then |
+| --- | --- | --- |
+| C1 | a field used once in each place of RES-020 | the list holds every one of them, counted by hand, and no other |
+| C2 | the same list, asked from each of these places | is the same every time |
+| C3 | a function called with and without `Rec.`, from another object, and as the name of a handler | all found; a function of the same name in another object is not |
+| C4 | a publisher; a subscriber; a trigger event of a table | definition and implementations go both ways; a lens counts the subscribers |
+| C5 | `Cust.│`, `Cust."N│`, `SETRANGE(│`, `SETRANGE("N│")` | fields where fields belong; accepting one gives exactly one pair of quotes |
+| C6 | `Rec."Document Type"::│`, `DATABASE::│`, `PAGE::│` | the members in their order with ordinals; objects by name |
+| C7 | `│` in a function, in a trigger, inside `WITH` | locals, parameters, fields, globals, functions, platform functions: each with its origin; no local of another function |
+| C8 | `Cust : Record cust│` | offers table 18 *Customer* and inserts `Record 18` |
+| C9 | an object chosen in code that no variable names yet | the variable is added with a free number, and nothing else changes |
+| C10 | `Post(│`, `GET(A,│`, `STRSUBSTNO(Text001,│` | the active parameter; for the last one what the translator's note says of `%1` |
+| C11 | `Post(TRUE,5)` with parameters `Preview` and `Lines` | hints *Preview:* and *Lines:*; none for `Post(Preview,Lines)` |
+| C12 | each setting for hints and lenses switched off | only that one disappears |
+| C13 | `Fields!Amount.Value` in a layout | leads to the column of the dataset and counts as its use |
+| C14 | restart with 290 MB in 10,000 files, unchanged | ready in under 3 s; a file changed meanwhile is read again |
+| C15 | completion in an object of 3.5 MB, directly after a key | 100 ms at p95 through the packaged server |
+| C16 | references to a common field in 290 MB | the first results within 1 s; a key meanwhile within 100 ms |
+| C17 | compiled objects of `cal-open-library`: the cursor before each member name | the name that stands there is among the proposals |
+
+## Not in this milestone
+
+Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4), members of .NET types (RES-013).
+
+## Work order
+
+1. References: search, bind, group by object; C1 to C3, C16.
+2. Events: bind the attributes, both directions, lens; C4.
+3. Completion after `.` and `::`, in arguments, and of bare names; C5 to C7, C15, C17.
+4. Objects in declarations, and adding a variable; C8, C9.
+5. Signatures, with placeholders; C10.
+6. Hints F-INL-2, 3, 5, 6; type definition; record calls (F-NAV-11); properties in hover and completion; C11, C12.
+7. Report layouts; C13.
+8. The cache; C14.
+9. Number ranges (F-WSP-12).

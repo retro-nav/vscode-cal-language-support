@@ -9,6 +9,7 @@ const OUT = 'catalog';
 
 const sources: Record<string, string[]> = JSON.parse(readFileSync('tools/catalog/sources.json', 'utf8')).nav2018;
 const overrides = JSON.parse(readFileSync('tools/catalog/overrides.json', 'utf8'));
+const descriptions: Record<string, string> = JSON.parse(readFileSync('tools/catalog/descriptions.json', 'utf8')).items;
 const supplement = JSON.parse(readFileSync('tools/catalog/supplement.json', 'utf8'));
 const product = JSON.parse(readFileSync('tools/catalog/product.json', 'utf8'));
 const problems: string[] = [];
@@ -207,6 +208,7 @@ const functions = sources.function.filter(slug => !overrides.notFunctions.includ
 functions.push(...supplement.functions);
 
 // C/SIDE's own symbol list completes the help and checks its signatures by parameter count.
+const bodyOf = (slug: string) => plain(page(slug).body);
 const RETURN_TYPES: Record<string, string> = overrides.productReturnTypes;
 const shape = (params: Param[]) => `${params.filter(p => !p.optional && !p.repeats).length}..${params.some(p => p.repeats) ? '*' : params.length}`;
 const documented = Map.groupBy(functions, f => f.name as string);
@@ -227,6 +229,17 @@ for (const f of functions) for (const g of f.signatures) {
   const allowed = (shapes.get(f.name) ?? []).map(p => shape(p.params));
   if (!allowed.includes(shape(g.params)) && !(overrides.shapeExceptions[f.name] ?? []).includes(shape(g.params))) problems.push(`${f.name} (${f.owners}): takes ${shape(g.params)} arguments, C/SIDE says ${[...new Set(allowed)].join(' or ')}`);
 }
+
+// Our own words, and whether the code stops when the result is not used (EXP-023). The help says that in a sentence of its own.
+const unused = new Set(Object.keys(descriptions));
+for (const f of functions as { name: string; owners: string[]; docs?: string; signatures: Signature[]; description?: string; stops?: true }[]) {
+  const key = [...f.owners.map(o => `${o}.${f.name}`), f.name].find(k => k in descriptions);
+  if (key) { f.description = descriptions[key]; unused.delete(key); }
+  else if (f.owners[0] === 'Variant' && f.name.startsWith('IS')) f.description = 'Does the variant hold a value of this type?';
+  const says = f.docs && bodyOf(f.docs.slice(BASE.length)).split(/(?<=\.)\s+/).some(s => /\b(?:omit|do not (?:use|include)|omitted)\b[^.]*\breturn value\b/i.test(s) && /run-?time error|terminate|will end|error occurs/i.test(s));
+  if (!overrides.neverStops.includes(`${f.owners[0]}.${f.name}`) && (says || overrides.stops.includes(`${f.owners[0]}.${f.name}`))) f.stops = true;
+}
+for (const key of unused) problems.push(`descriptions.json: no function ${key}`);
 
 sortBy(functions, f => `${f.form}\u0000${f.owners.join()}\u0000${f.name}\u0000${f.docs}`);
 

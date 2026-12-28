@@ -65,6 +65,7 @@ Target        = Table [ "." Field ] [ "WHERE" "(" Filters ")" ] ;
 - **PRP-013** Left of `=` in `WHERE`: a field of the **target** table. Inside `FIELD(…)`: a field of the table that **owns** the property. In an `IF` condition: fields of the owner.
 - **PRP-014** `[CORPUS]` The help omits `FIELD(…)` from the `TableRelation` grammar, but compiled objects use it: `WHERE (TableNo=FIELD(Table ID))`.
 - **PRP-015** `[MS]` Without a field, a relation targets the primary key field of the related table.
+- **PRP-017** `[PRODUCT]` `Date=FIELD(UPPERLIMIT(Date Filter))` takes only the upper end of the filter: everything **up to** it, and not that one day. The database marks such filters `OnlyMaxLimit`, and they are the difference between `Balance at Date` and `Net Change` of table 15, which have the same formula otherwise.
 - **PRP-016** `[MS]` A `CalcFormula` result type is limited: `Exist` → `Boolean`, `Count` → `Integer`, `Sum` and `Average` → numeric.
 
 ## Views
@@ -78,7 +79,7 @@ View = [ "SORTING" "(" Field { "," Field } ")" ] [ "ORDER" "(" ( "Ascending" | "
 
 Fields belong to the table the view applies to: the page's or data item's own table, but for `RunPageView` and `SubPageView` the **target page's** source table.
 
-- **PRP-021** `[OBS]` `DataItemTableFilter` (queries) and `ColumnFilter` are the same filter list without the `WHERE ( … )` around it.
+- **PRP-021** `[OBS]` `DataItemTableFilter` (queries) and `ColumnFilter` are the same filter list without the `WHERE ( … )` around it. `[PRODUCT]` The first names fields of the data item's table, the second the **column** it stands on: CRONUS stores the number of the column.
 
 ## Links
 
@@ -86,15 +87,16 @@ Fields belong to the table the view applies to: the page's or data item's own ta
 
 | Property | Left side | Inside `FIELD()` |
 | --- | --- | --- |
-| `DataItemLink` (report) `[MS]` | this data item | the parent named by `DataItemLinkReference` |
+| `DataItemLink` (report) `[PRODUCT]` | this data item | the data item named by `DataItemLinkReference`; without it, the last one before with a lower indentation `[MS]` |
 | `DataItemLink` (query) `[MS]` | this data item | `DataItem.Field` of an upper item |
 | `LinkFields` (XMLport) `[CORPUS]` | this element's table | the element named by `LinkTable` |
-| `SubPageLink` `[PRODUCT]` | the **sub-page's** table | the enclosing page's table |
+| `SubPageLink` `[PRODUCT]` | the **sub-page's** table | the enclosing page's table, or that of the part named by `ProviderID` (PRP-034) |
 | `RunPageLink` `[PRODUCT]` | the **target page's** table | the current page's table |
 
-The last two read the opposite way from the first. For them CRONUS proves the left side; `[OBS]` what stands inside `FIELD()` follows from use. Getting this backwards resolves names to the wrong table.
+The last two read the opposite way from the first. Getting this backwards resolves names to the wrong table. CRONUS proves both sides: read this way, the two fields have the same type in all but one of some 4,000 links.
 
 - **PRP-031** `[OBS]` A link can name any enclosing data item directly: `Item No.=Item."No."`. `DataItemLinkReference` and `LinkTable` name it by its *data item or element* name, not by table.
+- **PRP-034** `[PRODUCT]` A part with `ProviderID` follows another part instead of the page. Its value is the number of that control, and what stands inside `FIELD()` in `SubPageLink` belongs to the table of **that** part's page. On page 42 the FactBox for the sales line follows control 58, the lines.
 - **PRP-032** `[OBS]` `PagePartID` does not change what `Rec` means on its own control: only the left side of `SubPageLink` belongs to the sub-page.
 - **PRP-033** `[OBS]` `SourceField=Sales Header::Sell-to Customer No.`: the part before `::` and the part after it are single names, spaces included. The left side is the element's variable name or the table's name.
 

@@ -1,0 +1,51 @@
+{
+  "names": {
+    "SourceTable=Table50001;": [
+      "object Table 50001"
+    ],
+    "SourceTableView=SORTING(Full Name,Code)": [
+      "field Harbour.Full Name",
+      "field Harbour.Code"
+    ],
+    "WHERE(Code=FILTER(<>''));": [
+      "field Harbour.Code"
+    ],
+    "CardPageID=Harbour List;": [
+      "object Page 50011"
+    ],
+    "LookupPageID=Page50011;": [
+      "object Page 50011"
+    ],
+    "DrillDownPageID=Harbour List;": [
+      "object Page 50011"
+    ],
+    "RunObject=Page 50012;": [
+      "object Page 50012"
+    ],
+    "RunPageView=SORTING(Code);": [
+      "field Boat.Code"
+    ],
+    "RunPageLink=Harbour Code=FIELD(Code),": [
+      "field Boat.Harbour Code",
+      "field Harbour.Code"
+    ],
+    "Kind=CONST(Motor) }": [
+      "field Boat.Kind",
+      "option Motor=1"
+    ],
+    "RunObject=Report 50099;": [
+      "object Report ?"
+    ],
+    "RunObject=Page Harbour List;": [
+      "object Page 50011"
+    ],
+    "RunPageLink=Code=FIELD(Code) }": [
+      "field Harbour.Code",
+      "field Harbour.Code"
+    ],
+    "RunPageLink=No.=FIELD(Code) }": [
+      "unknown table",
+      "field Harbour.Code"
+    ]
+  }
+}

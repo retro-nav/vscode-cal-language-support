@@ -1121,5 +1121,7 @@
    "1..2",
    "1..1"
   ]
- }
+ },
+  "stops": ["System.EVALUATE", "Record.FIND", "System.CREATE", "FilterPageBuilder.ADDRECORD", "FilterPageBuilder.ADDRECORDREF", "FilterPageBuilder.ADDTABLE", "InStream.READ", "InStream.READTEXT", "OutStream.WRITE"],
+  "neverStops": ["RecordRef.HASFILTER"]
 }

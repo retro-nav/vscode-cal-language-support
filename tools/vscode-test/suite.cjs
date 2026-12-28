@@ -44,7 +44,7 @@ const tests = {
   async 'F-WSP-4: the workspace is read, and followed when files come and go'() {
     const state = async () => { await vscode.commands.executeCommand('cal.reportProblem'); const { state } = JSON.parse(await vscode.env.clipboard.readText()); await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor'); return state.index; };
     const reach = files => until(`${files} files`, async () => { const s = await state(); return s.state === 'ready' && s.files === files && s; });
-    const files = 4; // the letter is no C/AL
+    const files = 5; // the letter is no C/AL
     assert.ok((await reach(files)).objects >= files);
     fs.mkdirSync(file('extra').fsPath);
     fs.copyFileSync(file('page.txt').fsPath, file('extra/one.TXT').fsPath);
@@ -103,7 +103,7 @@ const tests = {
     try {
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
       const doc = await until('right encoding', () => vscode.workspace.textDocuments.find(d => d.uri.path === copy.path && d.languageId === 'cal' && d.encoding === 'windows1252'));
-      assert.ok(!doc.getText().includes('\ufffd'));
+      await until('right letters', () => doc.getText().includes('Größe') && !doc.getText().includes('\ufffd')); // the text follows the encoding a moment later
       assert.equal(vscode.workspace.getConfiguration('files').inspect('associations').workspaceValue, undefined);
     } finally { await settings.update('encoding', undefined, vscode.ConfigurationTarget.Workspace); fs.rmSync(copy.fsPath); }
   },
@@ -154,6 +154,34 @@ const tests = {
     await type('END;');
     assert.equal(text(), 'BEGIN\n  f();\nEND;');
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  },
+  async 'F-HOV-1, F-NAV-1, F-INL-1, F-HL-2, F-NAV-5: hover, definition, hints, colours and occurrences reach the editor'() {
+    const uri = file('names.cal'), editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri)), doc = editor.document;
+    const ask = (what, ...more) => vscode.commands.executeCommand(`vscode.${what}`, uri, ...more), all = new vscode.Range(0, 0, doc.lineCount, 0);
+    const on = (row, word) => doc.positionAt(doc.getText().indexOf(row) + row.indexOf(word) + 1);
+    const at = on('Owner.SETRANGE(Name', 'Name');
+    const [hover] = await until('hover', async () => { const h = await ask('executeHoverProvider', at); return h.length && h; });
+    assert.match(hover.contents[0].value, /Field 1 of table 50003 \*\*Owner\*\*/);
+    const [to] = await ask('executeDefinitionProvider', at);
+    assert.equal(doc.getText(to.range ?? to.targetSelectionRange), 'Name');
+    const hints = await ask('executeInlayHintProvider', all);
+    assert.ok(hints.some(h => (typeof h.label === 'string' ? h.label : h.label[0].value) === 'Owner' && h.position.line === on('Owner@1', 'Owner').line));
+    const { data } = await ask('provideDocumentRangeSemanticTokens', all);
+    assert.ok(data.length > 50);
+    assert.equal(vscode.workspace.getConfiguration('editor', doc).get('semanticHighlighting.enabled'), true);
+    const marks = await ask('executeDocumentHighlights', on('Owner@1', 'Owner'));
+    assert.deepEqual(marks.map(m => doc.getText(m.range)), ['Owner', 'Owner']);
+    const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
+    assert.equal(found[0].name, 'Table 50003 Owner');
+  },
+  async 'F-WSP-6: Go to Object opens the object that was typed'() {
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('page.txt')));
+    await vscode.commands.executeCommand('cal.goToObject', 't50002');
+    await until('the object in the editor', async () => {
+      await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+      const { activeTextEditor: e } = vscode.window;
+      return e?.document.uri.path.endsWith('/names.cal') && e.document.lineAt(e.selection.active.line).text.trim() === 'OBJECT Table 50002 Harbour';
+    });
   },
   async 'F-WSP-13: the report holds no source code'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('cp850.cal')));

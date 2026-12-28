@@ -11,13 +11,14 @@ export async function activate(context: vscode.ExtensionContext) {
   client = new LanguageClient('cal', 'C/AL', { run: { module, transport: TransportKind.ipc }, debug: { module, transport: TransportKind.ipc } }, {
     documentSelector: [{ language: 'cal' }],
     outputChannel: log,
-    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding') },
+    initializationOptions: { problemsOff: vscode.workspace.getConfiguration('cal').get('problems.off'), encoding: vscode.workspace.getConfiguration('cal').get('encoding'), completeWorkspace: vscode.workspace.getConfiguration('cal').get('completeWorkspace'), hints: vscode.workspace.getConfiguration('cal').get('hints') },
     synchronize: { configurationSection: 'cal' },
   });
   context.subscriptions.push(
     log, client,
     vscode.workspace.onDidOpenTextDocument(d => void opened(d, log)),
     vscode.commands.registerCommand('cal.readWorkspace', () => client?.sendRequest('cal/index/start')),
+    vscode.commands.registerCommand('cal.goToObject', goToObject),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => { const d = vscode.window.activeTextEditor?.document; if (d) { asked.delete(d.uri.toString()); await checkEncoding(d, true); } }),
   );
@@ -26,6 +27,35 @@ export async function activate(context: vscode.ExtensionContext) {
   void warnAboutOtherOwner(context);
 }
 export const deactivate = () => client?.stop();
+
+interface Target { title: string; location: { uri: string; range: { start: { line: number; character: number } } } }
+/** `t18`, `cod80`, `sales-post`: the server decides what fits, as it does for the symbol search (F-WSP-6). A key binding may bring the text along. */
+function goToObject(query?: string) {
+  const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { target: Target }>();
+  pick.placeholder = 'Number or name: t18, cod80, page customer, sales-post';
+  let last = 0;
+  const show = async (query: string) => {
+    const mine = ++last;
+    pick.busy = true;
+    const answer = await client?.sendRequest<{ complete: boolean; objects: Target[] }>('cal/objects', { query }).catch(() => undefined);
+    if (mine !== last) return;
+    pick.busy = false;
+    pick.title = answer && !answer.complete ? 'Go to Object: the workspace has not been read completely' : 'Go to Object';
+    pick.items = (answer?.objects ?? []).map(target => ({ label: target.title, description: vscode.workspace.asRelativePath(vscode.Uri.parse(target.location.uri)), alwaysShow: true, target }));
+  };
+  pick.onDidChangeValue(show);
+  pick.onDidAccept(async () => {
+    const [chosen] = pick.selectedItems;
+    if (!chosen) return; // the answer is still on its way
+    pick.hide();
+    const { uri, range: { start } } = chosen.target.location, at = new vscode.Position(start.line, start.character);
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.parse(uri)), { selection: new vscode.Range(at, at) });
+  });
+  pick.onDidHide(() => { last++; pick.dispose(); });
+  pick.show();
+  if (typeof query === 'string') pick.value = query;
+  void show(pick.value);
+}
 
 /** `.txt` and `.nav` belong to others too: such a file is ours only when its first line says so (F-WSP-3). */
 async function opened(document: vscode.TextDocument, log: vscode.LogOutputChannel) {

@@ -1,8 +1,10 @@
 import { dirname, join } from 'node:path';
 import {
-  type Connection, type Diagnostic, DiagnosticSeverity, type DocumentSymbol, FoldingRangeKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
+  type Connection, type Diagnostic, DiagnosticSeverity, type DocumentHighlight, DocumentHighlightKind, type DocumentSymbol, type InlayHint, SemanticTokensBuilder, FoldingRangeKind, MarkupKind, ProposedFeatures, SymbolKind, DidChangeWatchedFilesNotification, FileChangeType, TextDocumentSyncKind, WatchKind, createConnection,
 } from 'vscode-languageserver/node';
-import { CalDocument, type Edit, declarations, Lines, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { type Binding, COLOURS, CalDocument, type Edit, type HintKinds, Meanings, SHADES, colour, hints, pairs, declarations, Lines, findObject, pack, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { SLICE, places, search, symbol, titleOf } from './find.ts';
+import { hover } from './hover.ts';
 import { Index, fileOf } from './index.ts';
 import { showProgress } from './progress.ts';
 
@@ -13,6 +15,10 @@ class Open {
   lines: Lines;
   /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
   text: string;
+  /** What the names mean, for this text and what the index knew then. */
+  private known?: { meanings: Meanings; doc: CalDocument; edits: number; generation: number };
+  /** Grows with every change of the text. */
+  edits = 0;
   constructor(text: string, version: number) { this.version = version; this.text = text; this.doc = new CalDocument(text); this.lines = new Lines(text); }
   show(text: string) { this.text = text; this.lines = new Lines(text); }
   offset(p: { line: number; character: number }) {
@@ -21,9 +27,18 @@ class Open {
     while (end > start && /[\r\n]/.test(this.text[end - 1])) end--;
     return Math.min(start + p.character, end); // a column behind the end of a line means its end
   }
+  meanings(index: Index): Meanings {
+    const generation = index.now();
+    if (this.known?.doc !== this.doc || this.known.edits !== this.edits || this.known.generation !== generation) this.known = { meanings: new Meanings(this.doc, index), doc: this.doc, edits: this.edits, generation };
+    return this.known.meanings;
+  }
   range(start: number, end: number) { return { start: this.lines.position(start), end: this.lines.position(end) }; }
 }
 
+/** Navigation waits this long for the index at most (Q-PER-5). */
+const WAIT = 1500;
+/** Colours and hints are asked for again this long after something else changed. */
+const SETTLE = 300;
 const RULES = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
 const CHAPTERS: Record<string, string> = { FMT: '01-source-format', LEX: '02-lexical', TYP: '03-types', EXP: '04-expressions', STM: '05-statements', DCL: '06-declarations', SEM: '10-compile-time-rules' };
 
@@ -36,8 +51,10 @@ const symbolKinds: Record<OutlineKind, SymbolKind> = {
 /** `worker` is the program of the threads that read the workspace. */
 export function serve(connection: Connection, worker: string) {
   const open = new Map<string, Open>();
-  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false;
-  const index = new Index(worker, () => progress()), progress = showProgress(connection, index, () => canProgress);
+  let off = new Set<string>(), folders: string[] = [], encoding: string | undefined, canProgress = false, canWatch = false, canFolders = false, whole = false, canRecolour = false, canHintAgain = false;
+  let wanted: HintKinds = { objectNames: true, textConstants: true };
+  const hintsFrom = (s?: Partial<HintKinds>): HintKinds => ({ objectNames: s?.objectNames !== false, textConstants: s?.textConstants !== false });
+  const index = new Index(worker, () => { progress(); if (!index.busy) again(); }), progress = showProgress(connection, index, () => canProgress);
   const chosen = (setting: unknown) => (typeof setting === 'string' && setting !== 'auto' ? setting : undefined);
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
   const local = () => [...new Set(folders.filter(f => fileOf(f) !== f).map(fileOf))];
@@ -45,6 +62,10 @@ export function serve(connection: Connection, worker: string) {
   connection.onInitialize(({ initializationOptions, workspaceFolders, capabilities: { window, workspace } }) => {
     off = new Set(initializationOptions?.problemsOff ?? []);
     encoding = chosen(initializationOptions?.encoding);
+    whole = initializationOptions?.completeWorkspace === true;
+    wanted = hintsFrom(initializationOptions?.hints);
+    canRecolour = workspace?.semanticTokens?.refreshSupport === true;
+    canHintAgain = workspace?.inlayHint?.refreshSupport === true;
     folders = (workspaceFolders ?? []).map(f => f.uri);
     canProgress = window?.workDoneProgress === true;
     canWatch = workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
@@ -53,6 +74,9 @@ export function serve(connection: Connection, worker: string) {
       capabilities: {
         textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
         documentSymbolProvider: true, foldingRangeProvider: true, selectionRangeProvider: true,
+        hoverProvider: true, definitionProvider: true, workspaceSymbolProvider: true, documentHighlightProvider: true, inlayHintProvider: true,
+        // Only what is on the screen: colouring 3.5 MB after every key would delay everything else.
+        semanticTokensProvider: { legend: { tokenTypes: [...COLOURS], tokenModifiers: [...SHADES] }, range: true, full: false },
         workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
       },
       serverInfo: { name: 'cal-language-server' },
@@ -96,7 +120,7 @@ export function serve(connection: Connection, worker: string) {
     void connection.sendDiagnostics({ uri, version: o.version, diagnostics });
   };
 
-  connection.onDidOpenTextDocument(({ textDocument: d }) => { const o = new Open(d.text, d.version); open.set(d.uri, o); if (counts(d.uri)) index.opened(d.uri, () => declarations(o.doc)); publish(d.uri); });
+  connection.onDidOpenTextDocument(({ textDocument: d }) => { const o = new Open(d.text, d.version); open.set(d.uri, o); if (counts(d.uri)) index.opened(d.uri, () => pack(declarations(o.doc), o.lines)); publish(d.uri); });
   connection.onDidChangeTextDocument(({ textDocument: d, contentChanges }) => {
     const o = open.get(d.uri);
     if (!o) return;
@@ -118,7 +142,9 @@ export function serve(connection: Connection, worker: string) {
     }
     o.text = o.doc.text;
     o.version = d.version;
+    o.edits++;
     index.edited(d.uri);
+    if (open.size > 1) again();
     publish(d.uri); // at once: outline and folding of a large object, which the editor asks for next, would delay it
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
@@ -129,6 +155,9 @@ export function serve(connection: Connection, worker: string) {
   connection.onDidChangeConfiguration(({ settings }) => {
     off = new Set(settings?.cal?.problems?.off ?? []);
     for (const uri of open.keys()) publish(uri);
+    whole = settings?.cal?.completeWorkspace === true;
+    wanted = hintsFrom(settings?.cal?.hints);
+    if (canHintAgain) void connection.languages.inlayHint.refresh();
     const now = chosen(settings?.cal?.encoding);
     if (now !== encoding) { encoding = now; void index.start(local(), encoding); }
   });
@@ -156,11 +185,102 @@ export function serve(connection: Connection, worker: string) {
     });
   });
 
+  // ---- what names mean (F-HOV, F-NAV)
+
+  /** The name at a place. Waits a moment for the index only when the answer depends on what is not known yet (Q-PER-5). */
+  async function nameAt(uri: string, position: { line: number; character: number }, stopped: () => boolean): Promise<{ o: Open; name: Binding; complete: boolean } | undefined> {
+    const ask = () => { const o = open.get(uri), name = o?.meanings(index).at(o.offset(position)); return o && name && { o, name }; };
+    let found = ask();
+    const open_ = found && (found.name.unsure || found.name.meaning.is === 'unknown' || found.name.meaning.is === 'no member' || (found.name.meaning.is === 'object' && !found.name.meaning.object));
+    const complete = await index.ready(open_ ? WAIT : 0);
+    if (stopped()) return undefined;
+    if (open_) found = ask();
+    return found && { ...found, complete };
+  }
+  connection.onHover(async ({ textDocument: { uri }, position }, token) => {
+    const found = await nameAt(uri, position, () => token.isCancellationRequested);
+    if (!found) return null;
+    const { o, name, complete } = found, [part] = o.meanings(index).parts(name.start, name.end);
+    const value = hover(name, { doc: o.doc, complete: complete || !local().length, whole, find: type => findObject(index, part.declared, type) });
+    return value ? { contents: { kind: MarkupKind.Markdown, value }, range: o.range(name.start, name.end) } : null;
+  });
+  let told = 0;
+  connection.onDefinition(async ({ textDocument: { uri }, position }, token) => {
+    const found = await nameAt(uri, position, () => token.isCancellationRequested);
+    if (!found) return null;
+    const to = places(found.name.meaning, index, { uri, range: (a, b) => found.o.range(a, b) });
+    if (!to.length && !found.complete && index.busy && Date.now() - told > 10_000) { told = Date.now(); connection.window.showInformationMessage('C/AL: The workspace is still being read. Try again when that is done.'); }
+    return to;
+  });
+  connection.onWorkspaceSymbol(async ({ query }, token) => { await index.ready(WAIT); return token.isCancellationRequested ? [] : (await search(index, query, true, () => token.isCancellationRequested)).map(symbol); });
+  /** For *Go to object* (F-WSP-6). */
+  connection.onRequest('cal/objects', async ({ query }: { query: string }, token) => ({
+    complete: await index.ready(0),
+    objects: (await search(index, query, false, () => token.isCancellationRequested)).map(h => ({ title: titleOf(h.object), location: symbol(h).location })),
+  }));
+
+  // ---- colours, hints and occurrences: what is known now, without waiting for the index (Q-PER-5)
+
+  let shown = -1, settling: NodeJS.Timeout | undefined;
+  /** What other files say has changed, so names here may mean something else now. */
+  function again() {
+    if (settling || !(canRecolour || canHintAgain)) return;
+    settling = setTimeout(() => {
+      settling = undefined;
+      const now = index.now();
+      if (now === shown || !open.size) return;
+      shown = now;
+      if (canRecolour) connection.languages.semanticTokens.refresh();
+      if (canHintAgain) void connection.languages.inlayHint.refresh();
+    }, SETTLE);
+  }
+  connection.languages.semanticTokens.onRange(({ textDocument: { uri }, range }) => {
+    const o = open.get(uri), tokens = new SemanticTokensBuilder();
+    if (!o) return tokens.build();
+    let line = -1, column = 0;
+    for (const b of o.meanings(index).between(o.offset(range.start), o.offset(range.end))) {
+      const c = colour(b, o.doc.text.slice(b.start, b.end)), at = o.lines.position(b.start);
+      // No name goes over the end of a line, and two at one place would break the colours of the whole file.
+      if (!c || at.line < line || (at.line === line && at.character < column) || o.lines.position(b.end).line !== at.line) continue;
+      tokens.push(at.line, at.character, b.end - b.start, COLOURS.indexOf(c.type), c.shades.reduce((bits, s) => bits | (1 << SHADES.indexOf(s)), 0));
+      line = at.line; column = at.character + b.end - b.start;
+    }
+    return tokens.build();
+  });
+  connection.languages.inlayHint.on(({ textDocument: { uri }, range }) => {
+    const o = open.get(uri);
+    if (!o) return [];
+    const found: InlayHint[] = [];
+    for (const h of hints(o.doc, o.meanings(index), o.offset(range.start), o.offset(range.end), wanted)) {
+      const [location] = h.of.meaning.is === 'object' ? places(h.of.meaning, index, { uri, range: (a, b) => o.range(a, b) }) : [];
+      found.push({ position: o.lines.position(h.at), label: location ? [{ value: h.text, location }] : h.text, paddingLeft: true });
+    }
+    return found;
+  });
+  connection.onDocumentHighlight(async ({ textDocument: { uri }, position }, token): Promise<DocumentHighlight[]> => {
+    const o = open.get(uri);
+    if (!o) return [];
+    const { edits } = o, offset = o.offset(position), words = pairs(o.doc, offset);
+    if (words) return words.map(w => ({ range: o.range(w.start, w.start + w.node.width), kind: DocumentHighlightKind.Text }));
+    const meanings = o.meanings(index), name = meanings.at(offset), found: DocumentHighlight[] = [];
+    // An empty list: with none at all the editor would mark every word that looks the same.
+    if (!name) return [];
+    let since = performance.now();
+    for (const some of meanings.same(name)) {
+      for (const b of some) found.push({ range: o.range(b.start, b.end), kind: b.declares ? DocumentHighlightKind.Text : b.writes ? DocumentHighlightKind.Write : DocumentHighlightKind.Read });
+      if (performance.now() - since < SLICE) continue;
+      await new Promise(setImmediate);
+      if (token.isCancellationRequested || o.edits !== edits || open.get(uri) !== o) return [];
+      since = performance.now();
+    }
+    return found;
+  });
+
   /** For the problem report (F-WSP-13): numbers only, no names and no source text. */
   connection.onRequest('cal/state', () => ({ index: index.status, open: [...open.values()].map(o => ({
     characters: o.doc.text.length, lines: o.lines.count, problems: o.doc.problems().length, notUnderstood: o.doc.gaps(), lastRead: o.doc.lastParse,
   })) }));
-  connection.onShutdown(() => index.stop());
+  connection.onShutdown(() => { clearTimeout(settling); index.stop(); });
   connection.listen();
 }
 

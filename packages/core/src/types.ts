@@ -11,8 +11,8 @@ export interface Type {
 export const UNKNOWN: Type = { kind: '' };
 
 /** Types that name an object. Numbers behind other types are lengths (OBJ-082). */
-export const OBJECT_KINDS: Record<string, string> = { record: 'Table', codeunit: 'Codeunit', page: 'Page', testpage: 'Page', report: 'Report', testrequestpage: 'Report', query: 'Query', xmlport: 'XMLport' };
-const KINDS: Record<string, string> = {
+export const OBJECT_KINDS: Record<string, string | undefined> = { __proto__: null!, record: 'Table', codeunit: 'Codeunit', page: 'Page', testpage: 'Page', report: 'Report', testrequestpage: 'Report', query: 'Query', xmlport: 'XMLport' };
+const KINDS: Record<string, string | undefined> = { __proto__: null!, // any word can be typed, `constructor` too
   record: 'Record', codeunit: 'Codeunit', page: 'Page', testpage: 'TestPage', report: 'Report', testrequestpage: 'TestRequestPage', query: 'Query', xmlport: 'XMLport',
   recordref: 'RecordRef', fieldref: 'FieldRef', keyref: 'KeyRef', recordid: 'RecordID', bigtext: 'BigText', instream: 'InStream', outstream: 'OutStream', dotnet: 'DotNet', blob: 'BLOB',
 };
@@ -38,7 +38,7 @@ function read(written: string, options: string): Type {
   if (rest.startsWith("'")) { type.kind = 'Option'; type.options = members(rest.replace(/^'|'$/g, '').replace(/''/g, "'")); return type; }
   const word = /^[A-Za-z]+/.exec(rest)?.[0] ?? '';
   type.kind = KINDS[fold(word)] ?? word;
-  if (type.kind === 'Option') type.options = members(options);
+  if (type.kind === 'Option' && options) type.options = members(options); // without a list nothing is known of its members
   if (OBJECT_KINDS[fold(word)]) {
     const which = rest.slice(word.length).trim(), id = /^\d+/.exec(which);
     if (id) type.id = Number(id[0]); else if (which) type.object = unquoted(which);

@@ -1,4 +1,4 @@
-import { type Green, type NodeProblem, token } from './green.ts';
+import { type Green, type NodeProblem, derived, token } from './green.ts';
 import { K } from './kinds.ts';
 import { type Context, Parser } from './structure.ts';
 
@@ -212,6 +212,7 @@ export class CalDocument {
       // A problem of an outer node that lies behind the change moves with the text.
       for (const p of outer.problems ?? []) if (path[i].start + p.at >= from) p.at += delta;
       outer.refresh();
+      derived.delete(outer);
       if (i && outer.hasProblem !== had) { const beside = path[i - 1].node.children!; if (leftOverBehind(beside, beside.indexOf(outer))) return false; }
     }
     return true;
@@ -252,6 +253,7 @@ export class CalDocument {
     section.problems = [...had.filter(p => p.at < from), ...(fresh.problems ?? []).map(p => ({ ...p, at: p.at + from })), ...had.filter(p => p.at >= to).map(p => ({ ...p, at: p.at + delta }))];
     if (!section.problems.length) section.problems = null;
     section.refresh();
+    derived.delete(section);
     return this.refresh(path, at, delta) ? { start: first.start, end: at, far: [...parser.far] } : undefined;
   }
 

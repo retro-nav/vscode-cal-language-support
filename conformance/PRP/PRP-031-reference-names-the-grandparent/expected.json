@@ -1,0 +1,33 @@
+{
+  "names": {
+    "DataItemTableView=SORTING(Code) WHERE(Full Name=CONST(x));": [
+      "field Harbour.Code",
+      "field Harbour.Full Name"
+    ],
+    "ReqFilterFields=Code,Date Filter;": [
+      "field Harbour.Code",
+      "field Harbour.Date Filter"
+    ],
+    "CalcFields=Boats }": [
+      "field Harbour.Boats"
+    ],
+    "DataItemLink=Harbour Code=FIELD(Code) }": [
+      "field Boat.Harbour Code",
+      "field Harbour.Code"
+    ],
+    "DataItemLinkReference=Harbour;": [
+      "data item Harbour"
+    ],
+    "DataItemLink=Code=FIELD(Full Name) }": [
+      "field Boat.Code",
+      "field Harbour.Full Name"
+    ],
+    "DataItemLinkReference=Nobody;": [
+      "nothing"
+    ],
+    "DataItemLink=No.=FIELD(Code) }": [
+      "field Boat.No.",
+      "unknown table"
+    ]
+  }
+}

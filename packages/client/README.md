@@ -2,7 +2,7 @@
 
 Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Business Central 14) in VS Code.
 
-**Early version.** It works on one file at a time and does not change your code.
+**Early version.** It reads your whole folder of exports and does not change your code.
 
 - **Colours** that know where they are: `{ }` is a comment inside code and structure outside it, and a caption *Begin-Total* is not a keyword.
 - **Outline and breadcrumbs**: fields, keys, controls, actions, data items and elements as a tree, with their triggers and all functions.
@@ -16,6 +16,18 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     Found := FALSE;
   ```
 
+- **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link.
+- **Go to Definition** from names and from numbers, in code, formulas, relations and links.
+- **C/AL: Go to Object…** and the symbol search find `t18`, `cod80` or a part of a name.
+- **Hints** show what the export leaves out:
+
+  ```
+  Cust@1000 : Record 18;        ← Customer
+  ERROR(Text001,Name);          ← %1 is blocked.
+  ```
+
+- **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
+- **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
 
 `.cal` files open as C/AL. A `.txt` or `.nav` file does when its first line is an object header, such as `OBJECT Table 18 Customer`. Upper and lower case make no difference: `.CAL`, `.TXT` and `.NAV` work the same.

@@ -1,0 +1,16 @@
+{
+  "names": {
+    "{    ;Code                                    ;SumIndexFields=Boats;": [
+      "field Harbour.Code",
+      "field Harbour.Boats"
+    ],
+    "{    ;Full Name,Code                           }": [
+      "field Harbour.Full Name",
+      "field Harbour.Code"
+    ],
+    "{ 1   ;DropDown            ;Code,Full Name                           }": [
+      "field Harbour.Code",
+      "field Harbour.Full Name"
+    ]
+  }
+}

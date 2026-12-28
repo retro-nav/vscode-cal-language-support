@@ -1,0 +1,25 @@
+{
+  "names": {
+    "OBJECT Codeunit 50041 Reader": [
+      "declares object Codeunit 50041",
+      "declares object Codeunit 50041"
+    ],
+    "TableNo=50001;": [
+      "object Table 50001"
+    ],
+    "Permissions=TableData 50000=rimd,": [
+      "object Table 50000"
+    ],
+    "TableData 50099=r;": [
+      "object Table ?"
+    ],
+    "List@1 : Query 50040;": [
+      "declares local List",
+      "object Query 50040"
+    ],
+    "Boat@2 : ARRAY [2] OF TEMPORARY Record 50000;": [
+      "declares local Boat",
+      "object Table 50000"
+    ]
+  }
+}

@@ -1,32 +1,34 @@
-import { type ObjectDeclaration, Names, declarations } from './declarations.ts';
+import { type ObjectDeclaration, Names, declarations, pack } from './declarations.ts';
 import { CalDocument } from './document.ts';
 import { type Encoding, decode, detectEncoding } from './encoding.ts';
+import { Lines } from './lines.ts';
 
 const HEADER = /^OBJECT[ \t]+\[?[ \t]*[A-Za-z]+[ \t]+\d/i, HEADER_LENGTH = 200;
 const NL = 10, CR = 13, J = 74, BRACE = 125;
 
-/** What a file declares. */
+/** What a file declares, with places that need no text. */
 export function fileDeclarations(bytes: Uint8Array, configured?: Encoding, names = new Names()): ObjectDeclaration[] {
-  return declarations(CalDocument.declarations(decode(bytes, detectEncoding(bytes, configured).encoding)), names);
+  const text = decode(bytes, detectEncoding(bytes, configured).encoding);
+  return pack(declarations(CalDocument.declarations(text), names), new Lines(text));
 }
 
 /**
  * The same for a file that is too large to be read at once: a complete export can be one file of 300 MB. It is cut where an object seems to
  * begin (FMT-010): a header at column 1, after a `}` alone at column 1. Inside a comment, a text or a layout this can find objects that are
- * none, so it is only for files that no editor opens. Places are those in the text of the whole file.
+ * none, so it is only for files that no editor opens. Places are those in the whole file.
  */
 export function* largeDeclarations(size: number, read: (from: number, to: number) => Uint8Array, configured?: Encoding, names = new Names(), window = 1 << 24): Generator<ObjectDeclaration> {
   const encoding = encodingOf(size, read, configured, window);
-  let from = 0, offset = 0, length = window;
+  let from = 0, line = 0, length = window;
   while (from < size) {
     const bytes = read(from, Math.min(size, from + length)), last = from + bytes.length >= size, cuts = [0, ...starts(bytes, encoding, last)];
     if (!bytes.length) return;
     if (last) cuts.push(bytes.length);
     else if (cuts.length === 1) { length *= 2; continue; } // an object larger than the window
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const text = decode(bytes.subarray(cuts[i], cuts[i + 1]), encoding);
-      for (const o of declarations(CalDocument.declarations(text), names)) { move(o, offset); yield o; }
-      offset += text.length;
+      const text = decode(bytes.subarray(cuts[i], cuts[i + 1]), encoding), lines = new Lines(text);
+      yield* pack(declarations(CalDocument.declarations(text), names), lines, line);
+      line += lines.count - 1; // every cut is the beginning of a line
     }
     from += cuts[cuts.length - 1];
     length = window;
@@ -60,8 +62,4 @@ function* starts(bytes: Uint8Array, encoding: Encoding, last: boolean): Generato
     if (before < 0 || unit(before) !== BRACE || (before > 0 && unit(before - wide) !== NL && unit(before - wide) !== CR)) continue;
     if (HEADER.test(decode(bytes.subarray(at, end), wide === 1 ? 'windows1252' : encoding))) yield at;
   }
-}
-function move(o: ObjectDeclaration, by: number) {
-  o.at += by;
-  for (const list of [o.fields, o.functions, o.columns]) for (const x of list) x.at += by;
 }

@@ -49,6 +49,8 @@ export class Index implements Workspace {
   /** Files of a batch that ended a thread. */
   private readonly suspects = new Set<string>();
   private readonly workers = new Set<Worker>();
+  /** Grows with every change of what is known; answers made before it may be old. */
+  generation = 0;
   private seq = 0;
   private run = 0;
   private walks = 0;
@@ -88,6 +90,8 @@ export class Index implements Workspace {
 
   // ---- documents in the editor
 
+  /** Anything new in the documents is taken in, so that `generation` is right. */
+  now() { this.refresh(); return this.generation; }
   /** `objects` is asked only when somebody needs them, and again after each `edited`. */
   opened(uri: string, objects: () => ObjectDeclaration[]) { const file = fileOf(uri); this.open.set(file, objects); this.stale.add(file); }
   edited(uri: string) { const file = fileOf(uri); if (this.open.has(file)) this.stale.add(file); }
@@ -253,6 +257,7 @@ export class Index implements Workspace {
   // ---- by number and name
 
   private show(file: string) {
+    this.generation++;
     for (const o of this.shown.get(file) ?? []) for (const [map, key] of this.keys(o)) {
       const left = map.get(key)?.filter(f => f.file !== file);
       if (left?.length) map.set(key, left); else map.delete(key);

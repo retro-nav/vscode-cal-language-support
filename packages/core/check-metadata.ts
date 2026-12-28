@@ -1,7 +1,7 @@
 // The CRONUS database holds no property text, but its metadata says what every property means. This writes the properties of all
 // objects in C/SIDE's notation, reads them with the parser, and compares: chapter 08 against 4,580 real objects.
 import { readFileSync, readdirSync } from 'node:fs';
-import { CalDocument, K, type Placed, childrenOf, isTrivia } from './src/index.ts';
+import { CalDocument, K, type ObjectDeclaration, type Placed, type Workspace, childrenOf, fold, isTrivia, valueBindings } from './src/index.ts';
 
 const DIR = '.cache/nav2018-product/database/objects';
 interface Node { tag: string; attr: Record<string, string>; inside: Node[] }
@@ -30,6 +30,14 @@ for (const [f, t] of trees) {
   tables.set(id, { name: nodes.find(n => n.tag === 'MetaTable' || n.attr.Name)?.attr.Name ?? '', fields: new Map(nodes.filter(n => n.tag === 'Field' && n.attr.ID && n.attr.Datatype).map(n => [n.attr.ID, n.attr.Name])) });
 }
 
+const declared = new Map([...tables].map(([id, t]): [string, ObjectDeclaration] => [id, {
+  type: 'Table', id: Number(id), name: t.name, at: 0, table: Number(id), functions: [], columns: [],
+  fields: [...t.fields].map(([n, name]) => ({ id: Number(n), name, at: 0, type: '', class: '', options: '', caption: '' })),
+}]));
+const byName = new Map([...declared.values()].map(o => [fold(o.name), o]));
+const workspace: Workspace = { object: (type, id) => (type === 'Table' ? declared.get(`${id}`) : undefined), named: (type, name) => (type === 'Table' ? byName.get(fold(name)) : undefined) };
+let bound = 0;
+
 const done: Record<string, number> = {}, failures: string[] = [];
 let failed = 0;
 const leaves = (doc: CalDocument, p: Placed): Placed[] => (p.node.children ? [...childrenOf(p)].flatMap(c => leaves(doc, c)) : isTrivia(p.node.kind) ? [] : [p]);
@@ -37,7 +45,7 @@ function find(p: Placed, kind: number): Placed[] { return p.node.kind === kind ?
 const bracket = (v: string) => (/;|^[ [\]]|[ ]$|[\r\n]/.test(v) ? `[${v}]` : v);
 
 /** Reads one property in a field between two others; neither may be harmed. */
-function check(where: string, property: string, value: string, wanted: Partial<Record<'T' | 'F' | 'O' | 'L', string[]>>) {
+function check(where: string, property: string, value: string, wanted: Partial<Record<'T' | 'F' | 'O' | 'L', string[]>>, owner = '', ids: string[] = []) {
   const text = `OBJECT Table 1 A\r\n{\r\n  FIELDS\r\n  {\r\n    { 1   ;   ;A                   ;Code20        ;Description=before;\r\n                                                   ${property}=${bracket(value)};\r\n                                                   Description=after }\r\n    { 2   ;   ;B                   ;Code20        ;${property}=${bracket(value)} }\r\n    { 3   ;   ;C                   ;Code20         }\r\n  }\r\n}\r\n`;
   const doc = new CalDocument(text), root = { node: doc.root, start: 0 };
   done[property] = (done[property] ?? 0) + 1;
@@ -55,17 +63,28 @@ function check(where: string, property: string, value: string, wanted: Partial<R
     const w = wanted[k];
     if (w && JSON.stringify(names(kind, true)) !== JSON.stringify(w)) wrong.push(`${k}: ${JSON.stringify(names(kind, true)).slice(0, 200)} instead of ${JSON.stringify(w).slice(0, 200)}`);
   }
+  // Every name must be the field with the number that the metadata has (PRP-013).
+  if (owner) {
+    const value = find(root, property === 'CalcFormula' ? K.CalcFormula : K.TableRelation)[0], record = { kind: 'Record', id: Number(owner) };
+    const got = valueBindings(workspace, text, value, property, { object: declared.get(owner)!, left: record, right: record, records: new Map() })
+      .filter(b => b.meaning.is !== 'object' && b.meaning.is !== 'option').map(b => (b.meaning.is === 'field' ? `${b.meaning.table.id}.${b.meaning.field.id}` : b.meaning.is));
+    bound += got.length;
+    if (JSON.stringify(got) !== JSON.stringify(ids)) wrong.push(`bound to ${got.join(' ')} instead of ${ids.join(' ')}`);
+  }
   if (wrong.length) { failed++; if (failures.length < 30) failures.push(`${where} ${property}=${value.slice(0, 160)}\n    ${wrong.join('; ')}`); }
 }
 
 const quoted = (n: string) => (/^[A-Za-z_]\w*$/.test(n) ? n : `"${n}"`);
 interface Filter { id: string; type: string; value: string; upper?: boolean; valueIsFilter?: boolean }
-const filterText = (list: Filter[], target: string, owner: string, used: string[]) => list.map(f => {
+const filterText = (list: Filter[], target: string, owner: string, used: string[], ids: string[]) => list.map(f => {
   const left = tables.get(target)?.fields.get(f.id) ?? `Field${f.id}`;
   used.push(left);
+  const id = (table: string, field: string) => (tables.get(table)?.fields.has(field) ? `${table}.${field}` : tables.has(table) ? 'no member' : 'unknown');
+  ids.push(id(target, f.id));
   if (f.type !== 'FIELD') return `${left}=${f.type}(${f.value})`;
   const right = tables.get(owner)?.fields.get(f.value) ?? `Field${f.value}`;
   used.push(right);
+  ids.push(id(owner, f.value));
   return `${left}=FIELD(${f.upper ? `UPPERLIMIT(${right})` : f.valueIsFilter ? `FILTER(${right})` : right})`;
 }).join(',');
 const toFilter = (n: Node): Filter => ({ id: n.attr.FieldID, type: n.attr.FilterType ?? n.attr.ConditionType, value: n.attr.FilterValue ?? n.attr.ConditionValue ?? '', upper: n.attr.OnlyMaxLimit === '1', valueIsFilter: n.attr.ValueIsFilter === '1' });
@@ -84,28 +103,28 @@ for (const [file, tree] of trees) {
     if (n.tag !== 'Field' || !table) continue;
     const formula = n.inside.find(i => i.tag === 'CalculationFormula');
     if (formula) {
-      const target = tables.get(formula.attr.Table), used: string[] = [];
+      const target = tables.get(formula.attr.Table), used: string[] = [], ids: string[] = [];
       const name = target?.name ?? `Table${formula.attr.Table}`, field = formula.attr.Field && formula.attr.Field !== '0' ? target?.fields.get(formula.attr.Field) : undefined;
-      if (field) used.push(field);
-      const filters = filterText((formula.inside.find(i => i.tag === 'TableFilters')?.inside ?? []).map(toFilter), formula.attr.Table, table, used);
-      for (const q of [quoted, (s: string) => s]) check(where, 'CalcFormula', `${formula.attr.ReverseSign === '1' ? '-' : ''}${formula.attr.FlowType}(${quoted(name)}${field ? `.${q(field)}` : ''}${filters ? ` WHERE (${filters})` : ''})`, { T: [name], F: used });
+      if (field) { used.push(field); ids.push(`${formula.attr.Table}.${formula.attr.Field}`); }
+      const filters = filterText((formula.inside.find(i => i.tag === 'TableFilters')?.inside ?? []).map(toFilter), formula.attr.Table, table, used, ids);
+      for (const q of [quoted, (s: string) => s]) check(where, 'CalcFormula', `${formula.attr.ReverseSign === '1' ? '-' : ''}${formula.attr.FlowType}(${quoted(name)}${field ? `.${q(field)}` : ''}${filters ? ` WHERE (${filters})` : ''})`, { T: [name], F: used }, table, ids);
     }
     const relations = n.inside.filter(i => i.tag === 'TableRelations');
     if (relations.length) {
-      const T: string[] = [], F: string[] = [];
+      const T: string[] = [], F: string[] = [], ids: string[] = [];
       for (const q of [quoted, (s: string) => s]) {
-        T.length = F.length = 0;
+        T.length = F.length = ids.length = 0;
         const text = relations.map(r => {
           const id = r.attr.TableID, name = tables.get(id)?.name ?? r.attr.TableName;
           const conditions = r.inside.filter(i => i.tag === 'Conditions').map(toFilter), filters = r.inside.filter(i => i.tag !== 'Conditions').map(toFilter);
-          const when = conditions.length ? `IF (${filterText(conditions, table, table, F)}) ` : '';
+          const when = conditions.length ? `IF (${filterText(conditions, table, table, F, ids)}) ` : '';
           const field = r.attr.FieldID !== '0' ? tables.get(id)?.fields.get(r.attr.FieldID) : undefined;
           T.push(name);
-          if (field) F.push(field);
-          const rest = filterText(filters, id, table, F);
+          if (field) { F.push(field); ids.push(`${id}.${r.attr.FieldID}`); }
+          const rest = filterText(filters, id, table, F, ids);
           return `${when}${quoted(name)}${field ? `.${q(field)}` : ''}${rest ? ` WHERE (${rest})` : ''}`;
         }).join(' ELSE ');
-        check(where, 'TableRelation', text, { T: [...T], F: [...F] });
+        check(where, 'TableRelation', text, { T: [...T], F: [...F] }, table, [...ids]);
       }
     }
   }
@@ -115,6 +134,6 @@ for (const [id, t] of tables) {
   const names = [...t.fields.values()].filter(n => !n.includes(','));
   if (names.length) check(`table-${id}`, 'DataCaptionFields', names.join(','), { F: names });
 }
-console.log(JSON.stringify(done));
+console.log(JSON.stringify({ ...done, bound }));
 if (failed) console.log(`${failed} of ${Object.values(done).reduce((a, b) => a + b, 0)} differ\n${failures.join('\n')}`);
 process.exit(failed || !done.TableRelation ? 1 : 0);

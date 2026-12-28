@@ -1,0 +1,25 @@
+OBJECT XMLport 50030 Ghosts
+{
+  PROPERTIES
+  {
+  }
+  ELEMENTS
+  {
+    { [{11111111-0000-0000-0000-000000000000}];  ;Root                ;Element ;Text     }
+
+    { [{22222222-0000-0000-0000-000000000000}];1 ;Place               ;Element ;Table   ;
+                                                  SourceTable=Table50099 }
+
+    { [{33333333-0000-0000-0000-000000000000}];2 ;Number              ;Attribute;Field  ;
+                                                  DataType=Code;
+                                                  SourceField=Ghost::No. }
+  }
+  EVENTS
+  {
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

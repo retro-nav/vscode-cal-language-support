@@ -49,10 +49,10 @@ Find all references, completion and signatures (milestone 3), an index that surv
 2. **Try B12:** *done*, on all of CRONUS (`product-binding`). In 55,587 functions the binder finds each of the 161,235 fields that NAV's compiler used, and claims no other. What this does **not** show: 2,343 functions, empty or with a name that occurs twice; 1,568 of 13,194 fields before `::`, which the compiler drops; anything but fields; the order `WITH` before locals (OQ-14); and `scopes.ts`, because the check builds its scopes from the compiled code.
 3. Declarations of one object, and the scopes in it: *done* (`scopes.ts`). B11 holds for code and expressions in `cal-open-library` (`corpus-names`), and the cases cover each kind of object.
 4. The index, with files that change, and progress: *done* (`packages/server/src/index.ts`, `worker.ts`). Through the packaged server (`speed-index`), 290 MB take 4.6 s and 1,059 MB as 10,000 files, 10.9 s and 1,238 MB as one file; a key meanwhile takes at most 33 ms. Links and names that begin with a dot are left out. Not settled: one encoding setting counts for all folders, and names that differ only in upper and lower case are two files.
-5. The binder: code first, then properties and formulas.
-6. Hover, definition, symbol search, *Go to object*.
-7. Colours, hints, occurrences, and their settings.
-8. Measure B13 and B14 through the packaged server.
+5. Names in formulas, relations, links and views: *done* (`values.ts`), compared with CRONUS's metadata.
+6. Hover, definition, symbol search, *Go to Object*: *done* (`names.test.ts`, and in VS Code).
+7. Colours, hints, occurrences: *done* (`looks.test.ts`). Each hint has its own setting; colours and occurrences use VS Code's own, `editor.semanticHighlighting.enabled` and `editor.occurrencesHighlight`. Locals and globals have the same standard type, so themes show them alike; the modifier `global` lets a user tell them apart. Members of two options with the same list count as one.
+8. B13 and B14: *done*, numbers in the [status](../docs/status.md#measured).
 
 ## Decided by the owner, on 2026-12-28
 

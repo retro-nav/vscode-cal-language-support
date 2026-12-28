@@ -1,0 +1,37 @@
+OBJECT Codeunit 50000 Boatyard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1 : Record 50000;
+      i@2 : Integer;
+      Coats@3 : ARRAY [5] OF Integer;
+
+    PROCEDURE Paint@1();
+    BEGIN
+      FOR i := 1 TO Boat.Length DO;
+      Coats[i] := i;
+      Boat.Length += i;
+      Boat.Length := Boat.Length;
+      IF i = 1 THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;Length              ;Integer        }
+  }
+  CODE
+  {
+    BEGIN
+    END.
+  }
+}

@@ -10,6 +10,7 @@ F FMT/FMT-003-code-page-850 cp850.cal
 F FMT/FMT-003-code-page-1252 "Größe, 100%/cp1252.TXT"
 F FMT/FMT-034-actions-then-property page.txt
 F STM/STM-002-semicolon-before-else else.cal
+F RES/RES-024-same-word-is-no-use names.cal
 echo 'Dear OBJECT Table 18, this is a letter' > "$W/files/letter.txt"
 /vscode/bin/code --no-sandbox --user-data-dir "$W/user" --extensions-dir "$W/ext" --install-extension /work/dist/cal-language.vsix
 xvfb-run -a /vscode/code --no-sandbox --disable-gpu --disable-workspace-trust --skip-welcome --skip-release-notes --user-data-dir "$W/user" --extensions-dir "$W/ext" \

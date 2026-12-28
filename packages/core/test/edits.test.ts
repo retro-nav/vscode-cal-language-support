@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { CalDocument, K, Lines, decode, detectEncoding, folds, outline, selections } from '../src/index.ts';
+import { type Binding, CalDocument, K, Lines, Meanings, bindings, childrenOf, declarations, decode, detectEncoding, folds, outline, selections } from '../src/index.ts';
 import { dump, walk } from './shape.ts';
 
 const read = (f: string) => { const b = new Uint8Array(readFileSync(f)); return decode(b, detectEncoding(b).encoding); };
@@ -24,6 +24,15 @@ function sound(doc: CalDocument, where: string) {
   expect(doc.root.width, where).toBe(doc.text.length);
   for (const p of walk(doc)) if (p.node.kind === K.Whitespace && /[^\s\x00-\x1f\ufeff]/.test(doc.slice(p))) expect.fail(`${where}: text hidden as space: ${doc.slice(p)}`);
 }
+const NOWHERE = { object: () => undefined, named: () => undefined };
+const words = (all: Iterable<Binding>) => [...all].map(b => `${b.start} ${b.end} ${b.meaning.is}`).sort();
+/** What is kept from before the change must be true after it, and names that are read one by one are the same as all together. */
+function known(doc: CalDocument, where: string) {
+  const fresh = new CalDocument(doc.text), declared = declarations(fresh);
+  expect(declarations(doc), where).toEqual(declared);
+  const whole = [...childrenOf({ node: fresh.root, start: 0 })].filter(p => p.node.kind === K.ObjectDecl).flatMap((p, i) => bindings(fresh, p, declared[i], NOWHERE));
+  expect(words(new Meanings(doc, NOWHERE).between(0, doc.text.length)), where).toEqual(words(whole));
+}
 function change(rnd: () => number, text: string) {
   const start = Math.floor(rnd() * text.length), kind = rnd();
   const end = kind < 0.4 ? start : Math.min(text.length, start + 1 + Math.floor(rnd() * (kind < 0.9 ? 4 : 200)));
@@ -43,6 +52,7 @@ function type(files: readonly (readonly [string, string])[], perFile: number, se
         if (dump(doc.root) !== dump(new CalDocument(doc.text).root)) expect.fail(`${file}: ${JSON.stringify(e)} at …${before.slice(Math.max(0, e.start - 60), e.start)}│${before.slice(e.start, e.end + 40)}…`);
       }
       sound(doc, `${file} ${JSON.stringify(e)}`);
+      if (i % 6 === 0) known(doc, `${file} ${JSON.stringify(e)}`); else declarations(doc);
       if (i % 4 === 3) doc.edit({ start: 0, end: doc.text.length, text }); // start again before nothing is left
     }
   }
@@ -219,4 +229,16 @@ test('nothing nests without limit', () => {
     sound(doc, s.slice(0, 20));
     outline(doc); folds(doc, new Lines(doc.text)); selections(doc, doc.text.length >> 1);
   }
+});
+
+test('OBJ-053, F-HOV-2: a change in the second line of a property reaches the declaration of its field', () => {
+  const doc = new CalDocument(`OBJECT Table 50000 A\r\n{\r\n  FIELDS\r\n  {\r\n    { 1   ;   ;Kind                ;Option        ;CaptionML=[DEU=Art;\r\n                                                              ENU=Kind];\r\n                                                   OptionString=[Motor,\r\n                                                                 Sail] }\r\n  }\r\n}\r\n`);
+  expect(declarations(doc)[0].fields[0].caption).toBe('Kind');
+  for (const [from, to] of [['ENU=Kind', 'ENU=Sort'], ['Sail', 'Wind']]) { const start = doc.text.indexOf(from); doc.edit({ start, end: start + from.length, text: to }); expect(doc.lastParse).toBe('part'); }
+  const [f] = declarations(doc)[0].fields;
+  expect([f.caption, f.options.replace(/\s+/g, '')]).toEqual(['Sort', '[Motor,Wind]'.replace(/[[\]]/g, '')]);
+});
+test('Q-COR-3: a type may have any name', () => {
+  const doc = new CalDocument('OBJECT Codeunit 50000 A\r\n{\r\n  CODE\r\n  {\r\n    VAR\r\n      A@1 : Constructor;\r\n\r\n    PROCEDURE B@2();\r\n    BEGIN\r\n      A.B;\r\n      constructor::x;\r\n    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n');
+  known(doc, 'Constructor');
 });

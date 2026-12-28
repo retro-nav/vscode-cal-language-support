@@ -1,0 +1,23 @@
+OBJECT Page 50000 Boats
+{
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Field     ;
+                SourceExpr=Length;
+                CaptionClass='7,1,' + Unit }
+  }
+  CODE
+  {
+    VAR
+      Length@1 : Decimal;
+      Unit@2 : Code[10];
+
+    BEGIN
+    END.
+  }
+}

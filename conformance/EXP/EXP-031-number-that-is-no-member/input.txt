@@ -1,0 +1,18 @@
+OBJECT Codeunit 50000 Boatyard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Paint@1(Kind@1000 : 'Motor,Sail';Free@1001 : Option);
+    BEGIN
+      IF Kind = 1 THEN;
+      Kind += 1;
+      IF Free = 0 THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "names": {
+    "DataCaptionFields=Code,Full Name;": [
+      "field Harbour.Code",
+      "field Harbour.Full Name"
+    ],
+    "CalcFormula=Count(Boat WHERE (Harbour Code=FIELD(Code),": [
+      "object Table 50000",
+      "field Boat.Harbour Code",
+      "field Harbour.Code"
+    ],
+    "Kind=FILTER(Motor|Sail & Oar),": [
+      "field Boat.Kind",
+      "option Motor=1",
+      "option Sail & Oar=2"
+    ],
+    "Date Filter=FIELD(UPPERLIMIT(Date Filter)))) }": [
+      "field Boat.Date Filter",
+      "field Harbour.Date Filter"
+    ],
+    "{ 5   ;   ;First Boat          ;Code10        ;TableRelation=IF (Full Name=CONST(x)) Boat.No. WHERE (Code=FIELD(Code))": [
+      "declares field Harbour.First Boat",
+      "field Harbour.Full Name",
+      "object Table 50000",
+      "field Boat.No.",
+      "field Boat.Code",
+      "field Harbour.Code"
+    ],
+    "ELSE IF (Code=FILTER(<>'')) Boat.Code": [
+      "field Harbour.Code",
+      "object Table 50000",
+      "field Boat.Code"
+    ],
+    "ELSE Ghost.No. WHERE (Code=FIELD(Code)) }": [
+      "object Table ?",
+      "unknown table",
+      "unknown table",
+      "field Harbour.Code"
+    ]
+  }
+}

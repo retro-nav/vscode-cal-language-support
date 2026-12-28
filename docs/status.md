@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. Milestone 2 (meaning) is in progress on the branch `milestone-2`: steps 1 to 4 of its [work order](../specs/002-meaning.md#work-order) are done, and of it the editor shows only the progress of reading the workspace. Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is merged into `main`, **not released**. Milestone 2 (meaning) is in progress on the branch `milestone-2`: all steps of its [work order](../specs/002-meaning.md#work-order) are built. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,11 +12,11 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md), the second in [002](../specs/002-meaning.md) |
-| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
-| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts` | code and expressions in properties; not yet formulas, relations, links and views; not used by the server yet |
-| Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins; hover and definition will use it |
-| Test cases | [`conformance/`](../conformance/README.md) | 192 cases written; `conformance-check` fails when a rule of milestone 1 has none |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
+| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences; tested as a package in VS Code |
+| Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; not yet the arguments of attributes |
+| Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins |
+| Test cases | [`conformance/`](../conformance/README.md) | 212 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -56,9 +56,12 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
 | Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
-| 72,099 names in the code of `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
-| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 s and 1,059 MB; 10.9 s and 1,238 MB; budget 15 s, 1.5 GB (Q-PER-3) |
-| One key in an object of 3.5 MB meanwhile | p95 11 ms, longest 33 ms; budget 100 (Q-PER-4) |
+| 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
+| 92,865 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
+| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit |
+| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy with other work: **to be measured again**; budget 50 (Q-PER-2) |
+| Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
+| One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
 | The same in a table with fields of 1.2 MB: name of a field; caption, property, documentation | p95 27 to 35 ms; 3 to 7 ms |
 | Replace All, 3,276 changes at once | 133 to 159 ms |
@@ -94,13 +97,13 @@ Accepted, or for the owner to decide:
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
 - The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
 - F-REF-2 is met for what exists: no feature edits yet. Valid `@` numbers (DCL-004) are tested with the first feature that adds a declaration.
-- `textConstant` in the core is used only by the cases; it is there for hover in milestone 2.
+- `textConstant` in the core is used only by the cases; hover and hints use it since milestone 2.
 
 ## Next steps
 
-1. Step 5 of [milestone 2](../specs/002-meaning.md#work-order): names in formulas, relations, links and views.
-2. Step 6: hover, definition, symbol search, *Go to object*.
-3. The owner decides about a release.
+1. [Milestone 3](../specs/003-writing.md#work-order): references first.
+2. Milestones 4 and 5, each with a detailed spec first.
+3. Then the owner decides about a release.
 
 ## Local data
 
@@ -139,7 +142,7 @@ Traps we fell into:
 
 ## Not repeatable yet
 
-`product-evidence` repeats 14 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
+`product-evidence` repeats 21 findings. These were measured once with scripts that were not kept; write a proper check before building on the exact numbers:
 
 - how often Microsoft's code triggers each check ([chapter 10](language/10-compile-time-rules.md#how-often-microsoft-does-it)); a text search, so approximate;
 - parameters named like a field of `Rec`, about 60 functions (RES-001); one of them is in `product-evidence`;

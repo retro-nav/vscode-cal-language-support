@@ -27,11 +27,12 @@ Machine-readable facts about the C/AL platform, for completion, hover, signature
 - `type: "Field"`: a field name resolved in the receiver (EXP-030). `"SameAsField"`: the type of that field.
 - `byRef`, `repeats`: passed by reference; may be repeated. A missing `type` means the help does not state one.
 - `evidence` instead of `docs`: the help has no topic for it.
+- `description`: what it does, in our own words (`tools/catalog/descriptions.json`). `stops: true`: without its result being used, a failure stops the code (EXP-023).
 - `undocumented: true`: known to C/SIDE but absent from the help. Recognise it in code; do not suggest it, since some only worked in the old client.
 
 ## Provenance
 
-`tools/catalog/fetch.ts` downloads the topics listed in `sources.json` from Microsoft's NAV 2018 help into `.cache/`, which is never committed. `build.ts` extracts facts only: names, syntax, types, applicability, values. Descriptions are not copied, because the archived help carries no open licence we could find; entries link to the topic instead. Hover text will be written by us.
+`tools/catalog/fetch.ts` downloads the topics listed in `sources.json` from Microsoft's NAV 2018 help into `.cache/`, which is never committed. `build.ts` extracts facts only: names, syntax, types, applicability, values. Descriptions are not copied, because the archived help carries no open licence we could find; entries link to the topic instead. `descriptions.json` is written by us.
 
 `product.json` comes from NAV 2018 itself ([how](../tools/product/README.md)). It fills gaps, and checks every signature by argument count: this corrected eight functions, for example `SID`, whose argument is optional.
 

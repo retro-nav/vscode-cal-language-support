@@ -1,0 +1,22 @@
+{
+  "names": {
+    "DataSource=Full Name }": [
+      "field Harbour.Full Name"
+    ],
+    "DataSource=Harbour Code;": [
+      "field Boat.Harbour Code"
+    ],
+    "IF List.Full_Name = '' THEN;": [
+      "local List",
+      "column Full_Name"
+    ],
+    "IF List.Sum_Harbour_Code = 1 THEN;": [
+      "local List",
+      "column Sum_Harbour_Code"
+    ],
+    "IF List.Count_ = 1 THEN;": [
+      "local List",
+      "column Count_"
+    ]
+  }
+}

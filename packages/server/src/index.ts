@@ -1,22 +1,15 @@
-import { type Dirent, promises as fs } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { type Dirent, type Stats, promises as fs } from 'node:fs';
 import { join, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
-import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold, moveDown, unpack } from '@cal/core';
+import type { FunctionDeclaration, ObjectDeclaration, Workspace } from '@cal/core';
 import { type Kept, load, save } from './cache.ts';
-import { LARGE } from './disk.ts';
-import type { Job, Part, Stamp } from './worker.ts';
+import { FileReader, type ReadFile } from './file-reader.ts';
+import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
+import { fileOf, foldersAround, isHidden, isInside, mayBeCal, normalized } from './paths.ts';
+import type { Stamp } from './worker.ts';
 
-/** An object and where it is: the path of its file, or the address of a document that has none. */
-export interface Found {
-  file: string;
-  object: ObjectDeclaration;
-}
-/** A function, the object that has it, and its file. */
-export interface FoundFunction extends Found {
-  function: FunctionDeclaration;
-}
+export type { Found, FoundFunction } from './object-lookup.ts';
+export { fileOf } from './paths.ts';
+
 export interface IndexState {
   /** `none` without a folder on this computer; `stopped` by the user: then answers stay incomplete (Q-PER-5). */
   state: 'none' | 'reading' | 'ready' | 'stopped';
@@ -25,84 +18,58 @@ export interface IndexState {
   failed: number;
   waiting: number;
 }
-const OURS = /\.(?:txt|cal|nav)$/i;
-const BATCH = 40;
-const MOST_WORKERS = 3; // more are hardly faster, and each needs 200 MB
-const threads = () => Math.max(1, Math.min(MOST_WORKERS, availableParallelism() - 1));
 /** So many files are asked for their size and time at once. */
-const STATS = 200;
+const STAT_BATCH = 200;
+/** The cache is written again when more files than this were read since, or more than one of so many. */
+const MANY_FILES = 500;
+const MANY_ONE_OF = 20;
 
-/** The path of an address, written in one way, or else the address itself. VS Code writes `c%3A` where others write `C:`. */
-export function fileOf(uri: string): string {
-  try {
-    return plain(fileURLToPath(uri));
-  } catch {
-    return uri;
-  }
-}
-/** On a Mac the disk may have `o` and `¨` where the editor sends `ö`; both open the file. */
-const plain = (path: string) =>
-  (process.platform === 'darwin' ? path.normalize('NFC') : path).replace(/^[A-Z]:/, (d) => d.toLowerCase());
+const isSame = (stamp: Stamp | undefined, stats: Stats) => stamp?.size === stats.size && stamp.time === stats.mtimeMs;
+const errorCode = (error: unknown) => (error as NodeJS.ErrnoException).code;
 
 /** The objects of the whole workspace. What is open in the editor counts, and not its file. */
 export class Index implements Workspace {
-  private readonly worker: string;
+  private readonly program: string;
   private readonly changed: () => void;
+  /** Where declarations are kept for the next session (F-WSP-5). */
+  private readonly cache: string | undefined;
+  private readonly reader: FileReader;
+  private readonly lookup = new ObjectLookup();
+  /** What the files on the disk declare; without those that are no C/AL. */
   private readonly files = new Map<string, ObjectDeclaration[]>();
+  /** Size and time of each file when it was read; also of those that are no C/AL. */
+  private readonly stamps = new Map<string, Stamp>();
   private readonly open = new Map<string, () => ObjectDeclaration[]>();
-  /** Documents that changed since somebody last asked. */
+  /** Files and documents that changed since somebody last asked. */
   private readonly stale = new Set<string>();
-  private readonly shown = new Map<string, ObjectDeclaration[]>();
-  private readonly byId = new Map<string, Found[]>();
-  private readonly byName = new Map<string, Found[]>();
-  private readonly byEvent = new Map<string, FoundFunction[]>();
   /** Files and folders that could not be read. */
   private readonly unreadable = new Set<string>();
   /** While everything is read again: the files that have not been seen yet. */
-  private before = new Set<string>();
+  private unseen = new Set<string>();
   private folders: string[] = [];
   private encoding: string | undefined;
-  /** Size and time of each file when it was read; also of those that are no C/AL. */
-  private readonly stamps = new Map<string, Stamp>();
-  /** Where declarations are kept for the next session (F-WSP-5). */
-  private readonly cache: string | undefined;
-  private asked = false;
-  /** Files that were read since the cache was written. */
-  private fresh = 0;
-  private saving = false;
-
   private state: IndexState['state'] = 'none';
-  /** The newest wish for each file; an older answer is dropped. */
-  private readonly wanted = new Map<string, number>();
-  private readonly partial = new Map<
-    string,
-    {
-      seq: number;
-      objects: ObjectDeclaration[];
-      sections: { objects: ObjectDeclaration[]; lines: number }[];
-      done: number;
-    }
-  >();
-  /** The sizes of files that several threads read together, and the parts that no thread has yet. */
-  private readonly sizes = new Map<string, number>();
-  private pieces: Job['files'] = [];
-  private queue: string[] = [];
-  private readonly queued = new Set<string>();
-  /** Files of a batch that ended a thread. */
-  private readonly suspects = new Set<string>();
-  private readonly workers = new Set<Worker>();
+  private isCacheUsed = false;
+  private isSaving = false;
+  private readSinceSaved = 0;
   /** Grows with every change of what is known; answers made before it may be old. */
   generation = 0;
-  private seq = 0;
+  /** Which start this is: what an older one still finds is dropped. */
   private run = 0;
+  /** How many looks through folders are under way. */
   private walks = 0;
   private waiters: (() => void)[] = [];
 
   /** `changed` is called when there may be progress to show. */
-  constructor(worker: string, changed: () => void = () => {}, cache?: string) {
-    this.worker = worker;
+  constructor(program: string, changed: () => void = () => {}, cache?: string) {
+    this.program = program;
     this.changed = changed;
     this.cache = cache;
+    this.reader = new FileReader(program, {
+      fileRead: (file) => this.fileRead(file),
+      progressed: () => this.changed(),
+      jobEnded: () => this.settle(),
+    });
   }
 
   // ---- questions
@@ -112,42 +79,28 @@ export class Index implements Workspace {
   }
   named(type: string, name: string) {
     this.refresh();
-    return this.sorted(this.byName.get(`${fold(type)} ${fold(name)}`))[0]?.object;
+    return this.sorted(this.lookup.named(type, name))[0]?.object;
   }
   /** All objects with this number: two files may have the same one (OBJ-080). Open documents come first, then the order of the paths. */
   objects(type: string, id: number): Found[] {
     this.refresh();
-    return this.sorted(this.byId.get(`${fold(type)} ${id}`));
+    return this.sorted(this.lookup.numbered(type, id));
   }
-  private sorted(found: Found[] = []) {
-    return found.length < 2
-      ? found
-      : [...found].sort(
-          (a, b) => Number(this.open.has(b.file)) - Number(this.open.has(a.file)) || (a.file < b.file ? -1 : 1),
-        );
+  private sorted(found: Found[]) {
+    if (found.length < 2) {
+      return found;
+    }
+    const isOpen = ({ file }: Found) => Number(this.open.has(file));
+    return [...found].sort((a, b) => isOpen(b) - isOpen(a) || (a.file < b.file ? -1 : 1));
   }
   *all(): Generator<Found> {
     this.refresh();
-    for (const [file, objects] of this.shown) {
-      for (const object of objects) {
-        yield { file, object };
-      }
-    }
+    yield* this.lookup.all();
   }
   /** The object at a line of a file, and the function there. */
   around(file: string, line: number): { object?: ObjectDeclaration; function?: FunctionDeclaration } {
     this.refresh();
-    const above = <T extends { at: number }>(list: T[]) => {
-      let best: T | undefined;
-      for (const x of list) {
-        if (unpack(x.at).line <= line && (!best || x.at > best.at)) {
-          best = x;
-        }
-      }
-      return best;
-    };
-    const object = above(this.shown.get(file) ?? []);
-    return { object, function: object && above(object.functions) };
+    return this.lookup.around(file, line);
   }
   /** The files that hold C/AL. */
   paths() {
@@ -163,48 +116,42 @@ export class Index implements Workspace {
   /** The functions that subscribe to an event (DCL-041), wherever they are. */
   subscribers(type: string, id: number | undefined, name: string, event: string): FoundFunction[] {
     this.refresh();
-    const found = [id, fold(name)].flatMap((which) => this.byEvent.get(`${fold(type)} ${which} ${fold(event)}`) ?? []);
-    return found.sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.function.at - b.function.at));
+    return this.lookup.subscribers(type, [id, name], event);
   }
   /** Files that are still to be read. */
   get waiting() {
-    return this.wanted.size;
+    return this.reader.waiting;
   }
   get status(): IndexState {
     this.refresh();
-    let objects = 0;
-    for (const found of this.shown.values()) {
-      objects += found.length;
-    }
     return {
       state: this.state,
       files: this.files.size,
-      objects,
+      objects: this.lookup.count,
       failed: this.unreadable.size,
-      waiting: this.wanted.size,
+      waiting: this.waiting,
     };
+  }
+  get busy() {
+    return this.walks > 0 || this.waiting > 0;
   }
   /** Every file is read, or the time is over. False when an answer may be incomplete. */
   async ready(wait = 0): Promise<boolean> {
     if (this.busy && wait > 0) {
-      await new Promise<void>((done) => {
-        const timer = setTimeout(finish, wait);
-        const waiters = this.waiters;
-        function finish() {
-          clearTimeout(timer);
-          const i = waiters.indexOf(finish);
-          if (i >= 0) {
-            waiters.splice(i, 1);
-          }
-          done();
-        }
-        this.waiters.push(finish);
-      });
+      await this.settledWithin(wait);
     }
     return !this.busy && this.state !== 'stopped';
   }
-  get busy() {
-    return this.walks > 0 || this.wanted.size > 0;
+  private settledWithin(milliseconds: number): Promise<void> {
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        this.waiters = this.waiters.filter((waiter) => waiter !== finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, milliseconds);
+      this.waiters.push(finish);
+    });
   }
 
   // ---- documents in the editor
@@ -241,6 +188,11 @@ export class Index implements Workspace {
     }
     this.stale.clear();
   }
+  /** Unsaved text wins over the file. */
+  private show(file: string) {
+    this.generation++;
+    this.lookup.replace(file, this.open.get(file)?.() ?? this.files.get(file));
+  }
 
   // ---- files
 
@@ -252,30 +204,34 @@ export class Index implements Workspace {
     }
     this.folders = folders;
     this.encoding = encoding;
+    this.reader.encoding = encoding;
     this.state = folders.length ? 'reading' : 'none';
     const { run } = this;
-    this.before = new Set(this.files.keys());
+    this.unseen = new Set(this.files.keys());
     this.unreadable.clear();
     this.walks++;
     try {
-      const kept = this.cache && !this.asked && !anew ? load(this.cache, this.worker, encoding) : undefined;
-      this.asked = true;
+      const kept = this.cache && !this.isCacheUsed && !anew ? load(this.cache, this.program, encoding) : undefined;
+      this.isCacheUsed = true;
       for (const folder of folders) {
         await this.walk(folder, run, kept);
       }
-      // What lies in a folder that cannot be read now, as on a network that is away, stays known.
       if (run === this.run) {
-        const away = [...this.unreadable].map((f) => f + sep);
-        for (const file of this.before) {
-          if (!away.some((f) => file.startsWith(f))) {
-            this.forget(file);
-          }
-        }
+        this.forgetUnseen();
       }
     } finally {
       this.walks--;
     }
     this.settle();
+  }
+  /** What lies in a folder that cannot be read now, as on a network that is away, stays known. */
+  private forgetUnseen() {
+    const away = [...this.unreadable].map((folder) => folder + sep);
+    for (const file of this.unseen) {
+      if (!away.some((folder) => file.startsWith(folder))) {
+        this.forget(file);
+      }
+    }
   }
   /** Stops reading; what is known stays, but may be old. */
   stop() {
@@ -287,70 +243,29 @@ export class Index implements Workspace {
   }
   private drop() {
     this.run++;
-    this.queue = [];
-    this.pieces = [];
-    this.sizes.clear();
-    this.queued.clear();
-    this.suspects.clear();
-    this.wanted.clear();
-    this.partial.clear();
-    for (const w of this.workers) {
-      void w.terminate();
-    }
-    this.workers.clear();
+    this.reader.stop();
   }
+
   /** What was written, created or deleted. A folder comes as one change, whatever it holds. */
   async filesChanged(changes: { uri: string; deleted: boolean }[]) {
-    const gone = new Set<string>();
-    const others: string[] = [];
+    const deleted = new Set<string>();
+    const written: string[] = [];
     const { run } = this;
-    for (const { uri, deleted } of changes) {
-      const file = fileOf(uri);
-      if (file !== uri && this.covers(file)) {
-        if (deleted) {
-          gone.add(file);
-        } else {
-          others.push(file);
-        }
+    for (const change of changes) {
+      const file = fileOf(change.uri);
+      if (file === change.uri || !this.covers(file)) {
+        continue;
       }
-    }
-    let folders = false;
-    for (const file of gone) {
-      if (this.files.has(file) || this.wanted.has(file)) {
-        this.forget(file);
+      if (change.deleted) {
+        deleted.add(file);
       } else {
-        this.unreadable.delete(file);
-        folders = true;
+        written.push(file);
       }
     }
-    // One pass, however many names there are.
-    if (folders) {
-      for (const known of new Set([...this.files.keys(), ...this.wanted.keys(), ...this.unreadable])) {
-        for (let at = known.lastIndexOf(sep); at > 0; at = known.lastIndexOf(sep, at - 1)) {
-          if (gone.has(known.slice(0, at))) {
-            this.forget(known);
-            break;
-          }
-        }
-      }
-    }
+    this.forgetDeleted(deleted);
     this.walks++;
     try {
-      await Promise.all(
-        others.map(async (file) => {
-          const s = await fs.lstat(file).catch(() => undefined);
-          if (run !== this.run) {
-            return;
-          }
-          if (s?.isDirectory()) {
-            await this.walk(file, run);
-          } else if (s?.isFile() && OURS.test(file)) {
-            this.want(file, s.size);
-          } else if (!s) {
-            this.forget(file); // gone again already
-          }
-        }),
-      );
+      await Promise.all(written.map((file) => this.lookAt(file, run)));
     } finally {
       this.walks--;
       this.settle();
@@ -359,64 +274,114 @@ export class Index implements Workspace {
   /** Is this file or folder in the workspace, and not hidden? */
   private covers(file: string) {
     return this.folders.some(
-      (f) =>
-        file === f || (file.startsWith(f.endsWith(sep) ? f : f + sep) && !file.slice(f.length).split(sep).some(hidden)),
+      (folder) => file === folder || (isInside(file, folder) && !file.slice(folder.length).split(sep).some(isHidden)),
     );
   }
-
-  private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
-    const todo = [folder];
-    const files: string[] = [];
-    for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
-      let entries: Dirent[];
-      try {
-        entries = await fs.readdir(at, { withFileTypes: true });
-      } catch (e) {
-        if (run === this.run && ((e as NodeJS.ErrnoException).code !== 'ENOENT' || this.folders.includes(at))) {
-          this.unreadable.add(at);
-        }
-        continue;
+  private forgetDeleted(deleted: Set<string>) {
+    let mayBeFolders = false;
+    for (const file of deleted) {
+      if (this.files.has(file) || this.reader.isWanted(file)) {
+        this.forget(file);
+      } else {
+        this.unreadable.delete(file);
+        mayBeFolders = true;
       }
-      if (run !== this.run) {
-        return;
-      }
-      // Links are not followed: they may lead in circles.
-      for (const e of entries) {
-        if (hidden(e.name)) {
-          continue;
-        }
-        if (e.isDirectory()) {
-          todo.push(plain(join(at, e.name)));
-        } else if (e.isFile() && OURS.test(e.name)) {
-          files.push(plain(join(at, e.name)));
+    }
+    if (mayBeFolders) {
+      this.forgetInside(deleted);
+    }
+  }
+  /** One pass, however many names there are (Q-PER-4). */
+  private forgetInside(folders: Set<string>) {
+    for (const known of new Set([...this.files.keys(), ...this.reader.wantedFiles(), ...this.unreadable])) {
+      for (const folder of foldersAround(known)) {
+        if (folders.has(folder)) {
+          this.forget(known);
+          break;
         }
       }
     }
-    // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count.
+  }
+  private async lookAt(file: string, run: number) {
+    const stats = await fs.lstat(file).catch(() => undefined);
+    if (run !== this.run) {
+      return;
+    }
+    if (!stats) {
+      this.forget(file); // gone again already
+    } else if (stats.isDirectory()) {
+      await this.walk(file, run);
+    } else if (stats.isFile() && mayBeCal(file)) {
+      this.want(file, stats.size);
+    }
+  }
+
+  /** Wants every file of a folder that is not known as it is now, neither here nor in the cache. */
+  private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
+    const files = await this.filesIn(folder, run);
+    if (!files) {
+      return;
+    }
+    // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count (C14).
     const known = await kept;
-    for (let i = 0; i < files.length; i += STATS) {
-      const some = files.slice(i, i + STATS);
-      const stats = await Promise.all(some.map((f) => fs.stat(f).catch(() => undefined)));
+    for (let i = 0; i < files.length; i += STAT_BATCH) {
+      const batch = files.slice(i, i + STAT_BATCH);
+      const stats = await Promise.all(batch.map((file) => fs.stat(file).catch(() => undefined)));
       if (run !== this.run) {
         return;
       }
-      some.forEach((file, n) => {
-        const s = stats[n];
-        const same = (k: Stamp | undefined) => !!s && k?.size === s.size && k.time === s.mtimeMs;
-        const one = known?.get(file);
-        if (same(this.stamps.get(file))) {
-          this.before.delete(file); // and what it declares is known
-        } else if (one && same(one) && !this.stamps.has(file) && !this.wanted.has(file)) {
-          this.keep(file, one);
-        } else {
-          this.want(file, s?.size);
-        }
+      batch.forEach((file, n) => {
+        this.wantIfNew(file, stats[n], known?.get(file));
       });
     }
   }
-  /** Takes what the cache says of a file. */
-  private keep(file: string, { size, time, objects }: Kept) {
-    this.before.delete(file);
+  /** Undefined when another start has made the answer useless. Links are not followed: they may lead in circles. */
+  private async filesIn(folder: string, run: number): Promise<string[] | undefined> {
+    const folders = [folder];
+    const files: string[] = [];
+    for (let current = folders.pop(); current !== undefined; current = folders.pop()) {
+      const entries = await this.entriesOf(current, run);
+      if (!entries) {
+        continue;
+      }
+      if (run !== this.run) {
+        return undefined;
+      }
+      for (const entry of entries) {
+        if (isHidden(entry.name)) {
+          continue;
+        }
+        if (entry.isDirectory()) {
+          folders.push(normalized(join(current, entry.name)));
+        } else if (entry.isFile() && mayBeCal(entry.name)) {
+          files.push(normalized(join(current, entry.name)));
+        }
+      }
+    }
+    return files;
+  }
+  private async entriesOf(folder: string, run: number): Promise<Dirent[] | undefined> {
+    try {
+      return await fs.readdir(folder, { withFileTypes: true });
+    } catch (error) {
+      // A folder that was just deleted is no failure, unless it is one of the workspace itself.
+      if (run === this.run && (errorCode(error) !== 'ENOENT' || this.folders.includes(folder))) {
+        this.unreadable.add(folder);
+      }
+      return undefined;
+    }
+  }
+  private wantIfNew(file: string, stats: Stats | undefined, kept: Kept | undefined) {
+    if (stats && isSame(this.stamps.get(file), stats)) {
+      this.unseen.delete(file);
+    } else if (stats && kept && isSame(kept, stats) && !this.stamps.has(file) && !this.reader.isWanted(file)) {
+      this.takeKept(file, kept);
+    } else {
+      this.want(file, stats?.size);
+    }
+  }
+  private takeKept(file: string, { size, time, objects }: Kept) {
+    this.unseen.delete(file);
     this.stamps.set(file, { size, time });
     if (objects) {
       this.files.set(file, objects);
@@ -425,213 +390,27 @@ export class Index implements Workspace {
       this.stale.add(file);
     }
   }
-  /** Writes the cache when much has changed. A file that is missing in it is only read again. */
-  private async remember() {
-    if (!this.cache || this.saving || this.state !== 'ready' || this.fresh <= Math.min(500, this.stamps.size / 20)) {
-      return;
-    }
-    this.saving = true;
-    this.fresh = 0;
-    const all = [...this.stamps].map(([file, stamp]): [string, Kept] => [
-      file,
-      { ...stamp, objects: this.files.get(file) },
-    ]);
-    try {
-      await save(this.cache, this.worker, this.encoding, all);
-    } catch {
-      /* the next session reads everything */
-    } finally {
-      this.saving = false;
-    }
-  }
-  private want(file: string, size = 0) {
-    this.before.delete(file);
+  private want(file: string, size?: number) {
+    this.unseen.delete(file);
     this.stamps.delete(file);
-    if (size >= LARGE) {
-      this.sizes.set(file, size);
-    } else {
-      this.sizes.delete(file);
-    }
-    this.pieces = this.pieces.filter((p) => p.path !== file);
-    this.wanted.set(file, ++this.seq);
-    this.partial.delete(file);
-    if (!this.queued.has(file)) {
-      this.queued.add(file);
-      this.queue.push(file);
-    }
-    this.pump();
+    this.reader.want(file, size);
   }
   private forget(file: string) {
-    this.wanted.delete(file);
-    this.partial.delete(file);
+    this.reader.forget(file);
     this.unreadable.delete(file);
     this.stamps.delete(file);
-    this.sizes.delete(file);
     if (this.files.delete(file)) {
       this.stale.add(file);
     }
   }
-
-  private next(): Job | undefined {
-    const files: Job['files'] = [];
-    const piece = this.pieces.shift();
-    if (piece) {
-      return { files: [piece], encoding: this.encoding };
-    }
-    while (files.length < BATCH && this.queue.length) {
-      const path = this.queue[this.queue.length - 1];
-      const seq = this.wanted.get(path);
-      const alone = this.suspects.has(path);
-      const size = this.sizes.get(path) ?? 0;
-      if ((alone || size) && files.length) {
-        break;
-      }
-      this.queue.pop();
-      this.queued.delete(path);
-      if (size && !alone && seq !== undefined) {
-        // so many threads share it
-        const of = threads();
-        const step = Math.ceil(size / of / 4) * 4;
-        this.pieces = Array.from({ length: of }, (_, index) => ({
-          path,
-          seq,
-          section: { index, of, from: index * step, to: index === of - 1 ? size : (index + 1) * step },
-        }));
-        return this.next();
-      }
-      if (seq !== undefined) {
-        files.push({ path, seq });
-      }
-      if (alone && files.length) {
-        break;
-      }
-    }
-    return files.length ? { files, encoding: this.encoding } : undefined;
-  }
-  private pumping = false;
-  /** Soon, so that many files found together make full batches. */
-  private pump() {
-    if (this.pumping) {
-      return;
-    }
-    this.pumping = true;
-    setImmediate(() => {
-      this.pumping = false;
-      while (this.workers.size < threads() && (this.queue.length || this.pieces.length)) {
-        this.hire();
-      }
-    });
-  }
-  private hire() {
-    const first = this.next();
-    if (!first) {
-      return;
-    }
-    const worker = new Worker(this.worker, {
-      resourceLimits: { maxYoungGenerationSizeMb: 32, maxOldGenerationSizeMb: 1024 },
-    });
-    const { workers } = this;
-    /** What this thread was given and has not finished, in order. */
-    const jobs: Job[] = [];
-    const give = (job: Job | undefined) => {
-      if (job) {
-        jobs.push(job);
-        worker.postMessage(job);
-      }
-    };
-    workers.add(worker);
-    /** A thread that ended without an answer was ended by a file of its first job: each is read again on its own, and that one given up. */
-    const lost = () => {
-      if (!workers.delete(worker)) {
-        return;
-      }
-      jobs.forEach(({ files }, i) => {
-        for (const f of files) {
-          if (this.wanted.get(f.path) !== f.seq) {
-            continue;
-          }
-          if (i === 0 && files.length === 1) {
-            this.take({ path: f.path, seq: f.seq, objects: [], state: 'failed' });
-            continue;
-          }
-          if (i === 0) {
-            this.suspects.add(f.path);
-          }
-          this.want(f.path, this.sizes.get(f.path));
-        }
-      });
-      this.pump();
-      this.settle();
-    };
-    worker.on('message', ({ parts, done }: { parts: Part[]; done: boolean }) => {
-      if (!workers.has(worker)) {
-        return;
-      }
-      for (const p of parts) {
-        this.take(p);
-      }
-      worker.postMessage(null);
-      if (!done) {
-        this.changed();
-        return;
-      }
-      jobs.shift();
-      give(this.next());
-      if (!jobs.length) {
-        workers.delete(worker);
-        void worker.terminate();
-      }
-      this.settle();
-    });
-    worker.on('error', lost);
-    worker.on('exit', lost);
-    give(first);
-    if (!first.files[0].section) {
-      give(this.next()); // the parts of one file are for all threads
-    }
-  }
-
-  private take({ path, seq, objects, state, stamp, section }: Part) {
-    if (this.wanted.get(path) !== seq) {
-      return;
-    }
-    let known = this.partial.get(path);
-    if (!known) {
-      this.partial.set(path, (known = { seq, objects: [], sections: [], done: 0 }));
-    }
-    const into = section ? (known.sections[section.index] ??= { objects: [], lines: 0 }) : known;
-    for (const o of objects) {
-      into.objects.push(o);
-    }
-    if (!state) {
-      return;
-    }
-    if (section && state === 'read') {
-      known.sections[section.index].lines = section.lines;
-      if (++known.done < section.of) {
-        return;
-      }
-      // Each part has counted its lines from its own beginning.
-      let lines = 0;
-      for (const s of known.sections) {
-        moveDown(s.objects, lines);
-        lines += s.lines;
-        for (const o of s.objects) {
-          known.objects.push(o);
-        }
-      }
-    }
-    this.partial.delete(path);
-    this.wanted.delete(path);
-    this.suspects.delete(path);
-    this.sizes.delete(path);
+  private fileRead({ path, state, objects, stamp }: ReadFile) {
     if (state === 'read') {
       this.unreadable.delete(path);
       if (stamp) {
         this.stamps.set(path, stamp);
       }
-      this.fresh++;
-      this.files.set(path, known.objects);
+      this.readSinceSaved++;
+      this.files.set(path, objects);
       this.show(path);
       return;
     }
@@ -648,81 +427,31 @@ export class Index implements Workspace {
       if (this.state === 'reading') {
         this.state = 'ready';
       }
-      void this.remember();
-      for (const w of this.waiters.splice(0)) {
-        w();
+      void this.saveCache();
+      for (const finish of this.waiters.splice(0)) {
+        finish();
       }
     }
     this.changed();
   }
-
-  // ---- by number and name
-
-  private show(file: string) {
-    this.generation++;
-    for (const o of this.shown.get(file) ?? []) {
-      for (const [map, key] of this.keys(o)) {
-        const left = map.get(key)?.filter((f) => f.file !== file);
-        if (left?.length) {
-          map.set(key, left);
-        } else {
-          map.delete(key);
-        }
-      }
-    }
-    for (const o of this.shown.get(file) ?? []) {
-      for (const [key] of events(o)) {
-        const left = this.byEvent.get(key)?.filter((f) => f.file !== file);
-        if (left?.length) {
-          this.byEvent.set(key, left);
-        } else {
-          this.byEvent.delete(key);
-        }
-      }
-    }
-    const objects = this.open.get(file)?.() ?? this.files.get(file);
-    if (!objects) {
-      this.shown.delete(file);
+  /** Writes the cache when much has changed. A file that is missing in it is only read again. */
+  private async saveCache() {
+    const isMuch = this.readSinceSaved > Math.min(MANY_FILES, this.stamps.size / MANY_ONE_OF);
+    if (!this.cache || this.isSaving || this.state !== 'ready' || !isMuch) {
       return;
     }
-    this.shown.set(file, objects);
-    for (const object of objects) {
-      for (const [key, f] of events(object)) {
-        const one = { file, object, function: f };
-        const all = this.byEvent.get(key);
-        if (all) {
-          all.push(one);
-        } else {
-          this.byEvent.set(key, [one]);
-        }
-      }
-    }
-    for (const object of objects) {
-      for (const [map, key] of this.keys(object)) {
-        const all = map.get(key);
-        if (all) {
-          all.push({ file, object });
-        } else {
-          map.set(key, [{ file, object }]);
-        }
-      }
-    }
-  }
-  private keys(o: ObjectDeclaration): [Map<string, Found[]>, string][] {
-    const type = fold(o.type);
-    return [
-      [this.byId, `${type} ${o.id}`],
-      [this.byName, `${type} ${fold(o.name)}`],
-    ];
-  }
-}
-function* events(o: ObjectDeclaration): Generator<[string, FunctionDeclaration]> {
-  if (o.type === 'Codeunit') {
-    for (const f of o.functions) {
-      if (f.subscribes) {
-        yield [`${fold(f.subscribes.type)} ${fold(f.subscribes.object)} ${fold(f.subscribes.event)}`, f];
-      }
+    this.isSaving = true;
+    this.readSinceSaved = 0;
+    const all = [...this.stamps].map(([file, stamp]): [string, Kept] => [
+      file,
+      { ...stamp, objects: this.files.get(file) },
+    ]);
+    try {
+      await save(this.cache, this.program, this.encoding, all);
+    } catch {
+      /* the next session reads everything */
+    } finally {
+      this.isSaving = false;
     }
   }
 }
-const hidden = (name: string) => name.startsWith('.') || name === 'node_modules';

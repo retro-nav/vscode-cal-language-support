@@ -3,6 +3,7 @@ import { decode, detectEncoding, looksLikeCal } from '@cal/core';
 
 /** From this size on, a file is read in parts. */
 export const LARGE = 1 << 24;
+/** So many bytes at the beginning say whether a file is C/AL. */
 const HEAD = 4096;
 type Reader = (from: number, to: number) => Uint8Array;
 
@@ -18,23 +19,9 @@ export function withFile<T>(
   let later: Iterable<T> | undefined;
   try {
     const { size } = fstatSync(file);
-    const read: Reader = (from, to) => {
-      const bytes = Buffer.allocUnsafeSlow(to - from);
-      let at = 0;
-      while (at < bytes.length) {
-        const n = readSync(file, bytes, at, bytes.length - at, from + at);
-        if (!n) {
-          break;
-        }
-        at += n;
-      }
-      return bytes.subarray(0, at);
-    };
-    if (!/\.cal$/i.test(path)) {
-      const head = read(0, Math.min(size, HEAD));
-      if (!looksLikeCal(decode(head, detectEncoding(head).encoding))) {
-        return undefined;
-      }
+    const read: Reader = (from, to) => readBytes(file, from, to);
+    if (!/\.cal$/i.test(path) && !beginsLikeCal(read(0, Math.min(size, HEAD)))) {
+      return undefined;
     }
     const made = use(size, read);
     if ('now' in made) {
@@ -46,12 +33,29 @@ export function withFile<T>(
       closeSync(file);
     }
   }
-  const rest = later;
-  return (function* () {
-    try {
-      yield* rest;
-    } finally {
-      closeSync(file);
+  return closingAfter(file, later);
+}
+
+/** Fewer bytes than asked for when the file ends before. */
+function readBytes(file: number, from: number, to: number): Uint8Array {
+  const bytes = Buffer.allocUnsafeSlow(to - from);
+  let length = 0;
+  while (length < bytes.length) {
+    const count = readSync(file, bytes, length, bytes.length - length, from + length);
+    if (!count) {
+      break;
     }
-  })();
+    length += count;
+  }
+  return bytes.subarray(0, length);
+}
+
+const beginsLikeCal = (head: Uint8Array) => looksLikeCal(decode(head, detectEncoding(head).encoding));
+
+function* closingAfter<T>(file: number, items: Iterable<T>): Generator<T> {
+  try {
+    yield* items;
+  } finally {
+    closeSync(file);
+  }
 }

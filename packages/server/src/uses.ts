@@ -1,171 +1,276 @@
-import { availableParallelism } from 'node:os';
-import { Worker } from 'node:worker_threads';
-import type { Section } from '@cal/core';
+import type { Worker } from 'node:worker_threads';
+import type { ObjectDeclaration, Section } from '@cal/core';
 import { LARGE } from './disk.ts';
 import type { Index } from './index.ts';
-import type { FromSeeker, Key, Seek, Uses } from './seeker.ts';
+import type { FromSeeker, Key, Seek, ToSeeker, Uses } from './seeker.ts';
+import { sectionsOf, startThread, threadCount } from './threads.ts';
 
-const MOST_THREADS = 3;
+/** So many files are one job for a thread. */
 const BATCH = 40;
-export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> {
-  /** The text of open documents, as it is at the beginning. */ open: Map<string, string>;
-}
+/** More sections than threads, so that a slow one holds up less. */
+const SECTIONS_PER_THREAD = 2;
+/** How often a thread that is busy is asked whether somebody still waits for it, in milliseconds. */
+const STOP_CHECK = 100;
 
-/** Uses of one thing in all files of the workspace (RES-020). Ends early when `stopped`; `failed` files could not be read. */
-export async function usesInFiles(
+export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> {
+  /** The text of open documents, as it is at the beginning. */
+  open: Map<string, string>;
+}
+export interface SearchControl {
+  /** The search ends early when this says so. */
+  stopped(): boolean;
+  progress(done: number, all: number): void;
+}
+export interface SearchResult {
+  uses: Uses[];
+  /** So many files could not be read. */
+  failed: number;
+}
+type SeekerResult = Exclude<FromSeeker, { need: Key[] }>;
+
+interface FilesTask {
+  is: 'files';
+  files: string[];
+}
+/** Several threads share a large file. Nobody knows on which line a section begins before those above it are read. */
+interface SectionTask {
+  is: 'section';
+  file: string;
+  section: Section;
+  result?: SeekerResult;
+}
+type Task = FilesTask | SectionTask;
+const filesOf = (task: Task) => (task.is === 'files' ? task.files : [task.file]);
+
+/** Uses of one thing in all files of the workspace (RES-020). */
+export function findUsesInFiles(
   index: Index,
   program: string,
-  { open, ...wanted }: Search,
+  search: Search,
+  control: SearchControl,
+): Promise<SearchResult> {
+  return new UseSearch(index, program, search, control).run();
+}
+
+/** The old form of `findUsesInFiles`, until its caller uses the new one. */
+export function usesInFiles(
+  index: Index,
+  program: string,
+  search: Search,
   stopped: () => boolean,
   progress: (done: number, all: number) => void,
-): Promise<{ uses: Uses[]; failed: number }> {
-  const uses: Uses[] = [];
-  const threads = new Set<Worker>();
-  const most = Math.min(MOST_THREADS, Math.max(1, availableParallelism() - 1));
-  interface Task {
-    files: string[];
-    section?: Section & { index: number };
-    uses?: Uses[];
-    lines?: number;
+): Promise<SearchResult> {
+  return findUsesInFiles(index, program, search, { stopped, progress });
+}
+
+class UseSearch {
+  private readonly index: Index;
+  private readonly program: string;
+  private readonly search: Search;
+  private readonly control: SearchControl;
+  private readonly tasks: Task[];
+  private readonly fileCount: number;
+  private readonly uses: Uses[] = [];
+  /** A large file is one file, however many of its sections were lost. */
+  private readonly lostLargeFiles = new Set<string>();
+  private lostFiles = 0;
+  private nextTask = 0;
+  private finishedFiles = 0;
+
+  constructor(index: Index, program: string, search: Search, control: SearchControl) {
+    this.index = index;
+    this.program = program;
+    this.search = search;
+    this.control = control;
+    this.tasks = this.plan();
+    this.fileCount = this.tasks.reduce((count, task) => count + filesOf(task).length, 0);
   }
-  const tasks: Task[] = [];
-  const large = new Map<string, Task[]>();
-  const small: string[] = [...open.keys()];
-  const unread = new Set<string>();
-  for (const file of index.paths()) {
-    if (!open.has(file)) {
-      const size = index.size(file);
-      const of = most * 2;
-      const step = Math.ceil(size / of / 4) * 4;
+
+  async run(): Promise<SearchResult> {
+    const threads = Math.min(threadCount(), this.tasks.length);
+    await Promise.all(
+      Array.from({ length: threads }, () => new Promise<void>((resolve) => new SeekerThread(this, resolve))),
+    );
+    if (!this.isStopped) {
+      this.loseTasksWithoutThread();
+    }
+    for (const found of this.usesInLargeFiles()) {
+      this.uses.push(found);
+    }
+    return { uses: this.uses, failed: this.lostFiles + this.lostLargeFiles.size };
+  }
+
+  // ---- for its threads
+
+  get isStopped() {
+    return this.control.stopped();
+  }
+  startThread(): Worker {
+    return startThread(this.program);
+  }
+  takeTask(): Task | undefined {
+    return this.isStopped ? undefined : this.tasks[this.nextTask++];
+  }
+  seekOf(task: Task): Seek {
+    const { open, ...wanted } = this.search;
+    const files = filesOf(task);
+    const texts: Record<string, string> = {};
+    for (const file of files) {
+      const text = open.get(file);
+      if (text !== undefined) {
+        texts[file] = text;
+      }
+    }
+    const section = task.is === 'section' ? task.section : undefined;
+    return { files, section, texts, encoding: this.index.codePage, ...wanted };
+  }
+  /** `Table 18` is a number, `Table:18` a name. */
+  objectOf(key: Key): ObjectDeclaration | null {
+    const at = key.search(/[ :]/);
+    const type = key.slice(0, at);
+    const name = key.slice(at + 1);
+    const isNumber = key[at] === ' ' && /^\d+$/.test(name);
+    return (isNumber ? this.index.object(type, Number(name)) : this.index.named(type, name)) ?? null;
+  }
+  finish(task: Task, result: SeekerResult) {
+    if (task.is === 'section') {
+      task.result = result;
+    } else {
+      for (const found of result.uses ?? []) {
+        this.uses.push(found);
+      }
+    }
+    if (result.failed) {
+      this.lose(task, result.failed);
+    }
+    this.finishedFiles += filesOf(task).length;
+    this.control.progress(this.finishedFiles, this.fileCount);
+  }
+  lose(task: Task, files = filesOf(task).length) {
+    if (task.is === 'section') {
+      this.lostLargeFiles.add(task.file);
+    } else {
+      this.lostFiles += files;
+    }
+  }
+
+  // ---- before and after
+
+  private plan(): Task[] {
+    const { open } = this.search;
+    const tasks: Task[] = [];
+    const small = [...open.keys()];
+    for (const file of this.index.paths()) {
+      if (open.has(file)) {
+        continue;
+      }
+      const size = this.index.size(file);
       if (size < LARGE) {
         small.push(file);
         continue;
       }
-      // Several threads share a large file. Nobody knows on which line a part begins before those above it are read.
-      const parts = Array.from(
-        { length: of },
-        (_, i): Task => ({
-          files: [file],
-          section: { index: i, from: i * step, to: i === of - 1 ? size : (i + 1) * step },
-        }),
-      );
-      large.set(file, parts);
-      tasks.push(...parts);
+      for (const section of sectionsOf(size, threadCount() * SECTIONS_PER_THREAD)) {
+        tasks.push({ is: 'section', file, section });
+      }
+    }
+    for (let i = 0; i < small.length; i += BATCH) {
+      tasks.push({ is: 'files', files: small.slice(i, i + BATCH) });
+    }
+    return tasks;
+  }
+  private loseTasksWithoutThread() {
+    for (const task of this.tasks.slice(this.nextTask)) {
+      this.lose(task);
     }
   }
-  for (let i = 0; i < small.length; i += BATCH) {
-    tasks.push({ files: small.slice(i, i + BATCH) });
+  private usesInLargeFiles(): Uses[] {
+    const sections = this.tasks.filter((task) => task.is === 'section');
+    return [...Map.groupBy(sections, ({ file }) => file)]
+      .map(([file, tasks]) => ({ file, places: placesInSections(tasks) }))
+      .filter(({ places }) => places.length);
   }
-  const all = tasks.reduce((n, t) => n + t.files.length, 0);
-  let next = 0;
-  let done = 0;
-  let failed = 0;
-  const answer = ([type, name]: string[], key: Key): [Key, ReturnType<Index['object']> | null] => [
-    key,
-    (name === undefined
-      ? undefined
-      : /^\d+$/.test(name) && key[type.length] === ' '
-        ? index.object(type, Number(name))
-        : index.named(type, name)) ?? null,
-  ];
-  /** A large file is one file, however many of its parts were lost. */
-  const lose = (task: Task, files: number) => {
-    if (task.section) {
-      unread.add(task.files[0]);
+}
+
+/** Each section has counted its lines from its own beginning. */
+function placesInSections(tasks: SectionTask[]): Uses['places'] {
+  const places: Uses['places'] = [];
+  let firstLine = 0;
+  for (const { result } of tasks) {
+    if (result?.lines === undefined) {
+      break; // stopped or lost: the lines of what follows are unknown
+    }
+    for (const found of result.uses ?? []) {
+      for (const [line, ...rest] of found.places) {
+        places.push([firstLine + line, ...rest]);
+      }
+    }
+    firstLine += result.lines;
+  }
+  return places;
+}
+
+/** Works on one task after another until none is left, the search is stopped, or a file ends the thread. */
+class SeekerThread {
+  private readonly search: UseSearch;
+  private readonly ended: () => void;
+  private readonly thread: Worker;
+  private readonly watch: NodeJS.Timeout;
+  private task: Task | undefined;
+  private isOver = false;
+
+  constructor(search: UseSearch, ended: () => void) {
+    this.search = search;
+    this.ended = ended;
+    this.thread = search.startThread();
+    this.watch = setInterval(() => {
+      if (search.isStopped) {
+        this.end();
+      }
+    }, STOP_CHECK);
+    this.thread.on('message', (message: FromSeeker) => this.received(message));
+    this.thread.on('error', () => this.lost());
+    this.thread.on('exit', () => this.lost());
+    this.giveNext();
+  }
+
+  private giveNext() {
+    this.task = this.search.takeTask();
+    if (this.task) {
+      this.send({ seek: this.search.seekOf(this.task) });
     } else {
-      failed += files;
-    }
-  };
-  const one = () =>
-    new Promise<void>((finish) => {
-      const thread = new Worker(program, {
-        resourceLimits: { maxYoungGenerationSizeMb: 32, maxOldGenerationSizeMb: 1024 },
-      });
-      let mine: Task | undefined;
-      threads.add(thread);
-      const give = () => {
-        mine = stopped() ? undefined : tasks[next++];
-        if (!mine) {
-          end();
-          return;
-        }
-        const { files, section } = mine;
-        const texts = Object.fromEntries(files.filter((f) => open.has(f)).map((f) => [f, open.get(f)!]));
-        thread.postMessage({ seek: { files, section, texts, encoding: index.codePage, ...wanted } satisfies Seek });
-      };
-      const end = () => {
-        if (threads.delete(thread)) {
-          clearInterval(watch);
-          void thread.terminate();
-          finish();
-        }
-      };
-      /** A file that ends the thread is a file that could not be read; the others go on. */
-      const lost = () => {
-        if (threads.has(thread)) {
-          if (mine) {
-            lose(mine, mine.files.length);
-          }
-          end();
-        }
-      };
-      const watch = setInterval(() => {
-        if (stopped()) {
-          end();
-        }
-      }, 100);
-      thread.on('message', (m: FromSeeker) => {
-        if ('need' in m) {
-          thread.postMessage({
-            known: m.need.map((key) => {
-              const at = key.search(/[ :]/);
-              return answer([key.slice(0, at), key.slice(at + 1)], key);
-            }),
-          });
-          return;
-        }
-        if (mine!.section) {
-          mine!.uses = m.uses;
-          mine!.lines = m.lines;
-        } else {
-          for (const u of m.uses ?? []) {
-            uses.push(u);
-          }
-        }
-        if (m.failed) {
-          lose(mine!, m.failed);
-        }
-        done += mine!.files.length;
-        progress(done, all);
-        give();
-      });
-      thread.on('error', lost);
-      thread.on('exit', lost);
-      give();
-    });
-  await Promise.all(Array.from({ length: Math.min(most, tasks.length) }, one));
-  if (!stopped()) {
-    for (const task of tasks.slice(next)) {
-      lose(task, task.files.length); // no thread was left for these
+      this.end();
     }
   }
-  for (const [file, parts] of large) {
-    const found: Uses = { file, places: [] };
-    let line = 0;
-    for (const { uses, lines } of parts) {
-      if (lines === undefined) {
-        break; // stopped or lost: the lines of what follows are unknown
-      }
-      for (const u of uses ?? []) {
-        for (const [l, ...rest] of u.places) {
-          found.places.push([line + l, ...rest]);
-        }
-      }
-      line += lines;
+  private received(message: FromSeeker) {
+    if ('need' in message) {
+      this.send({ known: message.need.map((key) => [key, this.search.objectOf(key)]) });
+      return;
     }
-    if (found.places.length) {
-      uses.push(found);
+    if (this.task) {
+      this.search.finish(this.task, message);
     }
+    this.giveNext();
   }
-  return { uses, failed: failed + unread.size };
+  private send(message: ToSeeker) {
+    this.thread.postMessage(message);
+  }
+  private end() {
+    if (this.isOver) {
+      return;
+    }
+    this.isOver = true;
+    clearInterval(this.watch);
+    void this.thread.terminate();
+    this.ended();
+  }
+  /** A file that ends the thread is a file that could not be read; the others go on. */
+  private lost() {
+    if (this.isOver) {
+      return;
+    }
+    if (this.task) {
+      this.search.lose(this.task);
+    }
+    this.end();
+  }
 }

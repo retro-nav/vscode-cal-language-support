@@ -1,219 +1,213 @@
 // Measures Q-PER-1 as an editor sees it: from the change to the diagnostics, through the packaged server in a process of its own.
-import { fork } from 'node:child_process';
 import { largeObject, largeTable } from '../core/large.ts';
+import { type Change, type Position, SpeedClient, inLine, linesOf, percentile } from './speed-client.ts';
 
-const BUDGET = 100;
+/** Milliseconds. */
+const BUDGET = { key: 100, screen: 100, completion: 100, name: 50, occurrences: 250 };
+const OBJECT = 'file:///large.cal';
+const TABLE = 'file:///table.cal';
+
+const client = new SpeedClient();
 const text = largeObject();
-const lines = text.split(/\r\n|\n|\r/); // the library has both kinds
-const spots = lines.map((l, i) => [i, l.indexOf(' := ') + 4]).filter(([, c]) => c > 3);
-const everywhere = lines.map((l, i) => [i, (i * 7) % (l.length + 1)]);
-const server = fork('packages/client/dist/server.js', ['--node-ipc'], { stdio: 'inherit' });
+const lines = linesOf(text);
+const assignments = lines
+  .map((row, line) => ({ line, character: row.indexOf(' := ') + 4 }))
+  .filter(({ character }) => character > 3);
+const everywhere = lines.map((row, line) => ({ line, character: (line * 7) % (row.length + 1) }));
 
-interface Message {
-  id?: number;
-  method?: string;
-  result?: unknown;
-  params: { version?: number; diagnostics: unknown[] };
-}
-const answers = new Map<number, () => void>();
-const published = new Map<number, (diagnostics: unknown[]) => void>();
-let id = 0;
-let version = 1;
-server.on('message', (m: Message) => {
-  if (m.id !== undefined) {
-    answers.get(m.id)?.();
-    answers.delete(m.id);
-  } else if (m.method === 'textDocument/publishDiagnostics') {
-    published.get(m.params.version!)?.(m.params.diagnostics);
-  }
-});
-server.on('exit', (code) => {
-  console.error(`the server stopped: ${code}`);
-  process.exit(1);
-});
-const ask = (method: string, params: object) =>
-  new Promise<void>((done) => {
-    answers.set(++id, done);
-    server.send({ jsonrpc: '2.0', id, method, params });
-  });
-const tell = (method: string, params: object) => server.send({ jsonrpc: '2.0', method, params });
-const diagnostics = (of: number) =>
-  new Promise<unknown[]>((done) => {
-    published.set(of, done);
-  });
-const report = (name: string, times: number[]) => {
-  times.sort((a, b) => a - b);
-  const p95 = times[Math.floor(times.length * 0.95)];
-  console.log(`${name}: median ${times[times.length >> 1].toFixed(0)} ms, p95 ${p95.toFixed(0)} ms (${times.length})`);
+/** Places spread over the whole list, the same in every run. */
+const spread = <T>(list: T[], n: number): T => list[Math.floor(list.length * ((n * 0.618) % 0.98))];
+
+/** Prints the times, and gives back the slowest but for one in twenty. */
+function report(name: string, times: number[]): number {
+  const p95 = percentile(times, 0.95);
+  const median = times[times.length >> 1];
+  console.log(`${name}: median ${median.toFixed(0)} ms, p95 ${p95.toFixed(0)} ms (${times.length})`);
   return p95;
-};
+}
 
-await ask('initialize', {
-  processId: process.pid,
-  rootUri: null,
-  capabilities: {},
-  initializationOptions: {
-    problemsOff: [],
-    hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true },
-  },
-});
-tell('initialized', {});
-const textDocument = { uri: 'file:///large.cal' };
-let start = performance.now();
-const first = diagnostics(1);
-tell('textDocument/didOpen', { textDocument: { ...textDocument, languageId: 'cal', version, text } });
-console.log(
-  `${(text.length / 1e6).toFixed(1)} million characters; opened with ${(await first).length} problems after ${(performance.now() - start).toFixed(0)} ms`,
-);
+async function openObject() {
+  await client.ask('initialize', {
+    processId: process.pid,
+    rootUri: null,
+    capabilities: {},
+    initializationOptions: {
+      problemsOff: [],
+      hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true },
+    },
+  });
+  client.tell('initialized', {});
+  const start = performance.now();
+  const problems = await client.open(OBJECT, text);
+  const milliseconds = performance.now() - start;
+  console.log(
+    `${(text.length / 1e6).toFixed(1)} million characters; opened with ${problems.length} problems after ${milliseconds.toFixed(0)} ms`,
+  );
+}
 
 /** Types at places spread over the whole object, asks for what VS Code asks for after each change, and takes the text out again. */
-async function type(what: string, count: number, places = spots) {
+async function type(typed: string, count: number, places: Position[] = assignments) {
+  const textDocument = { uri: OBJECT };
   const shown: number[] = [];
   const outlined: number[] = [];
-  const change = (line: number, from: number, to: number, text: string) => {
-    const done = diagnostics(++version);
-    tell('textDocument/didChange', {
-      textDocument: { ...textDocument, version },
-      contentChanges: [{ range: { start: { line, character: from }, end: { line, character: to } }, text }],
-    });
-    return done;
-  };
   for (let i = 0; i < count; i++) {
-    const [line, at] = places[Math.floor(places.length * ((i * 0.618) % 0.98))];
-    start = performance.now();
-    const done = change(line, at, at, what);
+    const { line, character } = spread(places, i);
+    const start = performance.now();
+    const diagnostics = client.change(OBJECT, [inLine(line, character, character, typed)]);
     const others = Promise.all([
-      ask('textDocument/documentSymbol', { textDocument }),
-      ask('textDocument/foldingRange', { textDocument }),
+      client.ask('textDocument/documentSymbol', { textDocument }),
+      client.ask('textDocument/foldingRange', { textDocument }),
     ]).then(() => outlined.push(performance.now() - start));
-    await done;
+    await diagnostics;
     shown.push(performance.now() - start);
     await others;
-    await change(line, at, at + what.length, '');
+    await client.change(OBJECT, [inLine(line, character, character + typed.length, '')]);
   }
   return { shown, outlined };
 }
-await type('1 + ', 10); // warm up
-const plain = await type('1 + ', 120);
-const comment = await type('{', 40);
-const any = await type('x', 120, everywhere);
-const worst = Math.max(
-  report('one key anywhere, until its problems are shown', any.shown),
-  report('one key, until its problems are shown', plain.shown),
-  report('opening a comment, until its problems are shown', comment.shown),
-);
-report('one key, until outline and folding are there too', plain.outlined);
 
-// What the editor asks about names: directly after a key, when nothing is known any more, and with the cursor going round (Q-PER-2, B14).
-const place = (n: number) => {
-  const [line, character] = spots[Math.floor(spots.length * ((n * 0.618) % 0.98))];
-  return { line, character };
-};
-async function asked(name: string, method: string, params: (n: number) => object, budget: number, keys: boolean) {
-  const times: number[] = [];
-  for (let i = 0; i < 100; i++) {
-    if (keys) {
-      const { line, character } = place(i);
-      const done = diagnostics(++version);
-      tell('textDocument/didChange', {
-        textDocument: { ...textDocument, version },
-        contentChanges: [
-          {
-            range: { start: { line, character }, end: { line, character: character + (i % 2) } },
-            text: i % 2 ? '' : ' ',
-          },
-        ],
-      });
-      await done;
-    }
-    start = performance.now();
-    await ask(method, { textDocument, ...params(i) });
-    times.push(performance.now() - start);
-  }
-  if (report(`${name}${keys ? ', directly after a key' : ''}`, times) > budget) {
-    slow++;
-  }
+async function isTypingFast(): Promise<boolean> {
+  await type('1 + ', 10); // warm up
+  const expression = await type('1 + ', 120);
+  const comment = await type('{', 40);
+  const anywhere = await type('x', 120, everywhere);
+  const slowest = Math.max(
+    report('one key anywhere, until its problems are shown', anywhere.shown),
+    report('one key, until its problems are shown', expression.shown),
+    report('opening a comment, until its problems are shown', comment.shown),
+  );
+  report('one key, until outline and folding are there too', expression.outlined);
+  return slowest < BUDGET.key;
 }
-let slow = 0;
-const position = (n: number) => ({ position: place(n) });
+
+interface Question {
+  name: string;
+  method: string;
+  params: (n: number) => object;
+  budget: number;
+}
+const cursor = (n: number) => ({ position: spread(assignments, n) });
 const screen = (n: number) => {
-  const { line } = place(n);
+  const { line } = spread(assignments, n);
   return { range: { start: { line: Math.max(0, line - 30), character: 0 }, end: { line: line + 30, character: 0 } } };
 };
-for (const keys of [false, true]) {
-  await asked('hover', 'textDocument/hover', position, 50, keys);
-  await asked('definition', 'textDocument/definition', position, 50, keys);
-  await asked('colours of one screen', 'textDocument/semanticTokens/range', screen, BUDGET, keys);
-  await asked('hints of one screen', 'textDocument/inlayHint', screen, BUDGET, keys);
-  await asked('completion of a bare name', 'textDocument/completion', position, BUDGET, keys);
-  await asked('occurrences', 'textDocument/documentHighlight', position, 250, keys);
+const QUESTIONS: Question[] = [
+  { name: 'hover', method: 'textDocument/hover', params: cursor, budget: BUDGET.name },
+  { name: 'definition', method: 'textDocument/definition', params: cursor, budget: BUDGET.name },
+  {
+    name: 'colours of one screen',
+    method: 'textDocument/semanticTokens/range',
+    params: screen,
+    budget: BUDGET.screen,
+  },
+  { name: 'hints of one screen', method: 'textDocument/inlayHint', params: screen, budget: BUDGET.screen },
+  {
+    name: 'completion of a bare name',
+    method: 'textDocument/completion',
+    params: cursor,
+    budget: BUDGET.completion,
+  },
+  { name: 'occurrences', method: 'textDocument/documentHighlight', params: cursor, budget: BUDGET.occurrences },
+];
+
+/** A blank comes in with every even key, and goes with the next one. */
+async function pressKey(n: number) {
+  const { line, character } = spread(assignments, n);
+  await client.change(OBJECT, [inLine(line, character, character + (n % 2), n % 2 ? '' : ' ')]);
 }
 
-// A table: the places outside code, and Replace All in every field at once.
-const table = largeTable();
-const other = { uri: 'file:///table.cal' };
-const send = (contentChanges: object[]) => {
-  const done = diagnostics(++version);
-  start = performance.now();
-  tell('textDocument/didChange', { textDocument: { ...other, version }, contentChanges });
-  return done.then((d) => {
-    if (d.length) {
-      throw new Error('the change made a problem');
+async function isAnswerFast({ name, method, params, budget }: Question, afterKey: boolean): Promise<boolean> {
+  const times: number[] = [];
+  for (let i = 0; i < 100; i++) {
+    if (afterKey) {
+      await pressKey(i);
     }
-    return performance.now() - start;
-  });
-};
-const opened = diagnostics(++version);
-tell('textDocument/didOpen', { textDocument: { ...other, languageId: 'cal', version, text: table.text } });
-await opened;
-const tableLines = table.text.split(/\r\n|\n|\r/);
-const outside: number[] = [];
-for (const [name, at] of Object.entries(table.places)) {
-  const before = table.text.slice(0, at).split(/\r\n|\n|\r/);
-  const line = before.length - 1;
-  const character = before[line].length;
-  const times: number[] = [];
-  for (let i = 0; i < 20; i++) {
-    times.push(await send([{ range: { start: { line, character }, end: { line, character } }, text: 'x' }]));
-    times.push(
-      await send([{ range: { start: { line, character }, end: { line, character: character + 1 } }, text: '' }]),
-    );
+    const start = performance.now();
+    await client.ask(method, { textDocument: { uri: OBJECT }, ...params(i) });
+    times.push(performance.now() - start);
   }
-  outside.push(report(`one key in ${name}, until its problems are shown`, times));
+  return report(`${name}${afterKey ? ', directly after a key' : ''}`, times) <= budget;
 }
-{
-  // one key in the name of a field, then a hover in the table's code
-  const before = table.text.slice(0, table.places['the name of a field']).split(/\r\n|\n|\r/);
-  const line = before.length - 1;
-  const character = before[line].length;
+
+/** What the editor asks about names: with the cursor going round, and directly after a key, when nothing is known any more (Q-PER-2, B14). */
+async function areAnswersFast(): Promise<boolean> {
+  let areFast = true;
+  for (const afterKey of [false, true]) {
+    for (const question of QUESTIONS) {
+      areFast = (await isAnswerFast(question, afterKey)) && areFast;
+    }
+  }
+  return areFast;
+}
+
+const table = largeTable();
+const tableLines = linesOf(table.text);
+function tablePosition(offset: number): Position {
+  const before = linesOf(table.text.slice(0, offset));
+  return { line: before.length - 1, character: before[before.length - 1].length };
+}
+
+async function changeTable(changes: Change[]): Promise<number> {
+  const start = performance.now();
+  const problems = await client.change(TABLE, changes);
+  if (problems.length) {
+    throw new Error('the change made a problem');
+  }
+  return performance.now() - start;
+}
+
+/** The places outside code. */
+async function isTypingInTableFast(): Promise<boolean> {
+  let slowest = 0;
+  for (const [name, offset] of Object.entries(table.places)) {
+    const { line, character } = tablePosition(offset);
+    const times: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      times.push(await changeTable([inLine(line, character, character, 'x')]));
+      times.push(await changeTable([inLine(line, character, character + 1, '')]));
+    }
+    slowest = Math.max(slowest, report(`one key in ${name}, until its problems are shown`, times));
+  }
+  return slowest < BUDGET.key;
+}
+
+/** One key in the name of a field, then a hover in the table's code. */
+async function isHoverInTableFast(): Promise<boolean> {
+  const warmUp = 10;
+  const { line, character } = tablePosition(table.places['the name of a field']);
+  const names = tableLines
+    .map((row, at) => ({ line: at, character: row.indexOf(' := ') - 1 }))
+    .filter((name) => name.character > 0 && name.line > tableLines.length / 2);
   const times: number[] = [];
-  const code = tableLines
-    .map((l, i) => [i, l.indexOf(' := ') - 1])
-    .filter(([i, c]) => c > 0 && i > tableLines.length / 2);
-  for (let i = 0; i < 110; i++) {
-    await send([
-      { range: { start: { line, character }, end: { line, character: character + (i % 2) } }, text: i % 2 ? '' : 'x' },
-    ]);
-    const [at, column] = code[(i * 97) % code.length];
-    start = performance.now();
-    await ask('textDocument/hover', { textDocument: other, position: { line: at, character: column } });
-    if (i >= 10) {
+  for (let i = 0; i < warmUp + 100; i++) {
+    await changeTable([inLine(line, character, character + (i % 2), i % 2 ? '' : 'x')]);
+    const start = performance.now();
+    await client.ask('textDocument/hover', {
+      textDocument: { uri: TABLE },
+      position: names[(i * 97) % names.length],
+    });
+    if (i >= warmUp) {
       times.push(performance.now() - start);
     }
   }
-  if (report('hover in a table, directly after a key', times) > 50) {
-    slow++;
-  }
+  return report('hover in a table, directly after a key', times) <= BUDGET.name;
 }
-const everyField = tableLines
-  .flatMap((l, line) => {
-    const c = l.indexOf(';Code20 ');
-    return c < 0
-      ? []
-      : [{ range: { start: { line, character: c + 1 }, end: { line, character: c + 7 } }, text: 'Code30' }];
-  })
-  .reverse();
-console.log(`Replace All, ${everyField.length} changes: ${(await send(everyField)).toFixed(0)} ms`);
-server.removeAllListeners('exit');
-server.kill();
-process.exit(Math.max(worst, ...outside) < BUDGET && !slow ? 0 : 1);
+
+/** In every field at once, from the last to the first, as an editor sends it. */
+async function replaceAllInTable() {
+  const changes = tableLines
+    .flatMap((row, line) => {
+      const at = row.indexOf(';Code20 ');
+      return at < 0 ? [] : [inLine(line, at + 1, at + 7, 'Code30')];
+    })
+    .reverse();
+  console.log(`Replace All, ${changes.length} changes: ${(await changeTable(changes)).toFixed(0)} ms`);
+}
+
+await openObject();
+const results = [await isTypingFast(), await areAnswersFast()];
+await client.open(TABLE, table.text);
+results.push(await isTypingInTableFast(), await isHoverInTableFast());
+await replaceAllInTable();
+client.stop();
+process.exit(results.every(Boolean) ? 0 : 1);

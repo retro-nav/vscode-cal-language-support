@@ -1,18 +1,10 @@
 // The server through its protocol: what an editor sends, and what it gets back.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
-import {
-  StreamMessageReader,
-  StreamMessageWriter,
-  createConnection,
-  createProtocolConnection,
-} from 'vscode-languageserver/node';
 import { problems } from '@cal/core';
-import { serve } from '../src/main.ts';
+import { connectEditor, newFolder } from './editor.ts';
 
 interface Range {
   start: { line: number; character: number };
@@ -25,13 +17,7 @@ interface Problem {
   message: string;
 }
 
-const [up, down] = [new PassThrough(), new PassThrough()];
-serve(
-  createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-  resolve('packages/server/src/worker.ts'),
-  '',
-);
-const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const editor = connectEditor('');
 const published = new Map<string, { version?: number; diagnostics: Problem[] }>();
 editor.onNotification(
   'textDocument/publishDiagnostics',
@@ -211,16 +197,10 @@ test('Q-PER-1: Replace All, several cursors and changes in any order give the te
 });
 
 test('F-WSP-4: the workspace is read in the background with progress, watched, and read again on request', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'cal-'));
-  const [up, down] = [new PassThrough(), new PassThrough()];
+  const dir = newFolder();
   const watched: { globPattern: string; kind: number }[] = [];
   const progress: { kind: string }[] = [];
-  serve(
-    createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-    resolve('packages/server/src/worker.ts'),
-    '',
-  );
-  const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+  const editor = connectEditor('');
   editor.onRequest(
     'client/registerCapability',
     ({ registrations }: { registrations: { method: string; registerOptions: { watchers: typeof watched } }[] }) => {

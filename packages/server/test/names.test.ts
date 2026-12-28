@@ -1,17 +1,9 @@
 // Hover, definition and search through the protocol, on a folder of files (specs/002-meaning.md, B1 to B10).
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { PassThrough } from 'node:stream';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import {
-  StreamMessageReader,
-  StreamMessageWriter,
-  createConnection,
-  createProtocolConnection,
-} from 'vscode-languageserver/node';
-import { serve } from '../src/main.ts';
+import { connectEditor, newFolder, withCrLf, workspaceRead } from './editor.ts';
 
 const BOAT = `OBJECT Table 50000 Boat
 {
@@ -97,16 +89,9 @@ const PAGE = `OBJECT Page 50010 Boat Card
   }
 }
 `;
-const crlf = (s: string) => s.replaceAll('\n', '\r\n');
-const dir = mkdtempSync(join(tmpdir(), 'cal-'));
+const dir = newFolder();
 const uri = (name: string) => pathToFileURL(join(dir, name)).href;
-const [up, down] = [new PassThrough(), new PassThrough()];
-serve(
-  createConnection(new StreamMessageReader(up), new StreamMessageWriter(down)),
-  resolve('packages/server/src/worker.ts'),
-  resolve('packages/server/src/seeker.ts'),
-);
-const editor = createProtocolConnection(new StreamMessageReader(down), new StreamMessageWriter(up));
+const editor = connectEditor();
 editor.listen();
 type Place = {
   uri: string;
@@ -141,8 +126,8 @@ const go = async (row: string, word: string, nth?: number) => {
   );
 };
 beforeAll(async () => {
-  writeFileSync(join(dir, 'tables.txt'), crlf(BOAT + HARBOUR));
-  writeFileSync(join(dir, 'page.txt'), crlf(PAGE));
+  writeFileSync(join(dir, 'tables.txt'), withCrLf(BOAT + HARBOUR));
+  writeFileSync(join(dir, 'page.txt'), withCrLf(PAGE));
   await editor.sendRequest('initialize', {
     processId: null,
     rootUri: null,
@@ -151,14 +136,9 @@ beforeAll(async () => {
   });
   await editor.sendNotification('initialized', {});
   await editor.sendNotification('textDocument/didOpen', {
-    textDocument: { uri: page, languageId: 'cal', version: 1, text: crlf(PAGE) },
+    textDocument: { uri: page, languageId: 'cal', version: 1, text: withCrLf(PAGE) },
   });
-  // On a busy computer reading takes longer than an answer waits; what is said then is no part of these tests.
-  for (let state = ''; state !== 'ready'; await new Promise((next) => setTimeout(next, 20))) {
-    ({
-      index: { state },
-    } = await editor.sendRequest<{ index: { state: string } }>('cal/state', {}));
-  }
+  await workspaceRead(editor);
 });
 afterAll(() => {
   editor.dispose();
@@ -250,14 +230,14 @@ test('F-HOV-1, F-HOV-5: a function of another object, and the object behind a nu
   expect(await go('PAGE.RUN(50010)', '50010')).toEqual(['page.txt Boat Card']);
 });
 test('OBJ-080: the same object in two files: both are offered', async () => {
-  const other = { uri: uri('second.txt'), languageId: 'cal', version: 1, text: crlf(BOAT) };
+  const other = { uri: uri('second.txt'), languageId: 'cal', version: 1, text: withCrLf(BOAT) };
   await editor.sendNotification('textDocument/didOpen', { textDocument: other });
   expect((await go('Boat.Repaint', 'Repaint')).sort()).toEqual(['second.txt Repaint', 'tables.txt Repaint']);
   await editor.sendNotification('textDocument/didClose', { textDocument: { uri: other.uri } });
   expect(await go('Boat.Repaint', 'Repaint')).toEqual(['tables.txt Repaint']);
 });
 test('unsaved text wins over the file: a field that was only typed is found', async () => {
-  const text = crlf(HARBOUR).replace('Open  ', 'Shut  ');
+  const text = withCrLf(HARBOUR).replace('Open  ', 'Shut  ');
   await editor.sendNotification('textDocument/didOpen', {
     textDocument: {
       uri: uri('new.txt'),

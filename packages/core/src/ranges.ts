@@ -1,5 +1,6 @@
 import type { CalDocument } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
+import { matchAt } from './landmarks.ts';
 import type { Lines } from './lines.ts';
 import { type Placed, childrenOf, endOf } from './tree.ts';
 
@@ -144,7 +145,7 @@ class FoldFinder {
   private visitLayout(place: Placed) {
     const layout = this.doc.slice(place); // never look further: broken files consist of thousands of such pieces
     const open: { name: string; start: number }[] = [];
-    for (const match of layout.matchAll(COMMENT_OR_TAG)) {
+    for (let match = matchAt(COMMENT_OR_TAG, layout, 0); match; match = COMMENT_OR_TAG.exec(layout)) {
       const [, closes, name, closesItself] = match;
       if (!name || closesItself) {
         continue;

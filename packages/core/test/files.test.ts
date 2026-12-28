@@ -12,7 +12,7 @@ import {
   detectEncoding,
   encode,
   fileDeclarations,
-  largeDeclarations,
+  largeFileDeclarations,
   moveDown,
   pack,
   unpack,
@@ -29,7 +29,11 @@ const both = (text: string, encoding: string) => {
   const bytes = encode(text, encoding) as Uint8Array;
   // A window smaller than most objects, so that every way of growing and cutting is used.
   return [
-    [...largeDeclarations(bytes.length, (from, to) => bytes.subarray(from, to), undefined, undefined, 1500)],
+    [
+      ...largeFileDeclarations({ size: bytes.length, read: (from, to) => bytes.subarray(from, to) }, undefined, {
+        window: 1500,
+      }),
+    ],
     packed(decode(bytes, detectEncoding(bytes).encoding)),
   ];
 };
@@ -95,7 +99,7 @@ test.each(['cp850', 'utf8bom', 'utf16le', 'utf16be'])(
         let lines = 0;
         for (let i = 0; i < threads; i++) {
           const section: Section = { from: i * step, to: i === threads - 1 ? size : (i + 1) * step };
-          const found = [...largeDeclarations(size, read, undefined, undefined, window, section)];
+          const found = [...largeFileDeclarations({ size, read }, undefined, { window, section })];
           moveDown(found, lines);
           lines += section.lines!;
           together.push(...found);

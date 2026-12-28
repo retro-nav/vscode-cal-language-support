@@ -29,6 +29,7 @@ export function* largeFileDeclarations(
   }
 }
 
+// The server still calls these two with a row of arguments instead of `LargeFile` and `LargeFileOptions`.
 export function largeDeclarations(
   size: number,
   read: Reader,

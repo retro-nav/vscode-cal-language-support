@@ -67,13 +67,16 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     parameterNames: s?.parameterNames === 'literals' || s?.parameterNames === 'all' ? s.parameterNames : 'off', optionNumbers: s?.optionNumbers === true, withRecords: s?.withRecords === true, temporaryRecords: s?.temporaryRecords === true,
   });
   let wanted = hintsFrom();
-  const index = new Index(worker, () => { progress(); if (!index.busy) again(); }), progress = showProgress(connection, index, () => canProgress);
+  let index = new Index(worker), progress = () => {};
+  /** The place of the cache comes with the first message. */
+  const begin = (cache?: string) => { index = new Index(worker, () => { progress(); if (!index.busy) again(); }, cache); progress = showProgress(connection, index, () => canProgress); };
   const chosen = (setting: unknown) => (typeof setting === 'string' && setting !== 'auto' ? setting : undefined);
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
   const local = () => [...new Set(folders.filter(f => fileOf(f) !== f).map(fileOf))];
 
   connection.onInitialize(({ initializationOptions, workspaceFolders, capabilities: { window, workspace, textDocument } }) => {
     off = new Set(initializationOptions?.problemsOff ?? []);
+    begin(typeof initializationOptions?.cache === 'string' ? initializationOptions.cache : undefined);
     encoding = chosen(initializationOptions?.encoding);
     whole = initializationOptions?.completeWorkspace === true;
     wanted = hintsFrom(initializationOptions?.hints);
@@ -115,7 +118,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
   });
   connection.onDidChangeWatchedFiles(({ changes }) => { void index.filesChanged(changes.map(c => ({ uri: c.uri, deleted: c.type === FileChangeType.Deleted }))); });
   /** Reads the workspace again, also after the user stopped it. */
-  connection.onRequest('cal/index/start', () => { void index.start(local(), encoding); });
+  connection.onRequest('cal/index/start', () => { void index.start(local(), encoding, true); });
 
   const publish = (uri: string) => {
     const o = open.get(uri);
@@ -297,20 +300,23 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     const stopped = () => token.isCancellationRequested, found = await nameAt(uri, position, stopped), wanted = found && identity(found.name);
     if (!found || wanted === undefined) return [];
     const words = spellings(found.name), shared = typeof wanted === 'string' && isShared(found.name), all: Location[] = [];
-    const documents = shared ? [uri, ...[...open.keys()].filter(u => u !== uri && u.startsWith('file:') && fileOf(u) !== fileOf(uri)).sort()] : [uri];
-    for (const u of documents) {
-      const o = open.get(u)!, uses = await usesIn(u, wanted, words, stopped);
-      if (!uses) return [];
-      for (const b of uses.sort((a, b) => a.start - b.start)) if (!b.declares || includeDeclaration) all.push({ uri: u, range: o.range(b.start, b.end) });
+    if (!shared) { // it is known in this object only
+      const o = found.o, uses = await usesIn(uri, wanted, words, stopped);
+      for (const b of (uses ?? []).sort((a, b) => a.start - b.start)) if (!b.declares || includeDeclaration) all.push({ uri, range: o.range(b.start, b.end) });
+      if (!uses && !stopped()) connection.window.showInformationMessage('C/AL: The text has changed during the search. Please search again.');
+      return all;
     }
-    if (!shared) return all;
+    // Texts that are open go along as they are now: somebody may go on typing (Q-PER-4).
+    const documents = [uri, ...[...open.keys()].filter(u => u !== uri && u.startsWith('file:') && fileOf(u) !== fileOf(uri)).sort()], address = new Map(documents.map(u => [fileOf(u), u]));
+    const texts = new Map(documents.map(u => [fileOf(u), open.get(u)!.doc.text]));
     const complete = await index.ready(WAIT);
     const progress = longWork(connection, 'Looking for uses', canProgress);
-    const { uses, failed } = await usesInFiles(index, seeker, { identity: wanted, words, without: new Set(documents.map(fileOf)) }, () => stopped() || progress.stopped(), progress.report);
+    const { uses, failed } = await usesInFiles(index, seeker, { identity: wanted, words, open: texts }, () => stopped() || progress.stopped(), progress.report);
     progress.done();
-    for (const { file, places } of uses.sort((a, b) => (a.file < b.file ? -1 : 1))) for (const [line, character, length, how] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const place = new Map([...address.keys()].map((f, i) => [f, i])), order = (f: string) => place.get(f) ?? documents.length; // what is open comes first
+    for (const { file, places } of uses.sort((a, b) => order(a.file) - order(b.file) || (a.file < b.file ? -1 : 1))) for (const [line, character, length, how] of places.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
       if (how === 1 && !includeDeclaration) continue;
-      all.push({ uri: uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } });
+      all.push({ uri: address.get(file) ?? uriOf(file), range: { start: { line, character }, end: { line, character: character + length } } });
     }
     if ((!complete && local().length) || failed || progress.stopped()) connection.window.showInformationMessage(`C/AL: This list is not complete: ${failed ? `${failed} files could not be read` : progress.stopped() ? 'the search was stopped' : 'the workspace has not been read completely'}.`);
     return all;

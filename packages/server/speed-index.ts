@@ -1,11 +1,11 @@
-// Measures Q-PER-3 and Q-PER-4 (B13): the packaged server reads 300 MB while somebody types in an object of 3.5 MB. Run `package` first.
+// Measures Q-PER-3 and Q-PER-4 (B13, C14, C16): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, and starts again from its cache. Run `package` first.
 import { type ChildProcess, fork } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CalDocument, K, childrenOf } from '../core/src/index.ts';
 import { largeObject } from '../core/large.ts';
 
-const FILES = 10_000, SIZE = 300e6, dir = '/tmp/export', whole = '/tmp/whole', SECONDS = 15, MEGABYTES = 1500, KEY = 100;
+const FILES = 10_000, SIZE = 300e6, dir = '/tmp/export', whole = '/tmp/whole', SECONDS = 15, AGAIN = 3, MEGABYTES = 1500, KEY = 100;
 
 /** Whole objects, their code made longer with functions of other objects, each with a number and name of its own. */
 function make() {
@@ -31,10 +31,13 @@ function make() {
 
 interface Message { id?: number; method?: string; result?: { index: { state: string; files: number; objects: number; failed: number } }; params: { version?: number } }
 const memory = (server: ChildProcess) => Number(/VmHWM:\s+(\d+)/.exec(readFileSync(`/proc/${server.pid}/status`, 'utf8'))![1]) / 1024;
+/** Seconds of processor time that the server has used, in all its threads: other programs on the computer change them little. */
+const used = (server: ChildProcess) => { const f = readFileSync(`/proc/${server.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) / 100; };
 const p95 = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length * 0.95)] ?? 0;
 const text = largeObject(), line = text.split(/\r\n|\n|\r/).findIndex((l, i) => i > 30_000 && l.includes(' := ')), character = text.split(/\r\n|\n|\r/)[line].indexOf(' := ') + 4;
 
-async function measure(what: string, folder: string): Promise<boolean> {
+async function measure(what: string, folder: string, again = false): Promise<boolean> {
+  const cache = `${folder}.bin`;
   const server = fork('packages/client/dist/server.js', ['--node-ipc'], { stdio: 'inherit' }), answers = new Map<number, (r: Message['result']) => void>(), published = new Map<number, () => void>();
   let id = 0, version = 1;
   server.on('message', (m: Message) => {
@@ -53,21 +56,23 @@ async function measure(what: string, folder: string): Promise<boolean> {
     await done;
     return performance.now() - start;
   };
-  await ask('initialize', { processId: process.pid, rootUri: null, capabilities: {}, workspaceFolders: [{ uri: `file://${folder}`, name: 'export' }] });
+  await ask('initialize', { processId: process.pid, rootUri: null, capabilities: {}, initializationOptions: { cache }, workspaceFolders: [{ uri: `file://${folder}`, name: 'export' }] });
   const opened = shown();
   tell('textDocument/didOpen', { textDocument: { ...textDocument, languageId: 'cal', version, text } });
   await opened;
   for (let i = 0; i < 20; i++) await type(); // warm up
-  const start = performance.now(), keys: number[] = [];
+  const start = performance.now(), before = used(server), keys: number[] = [];
   tell('initialized', {});
   let index: NonNullable<Message['result']>['index'];
   do {
     keys.push(await type());
     ({ index } = (await ask('cal/state', {}))!);
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise(r => setTimeout(r, again ? 200 : 30)); // a restart is measured with somebody who types fast, reading everything with one who never rests
   } while (index.state !== 'ready');
   const seconds = (performance.now() - start) / 1000, megabytes = memory(server), most = Math.max(...keys), usual = p95(keys);
-  console.log(`${what}: ${index.objects} objects in ${seconds.toFixed(1)} s, at most ${megabytes.toFixed(0)} MB; a key meanwhile p95 ${usual.toFixed(0)} ms, longest ${most.toFixed(0)} ms (${keys.length}); ${index.failed} files failed`);
+  console.log(`${what}: ${index.objects} objects in ${seconds.toFixed(1)} s (${(used(server) - before).toFixed(1)} s of processor time), at most ${megabytes.toFixed(0)} MB; a key meanwhile p95 ${usual.toFixed(0)} ms, longest ${most.toFixed(0)} ms (${keys.length}); ${index.failed} files failed`);
+  if (again) { server.kill(); return seconds < AGAIN && usual < KEY && !index.failed; }
+  for (const from = performance.now(); !existsSync(cache) && performance.now() - from < 30_000;) await new Promise(r => setTimeout(r, 50));
   // C16: uses of a name that every file has, and of one that few have, while somebody types.
   let kept = true;
   for (const word of ['ERROR', 'GETLASTERRORTEXT']) {
@@ -80,7 +85,8 @@ async function measure(what: string, folder: string): Promise<boolean> {
     kept &&= usual < KEY && answer.length > 0;
   }
   server.kill();
-  return kept && seconds < SECONDS && megabytes < MEGABYTES && usual < KEY && !index.failed;
+  const restarted = await measure(`${what}, again`, folder, true);
+  return restarted && kept && seconds < SECONDS && megabytes < MEGABYTES && usual < KEY && !index.failed;
 }
 console.log(`${(make() / 1e6).toFixed(0)} MB`);
 let good = await measure('10,000 files', dir);

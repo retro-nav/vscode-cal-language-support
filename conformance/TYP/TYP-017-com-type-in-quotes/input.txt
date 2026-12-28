@@ -1,0 +1,18 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Sheet@1001 : Automation "{00000000-0000-0000-0000-000000000001} 1.0:{00000000-0000-0000-0000-000000000002}:'Boat Library'.Hull";
+    BEGIN
+      Sheet.Open;
+    END;
+
+    BEGIN
+    END.
+  }
+}

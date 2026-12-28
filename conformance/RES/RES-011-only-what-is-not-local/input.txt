@@ -1,0 +1,52 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Other@1001 : Codeunit 50012;
+      Card@1002 : Page 50013;
+    BEGIN
+      Other.Open;
+      Other.Hidden;
+      Other.RUN;
+      Card.Open;
+      Card.RUNMODAL;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50012 Office
+{
+  CODE
+  {
+    PROCEDURE Open@1();
+    BEGIN
+      Hidden;
+    END;
+
+    LOCAL PROCEDURE Hidden@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Page 50013 Office Card
+{
+  CODE
+  {
+    PROCEDURE Open@1();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

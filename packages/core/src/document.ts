@@ -160,6 +160,8 @@ export class CalDocument {
       const behindFirstLine = unchanged || (child.children[0].kind === K.Attribute
         ? start > header && lineEnds(header) // attributes belong to the declaration on the line below them
         // `VAR` with a '{' on the next line looks like a section to the '}' before it, so what follows the word must stay.
+        // What stands before an entry looks at its brace and the number behind it, and no further.
+        : child.kind === K.Entry && start > firstSemicolon(child, childAt) ? true
         : child.kind === K.VarSection ? /\S/.test(this.text.slice(childAt + child.children[0].width, start)) && lineEnds(start)
           : lineEnds(start) || start > header);
       const replaceable = child.kind === K.Function || child.kind === K.EventHandler || child.kind === K.Entry || child.kind === K.Property
@@ -325,6 +327,10 @@ const leftOverBehind = (siblings: Green[], index: number) => behind(siblings, in
 /** These begin with a word of their own, at which nothing is ever reported. */
 const declares = (node?: Green) => node !== undefined && (node.kind === K.Function || node.kind === K.EventHandler || node.kind === K.DocumentationTrigger);
 
+function firstSemicolon(entry: Green, at: number): number {
+  for (const c of entry.children!) { at += c.width; if (c.kind === K.Semicolon) return at; }
+  return Number.POSITIVE_INFINITY;
+}
 /** Where the parameters begin. Nothing outside a function looks further into its first line. */
 function parameters(fn: Green, at: number): number {
   for (const c of fn.children!) { if (c.kind === K.Parameters) return at; at += c.width; }

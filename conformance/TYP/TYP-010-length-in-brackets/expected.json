@@ -1,0 +1,16 @@
+{
+  "shapes": {
+    "Text[250]": "Type<Text[250]>",
+    "Code[20]": "Type<Code[20]>",
+    "Text": "Type<Text>"
+  },
+  "names": {
+    "Long := Short;": [
+      "local Long",
+      "parameter Short"
+    ],
+    "Code@1001 : Code[20];": [
+      "declares local Code"
+    ]
+  }
+}

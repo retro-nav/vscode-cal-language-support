@@ -1,15 +1,17 @@
 // The index on a real folder, with real threads (F-WSP-4, F-WSP-8).
-import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { CalDocument, declarations } from '@cal/core';
+import { CalDocument, declarations, unpack } from '@cal/core';
+import { load, save } from '../src/cache.ts';
+import { LARGE } from '../src/disk.ts';
 import { Index, fileOf } from '../src/index.ts';
 
 const worker = resolve('packages/server/src/worker.ts');
 const made: { index: Index; dir: string }[] = [];
-afterEach(() => { for (const { index, dir } of made.splice(0)) { index.stop(); rmSync(dir, { recursive: true, force: true }); } });
+afterEach(() => { for (const { index, dir } of made.splice(0)) { index.stop(); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }); } });
 const table = (id: number, name: string, ...fields: string[]) => `OBJECT Table ${id} ${name}\r\n{\r\n  FIELDS\r\n  {\r\n${fields.map((f, i) => `    { ${i + 1}   ;   ;${f} ;Code20 }\r\n`).join('')}  }\r\n}\r\n`;
 function folder(files: Record<string, string | Uint8Array>, program = worker) {
   const dir = mkdtempSync(join(tmpdir(), 'cal-')), index = new Index(program), uri = (name: string) => pathToFileURL(join(dir, name)).href;
@@ -190,4 +192,70 @@ test('a file that comes back while everything is read again is known', async () 
   await Promise.all([again, f.index.filesChanged([{ uri: f.uri('a.txt'), deleted: false }])]);
   await settled(f.index);
   expect(f.index.object('Table', 1)?.name).toBe('Back');
+});
+
+// ---- the cache (F-WSP-5, C14)
+
+/** The session after the one that wrote the cache. To see what is read again, a file gets another text but keeps its size and time. */
+async function twoSessions(files: Record<string, string>, between: (f: ReturnType<typeof folder>, cache: string) => void) {
+  const f = folder(files), cache = join(f.dir, '.kept', 'declarations.bin');
+  const session = async () => { const index = new Index(worker, () => {}, cache); made.push({ index, dir: f.dir }); await index.start([f.dir]); expect(await index.ready(20_000)).toBe(true); return index; };
+  for (const name of Object.keys(files)) utimesSync(join(f.dir, name), OLD, OLD);
+  await session();
+  for (let i = 0; !existsSync(cache) && i < 500; i++) await new Promise(r => setTimeout(r, 10));
+  expect(existsSync(cache)).toBe(true);
+  between(f, cache);
+  const index = await session();
+  return { ...f, index, cache, names: [...index.all()].map(o => o.object.name).sort() };
+}
+/** Another text that nobody can see from outside. */
+const OLD = new Date('2020-02-02T02:02:02Z');
+const secretly = (path: string, text: string) => { const { size, mtimeMs } = statSync(path); writeFileSync(path, text); utimesSync(path, OLD, OLD); expect(statSync(path)).toMatchObject({ size, mtimeMs }); };
+
+test('F-WSP-5, C14: after a restart only what has changed is read', async () => {
+  const s = await twoSessions({ 'a.txt': table(1, 'One', 'F'), 'b.txt': table(2, 'Two'), 'c.txt': table(3, 'Three'), 'letter.txt': 'Dear Sir' }, f => {
+    secretly(join(f.dir, 'a.txt'), table(1, 'Uno', 'F')); f.write('b.txt', table(2, 'Second')); rmSync(join(f.dir, 'c.txt')); f.write('d.txt', table(4, 'Four'));
+  });
+  expect(s.names).toEqual(['Four', 'One', 'Second']);
+  expect(s.index.object('Table', 1)?.fields).toMatchObject([{ name: 'F' }]);
+  expect(s.index.status).toMatchObject({ state: 'ready', files: 3, objects: 3, failed: 0 });
+  await s.index.start(undefined, undefined, true); await settled(s.index); // the command reads everything
+  expect([...s.index.all()].map(o => o.object.name).sort()).toEqual(['Four', 'Second', 'Uno']);
+});
+test.each<[string, (cache: string) => void]>([
+  ['cut off', cache => writeFileSync(cache, readFileSync(cache).subarray(0, -9))],
+  ['with a wrong byte', cache => { const b = readFileSync(cache); b[b.length >> 1] ^= 1; writeFileSync(cache, b); }],
+  ['empty', cache => writeFileSync(cache, '')],
+  ['something else', cache => writeFileSync(cache, 'x'.repeat(5000))],
+])('F-WSP-5: a cache that is %s is thrown away', async (_, damage) => {
+  const s = await twoSessions({ 'a.txt': table(1, 'One'), 'b.txt': table(2, 'Two') }, (f, cache) => { secretly(join(f.dir, 'a.txt'), table(1, 'Uno')); damage(cache); });
+  expect(s.names).toEqual(['Two', 'Uno']);
+});
+test('F-WSP-5: a cache of another build or code page is not used, and a long file comes back whole', async () => {
+  const f = folder({ 'program.ts': 'one' }), cache = join(f.dir, 'c.bin'), program = join(f.dir, 'program.ts');
+  const objects = declarations(new CalDocument(Array.from({ length: 900 }, (_, i) => table(i + 1, `T${i}`, 'A', 'B', 'C')).join('')));
+  await save(cache, program, 'cp850', [['/a.txt', { size: 1, time: 2.5, objects }], ['/b.txt', { size: 3, time: 4 }]]);
+  const back = await load(cache, program, 'cp850');
+  expect(back.get('/a.txt')).toEqual({ size: 1, time: 2.5, objects });
+  expect(back.get('/b.txt')).toEqual({ size: 3, time: 4, objects: undefined });
+  expect((await load(cache, program, 'windows1252')).size).toBe(0);
+  f.write('program.ts', 'another');
+  expect((await load(cache, program, 'cp850')).size).toBe(0);
+});
+test('F-WSP-5: 2,000 files that change at once, as when a branch is switched', async () => {
+  const n = 2000, f = folder(Object.fromEntries(Array.from({ length: n }, (_, i) => [`${i}.txt`, table(i + 1, 'Old')])));
+  await f.read();
+  for (let i = 0; i < n; i++) f.write(`${i}.txt`, table(i + 1, 'Newer'));
+  await f.index.filesChanged(Array.from({ length: n }, (_, i) => ({ uri: f.uri(`${i}.txt`), deleted: false })));
+  await settled(f.index);
+  expect(new Set(f.names())).toEqual(new Set(['Newer']));
+  expect(f.index.status).toMatchObject({ files: n, objects: n, waiting: 0 });
+});
+test('Q-PER-3: a file of 16 MB and more is shared by the threads', async () => {
+  const pad = `// ${'x'.repeat(200)}\r\n`, one = (i: number) => `OBJECT Codeunit ${i} C${i}\r\n{\r\n  CODE\r\n  {\r\n    PROCEDURE P${i}@1();\r\n    BEGIN\r\n${pad.repeat(400)}    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
+  const n = Math.ceil(LARGE / one(1).length) + 5, f = folder({ 'all.txt': Array.from({ length: n }, (_, i) => one(i + 1)).join('') });
+  await f.read();
+  const objects = [...f.index.all()].map(o => o.object), height = one(1).split('\r\n').length - 1;
+  expect(objects.map(o => o.id)).toEqual(Array.from({ length: n }, (_, i) => i + 1));
+  expect(objects.every((o, i) => unpack(o.at).line === i * height && unpack(o.functions[0].at).line === i * height + 4)).toBe(true);
 });

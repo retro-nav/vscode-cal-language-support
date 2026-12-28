@@ -1,0 +1,53 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail] }
+    { 4   ;   ;Length              ;Decimal        }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1();
+    BEGIN
+    END;
+
+    LOCAL PROCEDURE Scrape@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Table 50001 Trip
+{
+  FIELDS
+  {
+    { 1   ;   ;Name                ;Text30         }
+  }
+}
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Boat@1001 : Record 50000;
+      Trip@1002 : Record 50001;
+    BEGIN
+      PAGE.RUN(0,Boat,Length);
+      WITH Boat DO
+        PAGE.RUN(0,Boat,Length);
+      WITH Trip DO
+        PAGE.RUN(0,Boat,Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

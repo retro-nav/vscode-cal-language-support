@@ -1,0 +1,43 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text30         }
+    { 3   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail] }
+    { 4   ;   ;Length              ;Decimal        }
+  }
+  CODE
+  {
+    PROCEDURE Repaint@1();
+    BEGIN
+    END;
+
+    LOCAL PROCEDURE Scrape@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Boat@1001 : Record 50000;
+      Level@1002 : '0,1,2';
+    BEGIN
+      Boat.Kind := Boat.Kind::"9";
+      Level := Level::"2";
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -144,7 +144,7 @@ export class Binder {
       const b = step();
       if (!b) continue;
       if (b.meaning.is === 'unknown') { if (!first) unseen ??= b; }
-      else if (first) { first.hides = b; break; }
+      else if (first) { if (first.meaning.is === 'function' && b.meaning.is === 'function' && first.meaning.function === b.meaning.function) continue; first.hides = b; break; } // a table's own function is found twice
       else { first = b; if (b.hides) break; }
     }
     if (scope.nameless && (!first || first.reason === 'platform')) unseen ??= bound({ is: 'unknown', why: 'table', missing: scope.nameless[0] }, 'global');

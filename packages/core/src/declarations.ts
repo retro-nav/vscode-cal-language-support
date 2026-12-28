@@ -28,6 +28,8 @@ export function pack(objects: ObjectDeclaration[], lines: { position(offset: num
   for (const o of objects) { move(o); o.packed = true; for (const list of [o.fields, o.functions, o.columns]) for (const x of list) move(x); }
   return objects;
 }
+/** The same places, so many lines further down. */
+export function moveDown(objects: ObjectDeclaration[], lines: number) { if (lines) for (const o of objects) { o.at += lines * COLUMNS; for (const list of [o.fields, o.functions, o.columns]) for (const x of list) x.at += lines * COLUMNS; } }
 export const unpack = (at: number) => ({ line: Math.floor(at / COLUMNS), character: at % COLUMNS });
 
 /** The same few thousand names and types come back in every file: each is kept once, and not as a piece of its file, which would keep the whole text alive. */

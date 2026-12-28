@@ -6,7 +6,11 @@ import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { StreamMessageReader, StreamMessageWriter, createConnection, createProtocolConnection } from 'vscode-languageserver/node';
+import { CalDocument, Meanings, identity } from '@cal/core';
+import { LARGE } from '../src/disk.ts';
+import { Index } from '../src/index.ts';
 import { serve } from '../src/main.ts';
+import { usesInFiles } from '../src/uses.ts';
 
 const body = (code = '') => `  CODE\n  {\n${code}    BEGIN\n    END.\n  }\n}\n`;
 /** `«` stands before every use of the field `Name` of table Boat; `»` before its declaration. Nothing else in these files may be found. */
@@ -165,6 +169,19 @@ test('C2: the same list from each of these places', async () => {
     await close(name);
   }
 });
+test('C16: whoever types during a search still gets the whole list', async () => {
+  await open('boat.txt');
+  const place = marks('boat.txt', '»')[0], list = editor.sendRequest<Place[]>('textDocument/references', { ...at(place), context: { includeDeclaration: false } }), end = { line: 0, character: 0 };
+  for (let version = 2; version < 12; version++) {
+    await editor.sendNotification('textDocument/didChange', { textDocument: { uri: uri('boat.txt'), version }, contentChanges: [{ range: { start: end, end: version % 2 ? { line: 1, character: 0 } : end }, text: version % 2 ? '' : '\r\n' }] });
+    await new Promise(next => setTimeout(next, 5));
+  }
+  // The places are those of the text when the search began, or of one a key later.
+  const found = shown(await list), others = all('«').filter(p => !p.startsWith('boat'));
+  expect(found.filter(p => !p.startsWith('boat'))).toEqual(others);
+  expect(found.length).toBe(19);
+  await close('boat.txt');
+});
 test('C3: a function is not another one of the same name', async () => {
   await open('code.txt');
   expect(await uses(find('code.txt', 'Boats[1].Rename', 'Rename'))).toEqual([find('code.txt', 'Boats[1].Rename', 'Rename'), find('code.txt', "Rename('x')", 'Rename')].sort());
@@ -191,4 +208,18 @@ test('F-LNS-2, C12: how many subscribe, and to whose event; off when switched of
   expect((await lenses('code.txt')).map(l => l.title)).toEqual(['OnAfterValidateEvent of Table 50000 Boat', 'OnSink of Table 50000 Boat', 'OnSink of Table 50000 Boat']);
   await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { lenses: { events: false } } } });
   expect(await lenses('boat.txt')).toEqual([]);
+});
+test('RES-020: uses in a file of 16 MB and more, which several threads share, have the right lines', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'cal-')), path = join(folder, 'all.txt'), index = new Index(resolve('packages/server/src/worker.ts'));
+  try {
+    const one = (i: number) => crlf(`OBJECT Codeunit ${i} C${i}\n{\n${body(`    PROCEDURE P@1();\n    VAR\n      T@1 : Record 50000;\n    BEGIN\n${`      // ${'x'.repeat(200)}\n`.repeat(400)}      T.Go;\n    END;\n\n`)}`);
+    const table = crlf(`OBJECT Table 50000 T\n{\n${body('    PROCEDURE Go@1();\n    BEGIN\n    END;\n\n')}`), n = Math.ceil(LARGE / one(1).length) + 5, text = table + Array.from({ length: n }, (_, i) => one(i + 1)).join('');
+    writeFileSync(path, text);
+    await index.start([folder]); expect(await index.ready(20_000)).toBe(true);
+    const search = { identity: identity(new Meanings(new CalDocument(table), index).at(table.indexOf('Go@1'))!) as string, words: ['go'], open: new Map<string, string>() };
+    const { uses, failed } = await usesInFiles(index, resolve('packages/server/src/seeker.ts'), search, () => false, () => {});
+    expect(failed).toBe(0);
+    expect(uses.map(u => u.file)).toEqual([path]);
+    expect(uses[0].places.filter(p => p[3] !== 1).map(p => p[0])).toEqual(text.split('\r\n').flatMap((l, i) => (l.includes('T.Go;') ? [i] : [])));
+  } finally { index.stop(); rmSync(folder, { recursive: true, force: true }); }
 });

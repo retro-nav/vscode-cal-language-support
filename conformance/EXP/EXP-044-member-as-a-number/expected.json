@@ -1,0 +1,17 @@
+{
+  "assumes": "OQ-10",
+  "names": {
+    "Boat.Kind := Boat.Kind::\"9\";": [
+      "local Boat",
+      "field Boat.Kind",
+      "local Boat",
+      "field Boat.Kind",
+      "unknown type"
+    ],
+    "Level := Level::\"2\";": [
+      "local Level",
+      "local Level",
+      "option 2=2"
+    ]
+  }
+}

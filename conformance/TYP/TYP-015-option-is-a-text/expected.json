@@ -1,0 +1,17 @@
+{
+  "shapes": {
+    "'Open,Released, ,Closed'": "Type<'Open,Released, ,Closed'>"
+  },
+  "names": {
+    "State := State::Closed;": [
+      "local State",
+      "local State",
+      "option Closed=3"
+    ],
+    "State := State::\" \";": [
+      "local State",
+      "local State",
+      "option  =2"
+    ]
+  }
+}

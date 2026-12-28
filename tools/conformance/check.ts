@@ -43,13 +43,20 @@ for (const prefix of folders(CASES)) for (const name of folders(join(CASES, pref
   }
 }
 
-// A milestone proves every rule it names, or says which of them wait and why.
-const SPEC = 'specs/001-syntax.md', inScope = (r: string) => /^(?:FMT|LEX|STM|DCL|PRP)-/.test(r) || (r.startsWith('EXP-') && Number(r.slice(4)) <= 12);
-const waiting = new Set([...(readFileSync(SPEC, 'utf8').split('## Rules that wait')[1]?.split('\n## ')[0] ?? '').matchAll(/^\| ([A-Z]{3}-\d+) \|/gm)].map(m => m[1]));
-const scope = [...rules.keys()].filter(inScope);
-for (const r of scope) if (!covered.has(r) && !waiting.has(r)) problems.push(`${r}: in the scope of ${SPEC}, but it has no case and does not wait for a later milestone`);
-for (const r of waiting) if (covered.has(r) || !rules.has(r)) problems.push(`${SPEC}: ${r} waits, but ${rules.has(r) ? 'it has a case' : 'it is not defined'}`);
-console.log(`${SPEC}: ${scope.length} rules in scope, ${scope.length - waiting.size} with a case, ${waiting.size} wait`);
+// A milestone proves every rule it names, or says which of them have no case and why.
+const named = (spec: string) => [...(/^\*\*Rules:\*\*.*$/m.exec(readFileSync(spec, 'utf8'))?.[0] ?? '').matchAll(/`([A-Z]{3})-(\d+)`(?: to `(\d+)`)?/g)]
+  .flatMap(([, group, from, to]) => [...rules.keys()].filter(r => r.startsWith(`${group}-`) && Number(r.slice(4)) >= Number(from) && Number(r.slice(4)) <= Number(to ?? from)));
+const SPECS: [spec: string, scope: string[]][] = [
+  ['specs/001-syntax.md', [...rules.keys()].filter(r => /^(?:FMT|LEX|STM|DCL|PRP)-/.test(r) || (r.startsWith('EXP-') && Number(r.slice(4)) <= 12))],
+  ...['specs/002-meaning.md', 'specs/003-writing.md'].map((spec): [string, string[]] => [spec, named(spec)]),
+];
+for (const [spec, scope] of SPECS) {
+  if (!scope.length) problems.push(`${spec}: names no rules`);
+  const without = new Set([...(readFileSync(spec, 'utf8').split(/^## Rules (?:that wait|without a case)$/m)[1]?.split('\n## ')[0] ?? '').matchAll(/^\| ([A-Z]{3}-\d+) \|/gm)].map(m => m[1]));
+  for (const r of scope) if (!covered.has(r) && !without.has(r)) problems.push(`${r}: in the scope of ${spec}, but it has no case, and the spec does not say why`);
+  for (const r of without) if (covered.has(r) || !rules.has(r)) problems.push(`${spec}: ${r} is listed as having no case, but ${rules.has(r) ? 'it has one' : 'it is not defined'}`);
+  console.log(`${spec}: ${scope.length} rules in scope, ${scope.filter(r => covered.has(r)).length} with a case, ${without.size} without, with a reason`);
+}
 
 const planned = new Set([...readFileSync(join(CASES, 'README.md'), 'utf8').matchAll(/^\| ([A-Z]{3}-\d+) \|/gm)].map(m => m[1]).filter(r => rules.has(r)));
 const missing = [...planned].filter(r => !covered.has(r));

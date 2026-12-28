@@ -44,6 +44,13 @@ Milestone 3. In progress since 2026-12-28, after [002](002-meaning.md). Helps wh
 
 Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4), members of .NET types (RES-013).
 
+## Rules without a case
+
+| Rule | Why |
+| --- | --- |
+| DCL-004 | it is about an edit: `complete.test.ts` (C9) |
+| DCL-046 | it is about links between files: `uses.test.ts` (C4) |
+
 ## Work order
 
 1. References: *done* (`uses.test.ts`, RES-020). Three threads read, search and bind (`seeker.ts`) and ask the editor's thread only for declarations. In 300 MB, 125,864 uses of `ERROR` take 16.5 s and 5,027 of `GETLASTERRORTEXT` 4.1 s, on a computer busy with other work; a key meanwhile p95 13 ms. Menu items (`RunObjectID`) are missing: no export shows how they are written.
@@ -53,5 +60,5 @@ Reference counts as lenses and call hierarchy (milestone 4), rename (milestone 4
 5. Signatures, with placeholders: *done*; C10 in `complete.test.ts`. An empty call, `F()`, shows its parameters as well.
 6. Hints F-INL-2, 3, 5, 6: *done*; C11 and C12 in `looks.test.ts`. All four are off by default (the owner's decision). Left out: numbers of platform options, because the catalog does not say them, and pages with `SourceTableTemporary`. Still to build: type definition; record calls (F-NAV-11); properties in hover and completion (F-HOV-6, F-CMP-5); snippets for triggers (F-CMP-7).
 7. Report layouts; C13.
-8. The cache; C14.
+8. The cache: *done* (`cache.ts`, `index.test.ts`), C14 not yet proven in time. It holds what files declare, no source text, in VS Code's storage folder of the workspace. A file is read again when its size or time differs; everything, when the extension or the code page is another one, when anything in the cache is damaged, and by the command that reads the workspace again.
 9. Number ranges (F-WSP-12).

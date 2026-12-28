@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { CalDocument, Lines, declarations, decode, detectEncoding, encode, fileDeclarations, largeDeclarations, pack, unpack } from '../src/index.ts';
+import { CalDocument, Lines, type ObjectDeclaration, type Section, declarations, decode, detectEncoding, encode, fileDeclarations, largeDeclarations, moveDown, pack, unpack } from '../src/index.ts';
 
 const dir = 'corpus/cal-open-library/BaseApp';
 const library = readdirSync(dir).filter(n => /\.txt$/i.test(n)).map(n => decode(readFileSync(join(dir, n)), 'cp850')).join('\r\n');
@@ -42,4 +42,17 @@ test.each(['\n', '\r'])('other line ends: %j', end => {
 test('letters that come late in a large file still tell its encoding', () => {
   const plain = Array.from({ length: 30 }, (_, i) => object(i + 1, '', 'Plain').replace('Übung', 'Run')).join('');
   for (const encoding of ['cp850', 'windows1252', 'utf8']) expect(both(plain + object(99), encoding)[0].at(-1)!.name).toBe('Größe 99');
+});
+test.each(['cp850', 'utf8bom', 'utf16le', 'utf16be'])('several threads share a file in %s, and together they find what one finds', encoding => {
+  const body = "      MESSAGE('x');\r\n", text = (encoding === 'cp850' ? '' : '\ufeff') + Array.from({ length: 40 }, (_, i) => object(i + 1, body.repeat(i === 20 ? 9000 : (i * 7) % 11))).join('');
+  const bytes = encode(text, encoding) as Uint8Array, size = bytes.length, read = (from: number, to: number) => bytes.subarray(from, to), whole = packed(decode(bytes, detectEncoding(bytes).encoding));
+  for (const of of [2, 3, 7, 50]) for (const window of [1500, 100_000, 1 << 24]) {
+    const step = Math.ceil(size / of / 4) * 4, all: ObjectDeclaration[] = [];
+    let lines = 0;
+    for (let i = 0; i < of; i++) {
+      const section: Section = { from: i * step, to: i === of - 1 ? size : (i + 1) * step }, some = [...largeDeclarations(size, read, undefined, undefined, window, section)];
+      moveDown(some, lines); lines += section.lines!; all.push(...some);
+    }
+    expect(all, `${of} parts, window ${window}`).toEqual(whole);
+  }
 });

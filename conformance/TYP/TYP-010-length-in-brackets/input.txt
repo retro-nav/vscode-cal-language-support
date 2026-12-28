@@ -1,0 +1,19 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1(Short@1000 : Text[250]);
+    VAR
+      Code@1001 : Code[20];
+      Long@1002 : Text;
+    BEGIN
+      Long := Short;
+    END;
+
+    BEGIN
+    END.
+  }
+}

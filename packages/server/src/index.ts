@@ -3,8 +3,10 @@ import { availableParallelism } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold } from '@cal/core';
-import type { Job, Part } from './worker.ts';
+import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, fold, moveDown } from '@cal/core';
+import { type Kept, load, save } from './cache.ts';
+import { LARGE } from './disk.ts';
+import type { Job, Part, Stamp } from './worker.ts';
 
 /** An object and where it is: the path of its file, or the address of a document that has none. */
 export interface Found { file: string; object: ObjectDeclaration }
@@ -16,6 +18,9 @@ export interface IndexState {
   files: number; objects: number; failed: number; waiting: number;
 }
 const OURS = /\.(?:txt|cal|nav)$/i, BATCH = 40, MOST_WORKERS = 3; // more are hardly faster, and each needs 200 MB
+const threads = () => Math.max(1, Math.min(MOST_WORKERS, availableParallelism() - 1));
+/** So many files are asked for their size and time at once. */
+const STATS = 200;
 
 /** The path of an address, written in one way, or else the address itself. VS Code writes `c%3A` where others write `C:`. */
 export function fileOf(uri: string): string {
@@ -42,11 +47,22 @@ export class Index implements Workspace {
   private before = new Set<string>();
   private folders: string[] = [];
   private encoding: string | undefined;
+  /** Size and time of each file when it was read; also of those that are no C/AL. */
+  private readonly stamps = new Map<string, Stamp>();
+  /** Where declarations are kept for the next session (F-WSP-5). */
+  private readonly cache: string | undefined;
+  private asked = false;
+  /** Files that were read since the cache was written. */
+  private fresh = 0;
+  private saving = false;
 
   private state: IndexState['state'] = 'none';
   /** The newest wish for each file; an older answer is dropped. */
   private readonly wanted = new Map<string, number>();
-  private readonly partial = new Map<string, { seq: number; objects: ObjectDeclaration[] }>();
+  private readonly partial = new Map<string, { seq: number; objects: ObjectDeclaration[]; sections: { objects: ObjectDeclaration[]; lines: number }[]; done: number }>();
+  /** The sizes of files that several threads read together, and the parts that no thread has yet. */
+  private readonly sizes = new Map<string, number>();
+  private pieces: Job['files'] = [];
   private queue: string[] = [];
   private readonly queued = new Set<string>();
   /** Files of a batch that ended a thread. */
@@ -60,7 +76,7 @@ export class Index implements Workspace {
   private waiters: (() => void)[] = [];
 
   /** `changed` is called when there may be progress to show. */
-  constructor(worker: string, changed: () => void = () => {}) { this.worker = worker; this.changed = changed; }
+  constructor(worker: string, changed: () => void = () => {}, cache?: string) { this.worker = worker; this.changed = changed; this.cache = cache; }
 
   // ---- questions
 
@@ -74,6 +90,8 @@ export class Index implements Workspace {
   *all(): Generator<Found> { this.refresh(); for (const [file, objects] of this.shown) for (const object of objects) yield { file, object }; }
   /** The files that hold C/AL. */
   paths() { return [...this.files.keys()]; }
+  /** The size of a file when it was read. */
+  size(file: string) { return this.stamps.get(file)?.size ?? 0; }
   get codePage() { return this.encoding; }
   /** The functions that subscribe to an event (DCL-041), wherever they are. */
   subscribers(type: string, id: number | undefined, name: string, event: string): FoundFunction[] {
@@ -116,9 +134,10 @@ export class Index implements Workspace {
 
   // ---- files
 
-  /** Reads all folders from the beginning. What is known stays until the new answer is there. */
-  async start(folders = this.folders, encoding = this.encoding) {
+  /** Looks through all folders. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
+  async start(folders = this.folders, encoding = this.encoding, anew = false) {
     this.drop();
+    if (anew || encoding !== this.encoding) this.stamps.clear();
     this.folders = folders; this.encoding = encoding;
     this.state = folders.length ? 'reading' : 'none';
     const { run } = this;
@@ -126,7 +145,9 @@ export class Index implements Workspace {
     this.unreadable.clear();
     this.walks++;
     try {
-      for (const folder of folders) await this.walk(folder, run);
+      const kept = this.cache && !this.asked && !anew ? load(this.cache, this.worker, encoding) : undefined;
+      this.asked = true;
+      for (const folder of folders) await this.walk(folder, run, kept);
       // What lies in a folder that cannot be read now, as on a network that is away, stays known.
       if (run === this.run) { const away = [...this.unreadable].map(f => f + sep); for (const file of this.before) if (!away.some(f => file.startsWith(f))) this.forget(file); }
     } finally { this.walks--; }
@@ -136,7 +157,7 @@ export class Index implements Workspace {
   stop() { if (this.busy) this.state = 'stopped'; this.drop(); this.settle(); }
   private drop() {
     this.run++;
-    this.queue = []; this.queued.clear(); this.suspects.clear(); this.wanted.clear(); this.partial.clear();
+    this.queue = []; this.pieces = []; this.sizes.clear(); this.queued.clear(); this.suspects.clear(); this.wanted.clear(); this.partial.clear();
     for (const w of this.workers) void w.terminate();
     this.workers.clear();
   }
@@ -156,7 +177,7 @@ export class Index implements Workspace {
         const s = await fs.lstat(file).catch(() => undefined);
         if (run !== this.run) return;
         if (s?.isDirectory()) await this.walk(file, run);
-        else if (s?.isFile() && OURS.test(file)) this.want(file);
+        else if (s?.isFile() && OURS.test(file)) this.want(file, s.size);
         else if (!s) this.forget(file); // gone again already
       }));
     } finally { this.walks--; this.settle(); }
@@ -164,8 +185,8 @@ export class Index implements Workspace {
   /** Is this file or folder in the workspace, and not hidden? */
   private covers(file: string) { return this.folders.some(f => file === f || (file.startsWith(f.endsWith(sep) ? f : f + sep) && !file.slice(f.length).split(sep).some(hidden))); }
 
-  private async walk(folder: string, run: number): Promise<void> {
-    const todo = [folder];
+  private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
+    const todo = [folder], files: string[] = [];
     for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
       let entries: Dirent[];
       try { entries = await fs.readdir(at, { withFileTypes: true }); } catch (e) {
@@ -174,25 +195,57 @@ export class Index implements Workspace {
       }
       if (run !== this.run) return;
       // Links are not followed: they may lead in circles.
-      for (const e of entries) { if (hidden(e.name)) continue; if (e.isDirectory()) todo.push(plain(join(at, e.name))); else if (e.isFile() && OURS.test(e.name)) this.want(plain(join(at, e.name))); }
-      this.pump();
+      for (const e of entries) { if (hidden(e.name)) continue; if (e.isDirectory()) todo.push(plain(join(at, e.name))); else if (e.isFile() && OURS.test(e.name)) files.push(plain(join(at, e.name))); }
+    }
+    for (let i = 0; i < files.length; i += STATS) {
+      const some = files.slice(i, i + STATS), stats = await Promise.all(some.map(f => fs.stat(f).catch(() => undefined))), known = await kept;
+      if (run !== this.run) return;
+      some.forEach((file, n) => {
+        const s = stats[n], same = (k: Stamp | undefined) => !!s && k?.size === s.size && k.time === s.mtimeMs, one = known?.get(file);
+        if (same(this.stamps.get(file))) this.before.delete(file); // and what it declares is known
+        else if (one && same(one)) this.keep(file, one);
+        else this.want(file, s?.size);
+      });
     }
   }
-  private want(file: string) {
+  /** Takes what the cache says of a file. */
+  private keep(file: string, { size, time, objects }: Kept) {
     this.before.delete(file);
+    this.stamps.set(file, { size, time });
+    if (objects) { this.files.set(file, objects); this.show(file); } else if (this.files.delete(file)) this.stale.add(file);
+  }
+  /** Writes the cache when much has changed. A file that is missing in it is only read again. */
+  private async remember() {
+    if (!this.cache || this.saving || this.state !== 'ready' || this.fresh <= Math.min(500, this.stamps.size / 20)) return;
+    this.saving = true; this.fresh = 0;
+    const all = [...this.stamps].map(([file, stamp]): [string, Kept] => [file, { ...stamp, objects: this.files.get(file) }]);
+    try { await save(this.cache, this.worker, this.encoding, all); } catch { /* the next session reads everything */ } finally { this.saving = false; }
+  }
+  private want(file: string, size = 0) {
+    this.before.delete(file);
+    this.stamps.delete(file);
+    if (size >= LARGE) this.sizes.set(file, size); else this.sizes.delete(file);
+    this.pieces = this.pieces.filter(p => p.path !== file);
     this.wanted.set(file, ++this.seq);
     this.partial.delete(file);
     if (!this.queued.has(file)) { this.queued.add(file); this.queue.push(file); }
     this.pump();
   }
-  private forget(file: string) { this.wanted.delete(file); this.partial.delete(file); this.unreadable.delete(file); if (this.files.delete(file)) this.stale.add(file); }
+  private forget(file: string) { this.wanted.delete(file); this.partial.delete(file); this.unreadable.delete(file); this.stamps.delete(file); this.sizes.delete(file); if (this.files.delete(file)) this.stale.add(file); }
 
   private next(): Job | undefined {
-    const files: Job['files'] = [];
+    const files: Job['files'] = [], piece = this.pieces.shift();
+    if (piece) return { files: [piece], encoding: this.encoding };
     while (files.length < BATCH && this.queue.length) {
       const path = this.queue[this.queue.length - 1], seq = this.wanted.get(path), alone = this.suspects.has(path);
-      if (alone && files.length) break;
+      const size = this.sizes.get(path) ?? 0;
+      if ((alone || size) && files.length) break;
       this.queue.pop(); this.queued.delete(path);
+      if (size && !alone && seq !== undefined) { // so many threads share it
+        const of = threads(), step = Math.ceil(size / of / 4) * 4;
+        this.pieces = Array.from({ length: of }, (_, index) => ({ path, seq, section: { index, of, from: index * step, to: index === of - 1 ? size : (index + 1) * step } }));
+        return this.next();
+      }
       if (seq !== undefined) files.push({ path, seq });
       if (alone && files.length) break;
     }
@@ -205,8 +258,7 @@ export class Index implements Workspace {
     this.pumping = true;
     setImmediate(() => {
       this.pumping = false;
-      const most = Math.max(1, Math.min(MOST_WORKERS, availableParallelism() - 1));
-      while (this.workers.size < most && this.queue.length) this.hire();
+      while (this.workers.size < threads() && (this.queue.length || this.pieces.length)) this.hire();
     });
   }
   private hire() {
@@ -223,9 +275,9 @@ export class Index implements Workspace {
       jobs.forEach(({ files }, i) => {
         for (const f of files) {
           if (this.wanted.get(f.path) !== f.seq) continue;
-          if (i === 0 && files.length === 1) { this.take({ ...f, objects: [], state: 'failed' }); continue; }
+          if (i === 0 && files.length === 1) { this.take({ path: f.path, seq: f.seq, objects: [], state: 'failed' }); continue; }
           if (i === 0) this.suspects.add(f.path);
-          this.want(f.path);
+          this.want(f.path, this.sizes.get(f.path));
         }
       });
       this.pump();
@@ -244,23 +296,33 @@ export class Index implements Workspace {
     worker.on('error', lost);
     worker.on('exit', lost);
     give(first);
-    give(this.next());
+    if (!first.files[0].section) give(this.next()); // the parts of one file are for all threads
   }
 
-  private take({ path, seq, objects, state }: Part) {
+  private take({ path, seq, objects, state, stamp, section }: Part) {
     if (this.wanted.get(path) !== seq) return;
     let known = this.partial.get(path);
-    if (!known) this.partial.set(path, known = { seq, objects: [] });
-    for (const o of objects) known.objects.push(o);
+    if (!known) this.partial.set(path, known = { seq, objects: [], sections: [], done: 0 });
+    const into = section ? (known.sections[section.index] ??= { objects: [], lines: 0 }) : known;
+    for (const o of objects) into.objects.push(o);
     if (!state) return;
-    this.partial.delete(path); this.wanted.delete(path); this.suspects.delete(path);
-    if (state === 'read') { this.unreadable.delete(path); this.files.set(path, known.objects); this.show(path); return; }
+    if (section && state === 'read') {
+      known.sections[section.index].lines = section.lines;
+      if (++known.done < section.of) return;
+      // Each part has counted its lines from its own beginning.
+      let lines = 0;
+      for (const s of known.sections) { moveDown(s.objects, lines); lines += s.lines; for (const o of s.objects) known.objects.push(o); }
+    }
+    this.partial.delete(path); this.wanted.delete(path); this.suspects.delete(path); this.sizes.delete(path);
+    if (state === 'read') { this.unreadable.delete(path); if (stamp) this.stamps.set(path, stamp); this.fresh++; this.files.set(path, known.objects); this.show(path); return; }
     this.forget(path);
+    if (state === 'other' && stamp) this.stamps.set(path, stamp);
     if (state === 'failed') this.unreadable.add(path);
   }
   private settle() {
     if (!this.busy) {
       if (this.state === 'reading') this.state = 'ready';
+      void this.remember();
       for (const w of this.waiters.splice(0)) w();
     }
     this.changed();

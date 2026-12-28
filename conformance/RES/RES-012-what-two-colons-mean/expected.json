@@ -1,0 +1,20 @@
+{
+  "names": {
+    "Boat.Kind := Boat.Kind::Motor;": [
+      "local Boat",
+      "field Boat.Kind",
+      "local Boat",
+      "field Boat.Kind",
+      "option Motor=1"
+    ],
+    "No := DATABASE::Boat;": [
+      "local No",
+      "word",
+      "object Table 50000"
+    ],
+    "No := Motor;": [
+      "local No",
+      "local Motor"
+    ]
+  }
+}

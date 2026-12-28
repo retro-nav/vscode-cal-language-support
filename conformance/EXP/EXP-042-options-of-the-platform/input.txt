@@ -1,0 +1,20 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Chosen@1001 : Action;
+      Whole@1002 : Boolean;
+    BEGIN
+      Chosen := ACTION::LookupOK;
+      Whole := CURRENTCLIENTTYPE = CLIENTTYPE::Windows;
+    END;
+
+    BEGIN
+    END.
+  }
+}

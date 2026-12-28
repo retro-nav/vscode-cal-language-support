@@ -1,0 +1,13 @@
+{
+  "shapes": {
+    "ARRAY [2,3] OF TEMPORARY Record 50000": "Type<ARRAY [2,3] OF TEMPORARY Record50000>",
+    "ARRAY [4] OF Text[30]": "Type<ARRAY [4] OF Text[30]>"
+  },
+  "names": {
+    "Boats[1,2].Name := Words[4];": [
+      "local Boats",
+      "field Boat.Name",
+      "local Words"
+    ]
+  }
+}

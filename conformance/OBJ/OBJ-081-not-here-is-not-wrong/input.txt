@@ -1,0 +1,23 @@
+OBJECT Codeunit 50010 Yard
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Work@1();
+    VAR
+      Ghost@1001 : Record 50099;
+      Far@1002 : Codeunit 50098;
+    BEGIN
+      Ghost.Sail;
+      Far.Sail;
+      CODEUNIT.RUN(50098);
+      WITH Ghost DO
+        Sail;
+    END;
+
+    BEGIN
+    END.
+  }
+}

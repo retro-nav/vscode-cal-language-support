@@ -16,12 +16,30 @@
   "linter": {
     "rules": {
       "recommended": true,
-      "style": { "noNonNullAssertion": "off", "useBlockStatements": "error", "useSingleVarDeclarator": "error" },
-      "suspicious": {
-        "noControlCharactersInRegex": "off",
-        "noAssignInExpressions": "off",
-        "noTemplateCurlyInString": "off"
+      "complexity": {
+        "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 15 } },
+        "noExcessiveLinesPerFunction": { "level": "error", "options": { "maxLines": 60 } },
+        "useMaxParams": { "level": "error", "options": { "max": 4 } }
+      },
+      "style": {
+        "noNestedTernary": "error",
+        "noNonNullAssertion": "error",
+        "noParameterAssign": "error",
+        "useBlockStatements": "error",
+        "useSingleVarDeclarator": "error"
+      },
+      "suspicious": { "noControlCharactersInRegex": "off", "noTemplateCurlyInString": "off" }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/*/test/**", "tools/vscode-test/**"],
+      "linter": {
+        "rules": {
+          "complexity": { "noExcessiveLinesPerFunction": "off" },
+          "style": { "noNonNullAssertion": "off" }
+        }
       }
     }
-  }
+  ]
 }

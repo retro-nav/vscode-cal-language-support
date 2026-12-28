@@ -1,11 +1,11 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { endOf, pathTo } from '../../document/place-queries.ts';
+import { covers, endOf } from '../../document/place-queries.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { skipSpace } from '../../text/chars.ts';
 import type { CodeProblem } from './code-problem.ts';
-import { ROUTINES, routineProblems, routinesIn } from './routine-problems.ts';
+import { routineProblems } from './routine-problems.ts';
+import { type Routine, Routines, withNext } from './routines.ts';
 import { nameProblems } from './semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
 import { typeProblems } from './type-problems.ts';
@@ -62,27 +62,36 @@ const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProble
 /** Everything to show beside the errors of syntax, piece by piece: between two pieces the caller may do something else, or stop. */
 export function* problemsToReport(doc: CalDocument, meanings: Meanings): Generator<CodeProblem<ReportedProblemCode>[]> {
   const syntaxErrors = doc.problems().map(({ start }) => start);
+  const routines = new Routines(doc);
   /** Without those that are only measured, those that a comment silences, and those that a syntax error may have caused. */
   const reported = (problems: Iterable<CodeProblem>) =>
     [...problems].filter(isReported).filter((problem) => {
-      const path = pathTo(doc, problem.start + 1);
-      return !isInBrokenStatement(doc.text, path, syntaxErrors) && !silencedCodes(doc, path).has(problem.code);
+      const routine = routines.around(problem.start);
+      if (!routine) {
+        return true;
+      }
+      const [from, to] = UNUSED.has(problem.code)
+        ? [routine.place.start, routine.next]
+        : statementAround(routine, problem);
+      const isDoubtful = syntaxErrors.some((at) => at >= from && at <= to);
+      return !isDoubtful && !silencedCodes(doc, routine.place).has(problem.code);
     });
-  for (const { place } of meanings.parts(0, doc.text.length)) {
-    for (const routine of routinesIn(place)) {
-      yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
-    }
+  for (const routine of routines.all) {
+    yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
   for (const piece of meanings.pieces()) {
-    yield reported(meaningProblems(doc, piece));
+    yield reported(meaningProblems(doc, piece, routines));
   }
 }
 
-function* meaningProblems(doc: CalDocument, piece: Piece): Generator<CodeProblem> {
+/** Whether something is used depends on the whole function, and on what is left of it behind an `END` too many. */
+const UNUSED = new Set<string>(['unused-variable', 'unused-parameter']);
+
+function* meaningProblems(doc: CalDocument, piece: Piece, routines: Routines): Generator<CodeProblem> {
   for (const { start, end, code, details = [] } of nameProblems(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
-  for (const { code, start, end } of unusedNames(doc, piece)) {
+  for (const { code, start, end } of unusedNames(doc, piece, routines)) {
     yield { code, start, end, details: [doc.text.slice(start, end)] };
   }
   for (const { place, names } of piece.code) {
@@ -94,21 +103,25 @@ function* meaningProblems(doc: CalDocument, piece: Piece): Generator<CodeProblem
   }
 }
 
-/** One mistake gives one error (F-DIA-1). What the parser could not read of a statement stands behind it, so an error there counts as well. */
-function isInBrokenStatement(text: string, path: Placed[], syntaxErrors: number[]): boolean {
-  const statement = path.findLast(
-    ({ node }) => node.kind > SyntaxKind.Block && node.kind <= SyntaxKind.Call && node.kind !== SyntaxKind.CaseLine,
-  );
-  if (!statement) {
-    return false;
+/**
+ * From the innermost statement around a problem to what follows it; nothing outside of statements. What the parser could not read of a
+ * statement stands behind it, so an error there counts as well: one mistake gives one error (F-DIA-1).
+ */
+function statementAround({ place, next }: Routine, { start }: CodeProblem): [from: number, to: number] {
+  let found: [number, number] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  let inner: { place: Placed; next: number } | undefined = { place, next };
+  while (inner) {
+    const { kind } = inner.place.node;
+    if (kind > SyntaxKind.Block && kind <= SyntaxKind.Call && kind !== SyntaxKind.CaseLine) {
+      found = [inner.place.start, inner.next];
+    }
+    inner = withNext(inner.place, inner.next).find((child) => covers(child.place, start));
   }
-  const behind = skipSpace(text, endOf(statement));
-  return syntaxErrors.some((at) => at >= statement.start && at <= behind);
+  return found;
 }
 
-function silencedCodes(doc: CalDocument, path: Placed[]): Set<string> {
-  const routine = path.find(({ node }) => ROUTINES.has(node.kind));
-  const silencings = routine ? [...silencingsIn(doc, routine)] : [];
+function silencedCodes(doc: CalDocument, routine: Placed): Set<string> {
+  const silencings = [...silencingsIn(doc, routine)];
   return new Set(silencings.filter(({ hasReason }) => hasReason).flatMap(({ codes }) => codes));
 }
 

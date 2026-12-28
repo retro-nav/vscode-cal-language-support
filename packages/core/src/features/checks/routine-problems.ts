@@ -4,6 +4,7 @@ import { childrenOfKind, endOf, firstOfKind, solidChildrenOf } from '../../docum
 import { foldCase, returnsValue } from '../../platform/platform.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
+import type { Routine } from './routines.ts';
 
 export type RoutineProblemCode =
   | 'exit-with-value'
@@ -16,28 +17,8 @@ export type RoutineProblemCode =
 type RoutineProblem = CodeProblem<RoutineProblemCode>;
 
 const PUBLISHERS = ['integration', 'business'];
-export const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
-
-/** A function or trigger, and the property that holds the trigger. */
-export interface RoutinePlace {
-  place: Placed;
-  property?: Placed;
-}
-
-/** Every function and trigger inside a place. */
-export function* routinesIn(outer: Placed, property?: Placed): Generator<RoutinePlace> {
-  for (const place of childrenOf(outer)) {
-    const { kind, children } = place.node;
-    if (ROUTINES.has(kind)) {
-      yield { place, property };
-    } else if (children) {
-      yield* routinesIn(place, kind === SyntaxKind.Property ? place : property);
-    }
-  }
-}
-
 /** What C/SIDE rejects in the head and the body of a function, whatever its names mean (SEM-010, 011, 013, 017). */
-export function* routineProblems(doc: CalDocument, routine: RoutinePlace): Generator<RoutineProblem> {
+export function* routineProblems(doc: CalDocument, routine: Routine): Generator<RoutineProblem> {
   const parts = [...childrenOf(routine.place)];
   const isDamaged = parts.some(({ node }) => node.kind !== SyntaxKind.Block && node.hasProblem);
   if (isDamaged) {
@@ -53,13 +34,14 @@ export function* routineProblems(doc: CalDocument, routine: RoutinePlace): Gener
 
 // ---- EXIT(value)
 
-function returnsNothing(doc: CalDocument, { place, property }: RoutinePlace): boolean {
+function returnsNothing(doc: CalDocument, { place, property }: Routine): boolean {
   if (place.node.kind === SyntaxKind.TriggerBody) {
     const name = property && doc.slice([...childrenOf(property)][0]);
     return name !== undefined && returnsValue(name.slice(name.lastIndexOf(':') + 1)) === false;
   }
-  const isTryFunction = attributesOf(doc, place).includes('tryfunction'); // returns a Boolean all the same
-  return place.node.kind === SyntaxKind.Function && !firstOfKind(place, SyntaxKind.ReturnValue) && !isTryFunction;
+  // A try function returns a Boolean all the same; code in a publisher is reported as a whole.
+  const isSpecial = attributesOf(doc, place).some((name) => name === 'tryfunction' || PUBLISHERS.includes(name));
+  return place.node.kind === SyntaxKind.Function && !firstOfKind(place, SyntaxKind.ReturnValue) && !isSpecial;
 }
 
 function exitsWithValue(code: Placed): RoutineProblem[] {

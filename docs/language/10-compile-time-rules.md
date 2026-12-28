@@ -74,7 +74,7 @@ Rules tagged `[OBS]` must be confirmed before they become a warning. None applie
 
 ### Without effect
 
-C/SIDE accepts these, and they are no mistakes. The editor only fades them.
+These are no mistakes, and no source says that C/SIDE minds. The editor only fades them. CRONUS has no code of the last kind, and does not show which of its variables are unused.
 
 | Rule | What | Evidence |
 | --- | --- | --- |

@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test, vi } from 'vitest';
 import { OpenDocument } from '../src/session/open-document.ts';
 import { ProblemSearch } from '../src/session/problem-search.ts';
@@ -14,8 +15,13 @@ function sessionWith(...documents: OpenDocument[]) {
   const index = {
     busy: false,
     isRead: true,
-    ready: async () => index.isRead,
-    currentGeneration: () => 1,
+    generation: 1,
+    // Like the index, it answers later when it has to wait.
+    ready: vi.fn(async (wait = 0) => {
+      await delay(index.busy && wait ? 10 : 0);
+      return !index.busy && index.isRead;
+    }),
+    currentGeneration: () => index.generation,
     object: () => undefined,
     named: () => undefined,
   };
@@ -35,27 +41,51 @@ test('Q-PER-1: the document in use is searched first, and a large one does not k
   const small = new OpenDocument('small', codeunit(2, 2), 1);
   const used = new OpenDocument('used', codeunit(3, 50), 1);
   const { search, published } = sessionWith(large, used, small);
-  search.schedule('used');
+  search.documentChanged('used');
   await vi.waitFor(() => expect(published).toEqual(['used', 'small', 'large']), { timeout: 20_000 });
   expect(small.problemsOfMeaning.map(({ code }) => code)).toEqual(['unknown-name', 'unknown-name']);
 });
 
-test('SEM-100: files that change during a search end it, and nothing half known is shown', async () => {
+test('SEM-100: a search waits while files are read, and ends when they declare something else', async () => {
   const large = new OpenDocument('large', codeunit(1, 3000), 1);
   const { index, search, published } = sessionWith(large);
-  const ready = vi.spyOn(index, 'ready');
-  search.schedule('large');
-  await vi.waitFor(() => expect(ready).toHaveBeenCalled());
+  search.documentChanged('large');
+  await vi.waitFor(() => expect(index.ready).toHaveBeenCalled());
   index.busy = true;
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  await delay(300);
   expect(published).toEqual([]);
+  index.generation++;
+  index.busy = false;
+  await delay(300);
   expect(large.problemsOfMeaning).toEqual([]);
+  search.schedule();
+  await vi.waitFor(() => expect(published).toEqual(['large']), { timeout: 20_000 });
+});
+
+test('Q-PER-1: files that change nothing do not keep a large document from being searched', async () => {
+  const large = new OpenDocument('large', codeunit(1, 6000), 1);
+  const { search, published } = sessionWith(large);
+  const meanings = vi.spyOn(large, 'meanings');
+  search.documentChanged('large');
+  await vi.waitFor(() => expect(meanings).toHaveBeenCalled());
+  search.schedule();
+  await vi.waitFor(() => expect(published).toEqual(['large']), { timeout: 20_000 });
+  await delay(400);
+  expect(meanings).toHaveBeenCalledTimes(1);
+});
+
+test('Q-PER-4: thousands of findings take no more than their share', async () => {
+  const { search, published } = sessionWith(new OpenDocument('many', codeunit(1, 12_000), 1));
+  const start = performance.now();
+  search.documentChanged('many');
+  await vi.waitFor(() => expect(published).toEqual(['many']), { timeout: 60_000 });
+  expect(performance.now() - start).toBeLessThan(15_000);
 });
 
 test('SEM-100: when the user stops the reading, what was found before is taken back', async () => {
   const open = new OpenDocument('open', codeunit(1, 1), 1);
   const { index, search, published } = sessionWith(open);
-  search.schedule('open');
+  search.documentChanged('open');
   await vi.waitFor(() => expect(open.problemsOfMeaning).toHaveLength(1));
   index.isRead = false;
   search.schedule();
@@ -63,12 +93,14 @@ test('SEM-100: when the user stops the reading, what was found before is taken b
   expect(open.problemsOfMeaning).toEqual([]);
 });
 
-test('Q-COR-3: a fault in a check is reported and does not end the server', async () => {
+test('Q-COR-3: a fault in a check is reported, does not end the server, and the other documents get their problems', async () => {
+  const good = new OpenDocument('good', codeunit(2, 1), 1);
   const open = new OpenDocument('open', codeunit(1, 1), 1);
   vi.spyOn(open, 'meanings').mockImplementation(() => {
     throw new Error('broken');
   });
-  const { search, failures } = sessionWith(open);
-  search.schedule('open');
-  await vi.waitFor(() => expect(failures).toEqual([new Error('broken')]));
+  const { search, failures } = sessionWith(open, good);
+  search.documentChanged('open');
+  await vi.waitFor(() => expect(good.problemsOfMeaning).toHaveLength(1));
+  expect(failures).toEqual([new Error('broken')]);
 });

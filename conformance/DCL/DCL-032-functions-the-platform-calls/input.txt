@@ -1,0 +1,39 @@
+OBJECT Page 50000 Boat Card
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    [ServiceEnabled]
+    PROCEDURE Post@1(VAR ActionContext@1000 : DotNet "'Microsoft.Dynamics.Nav.Ncl'.Microsoft.Dynamics.Nav.Runtime.WebServiceActionContext");
+    BEGIN
+    END;
+
+    [Internal]
+    PROCEDURE Moor@2(Pier@1000 : Integer);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 1 ApplicationManagement
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE OnlyOlderVersions@1(TableID@1000 : Integer);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

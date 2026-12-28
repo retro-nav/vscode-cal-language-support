@@ -1,0 +1,32 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Total@1000 : Integer;
+
+    PROCEDURE ExtraEnd@1(Pier@1002 : Integer);
+    VAR
+      Rope@1000 : Integer;
+      Boat@1001 : Integer;
+    BEGIN
+      IF Total = 1 THEN
+        Total := 2;
+      END; // its BEGIN was forgotten
+      Rope := 1;
+      Boat := Pier;
+    END;
+
+    PROCEDURE Next@2();
+    VAR
+      Unused@1000 : Integer;
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

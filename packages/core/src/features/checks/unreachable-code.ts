@@ -1,5 +1,5 @@
 import type { Placed } from '../../document/document.ts';
-import { endOf } from '../../document/place-queries.ts';
+import { endOf, isName } from '../../document/place-queries.ts';
 import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-types.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -9,9 +9,8 @@ import type { CodeProblem } from './code-problem.ts';
 type Way = 'on' | 'out of the loop' | 'out';
 
 const ENDING_ANYWHERE = ['error', 'fielderror'];
-/** Of `CurrReport` and `currXMLport`. */
+/** Of `CurrReport` and `currXMLport`, not of a variable that is a report. */
 const ENDING_THE_TRIGGER = ['quit', 'skip', 'break'];
-const REPORTS = ['report', 'xmlport'];
 
 /** Statements that never run, because the one before them always leads elsewhere (SEM-092, STM-043). */
 export function unreachableCode(code: Placed, types: ExpressionTypes): CodeProblem<'unreachable-code'>[] {
@@ -23,6 +22,7 @@ export function unreachableCode(code: Placed, types: ExpressionTypes): CodeProbl
 class Flow {
   readonly unreachable: CodeProblem<'unreachable-code'>[] = [];
   private readonly types: ExpressionTypes;
+  private loops = 0;
 
   constructor(types: ExpressionTypes) {
     this.types = types;
@@ -46,12 +46,12 @@ class Flow {
       case SyntaxKind.WhileStatement:
       case SyntaxKind.ForStatement:
       case SyntaxKind.ForEachStatement:
-        this.follow(behind(place, SyntaxKind.Do));
+        this.inLoop(() => this.follow(behind(place, SyntaxKind.Do)));
         return 'on'; // it may run no time at all
       case SyntaxKind.ExitStatement:
         return 'out';
       case SyntaxKind.BreakStatement:
-        return 'out of the loop';
+        return this.loops > 0 ? 'out of the loop' : 'on'; // no rule says what it does elsewhere
       case SyntaxKind.Call:
         return this.endsExecution(place) ? 'out' : 'on';
       default:
@@ -91,19 +91,31 @@ class Flow {
 
   /** It runs once at least. A `BREAK` anywhere in it may lead to what follows. */
   private repeat(place: Placed): Way {
-    const way = this.list(partsOf(place));
+    const way = this.inLoop(() => this.list(partsOf(place)));
     return way === 'out' && !holdsBreak(place) ? 'out' : 'on';
   }
 
+  private inLoop(follow: () => Way): Way {
+    this.loops++;
+    const way = follow();
+    this.loops--;
+    return way;
+  }
+
   private endsExecution(call: Placed): boolean {
-    const meaning = this.types.certain(partsOf(call)[0])?.meaning;
+    const [called] = partsOf(call);
+    const meaning = this.types.certain(called)?.meaning;
     if (meaning?.is !== 'platform function') {
       return false;
     }
     const name = foldCase(meaning.function.name);
-    return (
-      ENDING_ANYWHERE.includes(name) || (ENDING_THE_TRIGGER.includes(name) && REPORTS.includes(foldCase(meaning.owner)))
-    );
+    return ENDING_ANYWHERE.includes(name) || (ENDING_THE_TRIGGER.includes(name) && this.isOwnReport(called));
+  }
+
+  private isOwnReport(called: Placed): boolean {
+    const receiver = partsOf(called).find(isName);
+    const meaning = receiver && this.types.certain(receiver)?.meaning;
+    return meaning?.is === 'variable' && meaning.variable.scope === 'system';
   }
 }
 

@@ -157,7 +157,10 @@ export class NameLookup {
     if (method) {
       const table = type.kind === 'Record' ? { table: owner?.id ?? type.id } : {};
       const meaning: Meaning = { is: 'platform function', function: method, owner: type.kind, ...table };
-      found.push(bound(meaning, reason, resultOf(method)));
+      const meant = bound(meaning, reason, resultOf(method));
+      // An object that is not here may have a function of its own with this name.
+      const isObject = OBJECT_KINDS[foldCase(type.kind)] !== undefined;
+      found.push(isObject && (!owner || this.isPartlyKnown(owner)) ? { ...meant, mayDiffer: true } : meant);
     }
     if (!found.length) {
       return this.missingMember(type, owner, reason);

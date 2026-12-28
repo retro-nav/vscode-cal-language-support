@@ -76,9 +76,9 @@ export function undeclared(doc: CalDocument, c: Completion, index: Index, offset
     const r = rank(fold(o.name.replace(/[^\p{L}\p{N}]+/gu, '')), typed);
     if (r === 2) return;
     seen.add(type);
+    // Letters outside a–z would need quotes, whatever number follows; such a name is the author's own business.
+    if (/\W/.test(variableName(o.name, () => false))) return;
     const name = variableName(o.name, n => taken.has(fold(n)) || inCode(n) !== n);
-    // Letters outside a–z would need quotes; such a name is the author's own business.
-    if (name.length > 128) return;
     found.push({ name, object: o, insert: name, detail: ` : ${type}`, description: 'new variable', also: add(name, type), r });
   };
   for (const { object } of index.all()) look(object);
@@ -88,7 +88,12 @@ export function undeclared(doc: CalDocument, c: Completion, index: Index, offset
 const NAMED = new Set(['Table', 'Codeunit', 'Page', 'Report', 'XMLport', 'Query']);
 
 const ofSnippet = (s: Snippet): Entry => ({ name: s.label, insert: s.text, snippet: true, description: s.from });
-export const statements = (c: Completion): Entry[] => (c.statement ? STATEMENTS.map(ofSnippet) : []);
+export function statements(doc: CalDocument, c: Completion): Entry[] {
+  if (!c.statement) return [];
+  // No semicolon stands before the ELSE of an IF (STM-002); before that of a CASE it may be missing.
+  const last = /^(?:\s|\/\/[^\r\n]*|\{[^}]*\})*ELSE\b/i.test(doc.text.slice(c.end, c.end + 2000));
+  return STATEMENTS.map(s => ofSnippet(last ? { ...s, text: s.text.replace(/;$/, '') } : s));
+}
 
 /** Types, and objects by their name, which are written as numbers (F-CMP-6). */
 export function types(at: TypeAt, index: Index): { list: Entry[]; more: boolean } {
@@ -122,7 +127,8 @@ export function functions(at: NonNullable<ReturnType<typeof functionAt>>, index:
 }
 
 export function item({ name, bound, object, insert, filter, description, detail: more, snippet, next }: Entry, n: number, quoted: boolean, range: Range, data: unknown): CompletionItem {
-  const written = insert ?? (bound || object ? inCode(name.trim() ? name.trim() : name) : name), label = name.trim() ? name : '" "';
+  const m = bound?.meaning, broken = m?.is === 'platform function' && m.function.name === 'BREAK' && !m.function.owners.includes('DEBUGGER'); // LEX-012
+  const written = insert ?? (broken ? name : bound || object ? inCode(name.trim() ? name.trim() : name) : name), label = name.trim() ? name : '" "';
   const gone = bound?.meaning.is === 'field' && bound.meaning.field.obsolete;
   return {
     label, kind: snippet ? CompletionItemKind.Snippet : object ? CompletionItemKind.Module : bound ? KINDS[bound.meaning.is] : CompletionItemKind.Keyword, data,

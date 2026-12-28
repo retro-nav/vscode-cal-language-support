@@ -15,6 +15,7 @@ const TABLE = `OBJECT Table 50000 Boat Of Mine
     { 1   ;   ;No.                 ;Code10         }
     { 2   ;   ;Kind                ;Option        ;OptionString=[ ,Motor,Sail] }
     { 3   ;   ;Old Name            ;Text30        ;ObsoleteState=Pending }
+    { 4   ;   ;Clash               ;Text30         }
   }
   CODE
   {
@@ -69,6 +70,8 @@ const UNIT = `OBJECT Codeunit 50001 Yard
     LOCAL PROCEDURE Paint@3(Colour@1000 : Code[10];Coats@1001 : Integer;Dry@1002 : Boolean;"Hull Form"@1003 : Option);
     VAR
       Real@1004 : Record 50000;
+      Clash@1007 : Text;
+      Ghost@1008 : Record 50099;
       Ship@1005 : TEMPORARY Record 50000;
       Sum@1006 : Decimal;
     BEGIN
@@ -89,6 +92,10 @@ const UNIT = `OBJECT Codeunit 50001 Yard
           "No." := 'y';
       END;
       IF Ship.Kind = 1 THEN;
+      WITH Ghost DO Foo := 1;
+      WITH Ship DO WITH Ghost DO Kind := Kind::Sail;
+      WITH Ghost DO Paint('B',4,TRUE,2);
+      WITH Ship DO Clash := '';
     END;
 
     BEGIN
@@ -246,4 +253,8 @@ test('F-INL-6: a change that stays in memory, with and without the record before
   expect(await hinted('Ship.INSERT(TRUE)')).toBe('Ship.INSERT‹temporary›(TRUE);');
   expect(await hinted('        MODIFY;')).toBe('MODIFY‹temporary›;');
   expect(await hinted('Real.DELETE')).not.toContain('‹');
+});
+test('RES-004, OQ-14: no hint where hover would say that it is not certain', async () => {
+  await choose({ withRecords: true, parameterNames: 'literals', optionNumbers: true, temporaryRecords: true });
+  for (const row of ['DO Foo := 1', 'DO Kind := Kind', "DO Paint('B'", "DO Clash := ''"]) expect(await hinted(row), row).not.toContain('‹');
 });

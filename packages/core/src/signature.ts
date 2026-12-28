@@ -33,12 +33,12 @@ function callAt(text: string): Open | undefined {
   return open.findLast(o => o.name);
 }
 
-/** The highest `%n` in a text: so many values it takes. */
-const placeholders = (text: string) => [...text.matchAll(/%(\d)/g)].reduce((most, m) => Math.max(most, Number(m[1])), 0);
+/** The highest `%n` in a text: so many values it takes. CRONUS goes up to `%12`; `%20` is more likely a blank in an address. */
+const placeholders = (text: string) => [...text.matchAll(/%(1\d|\d)/g)].reduce((most, m) => Math.max(most, Number(m[1])), 0);
 /** What a translator's note says of each placeholder, in the three forms that can be read (DCL-016). */
 export function placeholderNotes(note: string): Map<number, string> {
   const found = new Map<number, string>();
-  for (const m of note.matchAll(/%(\d)\s*[=:-]\s*(.*?)(?=[\s,;.]*(?:%\d\s*[=:-]|$))/g)) if (m[2].trim()) found.set(Number(m[1]), m[2].trim());
+  for (const m of note.matchAll(/%(1\d|\d)\s*[=:-]\s*(.*?)(?=[\s,;.]*(?:%1?\d\s*[=:-]|$))/g)) if (m[2].trim()) found.set(Number(m[1]), m[2].trim());
   return found;
 }
 /** Functions whose first argument is a text with `%1` (F-SIG-2). */

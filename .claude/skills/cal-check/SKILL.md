@@ -15,6 +15,7 @@ Everything runs in Docker. The checks do not depend on each other: run the ones 
 | `tools/catalog` | `catalog-build`, and **after** it `docs-check` |
 | code in `packages/` | `typecheck`, `lint`, `test`, `corpus-library`, `corpus-samples`, `corpus-exports`, `corpus-cronus`, `corpus-properties` |
 | `declarations.ts`, `scopes.ts`, `binder.ts`, `types.ts`, `platform.ts` | also `corpus-declarations`, `corpus-names`, `product-binding`; with `-e SHOW=40` or `-e NAMES=1` they name what is wrong |
+| `completion.ts`, `declaring.ts`, `snippets.ts`, or the server's `complete.ts` | also `corpus-completion`; with `-e NAMES=1` it names what is missing |
 | the index, or how files are read | after `package` also `speed-index`, alone: it measures the packaged server |
 | the parser, folding, outline or server | also `speed`, and after `package` also `speed-server`, each **alone**: other work spoils the numbers. A budget counts through the server (Q-PER-1) |
 | how a part is read again after an edit | also `test` with other seeds, one after another: `-e EDITS=250 -e SEED=11`, and more seeds |

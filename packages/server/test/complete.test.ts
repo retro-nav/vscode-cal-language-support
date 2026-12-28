@@ -39,10 +39,17 @@ OBJECT Table 50001 Harbour Master
     { 1   ;   ;Code                ;Code10         }
   }
 }
+OBJECT Table 50300 Länder Region
+{
+}
 OBJECT Codeunit 50002 Boat-Post
 {
   CODE
   {
+    LOCAL PROCEDURE Secret@3();
+    BEGIN
+    END;
+
     PROCEDURE Sample@2(SampleText@1000 : Text;VAR Lines@1003 : Integer;Codepage@1001 : Integer) : Boolean;
     BEGIN
     END;
@@ -216,6 +223,28 @@ test('C7, OBJ-003: the record of a codeunit exists in OnRun only', async () => {
   expect(names(all)).not.toContain('xRec');
   expect(names(all).filter(n => n === 'Name')).toHaveLength(1); // the field hides the global
 });
+test('C7, RES-011, DCL-020: a local function of another object is not offered, also where its record needs no name', async () => {
+  for (const line of ['│', 'WITH Boat DO │', 'WITH Post DO │']) {
+    const all = names(await items(line));
+    expect(all, line).not.toContain('Hidden');
+    expect(all, line).not.toContain('Secret');
+    expect(all, line).toEqual(expect.arrayContaining(['DATABASE', 'SYSTEM']));
+  }
+  expect(names(await items('WITH Boat DO TEXTENC│')).map(n => n.toUpperCase())).toContain('TEXTENCODING');
+  const page = TABLES.slice(TABLES.indexOf('OBJECT Page')).replace(/\}\n$/, '  CODE\n  {\n    PROCEDURE Show@1();\n    BEGIN\n      │\n    END;\n\n    BEGIN\n    END.\n  }\n}\n'), all = names((await list(page))!.items);
+  expect(all).toContain('Repaint');
+  expect(all).not.toContain('Hidden');
+});
+test('LEX-012: BREAK of a report needs no quotes, that of the debugger has them', async () => {
+  const report = unit('').replace('OBJECT Codeunit 50020', 'OBJECT Report 50020').replace('        Total += 1\n', '        CurrReport.BR│\n');
+  const one = (await list(report))!.items.find(i => i.label === 'BREAK')!;
+  expect((one.textEdit as { newText: string }).newText).toBe('BREAK');
+  expect(await accept('DEBUGGER.BR│', 'BREAK')).toBe('DEBUGGER."BREAK"');
+});
+test('LEX-002: a quote in a comment behind the name is no end of a name', async () => {
+  expect(await accept("Boat.\"N│\" := ''; // 5\" pipe", 'No.')).toBe("Boat.\"No.\" := ''; // 5\" pipe");
+  expect(await accept("Boat.\"N│\" := ''; { 5\" pipe }", 'No.')).toBe("Boat.\"No.\" := ''; { 5\" pipe }");
+});
 test('C7, STM-030: inside WITH its members come first, and say so', async () => {
   const all = await items('WITH Boat DO IF │');
   expect(names(all)[0]).toBe('No.');
@@ -280,6 +309,22 @@ test('C9, DCL-004, FMT-060: a new variable gets a free number at the end of its 
   expect(await changed(unit('boatc│'), 'BoatCard')).toEqual(['-        boatc', '+      BoatCard@1004 : Page 50010;', '+        BoatCard']);
   expect(names(await items('Boat│'))).not.toContain('Boat2'); // a variable of this table is there already
 });
+test('Q-COR-3, LEX-005: an object whose name needs quotes gets no variable, and the list still comes', async () => {
+  const all = await items('regio│');
+  expect(all.length).toBeGreaterThan(0);
+  expect(all.filter(i => i.labelDetails?.description === 'new variable')).toEqual([]);
+});
+test('F-CMP-6: the whole word behind a colon is replaced, not only what stands before the cursor', async () => {
+  const row = 'Ghost@1002 : Record 50099;', gone = '-      ';
+  for (const [by, label, now] of [['Record │23;', 'Boat', 'Record 50000;'], ['Record 5│23;', 'Boat', 'Record 50000;'], ['Record Harb│our;', 'Harbour Master', 'Record 50001;'], ['Record "Harb│our Master";', 'Harbour Master', 'Record 50001;'], ['Int│eger;', 'Integer', 'Integer;'], ['Record │ SECURITYFILTERING(Filtered);', 'Boat', 'Record 50000 SECURITYFILTERING(Filtered);']] as const) {
+    const all = await changed(declared(row, `Ghost@1002 : ${by}`), label);
+    expect(all.filter(l => !l.startsWith(gone)), by).toEqual(by === 'Int│eger;' ? [] : [`+      Ghost@1002 : ${now}`]);
+  }
+});
+test('F-CMP-6: no types in comments and in the documentation', async () => {
+  for (const by of ['// see (x: harb│', '{ Old: harb│ }', '{ first\n      Old: harb│\n      }']) expect((await list(declared('Ghost@1002 : Record 50099;', by)))?.items ?? [], by).toEqual([]);
+  expect((await list(unit('').replace('    BEGIN\n    END.\n', '    BEGIN\n    {\n      Fix: harb│\n    }\n    END.\n')))?.items ?? []).toEqual([]);
+});
 test('C9: in a trigger, and where there is no section yet', async () => {
   expect(await changed(unit('', 'harb│'), 'HarbourMaster')).toEqual(['-            harb', '+            HarbourMaster@1001 : Record 50001;', '+            HarbourMaster']);
   const other = unit('').replace('(Elsewhere@1000 : Integer);\n    BEGIN\n', '(Elsewhere@1000 : Integer);\n    BEGIN\n      harb│\n');
@@ -294,6 +339,16 @@ test('F-CMP-7: statements only where one can begin', async () => {
   expect(await snippets('Total := │')).toEqual([]);
   expect(await snippets('Boat.│')).toEqual([]);
 });
+test('F-CMP-7, STM-002: a block before ELSE ends without a semicolon', async () => {
+  const end = async (line: string) => ((await items(line)).find(i => i.label === 'BEGIN … END')!.textEdit as { newText: string }).newText;
+  expect(await end('IF TRUE THEN │')).toBe('BEGIN\n\t$0\nEND;');
+  expect(await end('IF TRUE THEN │\n        // or\n        ELSE EXIT;')).toBe('BEGIN\n\t$0\nEND');
+});
+test('F-CMP-7: no function between the variables of an object, but behind them', async () => {
+  const labels = async (after: string) => ((await list(unit('; END;').replace(after, `${after}\n    pro│\n`)))?.items ?? []).map(i => i.label);
+  for (const row of ['      Total@2 : Decimal;', "Text002@4 : TextConst 'ENU=Done.';"]) expect(await labels(row), row).not.toContain('PROCEDURE');
+  expect(await labels('Post@5 : Codeunit 50002;')).toContain('PROCEDURE');
+});
 test('F-CMP-7, DCL-041, DCL-042: a subscriber has the parameters of its publisher, and a free number', async () => {
   const between = unit('; END;').replace('    LOCAL PROCEDURE Other@2', '    even│\n\n    LOCAL PROCEDURE Other@2'), all = (await list(between))!.items;
   const one = all.find(i => i.label === '[EventSubscriber] OnAfterPost')!;
@@ -301,7 +356,10 @@ test('F-CMP-7, DCL-041, DCL-042: a subscriber has the parameters of its publishe
   expect((one.textEdit as { newText: string }).newText).toBe('[EventSubscriber(Codeunit,50002,OnAfterPost)]\nLOCAL PROCEDURE ${1:OnAfterPost}@3(VAR Sender@1000 : Codeunit 50002;VAR Boat@1001 : Record 50000;"To Date"@1002 : Date);\nBEGIN\n\t$0\nEND;\n');
   expect(names(all)).toContain('[EventSubscriber] OnAfterInsertEvent');
   expect(all.map(i => i.filterText)).not.toContain('PROCEDURE');
-  expect(names((await list(between.replace('even│', '[Conf│')))!.items)).toContain('[ConfirmHandler]');
+  for (const typed of ['[Conf│', '[Conf│]']) { // the editor closes the bracket by itself
+    const handler = (await list(between.replace('even│', typed)))!.items.find(i => i.label === '[ConfirmHandler]')!, { range } = handler.textEdit as { range: { start: { character: number }; end: { character: number } } };
+    expect(range.end.character - range.start.character).toBe(typed.length - 1);
+  }
 });
 
 /** The signature with the parameter that is being written in ‹›. */
@@ -333,5 +391,8 @@ test('C10, F-SIG-2, DCL-012, DCL-016: one parameter for each placeholder, named 
   expect(await help('MESSAGE(Text001,Name,│')).toContain('‹%2 = the date›');
   expect(await help("ERROR('%1 of %2',│")).toContain('‹%1›; %2)');
   expect(await help('ERROR(Text002,│')).not.toMatch(/Value|%1|‹/); // the text takes no value
+  const many = Array.from({ length: 12 }, (_, i) => `%${i + 1}`).join('|');
+  expect(await help(`Name := STRSUBSTNO('${many}',${'1,'.repeat(10)}│`)).toContain('%10; ‹%11›; %12)');
+  expect(await help("MESSAGE('a%20b',│")).toContain('‹%1›; %2)');
   expect(await help('IF CONFIRM(Text001,TRUE,│')).toMatch(/Default : Boolean\]; ‹%1 = customer name›/);
 });

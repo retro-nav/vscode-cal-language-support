@@ -1,4 +1,4 @@
-import type { Binding } from './binder.ts';
+import { type Binding, unproven } from './binder.ts';
 import { textConstant } from './constant.ts';
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
 import { K, isTrivia } from './kinds.ts';
@@ -16,10 +16,14 @@ const CHANGES = new Set(['INSERT', 'MODIFY', 'MODIFYALL', 'DELETE', 'DELETEALL',
 export function hints(doc: CalDocument, meanings: Meanings, start: number, end: number, kinds: HintKinds): Hint[] {
   if (!Object.values(kinds).some(k => k !== false && k !== 'off')) return [];
   const found: Hint[] = [], names = new Map<number, Binding>();
+  // A hint has no room to say that it may be wrong, so it says nothing where a hover would (RES-004, OQ-14). What stands behind such a name is as uncertain.
+  const doubtful = (b: Binding) => !!b.unsure || unproven(b, /^\s*\(/.test(doc.text.slice(b.end, b.end + 20)));
+  let doubt = -1;
   for (const b of meanings.between(start, end)) {
     const { meaning: m } = b;
     if (b.declares) continue;
     names.set(b.start, b);
+    if (doubtful(b) || (doubt >= 0 && /^(?:\.|::)$/.test(doc.text.slice(doubt, b.start)))) { doubt = b.end; continue; }
     if (m.is === 'object') { // F-INL-1
       const written = doc.text.slice(b.start, b.end);
       if (kinds.objectNames && m.object?.name && written !== m.object.name && written.endsWith(String(m.id))) found.push({ at: b.end, text: m.object.name, of: b });
@@ -29,7 +33,7 @@ export function hints(doc: CalDocument, meanings: Meanings, start: number, end: 
     } else if (m.is === 'option' && kinds.optionNumbers) { // F-INL-3; the numbers of platform options are not in the catalog
       if (m.of && doc.text.slice(b.start - 2, b.start) === '::' && !/^\d/.test(doc.text[b.start])) found.push({ at: b.end, text: `${m.ordinal}`, of: b });
     }
-    if (b.through && kinds.withRecords) found.push({ at: b.end, text: short(b.through) }); // F-INL-5
+    if (b.through && m.is !== 'unknown' && kinds.withRecords) found.push({ at: b.end, text: short(b.through) }); // F-INL-5
     if (b.temporary && kinds.temporaryRecords && m.is === 'platform function' && CHANGES.has(m.function.name)) found.push({ at: b.end, text: 'temporary' }); // F-INL-6
   }
   if (kinds.parameterNames !== 'off') parameters({ node: doc.root, start: 0 });
@@ -49,7 +53,7 @@ export function hints(doc: CalDocument, meanings: Meanings, start: number, end: 
   }
   function call(name: Placed, list: Placed) {
     // A call over several lines may begin above the part that is asked for.
-    const m = (names.get(name.start) ?? meanings.at(name.start))?.meaning;
+    const b = names.get(name.start) ?? meanings.at(name.start), m = b && !doubtful(b) ? b.meaning : undefined;
     const given = [...childrenOf(list)].filter(p => !isTrivia(p.node.kind) && p.node.kind !== K.LParen && p.node.kind !== K.RParen);
     let n = 0;
     for (const p of given) {

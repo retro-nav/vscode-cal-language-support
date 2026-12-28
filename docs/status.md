@@ -13,7 +13,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
 | Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md) |
-| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion; tested as a package in VS Code |
+| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion, signatures; tested as a package in VS Code |
 | Meaning of names | `packages/core`: `declarations.ts`, `scopes.ts`, `binder.ts`, `values.ts`; `meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server`: `index.ts`, `worker.ts`, `progress.ts` | reads in threads, follows files and folders, unsaved text wins |
 | Test cases | [`conformance/`](../conformance/README.md) | 217 cases written; `conformance-check` fails when a rule of milestone 1 has none |
@@ -57,11 +57,11 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
 | Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
 | 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
-| 92,865 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
+| 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
-| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit |
-| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy with other work: **to be measured again**; budget 50 (Q-PER-2). With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
+| First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 13.3 to 14.1 s; at most 1,200 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit. On a very busy computer 19.8 s and 37.3 s: **to be measured again** |
+| Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 37 to 46 ms, but 53 to 84 ms while the computer was busy, 130 to 150 ms in the [audit](#audit-of-milestones-2-and-3): **to be measured again**; budget 50 (Q-PER-2). With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
 | Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
 | One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
 | One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
@@ -101,11 +101,36 @@ Accepted, or for the owner to decide:
 - F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `complete.test.ts`).
 - `textConstant` in the core is used only by the cases; hover and hints use it since milestone 2.
 
+## Audit of milestones 2 and 3
+
+On 2026-12-28, by `/cal-milestone`: **neither is ready**. Every check passes, CRONUS included, except the speed budgets, which could not be judged.
+
+Milestone 2 is built, and each requirement has a named test. Two things block it:
+
+1. **20 of its 54 rules have no conformance case**, which the [definition of done](../specs/README.md#definition-of-done) asks for: `RES-011`, `RES-012`, `TYP-010` to `019`, `TYP-021`, `EXP-034`, `EXP-041` to `044`, `OBJ-002`, `OBJ-081`. `conformance-check` did not say so, because it enforces only the rules of milestone 1; it should enforce those of 002 as well.
+2. **Q-PER-2 and Q-PER-3 are not proven.** The computer was busy with other work (load 15 to 20 on 8 cores), and everything took two to four times as long as before: hover in a table after a key p95 130 to 150 ms (budget 50), the first index 19.8 s in 10,000 files and 37.3 s in one file (budget 15). Repeat `speed-server`, `speed-index` and `speed` on a quiet computer. Even then, hover in a table and the index of one file were close to their limits.
+
+Milestone 3 is in progress. Missing:
+
+- type definition (F-NAV-2), record calls (F-NAV-11), properties in hover and completion (F-HOV-6, F-CMP-5), snippets for triggers (F-CMP-7), report layouts (F-NAV-10, C13), the cache (F-WSP-5, C14), number ranges (F-WSP-12);
+- a test that a search for references shows its progress and can be stopped (C16);
+- cases for `RES-021` and `OBJ-034`; `DCL-004` and `DCL-046` have only unit tests.
+
+An independent review of completion, signatures and hints found 13 defects. All are fixed; 12 have a test of their own. The fixes were not reviewed again. The worst:
+
+| Found | Now |
+| --- | --- |
+| a table named with a letter outside a–z, such as `Länder Region`, made completion hang for ever (Q-COR-3) | no variable is offered for it |
+| in `Record │23`, choosing *Customer* wrote `Record 1823`, another table | the whole word is replaced |
+| local functions of other objects were offered (RES-011) | not offered |
+| hints stated what hover calls uncertain (RES-004, OQ-14) | no hint there |
+
 ## Next steps
 
-1. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables, snippets, signatures and all its hints are built; next in step 6 are type definition, record calls and properties.
-2. Milestones 4 and 5, each with a detailed spec first.
-3. Then the owner decides about a release.
+1. What blocks milestone 2, above.
+2. [Milestone 3](../specs/003-writing.md#work-order): references, events, completion, new variables, snippets, signatures and all its hints are built; next in step 6 are type definition, record calls and properties.
+3. Milestones 4 and 5, each with a detailed spec first.
+4. Then the owner decides about a release.
 
 ## Local data
 

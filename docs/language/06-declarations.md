@@ -63,7 +63,7 @@ One per line, above the function. Property names in C/SIDE differ from attribute
 - **DCL-031** `[CORPUS]` `HandlerFunctions` arguments are references to functions of the same codeunit.
 - **DCL-032** A function with an event, test, handler or upgrade attribute is called by the platform. "Never called" and "unused parameter" do not apply. The same holds for `EVENT` functions, for everything in codeunits with a `Subtype`, and for the reserved names `OnBeforeTestRun` and `OnAfterTestRun`, which have no attribute.
 
-- **DCL-048** Each kind of handler has fixed parameters; only their names are free. `[MS]` for the first nine ([handler functions](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/how-to--create-handler-functions)), `[PRODUCT]` for the return values and the last two rows, which C/SIDE states in its messages.
+- **DCL-048** Each kind of handler has fixed parameters; only their names are free. `[PRODUCT]` C/SIDE states every row in its messages (`fin.etx`, 401 to 407, 417 to 419, 423 and 424). `[MS]` for most of them ([handler functions](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/how-to--create-handler-functions)).
 
 | Handler | Parameters |
 | --- | --- |

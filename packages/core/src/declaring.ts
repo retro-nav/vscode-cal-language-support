@@ -24,19 +24,21 @@ export const VARIABLE_TYPES = ['Boolean', 'Integer', 'BigInteger', 'Decimal', 'B
   'Codeunit', 'Page', 'Report', 'XMLport', 'Query', 'TestPage', 'TestRequestPage', 'Dialog', 'File', 'InStream', 'OutStream', 'BigText', 'GUID', 'DateFormula', 'Variant', 'DotNet', 'Automation', 'OCX', 'FilterPageBuilder', 'Notification',
   'SessionSettings', 'TextConst', 'TEMPORARY', 'ARRAY'];
 
-/** The type that is being written at the cursor: its first word, or behind `Record` the object, from `start` on (F-CMP-6). */
-export interface TypeAt { start: number; typed: string; /** `Record` was written, and an object follows. */ word?: string; /** `Table` */ objects?: string }
-const DECLARED = /(?:^|[;()])\s*(?:VAR\s+)?(?:"[^"]*"|[\p{L}_][\p{L}\d_]*)?(?:@-?\d+)?\s*:\s*(?:ARRAY\s*\[[\d,\s]*\]\s*OF\s+)?(?:TEMPORARY\s+)?([^:;()'[\]]*)$/iu;
+/** The type that is being written at the cursor: its first word, or behind `Record` the object (F-CMP-6). The word goes from `start` to `end`, behind the cursor too. */
+export interface TypeAt { start: number; end: number; typed: string; /** `Record` was written, and an object follows. */ word?: string; /** `Table` */ objects?: string }
+// No two parts of it can take the same blanks: a long line of them would be tried in every way.
+const DECLARED = /(?:^|[;()])\s*(?:VAR\s+)?(?:(?:"[^"]*"|[\p{L}_][\p{L}\d_]*)\s*)?(?:@-?\d+\s*)?:\s*(?:ARRAY\s*\[[\d,\s]*\]\s*OF\s+)?(?:TEMPORARY\s+)?((?:[^\s:;()'[\]][^:;()'[\]]*)?)$/iu;
 export function typeAt(doc: CalDocument, offset: number): TypeAt | undefined {
   const line = doc.text.slice(lineStart(doc.text, offset), offset), written = DECLARED.exec(line)?.[1];
   if (written === undefined) return undefined;
   const path = pathTo(doc, offset);
-  if (has(path, K.Block, K.TextConst, K.Attribute) || !(has(path, K.TriggerBody) || inCodeSection(doc, path))) return undefined;
+  if (has(path, K.Block, K.TextConst, K.Attribute, K.DocumentationTrigger, K.LineComment, K.BlockComment) || !(has(path, K.TriggerBody) || inCodeSection(doc, path))) return undefined;
   const of = /^([A-Za-z]+)\s+(.*)$/.exec(written);
-  if (!of) return /^[A-Za-z]*$/.test(written) ? { start: offset - written.length, typed: written } : undefined;
+  const end = (typed: string) => offset + ((typed.startsWith('"') ? /^[^"\r\n;]*"/ : /^[\p{L}\p{N}_]*/u).exec(doc.text.slice(offset, offset + 200))?.[0].length ?? 0);
+  if (!of) return /^[A-Za-z]*$/.test(written) ? { start: offset - written.length, end: end(written), typed: written } : undefined;
   const objects = OBJECT_KINDS[fold(of[1])];
   if (!objects) return undefined;
-  return { start: offset - of[2].length, typed: of[2], word: of[1], objects };
+  return { start: offset - of[2].length, end: end(of[2]), typed: of[2], word: of[1], objects };
 }
 
 function numbers(place: Placed, doc: CalDocument, found: number[] = []): number[] {
@@ -85,12 +87,17 @@ export function variableName(object: string, isTaken: (name: string) => boolean)
   return name;
 }
 
+/** Another variable follows, so this is no place between functions. */
+const VARIABLE_NEXT = /^(?:\s|\/\/[^\r\n]*|\{[^}]*\})*(?:"[^"\r\n]*"|[\p{L}_][\p{L}\d_]*)@-?\d+\s*:/u;
 /** Between the functions of an object: where a new one can be written, and a free number for it. `[` may be typed already. */
-export function functionAt(doc: CalDocument, offset: number): { start: number; typed: string; number: number; object: string } | undefined {
+export function functionAt(doc: CalDocument, offset: number): { start: number; end: number; typed: string; number: number; object: string } | undefined {
   const from = lineStart(doc.text, offset), typed = /^\s*(\[?[A-Za-z]*)$/.exec(doc.text.slice(from, offset))?.[1];
-  if (typed === undefined || /^\s*\S/.test(/^[^\r\n]*/.exec(doc.text.slice(offset))![0])) return undefined;
+  if (typed === undefined) return undefined;
+  // The editor closes a bracket by itself, and then it is an attribute of the next function.
+  const rest = /^[^\r\n]*/.exec(doc.text.slice(offset))![0], closed = typed.startsWith('[') && rest.startsWith(']') ? 1 : 0;
+  if (rest.slice(closed).trim() || VARIABLE_NEXT.test(doc.text.slice(offset + rest.length, offset + rest.length + 2000))) return undefined;
   const path = pathTo(doc, offset), object = path.find(p => p.node.kind === K.ObjectDecl);
-  if (!object || !inCodeSection(doc, path) || has(path, K.Function, K.EventHandler, K.Block, K.TextConst, K.BlockComment, K.DocumentationTrigger)) return undefined;
+  if (!object || !inCodeSection(doc, path) || (has(path, K.Function, K.EventHandler) && !(closed && has(path, K.Attribute))) || has(path, K.Block, K.TextConst, K.BlockComment, K.DocumentationTrigger)) return undefined;
   const section = path.find(p => p.node.kind === K.Section)!, used: number[] = [];
   const brace = [...childrenOf(section)].find(p => p.node.kind === K.LBrace);
   if (!brace || offset <= brace.start) return undefined;
@@ -98,7 +105,7 @@ export function functionAt(doc: CalDocument, offset: number): { start: number; t
     if (p.node.kind === K.DeclarationNumber) for (const n of childrenOf(p)) if (n.node.kind === K.Integer) used.push(Number(doc.slice(n)));
   }
   const header = [...childrenOf(object)].find(p => p.node.kind === K.ObjectHeader), words = header ? [...childrenOf(header)].filter(p => p.node.kind === K.Word).map(p => doc.slice(p)) : [];
-  return { start: offset - typed.length, typed, number: free(used, 1), object: words[1] ?? '' };
+  return { start: offset - typed.length, end: offset + closed, typed, number: free(used, 1), object: words[1] ?? '' };
 }
 /** The word for a variable of an object: `Table` → `Record`. */
 export const typeWord = (o: Pick<ObjectDeclaration, 'type'>) => (o.type === 'Table' ? 'Record' : o.type);

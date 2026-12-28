@@ -23,7 +23,7 @@ for (const { file, doc } of docs) {
   const meanings = new Meanings(doc, workspace);
   for (const b of meanings.between(0, doc.text.length)) {
     const written = doc.text.slice(b.start, b.end);
-    if (!counts(b) || /^\d/.test(written) || !meanings.codeAt(b.start) || /^BREAK$/i.test(written)) continue;
+    if (!counts(b) || /^\d/.test(written) || !meanings.codeAt(b.start) || (b.meaning.is === 'word' && /^BREAK$/i.test(written))) continue; // the statement
     asked++;
     const started = performance.now(), c = completion(doc, meanings, workspace, b.start);
     slowest = Math.max(slowest, performance.now() - started);

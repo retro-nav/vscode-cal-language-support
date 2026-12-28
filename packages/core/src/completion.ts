@@ -43,7 +43,8 @@ export function wordAt(text: string, offset: number): { start: number; end: numb
   if (open === '"') {
     // The name goes on to its quote, unless that one opens another name.
     let end = offset, quotes = 0, first = -1, string = false;
-    for (; end < text.length && !isEol(text.charCodeAt(end)); end++) if (text[end] === "'") string = !string; else if (text[end] === '"' && !string) { if (!quotes++) first = end; }
+    for (; end < text.length && !isEol(text.charCodeAt(end)); end++) if (quotes % 2 && !string && (text[end] === '{' || text.startsWith('//', end))) break; // a comment behind the name
+      else if (text[end] === "'") string = !string; else if (text[end] === '"' && !string) { if (!quotes++) first = end; }
     return { start: at, end: quotes % 2 ? first + 1 : offset, quoted: true };
   }
   if (open) return undefined;

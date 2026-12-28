@@ -53,6 +53,10 @@ const OBJECT_WORDS: Record<string, string | undefined> = { __proto__: null!, dat
 export const bound = (meaning: Meaning, reason: Reason, type: Type = UNKNOWN): Bound => ({ meaning, reason, type });
 /** Words that may stand before a platform function (RES-002, RES-005). */
 const PREFIXES = new Set(['system', 'dialog', 'file']);
+const introduces = (word: string) => !!OBJECT_WORDS[fold(word)] || PREFIXES.has(fold(word)) || !!platformOption(word) || hasStatics(word);
+/** Nobody has shown which of two names wins (OQ-14, OQ-18, OQ-20). `called`: parentheses follow. */
+export const unproven = ({ reason: r, hides: h }: Bound, called: boolean): boolean =>
+  !!h && ((r === 'with' && h.reason === 'local') || (r === 'implicit record' && h.reason === 'global') || (h.meaning.is === 'platform function' && (r === 'member' || (r !== 'local' && r !== 'global' && called))));
 /** What an object declares, by name; the first of a name counts. */
 interface Named { fields: Map<string, FieldDeclaration>; functions: Map<string, FunctionDeclaration>; columns: Map<string, ObjectDeclaration['columns'][number]> }
 const indexed = new WeakMap<ObjectDeclaration, Named>();
@@ -222,10 +226,10 @@ export class Binder {
     if (opened) { this.withs.pop(); this.operands.pop(); }
   }
   private name(place: Placed): Type {
-    this.offers(place, 'nothing', () => this.names(), name => { const b = this.lookup(name); return b && b.meaning.is !== 'unknown' ? b : Binder.introducing; });
+    this.offers(place, 'nothing', () => this.names(), name => { const b = this.lookup(name); return b && b.meaning.is !== 'unknown' ? b : introduces(name) ? Binder.introducing : undefined; });
     const written = this.slice(place), b = this.lookup(unquoted(written));
     if (b) { const type = this.put(place, b); this.last = this.found[this.found.length - 1]; return type; }
-    if (place.node.kind === K.Ident && (fold(written) === 'break' /* STM-040 */ || OBJECT_WORDS[fold(written)] || platformOption(written) || hasStatics(written))) return this.put(place, bound({ is: 'word' }, 'platform'));
+    if (place.node.kind === K.Ident && (fold(written) === 'break' /* STM-040 */ || introduces(written))) return this.put(place, bound({ is: 'word' }, 'platform'));
     return this.put(place, bound({ is: 'no member', of: '' }, 'global'));
   }
 

@@ -1,6 +1,6 @@
 # 002 Meaning
 
-Milestone 2. In progress since 2026-12-28. Knows what every name and number stands for, across the workspace, and shows it.
+Milestone 2. Built on 2026-12-28; what the audit found open is in the [status](../docs/status.md#audit-of-milestones-2-and-3). Knows what every name and number stands for, across the workspace, and shows it.
 
 **Requirements:** F-HL-2, F-HOV-1 to 5, F-HOV-7, F-NAV-1, F-NAV-5, F-NAV-7, F-INL-1, F-INL-4, F-WSP-4, F-WSP-6, F-WSP-8, Q-COR-5, Q-PER-2 (hover and definition) to 5, Q-USE-1.
 **Rules:** `RES-001` to `005`, `RES-010` to `015`, `RES-022` to `024`, `TYP-010` to `021`, `EXP-030` to `034`, `EXP-040` to `044`, `STM-030`, `OBJ-001` to `003`, `OBJ-015`, `OBJ-030`, `OBJ-032`, `OBJ-036`, `OBJ-040`, `OBJ-050`, `OBJ-052`, `OBJ-080` to `082`, and the four that waited in [001](001-syntax.md#rules-that-wait): `DCL-001`, `DCL-003`, `PRP-032`, `PRP-052`.
@@ -56,11 +56,6 @@ Find all references, completion and signatures (milestone 3), an index that surv
 
 ## Decided by the owner, on 2026-12-28
 
-- F-NAV-5 (occurrences, matching `BEGIN`/`END`) stays in this milestone and is built last. It can move to milestone 3.
+- F-NAV-5 (occurrences, matching `BEGIN`/`END`) stays in this milestone and is built last.
 - Hints that are on by default: object names (F-INL-1) and text constants (F-INL-4). All others are off.
-
-## For the owner to decide
-
-| Question | Suggestion |
-| --- | --- |
-| Is milestone 1 released before milestone 2 is built? | yes, as a preview: real files from users are the only cure for [roadblock 2](../docs/roadblocks.md). It needs the publisher account, the public repository, and the rights to `[OBS]` rules settled |
+- No release before all five milestones are finished. Until then no files from users arrive, so [roadblock 2](../docs/roadblocks.md) stays open.

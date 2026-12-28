@@ -1,4 +1,4 @@
-import { type Binding, type Bound, type CalDocument, type Meaning, type PlatformFunction, type Type, formulaInWords, type ObjectDeclaration, OBJECT_KINDS, fold, members, textConstant, unquoted } from '@cal/core';
+import { type Binding, type Bound, type CalDocument, type Meaning, type PlatformFunction, type Type, formulaInWords, type ObjectDeclaration, OBJECT_KINDS, fold, members, textConstant, unproven, unquoted, inCode as quoted } from '@cal/core';
 
 /** What a hover needs to know besides the name. */
 export interface About {
@@ -14,7 +14,6 @@ const MOST_OPTIONS = 40;
 
 /** Names may hold any sign that Markdown takes for its own. */
 const plain = (s: string) => s.replace(/[\\`*_{}[\]()<>#+!|~&-]/g, '\\$&').replace(/[\r\n]+/g, ' ');
-const quoted = (name: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : `"${name}"`);
 const code = (...lines: string[]) => `\`\`\`cal\n${lines.join('\n').replaceAll('```', '` ` `')}\n\`\`\``;
 const object = (o: { type: string; id: number; name: string }) => `${o.type.toLowerCase()} ${o.id} **${plain(o.name)}**`;
 
@@ -38,11 +37,9 @@ function reason({ reason: r, meaning: m }: Bound): string | undefined {
   if (r === 'argument' && m.is === 'field') return 'This argument is the field itself, not its value: it is looked up in the record before the dot.';
   return undefined;
 }
-function hides({ reason: r, hides: h }: Bound, /** Parentheses follow. */ called: boolean): string {
-  const what = short(h!.meaning);
-  // Nobody has shown which of these wins (OQ-14, OQ-18, OQ-20).
-  const open = (r === 'with' && h!.reason === 'local') || (r === 'implicit record' && h!.reason === 'global') || (h!.meaning.is === 'platform function' && (r === 'member' || (r !== 'local' && r !== 'global' && called)));
-  return open ? `There is also ${what}. We take the one above, but which of the two NAV uses is not proven.` : `Hides ${what}.`;
+function hides(b: Bound, /** Parentheses follow. */ called: boolean): string {
+  const what = short(b.hides!.meaning);
+  return unproven(b, called) ? `There is also ${what}. We take the one above, but which of the two NAV uses is not proven.` : `Hides ${what}.`;
 }
 function short(m: Meaning): string {
   switch (m.is) {

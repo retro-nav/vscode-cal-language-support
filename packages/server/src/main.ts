@@ -244,8 +244,8 @@ export function serve(connection: Connection, worker: string, seeker: string) {
         const ready = await index.ready(WAIT);
         if (token.isCancellationRequested) return null;
         place = wants(open.get(uri));
-        if (place?.type && by !== '(' && by !== ',') { const { list } = types(place.type, index); return offers(place.o, place.at, list, place.type.start, place.at, false, true); }
-        if (place?.routine) { const { list, more } = functions(place.routine, index); return offers(place.o, place.at, list, place.routine.start, place.at, false, more || !ready); }
+        if (place?.type && by !== '(' && by !== ',') { const { list } = types(place.type, index); return offers(place.o, place.at, list, place.type.start, place.type.end, false, true); }
+        if (place?.routine) { const { list, more } = functions(place.routine, index); return offers(place.o, place.at, list, place.routine.start, place.routine.end, false, more || !ready); }
         return null;
       }
     }
@@ -256,7 +256,7 @@ export function serve(connection: Connection, worker: string, seeker: string) {
     // A bracket or a comma opens the list only where a field must stand; one colon says nothing.
     if (!now || ((by === '(' || by === ',') && now.found.after !== 'argument') || (by === ':' && now.found.after !== 'colons')) return null;
     const { o, found, at } = now, { list, more } = entries(found, index);
-    list.push(...statements(found), ...undeclared(o.doc, found, index, at));
+    list.push(...statements(o.doc, found), ...undeclared(o.doc, found, index, at));
     return offers(o, at, list, found.start, found.end, found.quoted, more || found.after === 'nothing' || (!ready && (found.unseen || found.objects !== undefined)));
   });
   /** The parameters of the call that is being written (F-SIG-1, F-SIG-2). */

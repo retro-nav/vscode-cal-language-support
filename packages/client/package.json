@@ -96,7 +96,7 @@
         "cal.problems.on": {
           "type": "array", "default": [], "uniqueItems": true,
           "items": { "type": "string", "enum": ["placeholder-without-value", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop"] },
-          "description": "Warnings and hints that are shown only if you name them here, because Microsoft's own code has some of each."
+          "description": "Warnings and hints that are shown only if you name them here, because nearly all of them also find something in Microsoft's own code."
         }
       }
     }

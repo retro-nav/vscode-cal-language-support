@@ -37,6 +37,7 @@ export { type ValueOffer, valueOffer } from './features/properties/property-offe
 export { type Label, labelAt } from './features/hover/labels.ts';
 export { valueKind } from './parser/property-kinds.ts';
 export * from './meaning/scopes/scopes.ts';
+export { NOTE } from './declarations/text-constants.ts';
 export * from './platform/type-rules.ts';
 export * from './platform/types.ts';
 export * from './meaning/binding/values.ts';

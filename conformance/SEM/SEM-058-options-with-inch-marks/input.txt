@@ -1,0 +1,27 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Size                ;Option        ;OptionCaptionML=ENU=1",2",3";
+                                                   OptionString=1",2",3" }
+    { 3   ;   ;Side                ;Option        ;OptionCaptionML=ENU="1"",2"",3""";
+                                                   OptionString=1",2",3" }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

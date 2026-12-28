@@ -1,17 +1,17 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { covers, endOf } from '../../document/place-queries.ts';
+import { endOf } from '../../document/place-queries.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
 import { callProblems } from './call-problems.ts';
 import type { CodeProblem } from './code-problem.ts';
 import { obsoleteNames } from './obsolete-names.ts';
 import { recordHints } from './record-hints.ts';
 import { routineProblems } from './routine-problems.ts';
-import { type Routine, Routines, withNext } from './routines.ts';
+import { Routines } from './routines.ts';
+import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from './semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
-import { optionCaptionProblems, placeholderProblems } from './translation-problems.ts';
+import { entriesIn, optionCaptionProblems, placeholderProblems } from './translation-problems.ts';
 import { typeProblems } from './type-problems.ts';
 import { unreachableCode } from './unreachable-code.ts';
 import { unusedNames } from './unused-names.ts';
@@ -149,32 +149,21 @@ const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProble
 
 /** Everything to show beside the errors of syntax, piece by piece: between two pieces the caller may do something else, or stop. */
 export function* problemsToReport(doc: CalDocument, meanings: Meanings): Generator<CodeProblem<ReportedProblemCode>[]> {
-  const syntaxErrors = doc.problems().map(({ start }) => start);
   const routines = new Routines(doc);
-  /** Without those that are only measured, those that a comment silences, and those that a syntax error may have caused. */
+  const filter = new ReportFilter(doc, routines);
+  /** Without those that are only measured. */
   const reported = (problems: Iterable<CodeProblem>) =>
-    [...problems].filter(isReported).filter((problem) => {
-      const routine = routines.around(problem.start);
-      if (!routine) {
-        return true;
-      }
-      const [from, to] = UNUSED.has(problem.code)
-        ? [routine.place.start, routine.next]
-        : statementAround(routine, problem);
-      const isDoubtful = syntaxErrors.some((at) => at >= from && at <= to);
-      return !isDoubtful && !silencedCodes(doc, routine.place).has(problem.code);
-    });
+    [...problems].filter(isReported).filter((problem) => filter.accepts(problem));
   for (const routine of routines.all) {
     yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
-  yield reported(optionCaptionProblems(doc, { node: doc.root, start: 0 }));
+  for (const { entry, isField } of entriesIn(doc, { node: doc.root, start: 0 })) {
+    yield reported(optionCaptionProblems(doc, entry, isField));
+  }
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
   }
 }
-
-/** Whether something is used depends on the whole function, and on what is left of it behind an `END` too many. */
-const UNUSED = new Set<string>(['unused-variable', 'unused-parameter']);
 
 interface Surroundings {
   doc: CalDocument;
@@ -209,28 +198,6 @@ function* meaningProblems(piece: Piece, { doc, meanings, routines }: Surrounding
   }
 }
 
-/**
- * From the innermost statement around a problem to what follows it; nothing outside of statements. What the parser could not read of a
- * statement stands behind it, so an error there counts as well: one mistake gives one error (F-DIA-1).
- */
-function statementAround({ place, next }: Routine, { start }: CodeProblem): [from: number, to: number] {
-  let found: [number, number] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
-  let inner: { place: Placed; next: number } | undefined = { place, next };
-  while (inner) {
-    const { kind } = inner.place.node;
-    if (kind > SyntaxKind.Block && kind <= SyntaxKind.Call && kind !== SyntaxKind.CaseLine) {
-      found = [inner.place.start, inner.next];
-    }
-    inner = withNext(inner.place, inner.next).find((child) => covers(child.place, start));
-  }
-  return found;
-}
-
-function silencedCodes(doc: CalDocument, routine: Placed): Set<string> {
-  const silencings = [...silencingsIn(doc, routine)];
-  return new Set(silencings.filter(({ hasReason }) => hasReason).flatMap(({ codes }) => codes));
-}
-
 function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodeProblem<ReportedProblemCode>> {
   for (const { place, codes, hasReason } of silencingsIn(doc, routine)) {
     const { start } = place;
@@ -256,6 +223,7 @@ export const lookOf = (code: string): Look | undefined => {
   return problem?.look;
 };
 
-const SILENCINGS = new Set(['incomplete-silencing', 'cannot-be-silenced']);
-const canBeSilenced = (code: string) => isKnownCode(code) && !SILENCINGS.has(code);
+/** `option-captions-differ` never stands inside a function. */
+const NOT_SILENCED = new Set(['incomplete-silencing', 'cannot-be-silenced', 'option-captions-differ']);
+const canBeSilenced = (code: string) => isKnownCode(code) && !NOT_SILENCED.has(code);
 const isKnownCode = (code: string): code is ReportedProblemCode => Object.hasOwn(reportedProblems, code);

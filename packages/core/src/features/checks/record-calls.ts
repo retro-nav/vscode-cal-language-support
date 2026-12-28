@@ -1,5 +1,4 @@
 import type { Placed } from '../../document/document.ts';
-import { endOf } from '../../document/place-queries.ts';
 import type { Binding } from '../../meaning/binding/binding.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../meaning/typing/expression-types.ts';
 import { foldCase } from '../../platform/platform.ts';
@@ -11,6 +10,7 @@ export interface RecordCall {
   name: string;
   /** Which record, as it is written, in small letters; empty for the one that needs no name. */
   record: string;
+  isTemporary: boolean;
   place: Placed;
   values: Placed[];
   /** The innermost loop around it. */
@@ -37,7 +37,7 @@ const OF_THE_DATABASE = 'commit';
 export function recordCalls(code: Placed, types: ExpressionTypes): RecordCall[] {
   const calls: RecordCall[] = [];
   const read = (place: Placed, around: Surroundings) => {
-    const call = place.node.children || place.node.kind === SyntaxKind.Ident ? callAt(place, types) : undefined;
+    const call = callAt(place, types);
     if (call) {
       calls.push({ ...call, ...around });
     }
@@ -60,6 +60,9 @@ function inside(place: Placed, around: Surroundings): Surroundings {
 }
 
 function callAt(place: Placed, types: ExpressionTypes): Omit<RecordCall, keyof Surroundings> | undefined {
+  if (place.node.kind !== SyntaxKind.Postfix && place.node.kind !== SyntaxKind.Ident) {
+    return undefined;
+  }
   const parts = place.node.kind === SyntaxKind.Postfix ? partsOf(place) : [place];
   const last = parts[parts.length - 1];
   const isWithArguments = last.node.kind === SyntaxKind.Arguments;
@@ -78,6 +81,7 @@ function callAt(place: Placed, types: ExpressionTypes): Omit<RecordCall, keyof S
         .join('') ||
         (binding.through ?? ''),
     ),
+    isTemporary: !!binding.temporary,
     place,
     values: isWithArguments ? valuesIn(last) : [],
   };
@@ -88,5 +92,3 @@ type OfPlatform = Binding & { meaning: Extract<Binding['meaning'], { is: 'platfo
 const isOnRecord = (binding: Binding): binding is OfPlatform =>
   binding.meaning.is === 'platform function' &&
   (binding.meaning.owner === 'Record' || foldCase(binding.meaning.function.name) === OF_THE_DATABASE);
-
-export const isBehind = (call: RecordCall, other: RecordCall) => call.place.start >= endOf(other.place);

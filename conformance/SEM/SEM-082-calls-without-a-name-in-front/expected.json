@@ -1,0 +1,9 @@
+{
+  "shown": [
+    "29 findfirst-before-loop FINDFIRST",
+    "31 calculated-in-loop CALCFIELDS(Total)",
+    "32 commit-in-loop COMMIT",
+    "50 findfirst-before-loop FINDFIRST",
+    "58 untranslated-name TABLENAME"
+  ]
+}

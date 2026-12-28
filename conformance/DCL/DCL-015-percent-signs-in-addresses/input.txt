@@ -1,0 +1,21 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Link@1000 : TextConst 'ENU=See http://x/a%20b;DEU=Siehe http://x/ab';
+
+    PROCEDURE Calls@1();
+    BEGIN
+      MESSAGE('See http://x/a%20b');
+      MESSAGE('%1%2',1,2);
+      MESSAGE('%10 %1',1);
+    END;
+
+    BEGIN
+    END.
+  }
+}

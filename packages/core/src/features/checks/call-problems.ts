@@ -1,6 +1,6 @@
 import type { LanguageText } from '../../declarations/constant.ts';
 import type { ObjectDeclaration } from '../../declarations/declarations.ts';
-import { valueNumbersIn } from '../../declarations/placeholders.ts';
+import { certainValueNumbersIn } from '../../declarations/placeholders.ts';
 import { NOTE } from '../../declarations/text-constants.ts';
 import type { Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
@@ -82,10 +82,11 @@ class CallChecker {
   }
 
   private callAt(place: Placed): Call | undefined {
-    if (place.node.kind !== SyntaxKind.Postfix || place.node.hasProblem) {
+    const isBare = place.node.kind === SyntaxKind.Ident;
+    if ((!isBare && place.node.kind !== SyntaxKind.Postfix) || place.node.hasProblem) {
       return undefined;
     }
-    const parts = partsOf(place);
+    const parts = isBare ? [place] : partsOf(place);
     const last = parts[parts.length - 1];
     const isCall = last.node.kind === SyntaxKind.Arguments;
     const called = this.types.certain(isCall ? parts[parts.length - 2] : last)?.meaning;
@@ -161,7 +162,7 @@ class CallChecker {
       return [];
     }
     const given = values.slice(first).length;
-    const missing = texts.flatMap(valueNumbersIn).filter((number) => number > given);
+    const missing = texts.flatMap(certainValueNumbersIn).filter((number) => number > given);
     return missing.length ? [problemAt('placeholder-without-value', values[0], [`%${Math.min(...missing)}`])] : [];
   }
 

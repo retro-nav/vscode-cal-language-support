@@ -66,21 +66,36 @@ export function differenceInWords({ missing, surplus }: PlaceholderDifference): 
 
 const HOLDS_ENTRIES = new Set<number>([SyntaxKind.ObjectDecl, SyntaxKind.Section, SyntaxKind.Entry]);
 /** Microsoft writes `ENU={Locked}` where nobody should translate; that is no caption (DCL-016). */
-const ONLY_A_NOTE = /^"?\{Locked/i;
+const ONLY_A_NOTE = /^"?(?:@@@=)?\{Locked/i;
 
-/** SEM-058, for every field and control that has its own options. */
-export function* optionCaptionProblems(doc: CalDocument, place: Placed): Generator<TranslationProblem> {
-  if (place.node.kind === SyntaxKind.Entry) {
-    yield* captionsOfEntry(doc, place);
-  }
-  for (const child of childrenOf(place)) {
+/** Every field and control, and whether it is a field of a table. */
+export function* entriesIn(doc: CalDocument, outer: Placed): Generator<{ entry: Placed; isField: boolean }> {
+  const name = outer.node.kind === SyntaxKind.Section && firstOfKind(outer, SyntaxKind.SectionName);
+  const isField = !!name && doc.slice(name) === 'FIELDS';
+  for (const child of childrenOf(outer)) {
+    if (child.node.kind === SyntaxKind.Entry) {
+      yield { entry: child, isField };
+    }
     if (HOLDS_ENTRIES.has(child.node.kind)) {
-      yield* optionCaptionProblems(doc, child);
+      yield* entriesIn(doc, child);
     }
   }
 }
 
-function* captionsOfEntry(doc: CalDocument, entry: Placed): Generator<TranslationProblem> {
+/** Does this text have as many captions as there are options? A comma between inch marks can be read in two ways, and then it does. */
+export function fitsOptions(options: string, caption: string): boolean {
+  const count = numberOfCaptions(caption);
+  return count === numberOfCaptions(options) || count === optionMembers(options).length;
+}
+const numberOfCaptions = (caption: string) => caption.split(',').length;
+export const isOnlyNote = (caption: string) => ONLY_A_NOTE.test(caption);
+
+/** SEM-058. A control may leave out the last options, but then in every language. */
+export function* optionCaptionProblems(
+  doc: CalDocument,
+  entry: Placed,
+  isField: boolean,
+): Generator<TranslationProblem> {
   const properties = childrenOfKind(entry, SyntaxKind.Property)
     .filter(({ node }) => !node.hasProblem)
     .map(propertyParts);
@@ -90,17 +105,26 @@ function* captionsOfEntry(doc: CalDocument, entry: Placed): Generator<Translatio
   if (!options || captions?.node.kind !== SyntaxKind.LanguageList) {
     return;
   }
-  const members = optionMembers(doc.slice(options)).length;
+  const texts = [...captionsIn(doc, captions)];
+  const members = numberOfCaptions(doc.slice(options));
+  const most = Math.max(...texts.map(({ text }) => numberOfCaptions(doc.slice(text))));
+  const wanted = isField ? members : Math.min(members, most);
+  for (const { language, text } of texts) {
+    const count = numberOfCaptions(doc.slice(text));
+    if (count !== wanted && !fitsOptions(doc.slice(options), doc.slice(text))) {
+      const details = [language ? `The ${language} text` : 'This text', `${count}`, `${wanted}`];
+      yield { code: 'option-captions-differ', start: text.start, end: endOf(text), details };
+    }
+  }
+}
+
+function* captionsIn(doc: CalDocument, captions: Placed): Generator<{ language: string; text: Placed }> {
   for (const caption of eachOfKind(captions, SyntaxKind.LanguageText)) {
     const text = firstOfKind(caption, SyntaxKind.Text);
     const code = firstOfKind(caption, SyntaxKind.LangCode);
-    if (!text || ONLY_A_NOTE.test(doc.slice(text)) || (code && doc.slice(code) === NOTE)) {
-      continue;
-    }
-    const count = doc.slice(text).split(',').length;
-    if (count !== members) {
-      const details = [code ? `The ${doc.slice(code)} text` : 'This text', `${count}`, `${members}`];
-      yield { code: 'option-captions-differ', start: text.start, end: endOf(text), details };
+    const language = code ? doc.slice(code) : '';
+    if (text && language !== NOTE && !isOnlyNote(doc.slice(text))) {
+      yield { language, text };
     }
   }
 }

@@ -1,9 +1,10 @@
-// Chapter 10, "How often Microsoft does it": what the warnings about calls find in CRONUS. All of it has worked for years, so a check that
+// Chapter 10, "How often Microsoft does it": what the warnings and hints find in CRONUS. All of it has worked for years, so a check that
 // fires often is a matter of style (SEM-101). Prints numbers; with NAMES=1 also the places.
-import { ExpressionTypes, callProblems, recordHints } from '../src/index.ts';
+import { ExpressionTypes, callProblems, fitsOptions, isOnlyNote, recordHints } from '../src/index.ts';
 import { count, workspaceOf } from './corpus.ts';
 import { compiledName } from './product/compiled-code.ts';
 import { type CompiledRoutine, bindRoutine, compiledRoutines } from './product/compiled-routines.ts';
+import { tableCaptions } from './product/option-captions.ts';
 import { readProductObjects } from './product/product-objects.ts';
 
 const objects = readProductObjects();
@@ -35,6 +36,15 @@ for (const routine of compiledRoutines(objects)) {
     checkRoutine(routine);
   }
 }
+for (const { place, options, caption } of tableCaptions()) {
+  if (!isOnlyNote(caption)) {
+    count(judged, 'OptionCaptionML');
+    if (!fitsOptions(options, caption)) {
+      count(found, 'option-captions-differ');
+      show(place, 'option-captions-differ', caption);
+    }
+  }
+}
 console.log(JSON.stringify({ functions, judged: Object.fromEntries(judged), ...Object.fromEntries(found) }));
 process.exit(functions ? 0 : 1);
 
@@ -56,9 +66,12 @@ function checkRoutine(routine: CompiledRoutine) {
     ...recordHints({ place: whole, names, locals: routine.locals }, types),
   ]) {
     count(found, problem);
-    if (process.env.NAMES) {
-      const written = listed.body.slice(start, end).replace(/\s+/g, ' ').slice(0, 100);
-      console.log(`${object.type} ${object.id} ${listed.name}: ${problem}: ${written}`);
-    }
+    show(`${object.type} ${object.id} ${listed.name}`, problem, listed.body.slice(start, end));
+  }
+}
+
+function show(place: string, problem: string, written: string) {
+  if (process.env.NAMES) {
+    console.log(`${place}: ${problem}: ${written.replace(/\s+/g, ' ').slice(0, 100)}`);
   }
 }

@@ -41,12 +41,12 @@ Rules tagged `[OBS]` must be confirmed before they become a warning. None applie
 | **SEM-050** | a value assigned to a `FlowFilter` field is stored but does not filter. Suspicious only when a FlowField is calculated afterwards; as a plain store it works, and Microsoft uses it so | `[PRODUCT]` |
 | **SEM-051** | `CALCFIELDS` takes only FlowFields and BLOBs, `SETAUTOCALCFIELDS` only FlowFields. A BLOB in the second is not reported: nobody has seen what happens | `[MS]` |
 | **SEM-052** | comparing a `GUID` with `''` fails; use `ISNULLGUID` | `[OBS]` |
-| **SEM-053** | `GET` with **more** values than the primary key has fields. Fewer are legal: the rest are taken as `0` or `''`. `Setup.GET;` relies on it, and so does a single `RecordID` | `[MS]`; too many: a run-time error, `[PRODUCT]` 200 of the database messages |
+| **SEM-053** | `GET` with **more** values than the primary key has fields. Fewer are legal: the rest are taken as `0` or `''`. `Setup.GET;` relies on it, and so does a single `RecordID`. Not checked for tables of the platform | `[MS]`; too many: a run-time error, `[PRODUCT]` 200 of the database messages |
 | **SEM-054** | `TRANSFERFIELDS` pairs fields by **number**. A different type, or a value too long for the target, is an error; a different *name* moves data silently to the wrong place | `[MS]`, names `[OBS]` |
 | **SEM-055** | `SETRANGE` takes the limits of a range, as values of the field's type: `*` or `..` in one belongs in `SETFILTER` | `[MS]`: `SETRANGE(F,'100','200')` is the filter `>=100&<=200` |
 | **SEM-056** | a `CALCDATE` formula without `<…>` is read in the user's language | `[MS]` |
-| **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015) | `[MS]`; translations `[CORPUS]` |
-| **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption | `[MS]` more captions than options fail when chosen; `[PRODUCT]` 1,919 of 1,937 pairs in CRONUS's tables are equal |
+| **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015): without `%1` the value is not shown | `[MS]` `%1` is replaced by the value that is given. What becomes of a `%1` or a value without a partner is `[OBS]`: the help does not say it |
+| **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption A control may show fewer options on purpose, so there only a language that has fewer than the others counts | `[MS]` more captions than options fail when chosen, and fewer limit the choice; `[PRODUCT]` 1,919 of 1,921 captions in CRONUS's tables fit |
 | **SEM-059** | a field shorter than the key it relates to; each branch of a conditional relation is judged alone | `[OBS]` |
 | **SEM-060** | inserting several temporary records without setting their `AutoIncrement` field (OBJ-017). One insert alone proves nothing | `[MS]` |
 | **SEM-061** | `SETRECORD` with a temporary record is not allowed | `[MS]` |
@@ -54,7 +54,7 @@ Rules tagged `[OBS]` must be confirmed before they become a warning. None applie
 | **SEM-063** | `CONFIRM` where no user is present (job queue, web service). Code that mentions `GUIALLOWED` has considered it | `[OBS]` |
 | **SEM-064** | an odd number of quotes in a complete filter text. Parts joined with `+` cannot be judged | `[OBS]` |
 | **SEM-065** | `*`, `?` and a placeholder in one `SETFILTER` text ([OQ-19](open-questions.md)) | `[OPEN]` |
-| **SEM-066** | `LOCKTABLE` after the record was read, and not read again behind it: what was read may already have changed | `[MS]` |
+| **SEM-066** | `LOCKTABLE` after the record was read, and not read again behind it: what was read may already have changed. Not for temporary records | `[MS]` |
 | **SEM-067** | a relation, formula or `SourceField` naming a table or field that does not exist. Only in a complete workspace (OBJ-081) | `[OBS]` |
 | **SEM-068** | an option value beyond the end of the list | `[OBS]` |
 | **SEM-069** | a local that is read although no assignment can have run before. Reading a default on purpose is common: counters, flags set in one branch | `[OBS]` |
@@ -96,12 +96,12 @@ Rows with a code were counted by the checks themselves in 55,587 functions of CR
 | a value without a placeholder (SEM-057) | 93 | not built: it does no harm |
 | `placeholders-differ` (DCL-015) | CRONUS has one language; in 220 other files 1, a real mistake | on |
 | `option-captions-differ` (SEM-058) | 2 of 1,921, both real mistakes (tables 274 and 5505) | on |
-| `untranslated-name` (SEM-072) | 8 | on |
-| `commit-in-loop` (SEM-073) | 32 of 774 | off |
+| `untranslated-name` (SEM-072) | 9 | on |
+| `commit-in-loop` (SEM-073) | 38 of 774 | off |
 | `locked-after-reading` (SEM-066) | 14 of 913 | off |
 | `count-compared-with-zero` (SEM-080) | 57 of 874 | off |
-| `findset-without-loop`, `findfirst-before-loop` (SEM-082) | 0 of 2,752; 43 of 3,173 | off. The first says nothing about globals, `VAR` parameters and records that are passed on, whose loop may stand elsewhere |
-| `calculated-in-loop` (SEM-081) | 125 of 1,904 | off |
+| `findset-without-loop`, `findfirst-before-loop` (SEM-082) | 0 of 2,752; 61 of 3,173 | off. The first says nothing about globals, `VAR` parameters and records that are passed on, whose loop may stand elsewhere |
+| `calculated-in-loop` (SEM-081) | 140 of 1,904 | off |
 | `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | off |
 | `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | off; most are temporary records or filtered by the caller |
 | `GET` without using its result | 6,728 | not a mistake: it stops with an error when nothing is found (EXP-023) |

@@ -6,7 +6,7 @@ import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-t
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
-import { type RecordCall, isBehind, recordCalls } from './record-calls.ts';
+import { type RecordCall, recordCalls } from './record-calls.ts';
 
 /** SEM-066, 073, 080, 081, 082 */
 export type RecordHintCode =
@@ -21,32 +21,31 @@ type RecordHint = CodeProblem<RecordHintCode>;
 
 const READING = new Set(['get', 'find', 'findfirst', 'findlast', 'findset']);
 
-/** What works, and is slow or risky. CRONUS has all of it, so nobody sees it without asking (SEM-101). */
+/** What works, and is slow or risky. CRONUS has nearly all of it, so nobody sees it without asking (SEM-101). */
 export function recordHints(code: CodeWithNames, types: ExpressionTypes): RecordHint[] {
   const calls = recordCalls(code.place, types);
+  const ofEachRecord = [...Map.groupBy(calls, ({ record }) => record).values()];
   return [
-    ...locksAfterReading(calls),
     ...commitsInLoops(calls),
-    ...calculationsInLoops(calls, types),
-    ...findsBeforeLoops(calls),
-    ...setsWithoutLoops(calls, code, types),
+    ...ofEachRecord.flatMap((ofRecord) => [
+      ...locksAfterReading(ofRecord),
+      ...calculationsInLoops(ofRecord, types),
+      ...findsBeforeLoops(ofRecord),
+    ]),
+    ...setsWithoutLoops(ofEachRecord, code, types),
     ...countsComparedWithZero(code.place, types),
   ];
 }
 
-const isSameRecord = (a: RecordCall, b: RecordCall) => a.record === b.record;
+// ---- the calls on one record, in the order of the text
 
-/** SEM-066: unless the record is read again behind the lock. */
+/** SEM-066: unless the record is read again behind the lock. Nobody else changes a temporary record. */
 function locksAfterReading(calls: RecordCall[]): RecordHint[] {
+  const isReading = ({ name }: RecordCall) => READING.has(name);
+  const first = calls.findIndex(isReading);
+  const last = calls.findLastIndex(isReading);
   return calls
-    .filter((lock) => {
-      const reads = calls.filter((call) => READING.has(call.name) && isSameRecord(call, lock));
-      return (
-        lock.name === 'locktable' &&
-        reads.some((read) => isBehind(lock, read)) &&
-        !reads.some((read) => isBehind(read, lock))
-      );
-    })
+    .filter(({ name, isTemporary }, i) => name === 'locktable' && !isTemporary && first >= 0 && i > last)
     .map(({ place }) => hintAt('locked-after-reading', place));
 }
 
@@ -56,14 +55,15 @@ const commitsInLoops = (calls: RecordCall[]): RecordHint[] =>
 
 /** SEM-081: only for the record that the loop goes through. `SETAUTOCALCFIELDS` takes no BLOB. */
 function calculationsInLoops(calls: RecordCall[], types: ExpressionTypes): RecordHint[] {
+  const itsLoops = new Set(calls.filter(({ name }) => name === 'next').map(({ loop }) => loop));
+  const isCalculable = (value: Placed) => {
+    const { kind } = types.of(value);
+    return kind !== '' && kind !== 'BLOB';
+  };
   return calls
     .filter(
-      (call) =>
-        call.name === 'calcfields' &&
-        call.loop &&
-        call.isInEveryRound &&
-        call.values.every((value) => types.of(value).kind && types.of(value).kind !== 'BLOB') &&
-        calls.some((next) => next.name === 'next' && next.loop === call.loop && isSameRecord(next, call)),
+      ({ name, loop, isInEveryRound, values }) =>
+        name === 'calcfields' && loop && isInEveryRound && itsLoops.has(loop) && values.every(isCalculable),
     )
     .map(({ place }) => hintAt('calculated-in-loop', place));
 }
@@ -71,40 +71,49 @@ function calculationsInLoops(calls: RecordCall[], types: ExpressionTypes): Recor
 /** SEM-082: the last search before the loop decides. */
 function findsBeforeLoops(calls: RecordCall[]): RecordHint[] {
   const found = new Set<RecordCall>();
-  for (const next of calls.filter(({ name, loop }) => name === 'next' && loop)) {
-    const start = next.loop?.start ?? 0;
-    const search = calls.findLast(
-      (call) => READING.has(call.name) && isSameRecord(call, next) && call.place.start < start,
-    );
-    if (search?.name === 'findfirst') {
-      found.add(search);
+  const seen = new Set<Placed>();
+  const searches: RecordCall[] = [];
+  for (const call of calls) {
+    const { name, loop } = call;
+    if (READING.has(name)) {
+      searches.push(call);
+    } else if (name === 'next' && loop && !seen.has(loop)) {
+      seen.add(loop);
+      const search = searches.findLast(({ place }) => place.start < loop.start);
+      if (search?.name === 'findfirst') {
+        found.add(search);
+      }
     }
   }
   return [...found].map(({ place }) => hintAt('findfirst-before-loop', place));
 }
 
+// ---- the whole function
+
 /** SEM-082: only for a local record that no other function gets, which might read on. */
-function setsWithoutLoops(calls: RecordCall[], code: CodeWithNames, types: ExpressionTypes): RecordHint[] {
-  return calls
-    .filter(({ name, record, values }) => {
-      const variable = code.locals.get(record);
-      return (
-        name === 'findset' &&
-        !values.length && // with arguments it also locks
-        variable !== undefined &&
-        !variable.byReference &&
-        !calls.some((call) => call.name === 'next' && call.record === record) &&
-        !isGivenAway(variable, code, types)
-      );
+function setsWithoutLoops(ofEachRecord: RecordCall[][], code: CodeWithNames, types: ExpressionTypes): RecordHint[] {
+  const givenAway = variablesWithoutDot(code, types);
+  return ofEachRecord
+    .filter((calls) => {
+      const variable = code.locals.get(calls[0].record);
+      const isOwn = variable && !variable.byReference && !givenAway.has(variable);
+      return isOwn && !calls.some(({ name }) => name === 'next');
     })
+    .flat()
+    .filter(({ name, values }) => name === 'findset' && !values.length) // with arguments it also locks
     .map(({ place }) => hintAt('findset-without-loop', place));
 }
 
-/** Does the variable stand anywhere without a dot behind it? */
-const isGivenAway = (variable: Variable, { names }: CodeWithNames, types: ExpressionTypes) =>
-  names.some(
-    ({ meaning, end }) => meaning.is === 'variable' && meaning.variable === variable && !types.isFollowedByDot(end),
-  );
+/** Those that stand somewhere as a whole. */
+function variablesWithoutDot({ names }: CodeWithNames, types: ExpressionTypes): Set<Variable> {
+  const found = new Set<Variable>();
+  for (const { meaning, end } of names) {
+    if (meaning.is === 'variable' && !types.isFollowedByDot(end)) {
+      found.add(meaning.variable);
+    }
+  }
+  return found;
+}
 
 /** SEM-080 */
 function countsComparedWithZero(code: Placed, types: ExpressionTypes): RecordHint[] {

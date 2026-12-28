@@ -12,7 +12,7 @@ Milestone 1. Turns text into a complete, lossless syntax tree, and everything th
 3. **Property values are parsed by kind** into typed nodes: formula, relation, view, link, permission, option list, language list, expression, trigger body. An unknown property stays text.
 4. **Errors stay local.** A broken function does not affect the next; a broken entry does not affect the next. Recovery points: `PROCEDURE`, `EVENT`, section headers, entry starts, `;`, `END`.
 5. **One mistake, one error**, placed where the user must act.
-6. **Editing is incremental** at function and entry level: a change inside one body re-parses that body only. A change between functions, or to a function's name or end, re-parses from two functions earlier to the next one that begins as before. The result is always the tree that a full parse gives.
+6. **Editing is incremental** at function and entry level: a change inside one body re-parses that body only. A change between functions, or to a function's name or end, re-parses from two functions earlier to the next one that begins as before. A change to the first line of an entry or to a property of the object re-parses its section. Many changes at once re-parse everything, once. The result is always the tree that a full parse gives.
 7. **The tree knows what is missing**: an absent `END` is a node of width zero, so later features need no null checks.
 
 ## Acceptance
@@ -30,7 +30,7 @@ Milestone 1. Turns text into a complete, lossless syntax tree, and everything th
 | A8 | a variable named `Date` of type `Date`, used as an argument | two names and one type |
 | A9 | delete any single token from a valid object | no crash; functions and entries after the damaged one are unchanged; at most one error for an entry |
 | A10 | a CP850 file with `Å`, opened and saved | bytes unchanged; the outline shows `Å`. VS Code opens `.txt` as plain text first: there a warning offers the right encoding, and once `cal.encoding` is set it is used without asking |
-| A11 | one character typed anywhere in a 3.5 MB object | errors updated within 100 ms at p95, measured through the packaged server (`speed-server`) |
+| A11 | one character typed anywhere in a 3.5 MB object, in code, fields, properties and documentation | errors updated within 100 ms at p95, measured through the packaged server (`speed-server`) |
 | A12 | outline of a table, page, report, XMLport, query | fields, keys, controls, data items, elements nested by the indent column; functions and triggers listed |
 | A13 | a `.txt` or `.nav` file without an object header | not claimed |
 | A14 | install the `.vsix` on a clean VS Code, offline | all of the above works |

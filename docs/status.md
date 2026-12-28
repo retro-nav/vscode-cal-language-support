@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The audit said **not ready**; its four blockers are removed since, and the audit has to be repeated: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
+State on 2026-12-28: milestone 1 (syntax) is built and reviewed, **not merged and not released**. It is on the branch `milestone-1`. The first audit said **not ready**; its blockers are removed, and the second audit says **ready**, once CI has passed on the newest commits: see [below](#audit-of-milestone-1). Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,7 +12,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 602 functions, 257 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md) |
+| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; the first in detail in [001](../specs/001-syntax.md), the second as a [draft](../specs/002-meaning.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, encodings; tested as a package in VS Code |
 | Test cases | [`conformance/`](../conformance/README.md) | 165 cases written; `conformance-check` fails when a rule of milestone 1 has none |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
@@ -53,35 +53,48 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | All code in CRONUS: 4,656 objects, 21.9 million characters | no error, no gap, about 1 s |
 | 118,099 property values rebuilt from CRONUS's metadata | all read as the metadata says |
 | 54 files from 10 public projects, two reports and an XMLport among them | no error, no gap |
-| One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 4 ms, anywhere in its code; budget 100 (Q-PER-1) |
-| Opening a comment there | p95 10 to 16 ms |
+| One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
+| The same in a table with fields of 1.2 MB: name of a field; caption, property, documentation | p95 27 to 35 ms; 3 to 7 ms |
+| Replace All, 3,276 changes at once | 133 to 159 ms |
+| Opening a comment there | p95 10 to 19 ms |
 | Outline and folding after a key | p95 64 to 110 ms |
-| The parser alone (`speed`) | p95 4 to 30 ms; 640 of 640 edits at random places read only a part |
+| The parser alone (`speed`) | p95 4 to 37 ms, the name of a field up to 98 ms; 640 of 640 edits at random places read only a part |
 | Reading the whole object | 130 to 310 ms |
 
-After an edit, only a part is read again. That this gives the same tree as reading everything was compared 538,000 times on the final code, after random edits, without a difference. An earlier run of that kind had missed three faults, which a review then found; its examples are in `edits.test.ts`. Still read in full: the first line of a field or control, the documentation trigger, and every key while a comment *between* functions is open.
+After an edit, only a part is read again. On the final code this gave the same tree as reading everything in 1.09 million partial reads after random edits, most of them in random fragments. Earlier runs had missed faults that two reviews found; their examples are in `edits.test.ts`. Still read in full:
+
+- the header of an object, the words that begin a section, the first line of the documentation;
+- more than eight changes at once, as from Replace All or many cursors;
+- every key in an object with more than eight comments like `{ a { b }` (LEX-042): 0.2 to 0.5 s at 3.5 MB. None of 220 real files has one.
 
 ## Audit of milestone 1
 
-On 2026-12-28, by `/cal-milestone`: **not ready**. What blocked it, and what happened since:
+On 2026-12-28, by `/cal-milestone`, for the second time: **ready**, once CI has passed on the commits made since `1f84e65`.
 
-1. **Q-PER-1 was missed** through the server (p95 121 and 193 ms). Removed: the server no longer waits, and a change between functions or in a name no longer reads the whole object. `speed-server` measures it.
-2. **Rules without a case.** Removed: every rule in scope has a case, or [waits for a named milestone](../specs/001-syntax.md#rules-that-wait). `conformance-check` enforces it.
-3. **Requirements built but not tested.** Removed: tests for F-DIA-6, F-WSP-2 (the button is pressed in VS Code), F-EDT-1, F-EDT-3 and Q-COR-4.
-4. **CI had never run** (`.github/workflows/ci.yml`). Removed: it passes on commit `1f84e65`, as the owner reported. Its first run found a link to a file that only packaging creates.
+The first audit found four blockers: Q-PER-1 missed through the server, rules without a case, requirements without a test, and CI that had never run. All are removed. The second audit had the reading in parts reviewed again, and that found more, all fixed with tests:
 
-Accepted or to be decided by the owner:
+| Found | Kind of file | Now |
+| --- | --- | --- |
+| a `{` above a line with many `[…]` made the server hang (Q-COR-3) | damaged | read in under 1 ms |
+| Replace All read everything once for each change: 5 to 7 s for 300 fields | valid | 3,276 changes in about 0.15 s |
+| a key in the name of a field, a one-line property or the documentation read everything, over 100 ms (A11) | valid | only the section or the documentation is read |
+| five situations in which the partial tree was wrong | damaged | the same tree as a full read |
+| repeated damage made reading quadratic, up to 17 s | damaged | under a second |
+
+Accepted, or for the owner to decide:
 
 - Queries and menus: their layout was tested only with our own examples; reports and XMLports hardly more ([roadblock 2](roadblocks.md)). No full NAV export was available, which Q-COR-1 asks for before a release.
 - The links in diagnostics lead to the private repository, so users cannot open them before it is public.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
-- The reading in parts was reviewed; the fixes after that review were tested, but not reviewed again.
+- The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
+- F-REF-2 is met for what exists: no feature edits yet. Valid `@` numbers (DCL-004) are tested with the first feature that adds a declaration.
 - `textConstant` in the core is used only by the cases; it is there for hover in milestone 2.
 
 ## Next steps
 
-1. Run `/cal-milestone` again; if it says ready, the owner merges the pull request.
-2. Then write the spec of milestone 2 (names, hover, definition). Measure the index early.
+1. Push, see CI pass, merge the pull request (the owner).
+2. The owner decides on the [draft for milestone 2](../specs/002-meaning.md) and its open decisions.
+3. Then its first step: measure the index.
 
 ## Local data
 

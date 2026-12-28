@@ -1,2 +1,4 @@
 # The bytes of a case are the test: encodings and line endings must survive Git.
 conformance/**/input.txt -text
+# Microsoft's files, exactly as published.
+corpus/** -text

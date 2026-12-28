@@ -11,8 +11,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # Microsoft's MIT-licensed C/AL, at the commit our numbers refer to. CRONUS may not be used here (ADR 0004).
-      - run: git clone --quiet https://github.com/microsoft/cal-open-library corpus/cal-open-library && git -C corpus/cal-open-library checkout --quiet ed9b154
+      # corpus/cal-open-library is in the repository. CRONUS may not be used here (ADR 0004).
       - run: docker compose --profile tools run --rm install
       - run: docker compose --profile tools run --rm typecheck
       - run: docker compose --profile tools run --rm lint

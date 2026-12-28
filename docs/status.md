@@ -85,14 +85,15 @@ Accepted or to be decided by the owner:
 
 ## Local data
 
-Nothing here is in Git. Without it the documentation still works, but rules cannot be checked again.
+Microsoft's MIT-licensed `cal-open-library` is in Git, in `corpus/cal-open-library` (commit `ed9b154`, unchanged). It holds the only real text exports from Microsoft that we may publish. Other folders in `corpus/` are the owner's copies for reading; Git ignores them, and no check uses them.
+
+Nothing below is in Git. Without it the documentation still works, but rules cannot be checked again.
 
 | Folder | Contents | Get it again |
 | --- | --- | --- |
 | `.cache/nav2018-docs` | Microsoft's help topics | `catalog-fetch` |
 | `.cache/nav2018-product` | C/SIDE files, CRONUS as C/AL, metadata and C#. **Never publish** | [`product-*` commands](../tools/product/README.md) |
 | `samples` | public C/AL projects, for reading only ([ADR 0004](decisions/0004-provenance.md)) | `samples-fetch` |
-| `corpus/cal-open-library` | Microsoft's MIT-licensed C/AL, the only real text exports we may publish | `git clone https://github.com/microsoft/cal-open-library`, commit `ed9b154` |
 
 ## Reading NAV's compiled C#
 

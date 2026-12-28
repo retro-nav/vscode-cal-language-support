@@ -529,6 +529,26 @@ test('F-CMP-5, PRP-055: behind >= in a filter stand members, and a group keeps i
   expect((await changed(old('(Motor|Sail│ing Boat)'), 'Barge (Old)')).at(-1)).toContain('FILTER((Motor|Barge (Old))))');
   expect((await changed(old('Motor|(Sail│ing Boat)'), 'Motor')).at(-1)).toContain('FILTER(Motor|(Motor))');
 });
+test.each([
+  // A list in brackets and names that end in one (PRP-007), with and without a semicolon.
+  ['DataCaptionFields=[Si│ze [m],No.];', 'Fee', 'DataCaptionFields=[Fee,No.];'], ['DataCaptionFields=[No.,Si│ze [m]]', 'Fee', 'DataCaptionFields=[No.,Fee]'], ['DataCaptionFields=[ Si│ze [m]]', 'Fee', 'DataCaptionFields=[ Fee]'],
+  ['SourceTableView=[SORTING(Si│ze [m])];', 'Fee', 'SourceTableView=[SORTING(Fee)];'], ['SourceTableView=[SORTING(Si│ze [m])]', 'Fee', 'SourceTableView=[SORTING(Fee)]'],
+  ['SourceTableView=[WHERE(Si│ze [m]=CONST(1))];', 'Fee', 'SourceTableView=[WHERE(Fee=CONST(1))];'],
+  // Members of an option with signs in them (PRP-006, PRP-055).
+  ['SourceTableView=WHERE(Kind=FILTER(Barge (Old)|=│));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER(Barge (Old)|=Plain));'], ['SourceTableView=WHERE(Kind=FILTER((Plain)|=│));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER((Plain)|=Plain));'],
+  ['SourceTableView=WHERE(Kind=FILTER(<>Pla│in&<>Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(<>Mix & Match&<>Barge (Old)));'], ['SourceTableView=WHERE(Kind=FILTER(Pla│in&Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(Mix & Match&Barge (Old)));'],
+  ['SourceTableView=WHERE(Kind=FILTER(Plain|Mix & M│atch));', 'Barge (Old)', 'SourceTableView=WHERE(Kind=FILTER(Plain|Barge (Old)));'], ['SourceTableView=WHERE(Kind=FILTER(Plain|Barge (O│)));', 'Barge (Old)', 'SourceTableView=WHERE(Kind=FILTER(Plain|Barge (Old)));'],
+  ['SourceTableView=WHERE(Kind=CONST(Barge (E│xte));', 'Plain', 'SourceTableView=WHERE(Kind=CONST(Plain));'], ['SourceTableView=WHERE(Kind=FILTER(Plain|Barge (E│xte));', 'Plain', 'SourceTableView=WHERE(Kind=FILTER(Plain|Plain));'],
+  ['SourceTableView=[WHERE(Kind=FILTER(Plain|Barge (O│ld)))]', 'Plain', 'SourceTableView=[WHERE(Kind=FILTER(Plain|Plain))]'], ['SourceTableView=WHERE(Kind=FILTER(│Plain..Barge (Old)));', 'Mix & Match', 'SourceTableView=WHERE(Kind=FILTER(Mix & Match..Barge (Old)));'],
+])('F-CMP-5: %s and %s', async (value, label, wanted) => {
+  const harbour = `OBJECT Table 50024 Hulls\n{\n  FIELDS\n  {\n    { 1   ;   ;No.                 ;Code10         }\n    { 2   ;   ;Size [m]            ;Decimal        }\n    { 3   ;   ;Fee                 ;Decimal        }\n    { 4   ;   ;Kind                ;Option        ;OptionString=Plain,Mix & Match,Barge (Old),Barge (Exte }\n  }\n}\n`;
+  const marked = page('').replace('Table50000;\n    ', `Table50024;\n    ${value}`), result = await changed(marked + harbour, label);
+  expect(result.at(-1)).toBe(`+    ${wanted}`);
+});
+test('F-CMP-5, PRP-010: in a filter on a field without members nothing replaces the filter', async () => {
+  const open = [...['FILTER(│', 'FILTER(>│', 'FILTER(>=│', 'FILTER(>=1│', 'CONST(│'].flatMap(f => [page(`SourceTableView=WHERE(No.=${f}));`), table(`Decimal       ;CalcFormula=Lookup(Boat.Name WHERE (No.=${f})))`)])];
+  for (const marked of open) expect(await at(marked), marked).toEqual([]);
+});
 test('F-CMP-5, FMT-031: a name in a list in brackets is replaced as a whole', async () => {
   expect((await changed(page('DataCaptionFields=[Ol│d Name];'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[Name];');
   expect((await changed(page('DataCaptionFields=[No.,Ol│d Name];'), 'Name')).at(-1)).toBe('+    DataCaptionFields=[No.,Name];');

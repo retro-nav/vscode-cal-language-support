@@ -1,4 +1,5 @@
 export { type LanguageText, textConstant } from './constant.ts';
+export * from './declarations.ts';
 export { CalDocument, type Edit, type Placed, applyEdits, childrenOf } from './document.ts';
 export { type Detected, decode, detectEncoding, encode, knownEncodings, looksLikeCal } from './encoding.ts';
 export { Green, type NodeProblem, type ProblemCode, problems } from './green.ts';

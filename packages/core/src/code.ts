@@ -10,6 +10,8 @@ const SECTION_AHEAD = /(?:OBJECT |[A-Z][A-Z-]{2,}[ \t]*[\r\n]+[ \t]*\{)/y;
 export class CodeParser extends Lexer {
   /** An ELSE after ';' belongs to the CASE around us, not to an IF by mistake (STM-011). */
   private caseElse = false;
+  /** Reads what is declared and passes over local variables and statements: enough for other files to know about this one. */
+  declarationsOnly = false;
   private depth = 0;
 
   // ---- problems
@@ -175,10 +177,22 @@ export class CodeParser extends Lexer {
     this.caseElse = false;
     this.open(K.Block);
     this.bump();
-    this.statements();
+    if (this.declarationsOnly) this.passOver(); else this.statements();
     this.expect(K.End, 'END');
     this.close();
     this.caseElse = outer;
+  }
+  /** Up to the END of this block. */
+  private passOver() {
+    let depth = 0, afterDot = false; // behind a dot every word is a name (LEX-014)
+    for (; !afterDot || this.t === K.EOF ? !this.atBodyEnd() : true; this.scan()) {
+      if (!afterDot) {
+        if (this.t === K.Begin || this.t === K.Case) depth++;
+        else if (this.t === K.End && depth-- === 0) break;
+      }
+      afterDot = this.t === K.Dot;
+    }
+    this.raw();
   }
   private ifStatement() {
     this.open(K.IfStatement);
@@ -524,7 +538,8 @@ export class CodeParser extends Lexer {
   /** `VAR … BEGIN … END;`, the common part of functions and triggers. */
   protected localsAndBody() {
     this.caseElse = false;
-    if (this.t === K.Var) this.varSection();
+    if (this.declarationsOnly && this.t === K.Var) { while (this.t !== K.Begin && !this.atBodyEnd()) this.scan(); this.raw(); }
+    else if (this.t === K.Var) this.varSection();
     else if ((this.t === K.Ident || this.t === K.QuotedIdent) && this.peek() === K.At) { this.report('missing-token', this.pos, 0, 'VAR'); this.varSection(); }
     if (this.t === K.Begin && !this.atDocumentation()) {
       this.block();

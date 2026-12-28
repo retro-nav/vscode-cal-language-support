@@ -16,7 +16,8 @@ export function detectEncoding(bytes: Uint8Array, configured?: string): Detected
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return { encoding: 'utf16le', ascii: false, certain: true };
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return { encoding: 'utf16be', ascii: false, certain: true };
   let high = false, low = false, utf8 = true, follow = 0;
-  for (const b of bytes) {
+  for (let i = firstHigh(bytes); i < bytes.length; i++) {
+    const b = bytes[i];
     if (b >= 0x80) { high = true; if (b < 0xa0) low = true; }
     if (!utf8) continue;
     if (follow > 0) { if ((b & 0xc0) === 0x80) follow--; else utf8 = false; }
@@ -54,13 +55,20 @@ const reverse = new Map<string, Map<string, number>>();
 export function decode(bytes: Uint8Array, encoding: Encoding): string {
   if (encoding === 'utf8' || encoding === 'utf8bom') return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
   if (encoding === 'utf16le' || encoding === 'utf16be') return new TextDecoder(encoding === 'utf16le' ? 'utf-16le' : 'utf-16be', { ignoreBOM: true }).decode(bytes);
-  const upper = page(encoding);
-  const parts: string[] = [];
-  for (let from = 0; from < bytes.length; from += 8192) {
-    const units = Array.from(bytes.subarray(from, from + 8192), b => (b < 128 ? b : upper.charCodeAt(b - 128)));
-    parts.push(String.fromCharCode(...units));
-  }
-  return parts.join('');
+  const upper = page(encoding), from = firstHigh(bytes);
+  // Most objects are plain ASCII, which every code page reads alike and the platform reads fastest.
+  if (from === bytes.length) return new TextDecoder('windows-1252').decode(bytes);
+  const units = new Uint16Array(bytes.length);
+  units.set(bytes);
+  for (let i = from; i < units.length; i++) if (units[i] >= 128) units[i] = upper.charCodeAt(units[i] - 128);
+  return new TextDecoder(LITTLE ? 'utf-16le' : 'utf-16be', { ignoreBOM: true }).decode(units);
+}
+const LITTLE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+/** Where the first byte outside ASCII stands, or the length. */
+function firstHigh(bytes: Uint8Array): number {
+  let i = 0;
+  while (i < bytes.length && bytes[i] < 0x80) i++;
+  return i;
 }
 
 /** The bytes of a text, or the characters its encoding does not have. */

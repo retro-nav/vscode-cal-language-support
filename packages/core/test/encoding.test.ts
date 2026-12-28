@@ -1,6 +1,7 @@
 // FMT-003, F-WSP-2: which code page a file was written in. A wrong warning would ruin a file that was right.
 import { expect, test } from 'vitest';
-import { detectEncoding, encode } from '../src/index.ts';
+import { codePages } from '../src/codepages.ts';
+import { decode, detectEncoding, encode } from '../src/index.ts';
 
 const detect = (text: string, encoding: string) => detectEncoding(encode(text, encoding) as Uint8Array);
 test.each([
@@ -16,4 +17,14 @@ test('letters that fit both are no proof', () => { expect(detect('Straße', 'cp8
 test('a setting wins over the guess, but not over UTF-8', () => {
   expect(detectEncoding(encode('é', 'cp850') as Uint8Array, 'cp852')).toMatchObject({ encoding: 'cp852', certain: true });
   expect(detectEncoding(encode('é', 'utf8') as Uint8Array, 'cp852').encoding).toBe('utf8');
+});
+test('FMT-003: every byte of every code page is read as its letter, and written back', () => {
+  const bytes = Uint8Array.from({ length: 256 }, (_, i) => i);
+  for (const [name, upper] of Object.entries(codePages)) {
+    const text = decode(bytes, name);
+    expect([...text].map(c => c.charCodeAt(0)), name).toEqual([...bytes].map(b => (b < 128 ? b : upper.charCodeAt(b - 128))));
+    const known = bytes.filter(b => text[b] !== '\ufffd');
+    expect(encode(decode(known, name), name), name).toEqual(known);
+    expect(decode(bytes.subarray(0, 128), name), 'only ASCII').toBe(String.fromCharCode(...bytes.subarray(0, 128)));
+  }
 });

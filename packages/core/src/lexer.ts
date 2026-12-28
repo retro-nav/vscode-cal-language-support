@@ -259,6 +259,8 @@ export class Lexer extends Builder {
     for (let i = 0; i < pending.length; i += 2) this.leaf(pending[i], pending[i + 1]);
     pending.length = 0;
   }
+  /** Everything before the current token becomes one piece of text that nobody looks into. */
+  protected raw() { this.pending.length = 0; this.leaf(K.Raw, this.ts); }
   /** Adds the current token and reads the next one. */
   bump(kind: number = this.t) {
     this.flush();

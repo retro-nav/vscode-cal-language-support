@@ -302,6 +302,14 @@ export class CalDocument {
       path.push(next);
     }
   }
+  /** Without local variables and statements: about what a file declares, for the index. Such a document must not be edited. */
+  static declarations(text: string): CalDocument {
+    const doc = Object.create(CalDocument.prototype) as CalDocument, parser = new Parser(text);
+    parser.declarationsOnly = true;
+    doc.text = text;
+    doc.root = parser.document();
+    return doc;
+  }
   slice(p: Placed) { return this.text.slice(p.start, p.start + p.node.width); }
 }
 

@@ -137,6 +137,20 @@ services:
     network_mode: none
     command: node packages/server/speed.ts
 
+  # The first index of 300 MB, without the server (Q-PER-3). Takes about a minute.
+  speed-index:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/server/speed-index.ts
+
+  # The first pass over a file skips bodies: it must find the same declarations as reading everything
+  corpus-declarations:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/core/check-declarations.ts corpus/cal-open-library conformance
+
   # Generated files: the colour grammar and the code pages
   generate:
     <<: *node

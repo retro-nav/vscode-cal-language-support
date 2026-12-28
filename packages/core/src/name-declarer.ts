@@ -1,0 +1,118 @@
+import { type Binding, type Meaning, type Variable, type Workspace, bound } from './binding.ts';
+import type { ObjectDeclaration } from './declarations.ts';
+import { type CalDocument, type Placed, childrenOf } from './document.ts';
+import { K } from './kinds.ts';
+import { unquoted } from './names.ts';
+import { childrenOfKind, endOf } from './place-queries.ts';
+import { fold } from './platform.ts';
+import { type Type, UNKNOWN, typeOf } from './types.ts';
+import { typeMeaning } from './values.ts';
+
+/** The text of an object, and what is known of it and of the others. */
+export interface ObjectSource {
+  doc: CalDocument;
+  declared: ObjectDeclaration;
+  workspace: Workspace;
+}
+
+/** The first one counts: what the user declares comes before what the platform adds. */
+export function addVariable(variables: Map<string, Variable>, variable: Variable) {
+  const key = fold(variable.name);
+  if (key && !variables.has(key)) {
+    variables.set(key, variable);
+  }
+}
+
+/** Something that the platform adds, and that stands nowhere in the text. */
+export const systemVariable = (name: string, type: Type): Variable => ({ name, type, at: -1, scope: 'system' });
+
+/** Reads declarations, and notes every name that is given in them. */
+export class NameDeclarer {
+  private readonly source: ObjectSource;
+  private readonly declaredNames: Binding[];
+
+  constructor(source: ObjectSource, declaredNames: Binding[]) {
+    this.source = source;
+    this.declaredNames = declaredNames;
+  }
+
+  declare(place: Placed | undefined, meaning: Meaning, type: Type = UNKNOWN) {
+    if (place?.node.width) {
+      this.declaredNames.push({
+        ...bound(meaning, 'global', type),
+        start: place.start,
+        end: endOf(place),
+        declares: true,
+      });
+    }
+  }
+
+  variable(place: Placed, scope: Variable['scope']): Variable {
+    const { doc } = this.source;
+    const variable: Variable = { name: '', type: UNKNOWN, at: place.start, scope };
+    let name: Placed | undefined;
+    for (const child of childrenOf(place)) {
+      switch (child.node.kind) {
+        case K.Var:
+          variable.byReference = true;
+          break;
+        case K.Ident:
+        case K.QuotedIdent:
+          variable.name = unquoted(doc.slice(child));
+          variable.at = child.start;
+          name = child;
+          break;
+        case K.Type:
+          variable.written = doc.slice(child).replace(/\s+/g, ' ');
+          variable.type = typeOf(variable.written);
+          this.objectInType(child);
+          break;
+        case K.TextConst:
+          variable.type = { kind: 'Text' };
+          variable.constant = child;
+          break;
+      }
+    }
+    this.declare(name, { is: 'variable', variable }, variable.type);
+    return variable;
+  }
+
+  /** The parameters, the return value and the variables of a function or trigger. */
+  locals(routine: Placed): Map<string, Variable> {
+    const locals = new Map<string, Variable>();
+    for (const part of childrenOf(routine)) {
+      switch (part.node.kind) {
+        case K.Parameters:
+          this.addVariables(locals, childrenOfKind(part, K.Parameter), 'parameter');
+          break;
+        case K.ReturnValue:
+          this.addVariables(locals, [part], 'return value');
+          break;
+        case K.VarSection:
+          this.addVariables(locals, childrenOfKind(part, K.VarDecl), 'local');
+          break;
+      }
+    }
+    return locals;
+  }
+
+  addVariables(variables: Map<string, Variable>, places: Iterable<Placed>, scope: Variable['scope']) {
+    for (const place of places) {
+      addVariable(variables, this.variable(place, scope));
+    }
+  }
+
+  /** The object in `Record 18`. */
+  private objectInType(place: Placed) {
+    const { doc, declared, workspace } = this.source;
+    const named = typeMeaning(workspace, declared, doc.slice(place));
+    if (named) {
+      const { meaning, type, at, end } = named;
+      this.declaredNames.push({
+        ...bound(meaning, 'global', type),
+        start: place.start + at,
+        end: place.start + end,
+      });
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// The metadata that NAV keeps of its objects, as far as the checks need it. It is well-formed and small, so it needs no parser of its own.
+// The metadata that NAV keeps of its objects. It is well-formed, so regular expressions are enough to read it.
 export const PRODUCT = '.cache/nav2018-product/database';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -45,7 +45,7 @@ export function attributesOf(tag: string): Record<string, string> {
   return attributes;
 }
 
-/** The element and all below it. A stack, because metadata is nested deeper than calls may be. */
+/** The element and all below it. */
 export function descendants(element: XmlElement): XmlElement[] {
   const found: XmlElement[] = [];
   const stack = [element];

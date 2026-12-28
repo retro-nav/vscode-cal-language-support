@@ -231,7 +231,7 @@ class UnitReader {
       addVariable(locals, systemVariable('CurrPage', { kind: 'CurrPage' }));
     }
     const { declared, globals, controls, namelessRecords } = this.context;
-    // Data items of a query cannot be named by code, so none of its names could be theirs.
+    // Code cannot name the data items of a query (OBJ-053), so no name in it could be theirs.
     const nameless = namelessRecords.length && declared.type !== 'Query' ? namelessRecords : undefined;
     this.pieces.units.push({
       place,

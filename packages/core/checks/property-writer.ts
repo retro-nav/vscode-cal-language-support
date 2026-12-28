@@ -2,7 +2,7 @@
 import type { MetadataTables } from './metadata-tables.ts';
 import type { XmlElement } from './product-xml.ts';
 
-/** C/SIDE writes field names both ways. */
+/** Field names must be understood with quotes and without. */
 export const FIELD_NOTATIONS = [quoted, (name: string) => name];
 
 function quoted(name: string): string {

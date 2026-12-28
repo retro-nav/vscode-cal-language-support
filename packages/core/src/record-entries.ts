@@ -124,7 +124,7 @@ export class RecordEntryReader {
     });
   }
 
-  /** In a query the members of data items cannot be named by code. */
+  /** Only in a report do names without a record belong to a data item (OBJ-032); in a query they are the query's own (OBJ-052). */
   private inReport(record: Type | undefined): Type | undefined {
     return this.context.declared.type === 'Report' ? record : undefined;
   }

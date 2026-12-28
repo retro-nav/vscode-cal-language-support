@@ -47,7 +47,7 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | DCL-040 | 4 | a check of the publisher's body |
 | DCL-042 | 4 | a check of the subscriber's parameters |
 | DCL-044 | 4 | the same |
-| DCL-046 | 3 | nothing: it is tested through the server (`uses.test.ts`), because it is about links and not about one file |
+| DCL-046 | 3 | nothing: it is tested through the server (`links.test.ts`), because it is about links and not about one file |
 | DCL-047 | 4 | the same |
 | DCL-002 | 4 | the flow of values |
 | DCL-015 | 4 | comparing texts between languages (F-TRN-2) |

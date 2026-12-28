@@ -194,20 +194,20 @@ test('a sign that breaks something, at every place of the awkward cases, and tak
 });
 
 test('FMT-060: a part is not read alone when the text far behind it counts', () => {
-  const fn = (name: string, body = 'x := 1;') =>
+  const functionText = (name: string, body = 'x := 1;') =>
     `    PROCEDURE ${name}@1();\r\n    BEGIN\r\n      ${body}\r\n    END;\r\n\r\n`;
   const head = 'OBJECT Report 50000 A\r\n{\r\n';
   const end = '    BEGIN\r\n    END.\r\n  }\r\n';
   // The change makes A longer by exactly one function, and what stands behind the section was not understood.
-  const equal = `${head}  CODE\r\n  {\r\n${[...'ABCDE'].map((n) => fn(n)).join('')}${end}  {\r\n    foo\r\n  }\r\n}\r\n`;
-  const layout = `${head}  RDLDATA\r\n  {\r\n    abc\r\n  }\r\n  CODE\r\n  {\r\n${fn('A')}${fn('B')}${end}}\r\n`;
+  const equal = `${head}  CODE\r\n  {\r\n${[...'ABCDE'].map((name) => functionText(name)).join('')}${end}  {\r\n    foo\r\n  }\r\n}\r\n`;
+  const layout = `${head}  RDLDATA\r\n  {\r\n    abc\r\n  }\r\n  CODE\r\n  {\r\n${functionText('A')}${functionText('B')}${end}}\r\n`;
   // An ActionList that is not closed takes the space before the next section; a '}' there takes the line start from its name.
   const open =
     'OBJECT Page 50000 A\r\n{\r\n  PROPERTIES\r\n  {\r\n    SourceTable=Table18;\r\n    ActionList=ACTIONS\r\n    {\r\n      { 1   ;0   ;ActionContainer;\r\n                  Name=x }\r\n  CONTROLS\r\n  {\r\n    { 1   ;0   ;Container ;\r\n                ContainerType=ContentArea }\r\n\r\n  }\r\n  CODE\r\n  {\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n';
   // Whether the first layout reaches to the mark depends on a line far behind it.
-  const marks = `${head}  RDLDATA\r\n  {\r\n    x\r\n  }\r\n  CODE\r\n  {\r\n${fn('A', '{\r\nOBJECT Table 18\r\n      }')}${end}  RDLDATA\r\n  {\r\n    y\r\n    END_OF_RDLDATA\r\n  }\r\n}\r\n`;
+  const marks = `${head}  RDLDATA\r\n  {\r\n    x\r\n  }\r\n  CODE\r\n  {\r\n${functionText('A', '{\r\nOBJECT Table 18\r\n      }')}${end}  RDLDATA\r\n  {\r\n    y\r\n    END_OF_RDLDATA\r\n  }\r\n}\r\n`;
   const edits: [text: string, at: number, typed: string][] = [
-    [equal, equal.indexOf('1;'), ' ( '.padEnd(fn('A').length)],
+    [equal, equal.indexOf('1;'), ' ( '.padEnd(functionText('A').length)],
     ['OBJECT t 3\n{CODE\r{{\nCODE\n{t BEGIN END.}}', 27, '}'],
     ['OBJECT e 0\n{CODE\n{{\nCONTROLS\r{{\nk=}}}', 34, '{'],
     [layout, layout.lastIndexOf('1;'), 'END_OF_RDLDATA'],
@@ -305,25 +305,25 @@ test('A9: without any single token, the functions after the damage stay the same
 
 // Three entries each; nothing that is missing in the first may reach the third, or hide the second.
 const OPEN = 'OBJECT KIND 1 A\r\n{\r\n  SECTION\r\n  {\r\n';
-const guid = (n: number) => `[{${String(n).repeat(8)}-0000-0000-0000-000000000000}]`;
-const ENTRIES: [string, string, (n: number, name: string) => string][] = [
+const guid = (digit: number) => `[{${String(digit).repeat(8)}-0000-0000-0000-000000000000}]`;
+const ENTRIES: [string, string, (id: number, name: string) => string][] = [
   [
     'Page',
     'CONTROLS',
-    (n, name) =>
-      `    { ${n}   ;0   ;Field     ;\r\n                Name=${name};\r\n                CaptionML=[DEU=Eins;\r\n                           ENU=${name}];\r\n                SourceExpr=a + b;\r\n                OnValidate=BEGIN\r\n                             IF a THEN\r\n                               x := F(1);\r\n                           END;\r\n                            }\r\n\r\n`,
+    (id, name) =>
+      `    { ${id}   ;0   ;Field     ;\r\n                Name=${name};\r\n                CaptionML=[DEU=Eins;\r\n                           ENU=${name}];\r\n                SourceExpr=a + b;\r\n                OnValidate=BEGIN\r\n                             IF a THEN\r\n                               x := F(1);\r\n                           END;\r\n                            }\r\n\r\n`,
   ],
   [
     'Table',
     'FIELDS',
-    (n, name) =>
-      `    { ${n}   ;   ;${name.padEnd(20)};Code20        ;TableRelation=IF (Type=CONST(Item)) Item.No. WHERE (No.=FIELD(No.))\r\n                                                                 ELSE X;\r\n                                                   OnValidate=VAR\r\n                                                                a@1000 : Integer;\r\n                                                              BEGIN\r\n                                                                a := 1;\r\n                                                              END;\r\n\r\n                                                   CaptionML=[ENU=One;DEU=Eins] }\r\n`,
+    (id, name) =>
+      `    { ${id}   ;   ;${name.padEnd(20)};Code20        ;TableRelation=IF (Type=CONST(Item)) Item.No. WHERE (No.=FIELD(No.))\r\n                                                                 ELSE X;\r\n                                                   OnValidate=VAR\r\n                                                                a@1000 : Integer;\r\n                                                              BEGIN\r\n                                                                a := 1;\r\n                                                              END;\r\n\r\n                                                   CaptionML=[ENU=One;DEU=Eins] }\r\n`,
   ],
   [
     'MenuSuite',
     'MENUNODES',
-    (n, name) =>
-      `    {                ;${guid(n)} ;Name=${name};\r\n                                  MemberOfMenu=${guid(8)};\r\n                                  RunObjectType=Page }\r\n`,
+    (id, name) =>
+      `    {                ;${guid(id)} ;Name=${name};\r\n                                  MemberOfMenu=${guid(8)};\r\n                                  RunObjectType=Page }\r\n`,
   ],
 ];
 test.each(ENTRIES)(

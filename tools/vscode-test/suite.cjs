@@ -5,7 +5,7 @@ const fs = require('node:fs');
 
 const folder = () => vscode.workspace.workspaceFolders[0].uri;
 const file = (name) => vscode.Uri.joinPath(folder(), name);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const LONGEST_WAIT_MS = 60_000;
 /** Asks until there is an answer that counts as true, and returns it. */
 async function until(what, probe) {
@@ -36,7 +36,8 @@ const tests = {
     const page = await vscode.workspace.openTextDocument(file('page.txt'));
     await until(
       'language',
-      () => vscode.workspace.textDocuments.find((d) => d.uri.path === page.uri.path)?.languageId === 'cal',
+      () =>
+        vscode.workspace.textDocuments.find((document) => document.uri.path === page.uri.path)?.languageId === 'cal',
     );
     const letter = await vscode.workspace.openTextDocument(file('letter.txt'));
     await sleep(500);
@@ -59,7 +60,8 @@ const tests = {
           await vscode.workspace.openTextDocument(uri);
           await until(
             `C/AL for ${uri.path}`,
-            () => vscode.workspace.textDocuments.find((d) => d.uri.path === uri.path)?.languageId === 'cal',
+            () =>
+              vscode.workspace.textDocuments.find((document) => document.uri.path === uri.path)?.languageId === 'cal',
           );
           assert.ok(names(await symbols(uri)).includes('Page 50000 Case'), uri.path);
         }
@@ -171,7 +173,8 @@ const tests = {
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
       const doc = await until('right encoding', () =>
         vscode.workspace.textDocuments.find(
-          (d) => d.uri.path === copy.path && d.languageId === 'cal' && d.encoding === 'windows1252',
+          (document) =>
+            document.uri.path === copy.path && document.languageId === 'cal' && document.encoding === 'windows1252',
         ),
       );
       await until('right letters', () => doc.getText().includes('Größe') && !doc.getText().includes('\ufffd')); // the text follows the encoding a moment later
@@ -211,7 +214,7 @@ const tests = {
     const copy = file('wrong.cal');
     const bytes = Buffer.from(fs.readFileSync(file('page.txt').fsPath, 'latin1').replace('Post', 'Größe'), 'utf8');
     fs.writeFileSync(copy.fsPath, bytes);
-    const now = () => vscode.workspace.textDocuments.find((d) => d.uri.path === copy.path);
+    const now = () => vscode.workspace.textDocuments.find((document) => document.uri.path === copy.path);
     try {
       await vscode.commands.executeCommand('notifications.clearAll');
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));

@@ -3,8 +3,22 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { DocumentHighlightKind } from 'vscode-languageserver/node';
-import { connectEditor, newFolder, withCrLf } from './editor.ts';
+import {
+  type DocumentHighlight,
+  DocumentHighlightKind,
+  type InlayHint,
+  type Range,
+  type SemanticTokensLegend,
+} from 'vscode-languageserver/node';
+import {
+  connectEditor,
+  initialize,
+  lineWith,
+  makeTemporaryFolder,
+  openDocument,
+  positionOf,
+  withCrLf,
+} from './editor.ts';
 
 const TABLE = `OBJECT Table 50000 Boat Of Mine
 {
@@ -101,30 +115,24 @@ const UNIT = `OBJECT Codeunit 50001 Yard
   }
 }
 `;
-const rows = UNIT.split('\n');
-const dir = newFolder();
-const uri = pathToFileURL(join(dir, 'unit.cal')).href;
+const lines = UNIT.split('\n');
+const folder = makeTemporaryFolder();
+const uri = pathToFileURL(join(folder, 'unit.cal')).href;
 const textDocument = { uri };
 const editor = connectEditor();
-let refreshed = 0;
-let legend: { tokenTypes: string[]; tokenModifiers: string[] };
+let refreshes = 0;
+let legend: SemanticTokensLegend;
 editor.onRequest('workspace/semanticTokens/refresh', () => {
-  refreshed++;
+  refreshes++;
   return null;
 });
 editor.onRequest('workspace/inlayHint/refresh', () => null);
 editor.listen();
-const lineOf = (row: string) => {
-  const i = rows.findIndex((r) => r.includes(row));
-  if (i < 0) {
-    throw new Error(`no ${row}`);
-  }
-  return i;
-};
-const all = { start: { line: 0, character: 0 }, end: { line: rows.length, character: 0 } };
+const lineOf = (lineText: string) => lineWith(lines, lineText);
+const wholeText: Range = { start: { line: 0, character: 0 }, end: { line: lines.length, character: 0 } };
 
 /** `parameter Boat`, `property+modification No.`: the colours of one line. */
-async function colours(row: string, range: object = all) {
+async function coloursIn(lineText: string, range = wholeText) {
   const { data } = await editor.sendRequest<{ data: number[] }>('textDocument/semanticTokens/range', {
     textDocument,
     range,
@@ -133,47 +141,42 @@ async function colours(row: string, range: object = all) {
   let line = 0;
   let column = 0;
   for (let i = 0; i < data.length; i += 5) {
-    const [down, right, length, type, bits] = data.slice(i, i + 5);
+    const [down, right, length, type, modifierBits] = data.slice(i, i + 5);
     line += down;
     column = down ? right : column + right;
-    if (line === lineOf(row)) {
-      found.push(
-        `${[legend.tokenTypes[type], ...legend.tokenModifiers.filter((_, n) => bits & (1 << n))].join('+')} ${rows[line].slice(column, column + length)}`,
-      );
+    if (line === lineOf(lineText)) {
+      const modifiers = legend.tokenModifiers.filter((_, bit) => modifierBits & (1 << bit));
+      found.push(`${[legend.tokenTypes[type], ...modifiers].join('+')} ${lines[line].slice(column, column + length)}`);
     }
   }
   return found;
 }
-type Label = string | { value: string; location?: { uri: string } }[];
 /** The line with its hints in ‹›. */
-async function hinted(row: string) {
-  const line = lineOf(row);
-  const hints = await editor.sendRequest<{ position: { line: number; character: number }; label: Label }[]>(
-    'textDocument/inlayHint',
-    { textDocument, range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } } },
-  );
-  let text = rows[line];
-  for (const { position: p, label } of hints.filter((h) => h.position.line === line).reverse()) {
-    text = `${text.slice(0, p.character)}‹${typeof label === 'string' ? label : label[0].value}›${text.slice(p.character)}`;
+async function withHints(lineText: string) {
+  const line = lineOf(lineText);
+  const hints = await editor.sendRequest<InlayHint[]>('textDocument/inlayHint', {
+    textDocument,
+    range: { start: { line, character: 0 }, end: { line: line + 1, character: 0 } },
+  });
+  let text = lines[line];
+  for (const { position, label } of hints.filter((hint) => hint.position.line === line).reverse()) {
+    const shown = typeof label === 'string' ? label : label[0].value;
+    text = `${text.slice(0, position.character)}‹${shown}›${text.slice(position.character)}`;
   }
   return text.trim();
 }
 /** `22 BEGIN`: what is marked with the cursor on `word`, by line, with `=` for a write and `:` for where it is given. */
-async function marked(row: string, word: string, nth = 0) {
-  const line = lineOf(row);
-  let character = -1;
-  for (let i = 0; i <= nth; i++) {
-    character = rows[line].indexOf(word, character + 1);
-  }
-  const found = await editor.sendRequest<{ range: typeof all; kind: number }[] | null>(
-    'textDocument/documentHighlight',
-    { textDocument, position: { line, character } },
-  );
-  return found
+async function occurrencesOf(lineText: string, word: string) {
+  const position = positionOf(lines, lineText, word);
+  const highlights = await editor.sendRequest<DocumentHighlight[] | null>('textDocument/documentHighlight', {
+    textDocument,
+    position,
+  });
+  return highlights
     ?.sort((a, b) => a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character)
     .map(
       ({ range: { start, end }, kind }) =>
-        `${start.line - line} ${rows[start.line].slice(start.character, end.character)}${KIND_SIGNS.get(kind) ?? ''}`,
+        `${start.line - position.line} ${lines[start.line].slice(start.character, end.character)}${KIND_SIGNS.get(kind!) ?? ''}`,
     );
 }
 const KIND_SIGNS = new Map<number, string>([
@@ -181,113 +184,121 @@ const KIND_SIGNS = new Map<number, string>([
   [DocumentHighlightKind.Text, ':'],
 ]);
 beforeAll(async () => {
-  writeFileSync(join(dir, 'table.txt'), withCrLf(TABLE));
-  const { capabilities } = await editor.sendRequest<{
-    capabilities: { semanticTokensProvider: { legend: typeof legend } };
-  }>('initialize', {
-    processId: null,
-    rootUri: null,
-    workspaceFolders: [{ uri: pathToFileURL(dir).href, name: 'x' }],
-    capabilities: { workspace: { semanticTokens: { refreshSupport: true }, inlayHint: { refreshSupport: true } } },
+  writeFileSync(join(folder, 'table.txt'), withCrLf(TABLE));
+  const { capabilities } = await initialize(editor, [folder], {
+    workspace: { semanticTokens: { refreshSupport: true }, inlayHint: { refreshSupport: true } },
   });
-  legend = capabilities.semanticTokensProvider.legend;
-  await editor.sendNotification('textDocument/didOpen', {
-    textDocument: { uri, languageId: 'cal', version: 1, text: withCrLf(UNIT) },
-  });
+  legend = capabilities.semanticTokensProvider!.legend;
+  await openDocument(editor, uri, withCrLf(UNIT));
   await editor.sendNotification('initialized', {});
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true });
 });
 
 test('Q-PER-5: colours are asked for again when the index is ready', async () => {
-  await expect.poll(() => refreshed, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(() => refreshes, { timeout: 30_000 }).toBeGreaterThan(0);
 });
+
 test('F-HL-2: parameters, globals, locals, fields and platform functions differ; what is written is marked', async () => {
-  expect(await colours('PROCEDURE Count@1')).toEqual([
+  expect(await coloursIn('PROCEDURE Count@1')).toEqual([
     'function+declaration Count',
     'parameter+declaration Boat',
     'parameter+declaration "My Step"',
   ]);
-  expect(await colours('Total += "My Step"')).toEqual(['variable+modification+global Total', 'parameter "My Step"']);
-  expect(await colours('FOR i := 1')).toEqual(['variable+modification i']);
-  expect(await colours(`Boat."No." := 'x'`)).toEqual(['variable+global+temporary Boat', 'property+modification "No."']);
-  expect(await colours('Boat.INSERT')).toEqual(['variable+global+temporary Boat', 'function+defaultLibrary INSERT']);
-  expect(await colours('Kind::Motor: EXIT')).toEqual(['parameter Boat', 'property Kind', 'enumMember Motor']);
+  expect(await coloursIn('Total += "My Step"')).toEqual(['variable+modification+global Total', 'parameter "My Step"']);
+  expect(await coloursIn('FOR i := 1')).toEqual(['variable+modification i']);
+  expect(await coloursIn(`Boat."No." := 'x'`)).toEqual([
+    'variable+global+temporary Boat',
+    'property+modification "No."',
+  ]);
+  expect(await coloursIn('Boat.INSERT')).toEqual(['variable+global+temporary Boat', 'function+defaultLibrary INSERT']);
+  expect(await coloursIn('Kind::Motor: EXIT')).toEqual(['parameter Boat', 'property Kind', 'enumMember Motor']);
 });
+
 test('OBJ-014, F-HL-2: an obsolete field is deprecated; a text constant is read only', async () => {
-  expect(await colours('ERROR(Text001')).toEqual([
+  expect(await coloursIn('ERROR(Text001')).toEqual([
     'function+defaultLibrary ERROR',
     'variable+readonly+global Text001',
     'parameter Boat',
     'property+deprecated "Old Name"',
   ]);
 });
+
 test('B6: what is not known keeps the colour of the grammar', async () => {
-  expect(await colours('Ghost.Sail')).toEqual(['variable Ghost', 'variable+global Total']);
+  expect(await coloursIn('Ghost.Sail')).toEqual(['variable Ghost', 'variable+global Total']);
 });
+
 test('F-WSP-12: names from objects outside the number ranges; one of our fields in a table of others is ours', async () => {
-  const choose = (numberRanges: unknown) =>
+  const setNumberRanges = (numberRanges: unknown) =>
     editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { numberRanges } } });
-  await choose(['50001..50099', '4']);
-  expect(await colours(`Boat."No." := 'x'`)).toEqual([
+  await setNumberRanges(['50001..50099', '4']);
+  expect(await coloursIn(`Boat."No." := 'x'`)).toEqual([
     'variable+global+temporary Boat',
     'property+modification+outside "No."',
   ]);
-  expect(await colours("WITH Ship DO Clash := ''")).toEqual(['variable+temporary Ship', 'property+modification Clash']);
-  expect(await colours("Paint('RED'")).toEqual([
+  expect(await coloursIn("WITH Ship DO Clash := ''")).toEqual([
+    'variable+temporary Ship',
+    'property+modification Clash',
+  ]);
+  expect(await coloursIn("Paint('RED'")).toEqual([
     'function Paint',
     'variable+temporary Ship',
     'property+outside Kind',
     'enumMember Sail',
   ]);
-  expect(await colours('PROCEDURE Count@1')).toEqual([
+  expect(await coloursIn('PROCEDURE Count@1')).toEqual([
     'function+declaration Count',
     'parameter+declaration Boat',
     'parameter+declaration "My Step"',
   ]);
-  for (const none of [[], undefined, 'x', ['a..b', 7]]) {
-    await choose(none);
-    expect(await colours('Boat."No."')).toEqual(['variable+global+temporary Boat', 'property+modification "No."']);
+  for (const noRanges of [[], undefined, 'x', ['a..b', 7]]) {
+    await setNumberRanges(noRanges);
+    expect(await coloursIn('Boat."No."')).toEqual(['variable+global+temporary Boat', 'property+modification "No."']);
   }
 });
+
 test('F-HL-2: only the part that was asked for', async () => {
   const line = lineOf('Total := 0');
   const range = { start: { line, character: 0 }, end: { line, character: 20 } };
-  expect(await colours('Total := 0', range)).toEqual(['variable+modification+global Total']);
-  expect(await colours('Total += "My Step"', range)).toEqual([]);
+  expect(await coloursIn('Total := 0', range)).toEqual(['variable+modification+global Total']);
+  expect(await coloursIn('Total += "My Step"', range)).toEqual([]);
 });
+
 test('B1, F-INL-1: the name behind every number of an object, also in a list of permissions', async () => {
-  expect(await hinted('Ghost@1003')).toBe('Ghost@1003 : Record 50099;');
-  expect(await hinted('PROCEDURE Count')).toBe(
+  expect(await withHints('Ghost@1003')).toBe('Ghost@1003 : Record 50099;');
+  expect(await withHints('PROCEDURE Count')).toBe(
     'PROCEDURE Count@1(Boat@1000 : Record 50000‹Boat Of Mine›;"My Step"@1001 : Integer) : Integer;',
   );
-  expect(await hinted('TableNo=')).toBe('TableNo=50000‹Boat Of Mine›;');
-  expect(await hinted('Permissions=')).toBe('Permissions=TableData 50000‹Boat Of Mine›=r,');
-  expect(await hinted('OBJECT Codeunit')).toBe('OBJECT Codeunit 50001 Yard');
+  expect(await withHints('TableNo=')).toBe('TableNo=50000‹Boat Of Mine›;');
+  expect(await withHints('Permissions=')).toBe('Permissions=TableData 50000‹Boat Of Mine›=r,');
+  expect(await withHints('OBJECT Codeunit')).toBe('OBJECT Codeunit 50001 Yard');
 });
+
 test('B8, F-INL-4: what a text constant says, where it is used', async () => {
-  expect(await hinted('ERROR(Text001')).toBe('ERROR(Text001‹%1 is gone.›,Boat."Old Name");');
-  expect(await hinted('Text001@2')).not.toContain('‹');
+  expect(await withHints('ERROR(Text001')).toBe('ERROR(Text001‹%1 is gone.›,Boat."Old Name");');
+  expect(await withHints('Text001@2')).not.toContain('‹');
 });
+
 test('B15: each hint has its own setting, and only that one disappears', async () => {
-  const set = (hints: object) =>
+  const setHints = (hints: object) =>
     editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { hints } } });
-  await set({ objectNames: false });
-  expect(await hinted('TableNo=')).toBe('TableNo=50000;');
-  expect(await hinted('ERROR(Text001')).toContain('‹%1 is gone.›');
-  await set({ textConstants: false });
-  expect(await hinted('TableNo=')).toContain('‹Boat Of Mine›');
-  expect(await hinted('ERROR(Text001')).not.toContain('‹');
-  await set({});
+  await setHints({ objectNames: false });
+  expect(await withHints('TableNo=')).toBe('TableNo=50000;');
+  expect(await withHints('ERROR(Text001')).toContain('‹%1 is gone.›');
+  await setHints({ textConstants: false });
+  expect(await withHints('TableNo=')).toContain('‹Boat Of Mine›');
+  expect(await withHints('ERROR(Text001')).not.toContain('‹');
+  await setHints({});
 });
+
 test('F-NAV-5: occurrences are those of the same thing, with writes', async () => {
-  expect(await marked('Total += ', 'Total')).toEqual(['-11 Total:', '0 Total=', '8 Total', '15 Total=']);
+  expect(await occurrencesOf('Total += ', 'Total')).toEqual(['-11 Total:', '0 Total=', '8 Total', '15 Total=']);
   // The parameter and the global of one name are two things (DCL-001).
-  expect(await marked('CASE Boat.Kind', 'Boat')).toEqual(['-13 Boat:', '0 Boat', '1 Boat', '5 Boat']);
-  expect(await marked('Boat.INSERT', 'Boat')).toEqual(['-29 Boat:', '-2 Boat', '0 Boat']);
-  expect((await marked('TableNo=', '50000'))!.map((m) => m.replace(/^\S+ /, ''))).toEqual([
+  expect(await occurrencesOf('CASE Boat.Kind', 'Boat')).toEqual(['-13 Boat:', '0 Boat', '1 Boat', '5 Boat']);
+  expect(await occurrencesOf('Boat.INSERT', 'Boat')).toEqual(['-29 Boat:', '-2 Boat', '0 Boat']);
+  expect((await occurrencesOf('TableNo=', '50000'))!.map((occurrence) => occurrence.replace(/^\S+ /, ''))).toEqual([
     '50000',
     '50000',
     'Record 50000',
@@ -296,63 +307,75 @@ test('F-NAV-5: occurrences are those of the same thing, with writes', async () =
     'Record 50000',
   ]);
 });
+
 test('F-NAV-5: a name that is not known marks nothing, and never the words that look alike', async () => {
-  expect(await marked('Ghost.Sail', 'Sail')).toEqual([]);
-});
-test('F-NAV-5, STM-040, STM-041: words that belong together', async () => {
-  expect(await marked('IF i = 5', 'IF')).toEqual(['0 IF', '0 THEN', '2 ELSE'].map((s) => `${s}:`));
-  expect(await marked('FOR i', 'FOR')).toEqual(['0 FOR', '0 TO', '0 DO', '2 BREAK'].map((s) => `${s}:`));
-  expect(await marked('FOR i', 'BEGIN')).toEqual(['0 BEGIN:', '7 END:']);
-  expect(await marked('WHILE TRUE', 'WHILE')).toEqual(['0 WHILE:', '0 DO:', '1 BREAK:']);
-  expect(await marked('CASE Boat.Kind', 'CASE')).toEqual(['0 CASE:', '0 OF:', '2 ELSE:', '3 END:']);
-  expect(await marked('ELSE EXIT', 'ELSE')).toEqual(['-2 CASE:', '-2 OF:', '0 ELSE:', '1 END:']);
-  expect(await marked('ELSE EXIT', 'EXIT')).toEqual(['-15 PROCEDURE:', '-1 EXIT:', '0 EXIT:']);
+  expect(await occurrencesOf('Ghost.Sail', 'Sail')).toEqual([]);
 });
 
-const choose = (hints: object) =>
+test('F-NAV-5, STM-040, STM-041: words that belong together', async () => {
+  expect(await occurrencesOf('IF i = 5', 'IF')).toEqual(
+    ['0 IF', '0 THEN', '2 ELSE'].map((occurrence) => `${occurrence}:`),
+  );
+  expect(await occurrencesOf('FOR i', 'FOR')).toEqual(
+    ['0 FOR', '0 TO', '0 DO', '2 BREAK'].map((occurrence) => `${occurrence}:`),
+  );
+  expect(await occurrencesOf('FOR i', 'BEGIN')).toEqual(['0 BEGIN:', '7 END:']);
+  expect(await occurrencesOf('WHILE TRUE', 'WHILE')).toEqual(['0 WHILE:', '0 DO:', '1 BREAK:']);
+  expect(await occurrencesOf('CASE Boat.Kind', 'CASE')).toEqual(['0 CASE:', '0 OF:', '2 ELSE:', '3 END:']);
+  expect(await occurrencesOf('ELSE EXIT', 'ELSE')).toEqual(['-2 CASE:', '-2 OF:', '0 ELSE:', '1 END:']);
+  expect(await occurrencesOf('ELSE EXIT', 'EXIT')).toEqual(['-15 PROCEDURE:', '-1 EXIT:', '0 EXIT:']);
+});
+
+/** Only the hints that are named here. */
+const showOnly = (hints: object) =>
   editor.sendNotification('workspace/didChangeConfiguration', {
     settings: { cal: { hints: { objectNames: false, textConstants: false, ...hints } } },
   });
 test('Q-USE-1: only names of objects and text constants are shown unless somebody asks for more', async () => {
   await editor.sendNotification('workspace/didChangeConfiguration', { settings: {} });
-  for (const row of ["Paint('RED'", 'Ship.INSERT(TRUE)', '"Old Name" := Colour']) {
-    expect(await hinted(row)).not.toContain('‹');
+  for (const lineText of ["Paint('RED'", 'Ship.INSERT(TRUE)', '"Old Name" := Colour']) {
+    expect(await withHints(lineText)).not.toContain('‹');
   }
 });
+
 test('C11, F-INL-2: names of parameters before literals, not before what says them already', async () => {
-  await choose({ parameterNames: 'literals' });
-  expect(await hinted("Paint('RED'")).toBe("Paint(‹Colour:›'RED',‹Coats:›-2,‹Dry:›TRUE,Ship.Kind::Sail);");
-  expect(await hinted('Paint(Colour,')).not.toContain('‹');
-  expect(await hinted('3,FALSE,1)')).toBe('‹Coats:›3,‹Dry:›FALSE,‹Hull Form:›1);'); // the call begins on the line above
-  expect(await hinted('Ship.INSERT(TRUE)')).toBe('Ship.INSERT(‹RunTrigger:›TRUE);');
-  expect(await hinted('ROUND(Sum')).toBe('Sum := ROUND(Sum,‹Precision:›0.01);');
-  expect(await hinted('COPYSTR(')).toBe("Colour := COPYSTR('x',‹Position:›1,‹Length:›2);");
-  expect(await hinted("MESSAGE('a'")).not.toContain('‹');
-  await choose({ parameterNames: 'all' });
-  expect(await hinted('Paint(Colour,')).toBe('Paint(Colour,Coats,NOT Dry,‹Hull Form:›Ship.Kind);');
-  expect(await hinted('Paint(FORMAT')).toBe('Paint(‹Colour:›FORMAT(5),‹Coats:›Sum,Dry,‹Hull Form:›Real.Kind);');
+  await showOnly({ parameterNames: 'literals' });
+  expect(await withHints("Paint('RED'")).toBe("Paint(‹Colour:›'RED',‹Coats:›-2,‹Dry:›TRUE,Ship.Kind::Sail);");
+  expect(await withHints('Paint(Colour,')).not.toContain('‹');
+  expect(await withHints('3,FALSE,1)')).toBe('‹Coats:›3,‹Dry:›FALSE,‹Hull Form:›1);'); // the call begins on the line above
+  expect(await withHints('Ship.INSERT(TRUE)')).toBe('Ship.INSERT(‹RunTrigger:›TRUE);');
+  expect(await withHints('ROUND(Sum')).toBe('Sum := ROUND(Sum,‹Precision:›0.01);');
+  expect(await withHints('COPYSTR(')).toBe("Colour := COPYSTR('x',‹Position:›1,‹Length:›2);");
+  expect(await withHints("MESSAGE('a'")).not.toContain('‹');
+  await showOnly({ parameterNames: 'all' });
+  expect(await withHints('Paint(Colour,')).toBe('Paint(Colour,Coats,NOT Dry,‹Hull Form:›Ship.Kind);');
+  expect(await withHints('Paint(FORMAT')).toBe('Paint(‹Colour:›FORMAT(5),‹Coats:›Sum,Dry,‹Hull Form:›Real.Kind);');
 });
+
 test('F-INL-3, PRP-054: the number of an option, counted from the blank one', async () => {
-  await choose({ optionNumbers: true });
-  expect(await hinted("Paint('RED'")).toBe("Paint('RED',-2,TRUE,Ship.Kind::Sail‹2›);");
-  expect(await hinted('Boat.Kind::Motor')).toContain('Motor‹1›:');
-  expect(await hinted('IF Ship.Kind = 1')).not.toContain('‹');
+  await showOnly({ optionNumbers: true });
+  expect(await withHints("Paint('RED'")).toBe("Paint('RED',-2,TRUE,Ship.Kind::Sail‹2›);");
+  expect(await withHints('Boat.Kind::Motor')).toContain('Motor‹1›:');
+  expect(await withHints('IF Ship.Kind = 1')).not.toContain('‹');
 });
+
 test('F-INL-5, STM-030: the record behind a name in WITH, the inner one first', async () => {
-  await choose({ withRecords: true });
-  expect(await hinted('"Old Name" := Colour')).toBe('"Old Name"‹Ship› := Colour;');
-  expect(await hinted('"No." := \'y\'')).toBe('"No."‹Real› := \'y\';');
-  expect(await hinted('Ship.INSERT(TRUE)')).not.toContain('‹');
+  await showOnly({ withRecords: true });
+  expect(await withHints('"Old Name" := Colour')).toBe('"Old Name"‹Ship› := Colour;');
+  expect(await withHints('"No." := \'y\'')).toBe('"No."‹Real› := \'y\';');
+  expect(await withHints('Ship.INSERT(TRUE)')).not.toContain('‹');
 });
+
 test('F-INL-6: a change that stays in memory, with and without the record before it', async () => {
-  await choose({ temporaryRecords: true });
-  expect(await hinted('Ship.INSERT(TRUE)')).toBe('Ship.INSERT‹temporary›(TRUE);');
-  expect(await hinted('        MODIFY;')).toBe('MODIFY‹temporary›;');
-  expect(await hinted('Real.DELETE')).not.toContain('‹');
+  await showOnly({ temporaryRecords: true });
+  expect(await withHints('Ship.INSERT(TRUE)')).toBe('Ship.INSERT‹temporary›(TRUE);');
+  expect(await withHints('        MODIFY;')).toBe('MODIFY‹temporary›;');
+  expect(await withHints('Real.DELETE')).not.toContain('‹');
 });
+
 test('RES-004, OQ-14: no hint where hover would say that it is not certain', async () => {
-  await choose({ withRecords: true, parameterNames: 'literals', optionNumbers: true, temporaryRecords: true });
-  for (const row of ['DO Foo := 1', 'DO Kind := Kind', "DO Paint('B'", "DO Clash := ''"]) {
-    expect(await hinted(row), row).not.toContain('‹');
+  await showOnly({ withRecords: true, parameterNames: 'literals', optionNumbers: true, temporaryRecords: true });
+  for (const lineText of ['DO Foo := 1', 'DO Kind := Kind', "DO Paint('B'", "DO Clash := ''"]) {
+    expect(await withHints(lineText), lineText).not.toContain('‹');
   }
 });

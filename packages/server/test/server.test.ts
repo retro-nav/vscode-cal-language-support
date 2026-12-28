@@ -88,3 +88,23 @@ test('F-EDT-1: //#region folds, nested and with a name; one without its end does
   const folds = await ask<{ startLine: number; endLine: number; kind?: string }[]>('textDocument/foldingRange', { textDocument: { uri } });
   expect(folds.filter(f => f.kind === 'region').map(f => [f.startLine, f.endLine]).sort()).toEqual([[6, 11], [8, 10]]);
 });
+
+test('Q-PER-1: Replace All, several cursors and changes in any order give the text that the editor shows', async () => {
+  const uri = 'file:///many.cal';
+  const lines = body(...Array.from({ length: 40 }, (_, i) => `Old := Old + ${i};`)).split('\r\n');
+  await show(uri, lines.join('\r\n'));
+  const at = (line: number, from: number, to: number, text: string) => ({ range: { start: { line, character: from }, end: { line, character: to } }, text });
+  const all = lines.flatMap((l, line) => [...l.matchAll(/Old/g)].map(m => at(line, m.index, m.index + 3, 'Newer')));
+  // Backwards as VS Code sends it; then forwards, where each change moves what follows on its line.
+  await tell('textDocument/didChange', { textDocument: { uri, version: 2 }, contentChanges: all.reverse() });
+  await settle();
+  expect(published.get(uri)).toMatchObject({ version: 2, diagnostics: [] });
+  await tell('textDocument/didChange', { textDocument: { uri, version: 3 }, contentChanges: [at(6, 6, 11, 'IF a THEN b; ELSE c'), at(7, 6, 11, 'd'), at(7, 6, 7, 'e')] });
+  await settle();
+  const now = published.get(uri)!;
+  expect(now.version).toBe(3);
+  expect(now.diagnostics.map(d => [d.code, d.range.start])).toEqual([['semicolon-before-else', { line: 6, character: 17 }]]);
+  await tell('textDocument/didChange', { textDocument: { uri, version: 4 }, contentChanges: [at(6, 17, 18, '')] });
+  await settle();
+  expect(published.get(uri)!.diagnostics).toEqual([]);
+});

@@ -1,18 +1,21 @@
 import {
   type Connection, type Diagnostic, DiagnosticSeverity, type DocumentSymbol, FoldingRangeKind, ProposedFeatures, SymbolKind, TextDocumentSyncKind, createConnection,
 } from 'vscode-languageserver/node';
-import { CalDocument, Lines, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
+import { CalDocument, type Edit, Lines, applyEdits, type OutlineItem, type OutlineKind, folds, outline, problems, selections } from '@cal/core';
 
 /** A document as the editor shows it: unsaved text counts, never the file. */
 class Open {
   version: number;
   doc: CalDocument;
   lines: Lines;
-  constructor(text: string, version: number) { this.version = version; this.doc = new CalDocument(text); this.lines = new Lines(text); }
+  /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
+  text: string;
+  constructor(text: string, version: number) { this.version = version; this.text = text; this.doc = new CalDocument(text); this.lines = new Lines(text); }
+  show(text: string) { this.text = text; this.lines = new Lines(text); }
   offset(p: { line: number; character: number }) {
     const start = this.lines.start(p.line);
-    let end = p.line + 1 < this.lines.count ? this.lines.start(p.line + 1) : this.doc.text.length;
-    while (end > start && /[\r\n]/.test(this.doc.text[end - 1])) end--;
+    let end = p.line + 1 < this.lines.count ? this.lines.start(p.line + 1) : this.text.length;
+    while (end > start && /[\r\n]/.test(this.text[end - 1])) end--;
     return Math.min(start + p.character, end); // a column behind the end of a line means its end
   }
   range(start: number, end: number) { return { start: this.lines.position(start), end: this.lines.position(end) }; }
@@ -65,13 +68,23 @@ export function serve(connection: Connection) {
   connection.onDidChangeTextDocument(({ textDocument: d, contentChanges }) => {
     const o = open.get(d.uri);
     if (!o) return;
+    // Replace All and several cursors send many changes, from the last in the text to the first. Those are read together.
+    let text = o.doc.text, batch: Edit[] = [], stale = false;
+    const flush = () => { if (batch.length) { text = applyEdits(text, batch); o.show(text); batch = []; stale = true; } };
     for (const c of contentChanges) {
-      if ('range' in c) {
-        const start = o.offset(c.range.start), end = Math.max(start, o.offset(c.range.end));
-        o.doc.edit({ start, end, text: c.text });
-        if (c.text.length < 10000) o.lines.edit(start, end, c.text.length, o.doc.text); else o.lines = new Lines(o.doc.text);
-      } else { o.doc = new CalDocument(c.text); o.lines = new Lines(o.doc.text); }
+      if (!('range' in c)) { batch = []; text = c.text; o.show(text); stale = true; continue; }
+      let start = o.offset(c.range.start), end = Math.max(start, o.offset(c.range.end));
+      if (batch.length && end > batch[batch.length - 1].start) { flush(); start = o.offset(c.range.start); end = Math.max(start, o.offset(c.range.end)); }
+      batch.push({ start, end, text: c.text });
     }
+    if (stale) { flush(); o.doc = new CalDocument(text); }
+    else {
+      o.doc.editAll(batch);
+      const [{ start, end, text: typed }] = batch.length ? batch : [{ start: 0, end: 0, text: '' }];
+      if (batch.length === 1 && typed.length < 10000) o.lines.edit(start, end, typed.length, o.doc.text);
+      else if (batch.length) o.lines = new Lines(o.doc.text);
+    }
+    o.text = o.doc.text;
     o.version = d.version;
     publish(d.uri); // at once: outline and folding of a large object, which the editor asks for next, would delay it
   });

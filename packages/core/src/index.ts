@@ -1,5 +1,5 @@
 export { type LanguageText, textConstant } from './constant.ts';
-export { CalDocument, type Edit, type Placed, childrenOf } from './document.ts';
+export { CalDocument, type Edit, type Placed, applyEdits, childrenOf } from './document.ts';
 export { type Detected, decode, detectEncoding, encode, knownEncodings, looksLikeCal } from './encoding.ts';
 export { Green, type NodeProblem, type ProblemCode, problems } from './green.ts';
 export { K, isReservedWord, isTrivia, kindName } from './kinds.ts';

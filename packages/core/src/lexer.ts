@@ -28,8 +28,10 @@ const wordKind = (text: string, start: number, end: number, hash: number): numbe
  * They show that a `{` was only a character, or was never closed (LEX-042).
  */
 const STRUCTURE = /[\r\n][ \t]*(?:(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|END\.[ \t]*[\r\n]|\{[ \t]*\d+[ \t]*;)/;
+const CLOSE = /\}/g;
+const STRUCTURE_AHEAD = new RegExp(STRUCTURE.source, 'g');
 /** Where reading can go on after a comment that was never closed. */
-const RESUME = /[\r\n][ \t]*(?:(?:\[[^\r\n]*\]\s*)*(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|\{[ \t]*\d+[ \t]*;)|[\r\n][ \t]{0,4}BEGIN\s+(?:END\.|\{)/;
+const RESUME = /[\r\n][ \t]*(?:(?:\[(?:[^\r\n\]"']|"[^\r\n"]*"|'[^\r\n']*')*\]\s*)*(?:LOCAL )?PROCEDURE [^\r\n]*@\d+\(|EVENT [^\r\n]*@-?\d+::|\{[ \t]*\d+[ \t]*;)|[\r\n][ \t]{0,4}BEGIN\s+(?:END\.|\{)/g;
 /** The end of a trigger and of its entry, which a comment has taken along. */
 const TRIGGER_END = /[\r\n][ \t]*END;?\s*\}$/i;
 const NEXT_ENTRY = /\{[ \t]*\d+[ \t]*;/y;
@@ -57,7 +59,7 @@ export class Lexer extends Builder {
   constructor(text: string, pos = 0) { super(text, pos); this.limit = text.length; }
 
   /** Starts reading code at `pos`. */
-  start() { this.torn = false; this.te = this.pos; this.scan(); }
+  start() { this.torn = false; this.lastProblem = -1; this.te = this.pos; this.scan(); }
 
   scan() {
     const { text, limit, pending } = this;
@@ -177,30 +179,56 @@ export class Lexer extends Builder {
     this.far.add(this.ts);
   }
 
-  commentEnd(from: number): number {
-    const { text, limit } = this;
-    let depth = 0, first = -1, end = -1;
-    for (let i = from; i < limit; i++) {
-      const c = text.charCodeAt(i);
-      if (c === 123) depth++;
-      else if (c === 125) {
-        if (first < 0) first = i + 1;
-        if (--depth === 0) { end = i + 1; break; }
+  /** Each `{` with the end of the `}` that closes it, from the first place that was asked for. Found once: many comments may need it. */
+  private pairs: Map<number, number> | null = null;
+  private pairsFrom = 0;
+  private closing(from: number): number {
+    if (!this.pairs || from < this.pairsFrom) {
+      const { text } = this, open: number[] = [];
+      this.pairs = new Map();
+      this.pairsFrom = from;
+      for (let i = from; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if (c === 123) open.push(i);
+        else if (c === 125 && open.length) this.pairs.set(open.pop()!, i + 1);
       }
     }
+    return this.pairs.get(from) ?? -1;
+  }
+  /** What was found last with each expression: from there on, nothing stands before it. */
+  private readonly seen = new Map<RegExp, { from: number; at: number; end: number }>();
+  private ahead(re: RegExp, from: number) {
+    const last = this.seen.get(re);
+    if (last && from >= last.from && from <= last.at) return last;
+    re.lastIndex = from;
+    const m = re.exec(this.text), found = { from, at: m ? m.index : Number.POSITIVE_INFINITY, end: m ? re.lastIndex : 0 };
+    this.seen.set(re, found);
+    return found;
+  }
+  /** Does a line of the structure stand between these places? */
+  private holdsStructure(from: number, to: number) {
+    const found = this.ahead(STRUCTURE_AHEAD, from);
+    return found.at < to && (found.end <= to || STRUCTURE.test(this.text.slice(from, to)));
+  }
+
+  commentEnd(from: number): number {
+    const { text, limit } = this;
+    const { at } = this.ahead(CLOSE, from), first = at < limit ? at + 1 : -1;
+    let end = first;
+    if (first >= 0 && text.slice(from + 1, first).includes('{')) { end = this.closing(from); if (end > limit) end = -1; }
     if (end >= 0 && end === first) {
       if (!this.tookStructure(from, end)) return end;
     } else {
-      if (end >= 0 && !STRUCTURE.test(text.slice(first, end - 1))) return end;
+      if (end >= 0 && !this.holdsStructure(first, end - 1)) return end;
       this.far.add(from);
-      if (first >= 0 && (!STRUCTURE.test(text.slice(from, first - 1)) || this.isDocumentation(from, first))) return first;
+      if (first >= 0 && (!this.holdsStructure(from, first - 1) || this.isDocumentation(from, first))) return first;
     }
     this.far.add(from);
     this.torn = true;
     this.problem('unclosed-comment', from, 1);
     const trigger = end === first && end >= 0 ? TRIGGER_END.exec(text.slice(from, end)) : null;
-    const next = RESUME.exec(text.slice(from, limit));
-    return Math.min(trigger ? from + trigger.index : limit, next ? from + next.index : limit);
+    const next = this.ahead(RESUME, from);
+    return Math.min(trigger ? from + trigger.index : limit, next.end <= limit ? next.at : limit);
   }
   /** In code an END follows every comment. Where a section or the next entry follows, the `}` belonged to them. */
   private tookStructure(from: number, end: number): boolean {

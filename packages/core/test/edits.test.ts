@@ -72,12 +72,23 @@ test('FMT-060: a part is not read alone when the text far behind it counts', () 
   // The change makes A longer by exactly one function, and what stands behind the section was not understood.
   const equal = `${head}  CODE\r\n  {\r\n${[...'ABCDE'].map(n => fn(n)).join('')}${end}  {\r\n    foo\r\n  }\r\n}\r\n`;
   const layout = `${head}  RDLDATA\r\n  {\r\n    abc\r\n  }\r\n  CODE\r\n  {\r\n${fn('A')}${fn('B')}${end}}\r\n`;
+  // An ActionList that is not closed takes the space before the next section; a '}' there takes the line start from its name.
+  const open = 'OBJECT Page 50000 A\r\n{\r\n  PROPERTIES\r\n  {\r\n    SourceTable=Table18;\r\n    ActionList=ACTIONS\r\n    {\r\n      { 1   ;0   ;ActionContainer;\r\n                  Name=x }\r\n  CONTROLS\r\n  {\r\n    { 1   ;0   ;Container ;\r\n                ContainerType=ContentArea }\r\n\r\n  }\r\n  CODE\r\n  {\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n';
+  // Whether the first layout reaches to the mark depends on a line far behind it.
+  const marks = `${head}  RDLDATA\r\n  {\r\n    x\r\n  }\r\n  CODE\r\n  {\r\n${fn('A', '{\r\nOBJECT Table 18\r\n      }')}${end}  RDLDATA\r\n  {\r\n    y\r\n    END_OF_RDLDATA\r\n  }\r\n}\r\n`;
   const tries: [string, number, string][] = [
     [equal, equal.indexOf('1;'), ' ( '.padEnd(fn('A').length)],
     ['OBJECT t 3\n{CODE\r{{\nCODE\n{t BEGIN END.}}', 27, '}'],
     ['OBJECT e 0\n{CODE\n{{\nCONTROLS\r{{\nk=}}}', 34, '{'],
     [layout, layout.lastIndexOf('1;'), 'END_OF_RDLDATA'],
+    [open, open.indexOf('  CONTROLS'), '    }'],
+    [marks, marks.indexOf('OBJECT Table'), ' '],
+    ['OBJECT e 6\n{CODE\n{\n}VAR\n}\nE', 24, '{'],
+    ['OBJECT a 5\n{FIELDS\n{{\nOnV{\rFIELDS\n{{\nOna=BEGIN{\r}', 25, '=x'],
   ];
+  const noFunction = new CalDocument('OBJECT a 5\n{CODE\n{LOCAL{\nPROCEDURE A@1();\r\n)');
+  noFunction.edit({ start: 25, end: 43, text: '' });
+  expect(dump(noFunction.root)).toBe(dump(new CalDocument(noFunction.text).root));
   for (const [text, at, what] of tries) {
     const doc = new CalDocument(text), before = dump(doc.root);
     doc.edit({ start: at, end: at, text: what });
@@ -158,6 +169,47 @@ test.each(ENTRIES)('A9: without any single token of a %s entry, the entries afte
   }
   expect(many, 'more than one error for one mistake').toEqual([]);
   expect(silent, 'a missing sign without an error').toEqual([]);
+});
+
+test('Q-PER-1: the first line of a field, a property, a key and the documentation are read in part', () => {
+  const text = 'OBJECT Table 50000 A\r\n{\r\n  PROPERTIES\r\n  {\r\n    CaptionML=ENU=Old;\r\n  }\r\n  FIELDS\r\n  {\r\n    { 1   ;   ;First               ;Code20        }\r\n    { 2   ;   ;Second              ;Integer       ;OnValidate=BEGIN\r\n                                                                Second := 1;\r\n                                                              END;\r\n                                                               }\r\n  }\r\n  KEYS\r\n  {\r\n    {    ;First                                   ;Clustered=Yes }\r\n  }\r\n  CODE\r\n  {\r\n\r\n    BEGIN\r\n    {\r\n      Changed\r\n    }\r\n    END.\r\n  }\r\n}\r\n';
+  for (const place of ['Old', 'First ', 'Code20', 'Second ', 'Clustered', 'Changed']) for (const sign of ['x', ';', '}', '{', "'", '\r\n']) {
+    const doc = new CalDocument(text), at = text.indexOf(place) + 2;
+    doc.edit({ start: at, end: at, text: sign });
+    expect(dump(doc.root), `${sign} in ${place}`).toBe(dump(new CalDocument(doc.text).root));
+    if (sign === 'x') expect(doc.lastParse, place).toBe('part');
+  }
+});
+
+test('Q-PER-1: many changes at once give the same as one after another', () => {
+  const rnd = random(9);
+  for (const [file, text] of cases) for (const count of [1, 2, 5, 8, 30]) {
+    const cuts = Array.from({ length: count * 2 }, () => Math.floor(rnd() * (text.length + 1))).sort((a, b) => b - a);
+    const edits = Array.from({ length: count }, (_, i) => ({ start: cuts[i * 2 + 1], end: cuts[i * 2], text: SNIPPETS[Math.floor(rnd() * SNIPPETS.length)] }));
+    let wanted = text;
+    for (const e of edits) wanted = [wanted.slice(0, e.start), e.text, wanted.slice(e.end)].join('');
+    const doc = new CalDocument(text);
+    doc.editAll(edits);
+    expect(doc.text, file).toBe(wanted);
+    expect(dump(doc.root), file).toBe(dump(new CalDocument(wanted).root));
+  }
+});
+
+test('Q-COR-3: damage that repeats does not make reading slow', () => {
+  const code = (s: string) => `OBJECT Codeunit 1 A\r\n{\r\n  CODE\r\n  {\r\n    PROCEDURE A@1();\r\n    BEGIN\r\n${s}\r\n    END;\r\n\r\n    BEGIN\r\n    END.\r\n  }\r\n}\r\n`;
+  const texts: [string, string][] = [
+    ['brackets behind an open comment', code(`      { x\r\n      ${'[1]'.repeat(5000)} := 1;`)],
+    ['comments in comments', code('      { a { b }\r\n      x := 1;\r\n'.repeat(6000))],
+    ['open comments', code('BEGIN\r\n{\r\n'.repeat(20000))],
+    ['functions with an open comment', code('    END;\r\n\r\n    PROCEDURE B@2();\r\n    BEGIN\r\n      { x\r\n'.repeat(3000))],
+    ['open brackets', `OBJECT Table 1 A\r\n{\r\n  PROPERTIES\r\n  {\r\n${'    x=[a;\r\n'.repeat(20000)}  }\r\n}\r\n`],
+  ];
+  for (const [what, text] of texts) {
+    const start = performance.now();
+    sound(new CalDocument(text), what);
+    // Seconds, not milliseconds: before, each of these took from ten seconds to for ever.
+    expect(performance.now() - start, what).toBeLessThan(4000);
+  }
 });
 
 test('nothing nests without limit', () => {

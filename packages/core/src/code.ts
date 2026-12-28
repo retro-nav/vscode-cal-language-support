@@ -571,6 +571,13 @@ export class CodeParser extends Lexer {
     }
     return false;
   }
+  /** Reads one of them again; an empty gap when an edit has made it something else. */
+  protected documentationOrFunction(isFunction: boolean) {
+    const documentation = this.t === K.Begin && this.atDocumentation();
+    if (documentation && !isFunction) this.documentation();
+    else if (isFunction && !documentation && this.atDeclaration()) this.function();
+    else { this.open(K.NotUnderstood); this.close(); }
+  }
   private documentation() {
     this.open(K.DocumentationTrigger);
     this.bump(); this.bump(); this.bump();

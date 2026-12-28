@@ -182,7 +182,10 @@ export class Parser extends CodeParser {
     if (end >= 0 && other < 0) {
       this.leaf(K.Raw, end + 7 + name.length);
       this.closingBrace();
-    } else this.unknownSection(indent);
+    } else {
+      if (end >= 0) this.far.add(this.pos); // the line of another object, somewhere before the mark, has decided this
+      this.unknownSection(indent);
+    }
   }
   /** Kept as it is, up to the brace at the section's own indentation (FMT-023). */
   private unknownSection(indent: number) {
@@ -416,11 +419,15 @@ export class Parser extends CodeParser {
     while (j >= 0 && isBlank(this.text.charCodeAt(j))) j--;
     return (j < 0 || isEol(this.text.charCodeAt(j))) && this.closesEntry(i);
   }
+  /** The last search for a bracket that found none, and where it stopped. From a later start it would stop there too. */
+  private noBracket = { from: 0, to: -1, inEntry: false };
   /** The bracket that ends a value. Texts may contain brackets, and they need not balance. */
   private closingBracket(from: number, inEntry: boolean): number {
     const { text } = this;
-    let depth = 0, fallback = -1;
-    for (let i = from; i < text.length; i++) {
+    const none = this.noBracket;
+    if (inEntry === none.inEntry && from >= none.from && from < none.to - 10) { this.far.add(from); return -1; } // 10: how far the search looks back
+    let depth = 0, fallback = -1, i = from;
+    for (; i < text.length; i++) {
       const c = text.charCodeAt(i);
       if (c === 91) depth++;
       else if (c === 93) {
@@ -444,6 +451,7 @@ export class Parser extends CodeParser {
         }
       }
     }
+    if (fallback < 0) this.noBracket = { from, to: i, inEntry };
     this.far.add(from);
     return fallback;
   }
@@ -805,14 +813,16 @@ export class Parser extends CodeParser {
 
   // ---- reading one part again
 
-  /** Reads the single function, entry or property that starts at `pos`. */
+  /** Reads the single function, entry, property, section or documentation that starts at `pos`. */
   part(kind: number, context: Context): Green {
     this.leave();
     this.context = context;
     if (kind === K.VarSection) { this.inProperty = false; this.start(); this.varSection(); }
     else if (kind === K.Entry) this.entry(context);
+    else if (kind === K.Section) this.section(context.section, context.isQuery);
+    else if (kind === K.DocumentationTrigger) { this.inProperty = false; this.start(); this.documentationOrFunction(false); }
     else if (kind === K.Property) { this.entryFound = context.inEntry ? 0 : -1; this.property(context); }
-    else { this.inProperty = false; this.start(); this.function(); }
+    else { this.inProperty = false; this.start(); this.documentationOrFunction(true); }
     return this.take();
   }
   /** Reads the declarations from `pos` up to one that `known` recognises; null if there is none. The result only holds them together. */

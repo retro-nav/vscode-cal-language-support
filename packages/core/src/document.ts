@@ -12,6 +12,18 @@ interface Read { start: number; end: number; far: number[] }
 
 /** With more unclosed places than this, reading everything is simpler than checking each of them. */
 const MAX_FAR = 8;
+/** More changes at once than this, as from Replace All, and reading everything once is faster. */
+const MAX_EDITS = 8;
+const QUERY = /^OBJECT[ \t]+\[?[ \t]*Query\b/i;
+const HEADER = /^[ \t]*(?:OBJECT[ \t]|[A-Z][A-Z-]+[ \t]*[\r\n])/i;
+
+/** The text after changes that stand in it from the last to the first. */
+export function applyEdits(text: string, edits: readonly Edit[]): string {
+  const pieces: string[] = [];
+  let rest = text.length;
+  for (const e of edits) { pieces.push(text.slice(e.end, rest), e.text); rest = e.start; }
+  return text.slice(0, rest) + pieces.reverse().join('');
+}
 
 /** Source text with its tree, kept up to date through edits. */
 export class CalDocument {
@@ -36,7 +48,25 @@ export class CalDocument {
     this.lastParse = 'full';
   }
 
-  edit({ start, end, text }: Edit) {
+  edit(edit: Edit) { if (!this.tryEdit(edit)) this.readAll(); }
+
+  /** Several changes at once, the last one in the text first, so that none moves another. Everything is read at most once. */
+  editAll(edits: readonly Edit[]) {
+    let done = 0;
+    if (edits.length <= MAX_EDITS) while (done < edits.length && this.tryEdit(edits[done])) done++;
+    if (done === edits.length) return;
+    // The change that could not be read in part is in the text already.
+    this.text = applyEdits(this.text, edits.slice(edits.length <= MAX_EDITS ? done + 1 : 0));
+    this.readAll();
+  }
+
+  /** Changes the text, and the tree as far as reading a part is enough. False when everything has to be read. */
+  private tryEdit(edit: Edit): boolean {
+    if (!this.editPart(edit)) return false;
+    this.lastParse = 'part';
+    return true;
+  }
+  private editPart({ start, end, text }: Edit): boolean {
     const old = this.text, delta = text.length - (end - start);
     // Everything that needs the text as it was is looked up before it changes.
     const few = this.far.length <= MAX_FAR, part = few ? this.partAround(start, end) : null;
@@ -44,25 +74,49 @@ export class CalDocument {
     this.text = old.slice(0, start) + text + old.slice(end);
     // This mark is searched for through the whole file (FMT-022).
     const mark = /END_OF_(?:RDLDATA|WORDLAYOUT)/, near = (s: string, to: number) => mark.test(s.slice(Math.max(0, start - 20), to + 20));
-    if (!few || near(old, end) || near(this.text, start + text.length)) { this.readAll(); return; }
+    if (!few || near(old, end) || near(this.text, start + text.length)) return false;
     let read = part && this.readPart(part, delta, start + text.length);
     if (read === null) read = this.readRun(start, end, delta);
-    if (!read) { this.readAll(); return; }
+    if (read === null) { const section = this.sectionAround(start, end); read = section && this.readPart(section, delta, start + text.length); }
+    if (!read) return false;
     const done = new Set<number>();
     for (const other of others) {
       if (other.at >= read.start && other.at < read.end) continue;
       const last = other.part?.path[other.part.path.length - 1];
-      if (!last) { this.readAll(); return; }
+      if (!last) return false;
       if (done.has(last.start)) continue;
       done.add(last.start);
       // Nothing before the edited part has moved; everything behind it has, by the same distance.
       const again = this.partAt(last.start > read.start ? last.start + delta : last.start, last.node.kind);
       const found = again && this.readPart({ path: again, context: other.part!.context }, 0);
-      if (!found) { this.readAll(); return; }
+      if (!found) return false;
       read.far.push(...found.far);
     }
     this.far = read.far;
-    this.lastParse = 'part';
+    return true;
+  }
+
+  /** The section that holds the change behind its brace, unless it is code or a layout. For changes to the first line of an entry or property. */
+  private sectionAround(start: number, end: number): { path: Placed[]; context: Context } | null {
+    const path: Placed[] = [{ node: this.root, start: 0 }];
+    let context: Context | null = null, isQuery = false;
+    for (;;) {
+      const { node, start: from } = path[path.length - 1];
+      let at = from, next: Placed | undefined;
+      for (const c of node.children ?? []) { if (at + c.width > start) { next = { node: c, start: at }; break; } at += c.width; }
+      if (!next || (next.node.kind !== K.ObjectDecl && next.node.kind !== K.Section) || end >= next.start + next.node.width) break;
+      if (next.node.kind === K.ObjectDecl) isQuery = QUERY.test(this.text.slice(next.start, next.start + 40));
+      else {
+        const children = next.node.children!, brace = children.findIndex(c => c.kind === K.LBrace);
+        let inside = next.start;
+        for (let i = 0; i <= brace; i++) inside += children[i].width;
+        const section = this.text.slice(next.start, next.start + children[0].width);
+        if (brace < 0 || start < inside || section === 'CODE' || children.some(c => c.kind === K.Raw || c.kind === K.OpaqueBlock)) break;
+        context = { section, isQuery, inEntry: false };
+      }
+      path.push(next);
+    }
+    return context && { path, context };
   }
 
   /** The node of this kind that begins exactly here. */
@@ -94,7 +148,7 @@ export class CalDocument {
       // A trigger whose end is missing looked for it here, and took this brace for a comment.
       if (child.kind === K.Entry && before?.kind === K.Entry && before.hasProblem && !this.beginsNumbered(childAt)) break;
       path.push({ node: child, start: childAt });
-      if (child.kind === K.ObjectDecl) context = { ...context, isQuery: /^OBJECT[ \t]+\[?[ \t]*Query\b/i.test(this.text.slice(childAt, childAt + 40)) };
+      if (child.kind === K.ObjectDecl) context = { ...context, isQuery: QUERY.test(this.text.slice(childAt, childAt + 40)) };
       if (child.kind === K.Section || child.kind === K.ActionList) {
         const name = this.text.slice(childAt, childAt + child.children[0].width);
         context = { ...context, section: name, inEntry: false };
@@ -105,9 +159,11 @@ export class CalDocument {
       const header = child.kind === K.Function ? parameters(child, childAt) : Number.POSITIVE_INFINITY;
       const behindFirstLine = unchanged || (child.children[0].kind === K.Attribute
         ? start > header && lineEnds(header) // attributes belong to the declaration on the line below them
-        : lineEnds(start) || start > header);
+        // `VAR` with a '{' on the next line looks like a section to the '}' before it, so what follows the word must stay.
+        : child.kind === K.VarSection ? /\S/.test(this.text.slice(childAt + child.children[0].width, start)) && lineEnds(start)
+          : lineEnds(start) || start > header);
       const replaceable = child.kind === K.Function || child.kind === K.EventHandler || child.kind === K.Entry || child.kind === K.Property
-        || (child.kind === K.VarSection && node.kind === K.Section);
+        || child.kind === K.DocumentationTrigger || (child.kind === K.VarSection && node.kind === K.Section);
       if (child.kind === K.Property && node.kind === K.Entry && node.hasProblem) continue; // only the first problem of an entry is shown
       if (replaceable && behindFirstLine && end < childAt + child.width) { best = path.length - 1; bestContext = context; }
       if (child.kind === K.Function || child.kind === K.EventHandler) break;
@@ -127,8 +183,8 @@ export class CalDocument {
    */
   private readPart({ path, context }: { path: Placed[]; context: Context }, delta: number, typed?: number): Read | null | undefined {
     const { node, start } = path[path.length - 1], next = start + node.width + delta;
-    // What follows on the same line may count only at the beginning of a line, and that has changed.
-    if (typed !== undefined && node.kind !== K.Property && !/[\r\n]/.test(this.text.slice(typed, next)) && /^[ \t]*\S/.test(this.text.slice(next, next + 200))) return null;
+    // What follows on the same line may count only at the beginning of a line, and that has changed. Behind a property only a section or object does.
+    if (typed !== undefined && !/[\r\n]/.test(this.text.slice(typed, next)) && (node.kind === K.Property ? HEADER : /^[ \t]*\S/).test(this.text.slice(next, next + 200))) return null;
     const parser = new Parser(this.text, start);
     const fresh = parser.part(node.kind, context);
     const end = start + fresh.width;
@@ -138,7 +194,7 @@ export class CalDocument {
     for (const at of parser.far) if (at <= start || at >= end) return null; // it belongs to what follows
     if (end !== next) {
       // A comment that is opened or closed at the end takes the space behind the part, or gives it back.
-      if (typed === undefined || node.kind === K.Property || siblings[index + 1]?.width === 0) return null;
+      if (typed === undefined || node.kind === K.Property || node.kind === K.Section || siblings[index + 1]?.width === 0) return null;
       const space = siblings[index + 1]?.kind === K.Whitespace ? 1 : 0;
       const after = next + (space && siblings[index + 1].width);
       if (end > after || /[^\s\x00-\x1f]/.test(this.text.slice(Math.min(end, next), after))) return null;

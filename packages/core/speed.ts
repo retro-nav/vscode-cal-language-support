@@ -1,5 +1,5 @@
 // Measures Q-PER-1 on one object of 3.5 MB, joined from the functions of cal-open-library: opening it, and typing in it.
-import { largeObject } from './large.ts';
+import { largeObject, largeTable } from './large.ts';
 import { CalDocument, Lines, folds, outline } from './src/index.ts';
 
 const BUDGET = 100, text = largeObject();
@@ -38,6 +38,13 @@ for (const what of ['x', ';', '{', "'", '"', '(', '\r\n', 'END']) for (let i = 0
 }
 const anyplace = report('one sign at any place', anywhere);
 console.log(`read in full: ${full} of ${anywhere.length}`);
+const table = largeTable(), tableDoc = new CalDocument(table.text);
+let outside = 0;
+for (const [name, at] of Object.entries(table.places)) {
+  let whole = 0;
+  outside = Math.max(outside, report(`table: one key in ${name}`, Array.from({ length: 40 }, (_, i) => ms(() => { tableDoc.edit(i % 2 ? { start: at, end: at + 1, text: '' } : { start: at, end: at, text: 'x' }); tableDoc.problems(); if (tableDoc.lastParse === 'full') whole++; }))));
+  if (whole) { console.log(`read in full: ${whole} of 40`); outside = BUDGET; }
+}
 const lines = new Lines(doc.text);
 report('outline', Array.from({ length: 10 }, () => ms(() => outline(doc))));
 report('folding', Array.from({ length: 10 }, () => ms(() => folds(doc, lines))));
@@ -55,4 +62,4 @@ for (let i = 0; i < 25; i++) {
 const opening = report('opening a comment, and removing it', open);
 const worst = report('one key inside an open comment', inside);
 console.log(`read in part: ${parts - before} of ${open.length + inside.length}`);
-process.exit(Math.max(plain, anyplace, signature, declaration, opening, worst) < BUDGET && damaged < BUDGET * 5 ? 0 : 1);
+process.exit(Math.max(plain, anyplace, outside, signature, declaration, opening, worst) < BUDGET && damaged < BUDGET * 5 ? 0 : 1);

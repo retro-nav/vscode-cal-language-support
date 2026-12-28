@@ -1,6 +1,6 @@
 // Measures Q-PER-1 as an editor sees it: from the change to the diagnostics, through the packaged server in a process of its own.
 import { fork } from 'node:child_process';
-import { largeObject } from '../core/large.ts';
+import { largeObject, largeTable } from '../core/large.ts';
 
 const BUDGET = 100;
 const text = largeObject(), lines = text.split(/\r\n|\n|\r/); // the library has both kinds
@@ -52,6 +52,26 @@ await type('1 + ', 10); // warm up
 const plain = await type('1 + ', 120), comment = await type('{', 40), any = await type('x', 120, everywhere);
 const worst = Math.max(report('one key anywhere, until its problems are shown', any.shown), report('one key, until its problems are shown', plain.shown), report('opening a comment, until its problems are shown', comment.shown));
 report('one key, until outline and folding are there too', plain.outlined);
+
+// A table: the places outside code, and Replace All in every field at once.
+const table = largeTable(), other = { uri: 'file:///table.cal' };
+const send = (contentChanges: object[]) => { const done = diagnostics(++version); start = performance.now(); tell('textDocument/didChange', { textDocument: { ...other, version }, contentChanges }); return done.then(d => { if (d.length) throw new Error('the change made a problem'); return performance.now() - start; }); };
+const opened = diagnostics(++version);
+tell('textDocument/didOpen', { textDocument: { ...other, languageId: 'cal', version, text: table.text } });
+await opened;
+const tableLines = table.text.split(/\r\n|\n|\r/);
+const outside: number[] = [];
+for (const [name, at] of Object.entries(table.places)) {
+  const before = table.text.slice(0, at).split(/\r\n|\n|\r/), line = before.length - 1, character = before[line].length;
+  const times: number[] = [];
+  for (let i = 0; i < 20; i++) {
+    times.push(await send([{ range: { start: { line, character }, end: { line, character } }, text: 'x' }]));
+    times.push(await send([{ range: { start: { line, character }, end: { line, character: character + 1 } }, text: '' }]));
+  }
+  outside.push(report(`one key in ${name}, until its problems are shown`, times));
+}
+const everyField = tableLines.flatMap((l, line) => { const c = l.indexOf(';Code20 '); return c < 0 ? [] : [{ range: { start: { line, character: c + 1 }, end: { line, character: c + 7 } }, text: 'Code30' }]; }).reverse();
+console.log(`Replace All, ${everyField.length} changes: ${(await send(everyField)).toFixed(0)} ms`);
 server.removeAllListeners('exit');
 server.kill();
-process.exit(worst < BUDGET ? 0 : 1);
+process.exit(Math.max(worst, ...outside) < BUDGET ? 0 : 1);

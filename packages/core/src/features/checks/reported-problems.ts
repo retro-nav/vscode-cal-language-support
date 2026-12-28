@@ -1,8 +1,9 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { pathTo } from '../../document/place-queries.ts';
+import { endOf, pathTo } from '../../document/place-queries.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
+import { skipSpace } from '../../text/chars.ts';
 import type { CodeProblem } from './code-problem.ts';
 import { ROUTINES, routineProblems, routinesIn } from './routine-problems.ts';
 import { nameProblems } from './semantic-problems.ts';
@@ -18,7 +19,7 @@ interface ReportedProblem {
 
 /** What is shown to users beside the errors of syntax. What other checks find is only measured, until it is proven that C/SIDE rejects it (OQ-15). */
 export const reportedProblems = {
-  'unknown-name': { rule: 'SEM-003', message: "Nothing here has the name '{0}'." },
+  'unknown-name': { rule: 'SEM-003', message: "There is no '{0}' that can be used here." },
   'duplicate-name': { rule: 'SEM-004', message: "'{0}' is declared twice in one place." },
   'too-few-arguments': { rule: 'SEM-008', message: "Too few arguments: '{0}' takes {1}, and here: {2}." },
   'too-many-arguments': { rule: 'SEM-008', message: "Too many arguments: '{0}' takes {1}, and here: {2}." },
@@ -37,27 +38,34 @@ export const reportedProblems = {
   'case-on-record': { rule: 'SEM-014', message: "CASE cannot compare the record '{0}'; name one of its fields." },
   'array-too-large': { rule: 'SEM-015', message: 'An array has at most 10 dimensions and 1,000,000 elements.' },
   'subscriber-with-return-value': { rule: 'SEM-017', message: 'An event subscriber cannot have a return value.' },
-  'silences-nothing': {
+  'incomplete-silencing': {
     rule: 'FMT-061',
-    message: 'This comment silences nothing. Write the code of a problem and a reason: // cal-off unknown-name: why',
+    message: 'To silence a problem here, write its code and the reason: // cal-off unknown-name: why',
     isWarning: true,
   },
+  'cannot-be-silenced': { rule: 'FMT-061', message: "A comment cannot silence '{0}'.", isWarning: true },
 } satisfies Record<string, ReportedProblem>;
 
 export type ReportedProblemCode = keyof typeof reportedProblems;
 
-const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProblemCode> =>
-  Object.hasOwn(reportedProblems, problem.code);
+const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProblemCode> => isKnownCode(problem.code);
 
 /** Everything to show beside the errors of syntax, piece by piece: between two pieces the caller may do something else, or stop. */
 export function* problemsToReport(doc: CalDocument, meanings: Meanings): Generator<CodeProblem<ReportedProblemCode>[]> {
+  const syntaxErrors = doc.problems().map(({ start }) => start);
+  /** Without those that are only measured, those that a comment silences, and those that a syntax error may have caused. */
+  const reported = (problems: Iterable<CodeProblem>) =>
+    [...problems].filter(isReported).filter((problem) => {
+      const path = pathTo(doc, problem.start + 1);
+      return !isInBrokenStatement(doc.text, path, syntaxErrors) && !silencedCodes(doc, path).has(problem.code);
+    });
   for (const { place } of meanings.parts(0, doc.text.length)) {
     for (const routine of routinesIn(place)) {
-      yield [...loudOnes(doc, routineProblems(doc, routine)), ...uselessSilencings(doc, routine.place)];
+      yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
     }
   }
   for (const piece of meanings.pieces()) {
-    yield loudOnes(doc, meaningProblems(doc, piece));
+    yield reported(meaningProblems(doc, piece));
   }
 }
 
@@ -72,20 +80,16 @@ function* meaningProblems(doc: CalDocument, piece: Piece): Generator<CodeProblem
   }
 }
 
-/** Without those that are only measured, those that a comment silences, and those that a syntax error may have caused. */
-function loudOnes(doc: CalDocument, problems: Iterable<CodeProblem>): CodeProblem<ReportedProblemCode>[] {
-  return [...problems].filter(isReported).filter((problem) => {
-    const path = pathTo(doc, problem.start + 1);
-    return !isInBrokenStatement(path) && !silencedCodes(doc, path).has(problem.code);
-  });
-}
-
-/** One mistake gives one error (F-DIA-1). */
-function isInBrokenStatement(path: Placed[]): boolean {
+/** One mistake gives one error (F-DIA-1). What the parser could not read of a statement stands behind it, so an error there counts as well. */
+function isInBrokenStatement(text: string, path: Placed[], syntaxErrors: number[]): boolean {
   const statement = path.findLast(
     ({ node }) => node.kind > SyntaxKind.Block && node.kind <= SyntaxKind.Call && node.kind !== SyntaxKind.CaseLine,
   );
-  return statement?.node.hasProblem === true;
+  if (!statement) {
+    return false;
+  }
+  const behind = skipSpace(text, endOf(statement));
+  return syntaxErrors.some((at) => at >= statement.start && at <= behind);
 }
 
 function silencedCodes(doc: CalDocument, path: Placed[]): Set<string> {
@@ -94,10 +98,21 @@ function silencedCodes(doc: CalDocument, path: Placed[]): Set<string> {
   return new Set(silencings.filter(({ hasReason }) => hasReason).flatMap(({ codes }) => codes));
 }
 
-function uselessSilencings(doc: CalDocument, routine: Placed): CodeProblem<ReportedProblemCode>[] {
-  return [...silencingsIn(doc, routine)]
-    .filter(({ codes, hasReason }) => !hasReason || !codes.length || codes.some((code) => !canBeSilenced(code)))
-    .map(({ place }) => ({ code: 'silences-nothing', start: place.start, end: place.start + place.node.width }));
+function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodeProblem<ReportedProblemCode>> {
+  for (const { place, codes, hasReason } of silencingsIn(doc, routine)) {
+    const { start } = place;
+    const end = endOf(place);
+    const unknown = codes.filter((code) => !canBeSilenced(code));
+    if (unknown.length) {
+      yield { code: 'cannot-be-silenced', start, end, details: [unknown.join(', ')] };
+    } else if (!hasReason || !codes.length) {
+      yield { code: 'incomplete-silencing', start, end };
+    }
+  }
 }
 
-const canBeSilenced = (code: string) => Object.hasOwn(reportedProblems, code) && code !== 'silences-nothing';
+const canBeSilenced = (code: string) => {
+  const problem: ReportedProblem | undefined = isKnownCode(code) ? reportedProblems[code] : undefined;
+  return problem !== undefined && !problem.isWarning;
+};
+const isKnownCode = (code: string): code is ReportedProblemCode => Object.hasOwn(reportedProblems, code);

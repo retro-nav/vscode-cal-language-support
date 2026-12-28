@@ -76,7 +76,7 @@ test('F-DIA-2, SEM-003, SEM-008: an error says what is wrong, on the right words
   expect(name).toMatchObject({
     severity: DiagnosticSeverity.Error,
     range: { start: { line, character: 6 }, end: { line, character: 10 } },
-    message: "Nothing here has the name 'Totl'.",
+    message: "There is no 'Totl' that can be used here.",
   });
   expect(name.codeDescription?.href).toMatch(/\/10-compile-time-rules\.md$/);
   expect(call.message).toBe("Too few arguments: 'Moor' takes 1, and here: 0.");
@@ -119,19 +119,20 @@ test('SEM-100: what another file declares counts at once, and nothing is said ab
 test('F-DIA-7, FMT-061: a comment with a reason silences; without one it is marked itself, as a warning', async () => {
   const uri = uriOf('silent.txt');
   await openDocument(editor, uri, harbour('// cal-off unknown-name', 'Totl := 1;'));
-  await waitFor(uri, ['silences-nothing', 'unknown-name']);
+  await waitFor(uri, ['incomplete-silencing', 'unknown-name']);
   expect(published.get(uri)!.diagnostics[0].severity).toBe(DiagnosticSeverity.Warning);
   await editor.sendNotification('textDocument/didChange', {
     textDocument: { uri, version: 2 },
-    contentChanges: [{ text: harbour('// cal-off unknown-name: comes with an add-in', 'Totl := 1;') }],
+    contentChanges: [{ text: harbour('// cal-off unknown-name: comes with an add-in', 'Totl := 1;', 'Pier.Moor;') }],
   });
-  await untilSearched();
-  expect(codesOf(uri)).toEqual([]);
+  await waitFor(uri, ['too-few-arguments']); // so it was searched
 });
 
 test('SEM-101: the old side of a comparison is not judged by what is true now', async () => {
-  const uri = 'git:/old.txt';
+  const [uri, current] = ['git:/old.txt', uriOf('current.txt')];
   await openDocument(editor, uri, harbour('Totl := 1;'));
+  await openDocument(editor, current, `${harbour('Totl := 1;')}\n${' '.repeat(100)}`);
+  await waitFor(current, ['unknown-name']);
   await untilSearched();
   expect(codesOf(uri)).toEqual([]);
 });

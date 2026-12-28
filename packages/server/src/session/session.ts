@@ -56,7 +56,12 @@ export class Session {
       () => this.support,
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
-    this.problemSearch = new ProblemSearch(this, (document) => publish(this, document));
+    this.problemSearch = new ProblemSearch(
+      this,
+      (document) => publish(this, document),
+      (error) =>
+        connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
+    );
   }
 
   /** The place of the cache comes with the first message, so the index that keeps one is made then. */

@@ -1,11 +1,11 @@
 {
   "shown": [
     "15 condition-not-boolean 1",
-    "20 silences-nothing // cal-off unknown-name",
+    "20 incomplete-silencing // cal-off unknown-name",
     "21 unknown-name Total1",
-    "26 silences-nothing // cal-off unknown-nme: a slip",
+    "26 cannot-be-silenced // cal-off unknown-nme: a slip",
     "27 unknown-name Total2",
     "34 unknown-name Total3",
-    "39 silences-nothing // cal-off"
+    "39 incomplete-silencing // cal-off"
   ]
 }

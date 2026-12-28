@@ -37,7 +37,7 @@ const OPERATOR_OF_ASSIGNMENT = new Map<number, number>([
 const BOOLEAN: Type = { kind: 'Boolean' };
 const INTEGER: Type = { kind: 'Integer' };
 
-/** What does not go together. Measured only: which of these C/SIDE rejects is not proven (OQ-15). */
+/** What does not go together. Only conditions and `CASE` are shown: of the others it is not proven which C/SIDE rejects (OQ-15). */
 export function* typeProblems(code: Placed, types: ExpressionTypes): Generator<TypePair> {
   for (const pair of typePairs(code, types)) {
     if (pair.fits === false) {

@@ -40,7 +40,7 @@ const codeunitWith = (...lines: string[]) =>
     '{',
     '  CODE',
     '  {',
-    '    PROCEDURE Run@1();',
+    '    PROCEDURE Run@1(a@1000 : Text;b@1001 : Boolean;c@1002 : Text;d@1003 : Text);',
     '    BEGIN',
     ...lines.map((line) => `      ${line}`),
     '    END;',

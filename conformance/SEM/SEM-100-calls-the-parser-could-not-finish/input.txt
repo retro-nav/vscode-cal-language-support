@@ -1,0 +1,28 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Total@1000 : Integer;
+      Full@1001 : Boolean;
+
+    PROCEDURE Moor@1(Rope@1000 : Integer;Pier@1001 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE Calls@2();
+    BEGIN
+      Moor 1,2);
+      Totl +
+      Total := 1;
+      IF Full THEN Moor 3;
+      Moor(4);
+    END;
+
+    BEGIN
+    END.
+  }
+}

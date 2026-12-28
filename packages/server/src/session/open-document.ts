@@ -97,6 +97,11 @@ export class OpenDocument {
     this.searchedState = this.derive(true, generation);
   }
 
+  forgetProblems() {
+    this.foundProblems = [];
+    this.searchedState = undefined;
+  }
+
   /** Replace All and several cursors send many changes, from the last in the text to the first. Those are read together. */
   apply(changes: readonly TextDocumentContentChangeEvent[], version: number) {
     let batch: Edit[] = [];

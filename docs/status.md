@@ -17,7 +17,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
-| Test cases | [`conformance/`](../conformance/README.md) | 284 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 286 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -60,7 +60,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | Fields in the code of CRONUS, compared with its compiled C# (`product-binding`) | 55,587 functions, 161,235 fields, no difference. [What it cannot see](../specs/002-meaning.md#work-order): 2,343 functions, some fields before `::`, everything but fields |
 | Semantic checks on compiled code: unknown names, names given twice, numbers of arguments | none of 254,104 calls in CRONUS is wrong, and none of 35 reaches another function of the same name than NAV's compiler chose (`product-binding`); none in `cal-open-library`, 54 public files and NAV's 41 exports (`corpus-problems`), except one real mistake in Microsoft's test codeunit 146038 |
 | Pairs of types that have to go together in the code of CRONUS: assignments, conditions, operators, comparisons, arguments (`product-types`) | both types known for 435,623 of 466,441 pairs, and none that we call impossible. None in the files of `corpus-problems` either |
-| Checks of functions: `EXIT(value)`, publishers, subscribers, try functions, sizes of arrays | none fires in 220 files with full declarations. In CRONUS no function or trigger without a return value has `EXIT(value)` (counted in its listings; the rest is not visible there) |
+| Checks of functions: `EXIT(value)`, publishers, subscribers, try functions, sizes of arrays | none fires in 220 files with full declarations (`corpus-problems`, run a second time with the folders `corpus/public` and `corpus/nav-exports`). In CRONUS no function or trigger without a return value has `EXIT(value)` (counted in its listings; the rest is not visible there) |
 | 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
@@ -169,7 +169,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 2 of its [work order](../specs/004-checking.md#work-order): the types of expressions.
+1. Milestone 4, step 4 of its [work order](../specs/004-checking.md#work-order): what is never used, and what never runs.
 2. Then milestone 5 with a detailed spec first.
 3. Then the owner decides about a release.
 

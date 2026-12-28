@@ -15,6 +15,7 @@ export const hasMetadata = (object: string): boolean => objectFiles.has(`${objec
 
 const namesIn = (files: Iterable<string>, extension: string) =>
   [...files].filter((file) => file.endsWith(extension)).map((file) => file.slice(0, -extension.length));
+export const objectsWithCode = (): string[] => namesIn(objectFiles, '.code');
 export const compiledObjects = (): string[] => namesIn(readdirSync(CSHARP), '.cs');
 /** The numbers of all objects of one type that have metadata. */
 export function numbersOf(type: 'table' | 'page' | 'report' | 'query'): string[] {

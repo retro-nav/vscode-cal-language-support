@@ -16,7 +16,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     Found := FALSE;
   ```
 
-- **Errors that C/SIDE would report**: a name that does not exist, too many or too few arguments, a variable declared twice, `EXIT(value)` where nothing is returned, code in an event publisher. Only what is certain: when a table or object is not in your folder, nothing is said about it. Each kind can be switched off in `cal.problems.off`, or for one function with a comment and a reason behind its `BEGIN`:
+- **Errors that C/SIDE would report**: a name that does not exist, too many or too few arguments, a variable declared twice, `EXIT(value)` where nothing is returned, code in an event publisher. Only what is certain: when a table or object is not in your folder, nothing is said about it. Each kind can be switched off in `cal.problems.off`, or, inside a function or trigger, with a comment and a reason behind its `BEGIN`:
 
   ```
   BEGIN

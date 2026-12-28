@@ -50,7 +50,7 @@ Call        = Postfix ;
 ## Leaving
 
 - **STM-040** `[MS]` `BREAK` leaves the innermost loop. `CurrReport.BREAK` and `currXMLport.BREAK` are functions that also end the trigger.
-- **STM-041** `[MS]` `EXIT` ends the function or trigger, `EXIT(value)` returns a value. `EXIT(value)` is a compile error where no return value is declared ([EXIT](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-repetitive-statements)). The help says so of local functions and of all triggers; `[PRODUCT]` triggers that return something use it 750 times in CRONUS, while no function or trigger without a return value does. Not settled: `EXIT(value)` in a `TryFunction`, in `OnRun` and in events of .NET and add-ins; nobody uses it there.
+- **STM-041** `[MS]` `EXIT` ends the function or trigger, `EXIT(value)` returns a value. `EXIT(value)` is a compile error where no return value is declared ([EXIT](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-repetitive-statements)). The help says so of local functions and of all triggers; `[PRODUCT]` a trigger that returns something may use it. In CRONUS it stands 16,128 times where something is returned, and never in the 47,401 functions and triggers that return nothing. Not settled: `EXIT(value)` in a `TryFunction`, in `OnRun` and in events of .NET and add-ins; nobody uses it there.
 - **STM-042** `[MS]` Without `EXIT(value)` a function returns the default of its return type (`0`, `''`, `FALSE`).
 - **STM-043** `[MS]` `ERROR` ends execution and rolls back. For control-flow analysis these end a path: `EXIT`, `ERROR`, `CurrReport.QUIT/SKIP/BREAK`, `currXMLport.QUIT/SKIP/BREAK`, `BREAK`. `FIELDERROR` also raises an error.
 

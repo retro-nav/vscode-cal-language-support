@@ -1,11 +1,13 @@
 // Proves language rules from CRONUS: compares C/AL with the C# that NAV's own compiler made of it.
 import { countCompiled } from './compiled-code.ts';
 import { compiledBody, compiledOf, listingOf, metadataOf, sourceOf } from './cronus.ts';
+import { countExits } from './exits.ts';
 import { countLinks } from './links.ts';
 import { countColumnsNamedByField, countCountingColumns, hasNumberedColumnFilter } from './query-columns.ts';
 
 const compiled = countCompiled();
 const links = countLinks();
+const exits = countExits();
 const columnNames = countColumnsNamedByField();
 const countingColumns = countCountingColumns();
 
@@ -104,6 +106,11 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
     'assigning to a function with one parameter calls it',
     /SetHideWarrantyWarning := TRUE;/.test(listingOf('table-5902')) &&
       /Rec\.Invoke\(16, new Object\[\]\{true\}\)/.test(compiledBody('table-5902', 'Fault_Reason_Code_a45_OnValidate')),
+  ],
+  [
+    'STM-041',
+    `EXIT(value) stands only where a value is returned: ${exits.exitsWhereSomethingIsReturned} times, and ${exits.exitsWhereNothingIsReturned} times in ${exits.returningNothing} functions and triggers that return nothing`,
+    exits.exitsWhereSomethingIsReturned > 10_000 && exits.exitsWhereNothingIsReturned === 0,
   ],
   [
     'OBJ-003',

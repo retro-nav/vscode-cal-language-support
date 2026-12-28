@@ -3,7 +3,7 @@ import { endOf, firstOfKind } from '../../document/place-queries.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 
 /** `// cal-off unknown-name, too-few-arguments: why` */
-const COMMAND = /^\/\/\s*cal-off\b(?<codes>[^:]*)(?::(?<reason>.*))?$/i;
+const COMMAND = /^\/\/\s*cal-off(?![\w-])(?<codes>[^:]*)(?::(?<reason>.*))?$/i;
 
 /** A comment that silences problems in the function or trigger around it (F-DIA-7). */
 export interface Silencing {

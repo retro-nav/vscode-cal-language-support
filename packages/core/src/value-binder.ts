@@ -260,8 +260,11 @@ export class ValueBinder {
     }
   }
   private comparedField(name: Placed | undefined, left: Type | undefined): Compared | undefined {
+    if (!name) {
+      return undefined;
+    }
     const { column } = this.sides;
-    if (name && column && fold(this.property) === 'columnfilter') {
+    if (column && fold(this.property) === 'columnfilter') {
       return this.column(name, column);
     }
     this.field(name, left);

@@ -42,8 +42,9 @@ async function openObject() {
   const start = performance.now();
   const problems = await client.open(OBJECT, text);
   const milliseconds = performance.now() - start;
+  const { length } = await client.searched(); // every key moves and sends these as well
   console.log(
-    `${(text.length / 1e6).toFixed(1)} million characters; opened with ${problems.length} problems after ${milliseconds.toFixed(0)} ms`,
+    `${(text.length / 1e6).toFixed(1)} million characters; opened with ${problems.length} problems after ${milliseconds.toFixed(0)} ms, ${length} with those of meaning`,
   );
 }
 

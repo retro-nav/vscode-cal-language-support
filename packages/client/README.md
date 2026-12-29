@@ -24,7 +24,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   ```
 
 - **Call hierarchy**: who calls a function and what it calls, step by step across the workspace, and through events to their subscribers.
-- **How often it is used**, above objects, functions and fields; a click shows the list. In more than 50 MB of C/AL nothing is counted until you click. Above a table also the pages that show it. In files with more than 5,000 fields the fields have none. Switch it off with `cal.lenses.uses`.
+- **How often it is used**, above objects, functions and fields; a click shows the list. In more than 50 MB of C/AL it says *show uses* instead of a number. Above a table also the pages that show it. In files with more than 5,000 fields the fields have none. Switch it off with `cal.lenses.uses`.
 - **Deleted objects**: when you delete the file of an object in the editor, or cut out an object that the file had when you opened it, and save, every place that still names it is marked until you repair it or bring the object back. Switching branches marks nothing, nor does saving while the workspace is still being read.
 - **Rename** (preview) for variables, parameters, functions and fields, across the workspace: with quotes where they are needed, in properties, keys and event subscribers too. You see every change first. A name that would mean something else anywhere is refused. Names inside texts, as in `SETVIEW`, are not found. The result has not been tried in C/SIDE yet, so keep a backup.
 - **Quick fixes** (the light bulb): remove the semicolon before `ELSE`, put comparisons in parentheses, correct a misspelt name, declare a missing variable, give an event subscriber the parameters of its event.

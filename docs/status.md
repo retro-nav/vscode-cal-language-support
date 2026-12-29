@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-29: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is in progress on the branch `milestone-4`. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-29: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is built on the branch `milestone-4`, and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -17,7 +17,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
-| Test cases | [`conformance/`](../conformance/README.md) | 320 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 320 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 4 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -74,12 +74,13 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 10.9 to 14.1 s; at most 1,240 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit: with other programs using six of eight cores it took 17.8 to 34 s |
 | The same again from the cache, somebody typing meanwhile | within the budget of 3 s in the run that met every budget; one file 1.8 s. On a very busy computer 3.7 to 4.1 s and 3.1 to 4.6 s |
 | Uses of a word in one file of 300 MB (`speed-index`) | up to 1.8 GB while searching, in 10,000 files 1.5 GB. The budget of 1.5 GB is about the index |
-| Somebody typing in an object of 3.5 MB with 12,289 errors, while uses are searched in 300 MB (`speed-index`) | p95 35 to 40 ms; on a very busy computer 33 to 101 ms. Before only 1,000 problems were sent, 63 to 408 ms; budget 100 (Q-PER-4) |
-| 40 lenses of a table counted in 48 MB (`speed-index`) | 3.2 s, 11.6 s of processor time; a key meanwhile p95 16 ms. In 300 MB it took 67 s of processor time, so above 50 MB nothing is counted unasked |
+| Somebody typing in an object of 3.5 MB with 12,289 errors, while uses are searched in 300 MB (`speed-index`) | p95 18 to 52 ms in four runs; budget 100 (Q-PER-4). Before only 1,000 problems were sent: 63 to 408 ms, and 0.5 GB more memory |
+| 40 lenses of a table counted in 48 MB (`speed-index`) | 2.7 to 3.4 s, 11 to 12 s of processor time; a key meanwhile p95 20 to 31 ms. In 300 MB, measured once before the limit: 67 s of processor time |
+| One key while one file of 300 MB comes from the cache (`speed-index`) | 7 to 16 ms in two of four runs; in the others one key waited 113 and 153 ms, and the check fails. What one file declares enters the index in one step. In 10,000 files at most 11 ms |
 | Hover and definition in an object of 3.5 MB (`speed-server`) | p95 1 ms; directly after a key 11 to 17 ms; in a table with 3,276 fields, after a key in the name of one, 21 and 31 ms; hover in code after a key 39 ms; budget 50 (Q-PER-2). On a very busy computer up to 151 ms. With all six hints switched on, old and new build run at the same moment were equally fast, but the computer was too busy for the absolute numbers |
 | Colours and hints of one screen; occurrences | p95 1 ms; 20 ms. Directly after a key 9 to 33 ms |
 | One key in an object of 3.5 MB meanwhile | p95 4 to 16 ms, longest 60 ms, once 184 ms; budget 100 (Q-PER-4) |
-| One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | p95 3 to 5 ms, anywhere in its code; budget 100 (Q-PER-1) |
+| One key in an object of 3.5 MB, through the packaged server until its problems are shown (`speed-server`) | with 1,000 problems shown p95 66 to 85 ms, with none 3 to 5 ms; budget 100 (Q-PER-1). Outline and folding, asked for at the same moment, are part of it |
 | One key while the server searches that whole object for problems of meaning | p95 22 ms. The search begins 0.3 s after the last key and takes 1 s for 3.5 MB |
 | The same in a table with fields of 1.2 MB: name of a field; caption, property, documentation | p95 27 to 35 ms; 3 to 7 ms |
 | Replace All, 3,276 changes at once | 133 to 159 ms |
@@ -173,9 +174,28 @@ Accepted: completion in an *empty* expression property, such as `SourceExpr=`, r
 
 All descriptions of properties were compared with Microsoft's help in a review of their own; about 30 were corrected.
 
+## Audit of milestone 4
+
+On 2026-12-29: **ready, but for D16**, the import into C/SIDE, which nobody can do yet. By the owner's decision rename is marked as a preview until then. All rules in scope have a case or a reason, and every check over real code passes, CRONUS included.
+
+| Found | Now |
+| --- | --- |
+| a key took up to 0.4 s in an object with thousands of errors, because all were sent again each time | at most 1,000 are sent, as many as VS Code shows |
+| counting for one screen of lenses kept all cores busy for 20 s in 300 MB, again after each save | above 50 MB the lens is a link to the list |
+| D15 was measured in a text without problems | with 1,000 |
+| `conformance-check` did not look at the rules of this milestone; six had neither a case nor a reason | it does, and they have a reason |
+
+Open, and accepted unless the owner says otherwise:
+
+- The limit of 50 MB for lenses, and that *named only* (RES-030) is not told apart before milestone 5.
+- SEM-005, 006, 009, 012 and 016 are not shown: nobody has proven that C/SIDE rejects such code.
+- One key may wait up to 0.15 s at the start, when the whole export is one file.
+- The corrections after the last review are tested, not reviewed again.
+- CI has not run on the commits since the last push.
+
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. Next is the audit of the milestone.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
 2. Then milestone 5 with a detailed spec first.
 3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
 

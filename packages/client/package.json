@@ -100,7 +100,7 @@
         },
         "cal.lenses.uses": {
           "type": "boolean", "default": true,
-          "description": "Show above objects, functions and fields how often they are used. The numbers are counted in the background, and again when files change on the disk. In more than 50 MB of C/AL nothing is counted until you click."
+          "description": "Show above objects, functions and fields how often they are used. The numbers are counted in the background, and again when files change on the disk. In more than 50 MB of C/AL there are no numbers, only a link to the list."
         },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,

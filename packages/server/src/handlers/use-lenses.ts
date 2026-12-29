@@ -97,14 +97,19 @@ function pageLens(document: OpenDocument, { at, name }: ObjectDeclaration, pages
 export async function resolveUseLens(session: Session, lens: CodeLens, token: CancellationToken): Promise<CodeLens> {
   const { uri, identity: wanted, words, is, isPrivate = false } = lens.data as UseLensData;
   const count = await session.useCounts.count({ identity: wanted, words, file: fileOf(uri), isPrivate }, token);
+  const reason = () => reasonFor(session.documents.get(uri), lens, is);
   if (!count && session.useCounts.isTooMuch) {
-    return { ...lens, command: { title: 'show uses', command: 'cal.showUses', arguments: [uri, lens.range.start] } };
+    const whenNone = titleOf({ uses: 0, files: 0 }, is, reason);
+    return {
+      ...lens,
+      command: { title: 'show uses', command: 'cal.showUses', arguments: [uri, lens.range.start, whenNone] },
+    };
   }
   const isListed = count !== undefined && count.uses > 0;
   return {
     ...lens,
     command: {
-      title: titleOf(count, is, () => reasonFor(session.documents.get(uri), lens, is)),
+      title: titleOf(count, is, reason),
       command: isListed ? 'cal.showUses' : '',
       arguments: isListed ? [uri, lens.range.start] : [],
     },

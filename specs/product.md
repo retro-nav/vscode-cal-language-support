@@ -90,7 +90,7 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | **F-INL-8** | interpreted dates | P3 | 4 |
 | **F-LNS-1** | Lens: reference count on functions, tables and fields; counted only when visible, never blocking | P2 | 4 |
 | **F-LNS-2** | Lens: number of subscribers on a publisher; publisher on a subscriber | P1 | 3 |
-| **F-LNS-3** | Lens above every object: used in *n* files, bound by *n* pages, or its state from RES-030 with the reason. The number equals the list behind it | P2 | 4 |
+| **F-LNS-3** | Lens above every object: used in *n* files, bound by *n* pages, or its state from RES-030 with the reason. The number equals the list behind it. Above 50 MB of C/AL a link to the list instead of the number | P2 | 4 |
 
 ## Diagnostics
 

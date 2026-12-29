@@ -13,6 +13,8 @@ const OBJECT = 'file:///large.cal';
 const BUDGET = { firstSeconds: 15, restartSeconds: 3, megabytes: 1500, keyMilliseconds: 100 };
 /** A name that every file has, and one that few have. */
 const SEARCHED = ['ERROR', 'GETLASTERRORTEXT'];
+/** The most that the server shows in one document. */
+const SHOWN_PROBLEMS = 1000;
 /** So many of the files are just under the size up to which lenses are counted. */
 const FILES_WITH_LENSES = 1550;
 /** So many lenses are on one screen at most. */
@@ -104,6 +106,15 @@ async function measureReading(session: Session, what: string, isRestart: boolean
   return isFast && usualKey < BUDGET.keyMilliseconds && !index.failed;
 }
 
+/** The object names much that is not there. From now on every key sends as many problems as are ever shown. */
+async function untilProblemsShown(session: Session) {
+  await session.pressKey();
+  const { length } = await session.client.searched();
+  if (length < SHOWN_PROBLEMS) {
+    throw new Error(`only ${length} problems are shown, so keys are measured without the work of sending them`);
+  }
+}
+
 /** Looks for the uses of a word while somebody types (C16). */
 async function measureUses(session: Session, word: string): Promise<boolean> {
   const { client } = session;
@@ -144,6 +155,7 @@ async function measureLenses(folder: string): Promise<boolean> {
   const session = new Session();
   await session.open(folder, `${folder}.bin`);
   await measureReading(session, `${FILES_WITH_LENSES} files`, false);
+  await untilProblemsShown(session);
   const { client } = session;
   const uri = `file://${join(folder, tableIn(folder))}`;
   await client.open(uri, readFileSync(new URL(uri), 'latin1'));
@@ -196,6 +208,7 @@ async function measure(what: string, folder: string): Promise<boolean> {
   const first = new Session();
   await first.open(folder, cache);
   const results = [await measureReading(first, what, false)];
+  await untilProblemsShown(first);
   await cacheWritten(cache);
   for (const word of SEARCHED) {
     results.push(await measureUses(first, word));

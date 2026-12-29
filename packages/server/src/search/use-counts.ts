@@ -10,7 +10,7 @@ const COLLECT_MS = 100;
 /** How long to wait at a time while files are read. */
 const READING_MS = 1000;
 
-/** Counting for one screen takes a second of processor time for every 5 MB: in more than this, only somebody who asks for uses gets them. */
+/** Counting for one screen takes a second of processor time for every 4 MB: in more than this, only somebody who asks for uses gets them. */
 const MAX_COUNTED_BYTES = 50e6;
 
 export interface UseCount {

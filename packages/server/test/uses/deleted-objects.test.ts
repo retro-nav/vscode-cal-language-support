@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import type { PublishDiagnosticsParams } from 'vscode-languageserver/node';
+import type { Diagnostic, PublishDiagnosticsParams } from 'vscode-languageserver/node';
 import { connectEditor, fileNameOf, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo } from './uses-fixtures.ts';
 
@@ -12,8 +12,10 @@ const pathOf = (name: string) => join(folder, name);
 const uriOf = (name: string) => pathToFileURL(pathOf(name)).href;
 const CALLER = callerOfGo(50001, '      T.Go;\r\n');
 const marks = new Map<string, string[]>();
+const shown = new Map<string, Diagnostic[]>();
 const editor = connectEditor();
 editor.onNotification('textDocument/publishDiagnostics', ({ uri, diagnostics }: PublishDiagnosticsParams) => {
+  shown.set(fileNameOf(uri), diagnostics);
   const deleted = diagnostics.filter(({ code }) => code === 'deleted-object');
   marks.set(
     fileNameOf(uri),
@@ -299,4 +301,22 @@ test('D12: a folder is deleted after the deletion of one in it was announced and
   await editor.sendNotification('workspace/didDeleteFiles', files('outer'));
   await onDisk(3, 'outer');
   await untilMarked(MARKED);
+});
+
+test('F-WSP-11, Q-PER-1: marks count among the thousand problems that are shown', async () => {
+  const name = 'many.txt';
+  const [variable] = /^.*Record 50000.*\r\n/m.exec(CALLER) ?? [];
+  const variables = Array.from({ length: 1500 }, (_, i) => `      Other${i}@${2000 + i} : Record 50000;\r\n`);
+  const text = CALLER.replace('50001', '50005').replace(`${variable}`, `${variable}${variables.join('')}`);
+  await write();
+  await write(text, name);
+  await untilKnown(1);
+  await openDocument(editor, uriOf(name), text);
+  await willDelete();
+  await deleteOutside();
+  await editor.sendNotification('workspace/didDeleteFiles', files('table.txt'));
+  const shownThere = () => shown.get(name) ?? [];
+  await expect.poll(() => shownThere().at(-1)?.message, within).toMatch(/^\d+ more problems are not shown\.$/);
+  await expect.poll(() => shownThere().some(({ code }) => code === 'deleted-object'), within).toBe(true);
+  expect(shownThere()).toHaveLength(1000);
 });

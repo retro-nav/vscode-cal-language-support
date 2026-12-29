@@ -3,7 +3,7 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import type { CodeLens } from 'vscode-languageserver/node';
+import type { CodeLens, Location } from 'vscode-languageserver/node';
 import { connectEditor, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo } from './uses-fixtures.ts';
 
@@ -25,13 +25,20 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-test('F-LNS-1, Q-PER-4: above 50 MB nothing is counted unasked, and a click still shows the list', async () => {
+test('F-LNS-1, Q-PER-4: above 50 MB nothing is counted unasked, and what a click needs is there', async () => {
   await openDocument(editor, uri, TABLE_WITH_GO);
   const lenses = await editor.sendRequest<CodeLens[]>('textDocument/codeLens', { textDocument: { uri } });
   const uncounted = lenses.filter(({ data }) => data);
   expect(uncounted.length).toBeGreaterThan(0);
   for (const lens of uncounted) {
     const { command } = await editor.sendRequest<CodeLens>('codeLens/resolve', lens);
-    expect(command).toEqual({ title: 'show uses', command: 'cal.showUses', arguments: [uri, lens.range.start] });
+    expect(command).toMatchObject({ title: 'show uses', command: 'cal.showUses' });
+    expect(command?.arguments).toEqual([uri, lens.range.start, expect.stringMatching(/^not named in this workspace/)]);
+    const uses = await editor.sendRequest<Location[]>('textDocument/references', {
+      textDocument: { uri },
+      position: lens.range.start,
+      context: { includeDeclaration: false },
+    });
+    expect(uses.length).toBeGreaterThan(0);
   }
 });

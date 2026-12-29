@@ -23,7 +23,9 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', (query?: unknown) => goToObject(started, query)),
     vscode.commands.registerCommand('cal.showPlaces', showPlaces),
-    vscode.commands.registerCommand('cal.showUses', (uri: string, at: PlainPosition) => showUses(started, uri, at)),
+    vscode.commands.registerCommand('cal.showUses', (uri: string, at: PlainPosition, whenNone?: string) =>
+      showUses(started, uri, at, whenNone),
+    ),
     vscode.commands.registerCommand('cal.recordCalls', () => recordCalls(started)),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context, started)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => {

@@ -39,26 +39,33 @@ type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
 export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
   const { text } = document.doc;
   const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
-  const diagnostics = diagnosticsOf(
-    document,
-    found.filter(({ code }) => isShown(code, settings)),
-  );
+  const problems = found
+    .filter(({ code }) => isShown(code, settings))
+    .map((problem) => ({ severity: severityOf(problem.code), make: () => toDiagnostic(document, problem) }));
+  const marks = deletedObjects.marksIn(document.uri).map((mark) => ({ severity: mark.severity, make: () => mark }));
   void connection.sendDiagnostics({
     uri: document.uri,
     version: document.version,
-    diagnostics: [...diagnostics, ...deletedObjects.marksIn(document.uri)],
+    diagnostics: limited([...problems, ...marks]),
   });
 }
 
 const isShown = (code: string, { problemsOff, problemsOn }: Settings) =>
   !problemsOff.has(code) && (isOnAtFirst(code) || problemsOn.has(code));
 
-function diagnosticsOf(document: OpenDocument, found: CodeProblem[]): Diagnostic[] {
+/** A diagnostic that is made only if it is shown. */
+interface Candidate {
+  severity: DiagnosticSeverity | undefined;
+  make(): Diagnostic;
+}
+
+function limited(found: Candidate[]): Diagnostic[] {
   if (found.length <= MAX_SHOWN) {
-    return found.map((problem) => toDiagnostic(document, problem));
+    return found.map(({ make }) => make());
   }
-  const errorsFirst = found.toSorted((a, b) => severityOf(a.code) - severityOf(b.code));
-  const shown = errorsFirst.slice(0, MAX_SHOWN - 1).map((problem) => toDiagnostic(document, problem));
+  const rank = ({ severity = DiagnosticSeverity.Error }: Candidate) => severity;
+  const errorsFirst = found.toSorted((a, b) => rank(a) - rank(b));
+  const shown = errorsFirst.slice(0, MAX_SHOWN - 1).map(({ make }) => make());
   const rest: Diagnostic = {
     range: shown[shown.length - 1].range,
     severity: DiagnosticSeverity.Information,

@@ -191,7 +191,14 @@ export function newLocal(doc: CalDocument, offset: number): ((name: string, type
   if (!insertion) {
     return undefined;
   }
-  const used = parts
+  const number = freeLocalNumber(doc, routine);
+  const { at, before, after } = insertion;
+  return (name, type) => ({ start: at, end: at, text: `${before}${name}@${number} : ${type};${after}` });
+}
+
+/** For another parameter or variable of a function or trigger. */
+export function freeLocalNumber(doc: CalDocument, routine: Placed): number {
+  const used = [...childrenOf(routine)]
     .filter(
       ({ node }) =>
         node.kind === SyntaxKind.Parameters ||
@@ -199,9 +206,7 @@ export function newLocal(doc: CalDocument, offset: number): ((name: string, type
         node.kind === SyntaxKind.VarSection,
     )
     .flatMap((part) => declarationNumbers(doc, part));
-  const number = freeNumber(used, FIRST_LOCAL);
-  const { at, before, after } = insertion;
-  return (name, type) => ({ start: at, end: at, text: `${before}${name}@${number} : ${type};${after}` });
+  return freeNumber(used, FIRST_LOCAL);
 }
 
 /** Blanks that reach as far to the right as the character at `offset`. */

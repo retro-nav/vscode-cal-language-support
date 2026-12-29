@@ -29,6 +29,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Check what names mean: declarations; every name in real files; every field against NAV's compiler (local only) | `corpus-declarations`, `corpus-names`, `product-binding` |
 | Semantic checks find nothing in code that was compiled | `corpus-problems`; in CRONUS `product-binding` for calls, `product-types` for types |
 | Rename every name in real files, and back | `corpus-rename` |
+| Make mistakes in real files, and repair them with the quick fixes | `corpus-fixes` |
 | Count what the warnings find in CRONUS | `product-warnings` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |
 | Measure the first index of 300 MB | `speed-index` |

@@ -1,5 +1,6 @@
 import { COLOURS, SHADES } from '@cal/core';
 import {
+  CodeActionKind,
   DidChangeWatchedFilesNotification,
   FileChangeType,
   type InitializeParams,
@@ -29,6 +30,7 @@ const CAPABILITIES: ServerCapabilities = {
   referencesProvider: true,
   renameProvider: { prepareProvider: true },
   implementationProvider: true,
+  codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
   codeLensProvider: {},
   workspaceSymbolProvider: true,
   documentHighlightProvider: true,

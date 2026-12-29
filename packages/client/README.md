@@ -24,6 +24,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   ```
 
 - **Rename** (preview) for variables, parameters, functions and fields, across the workspace: with quotes where they are needed, in properties, keys and event subscribers too. You see every change first. A name that would mean something else anywhere is refused. Names inside texts, as in `SETVIEW`, are not found. The result has not been tried in C/SIDE yet, so keep a backup.
+- **Quick fixes** (the light bulb): remove the semicolon before `ELSE`, put comparisons in parentheses, correct a misspelt name, declare a missing variable, give an event subscriber the parameters of its event.
 - **Warnings** about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options. Hints can be switched on in `cal.problems.on`, such as `COMMIT` in a loop or `COUNT` where `ISEMPTY` is faster; they are off because Microsoft's own code has nearly all of them.
 - **Struck through**: tables and fields that are obsolete.
 - **Faded**: local variables and parameters that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.

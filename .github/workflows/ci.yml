@@ -24,6 +24,7 @@ jobs:
       - run: docker compose --profile tools run --rm corpus-completion
       - run: docker compose --profile tools run --rm corpus-problems
       - run: docker compose --profile tools run --rm corpus-rename
+      - run: docker compose --profile tools run --rm corpus-fixes
       # The files are at fixed commits, so they are downloaded again only when the list changes.
       - uses: actions/cache@v4
         with:

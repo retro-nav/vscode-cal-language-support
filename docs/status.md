@@ -17,7 +17,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
-| Test cases | [`conformance/`](../conformance/README.md) | 316 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 317 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -63,6 +63,7 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | Checks of functions: `EXIT(value)`, publishers, subscribers, try functions, sizes of arrays | none fires in 220 files with full declarations (`corpus-problems`, run a second time with the folders `corpus/public` and `corpus/nav-exports`). In CRONUS no function or trigger without a return value has `EXIT(value)` (counted in its listings; the rest is not visible there) |
 | Warnings about calls and translations (`product-warnings`, `corpus-problems`) | the four about calls that fail or mislead (SEM-051, 053, 055, 056) never fire in the 55,587 functions of CRONUS, among 39,672 calls that were judged; `FIELDNAME` in a message fires 9 times. A placeholder without a value (SEM-057, on by the owner's decision) fires 25 times, as far as looked at on real mistakes. In 220 files one warning, about a Spanish text that belongs to another message. [All counts](language/10-compile-time-rules.md#how-often-microsoft-does-it) |
 | Rename of each of 14,560 variables, functions and fields in 220 real files, 61,060 places (`corpus-rename`, run a second time with the folders `corpus/public` and `corpus/nav-exports`) | every use that references know is found again, and the way back gives the same text, but for the case of letters and quotes that were not needed. CRONUS is not in it: its code has no declarations |
+| Quick fixes: mistakes made in 220 real files, up to 10 of each kind in a file, and repaired (`corpus-fixes`, run a second time with the folders `corpus/public` and `corpus/nav-exports`) | 104 conditions got their parentheses back at the same places, 5 were not offered any; 262 misspelt names were corrected; 285 variables were declared again, all with a type that fits, and for 1,511 no type was certain, so none was offered. None of 549 comparisons as compiled was offered a change |
 | Without effect: locals and parameters that nothing names; code behind a statement that always ends the function | 29 names in 220 files, each checked by a search for the word (one stands there again, as a field of the same name); no such code in the 55,587 functions of CRONUS |
 | 36,942 names in the formulas and relations of CRONUS, compared with the field numbers in its metadata (`corpus-properties`) | no difference |
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
@@ -172,7 +173,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename is built; quick fixes are next.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is next: call hierarchy, lenses, deleted objects.
 2. Then milestone 5 with a detailed spec first.
 3. Then the owner decides about a release.
 

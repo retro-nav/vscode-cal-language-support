@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { type Connection, ProposedFeatures, createConnection } from 'vscode-languageserver/node';
 import { registerCompletion } from './handlers/completion.ts';
 import { registerDocuments } from './handlers/documents.ts';
+import { registerFixes } from './handlers/fixes.ts';
 import { registerHover } from './handlers/hover.ts';
 import { registerLenses } from './handlers/lenses.ts';
 import { registerLifecycle } from './handlers/lifecycle.ts';
@@ -27,6 +28,7 @@ export function serve(connection: Connection, worker: string, seeker: string, pa
   registerNavigation(session);
   registerUses(session);
   registerRename(session);
+  registerFixes(session);
   registerLenses(session);
   registerLooks(session);
   registerState(session);

@@ -16,6 +16,7 @@ Everything runs in Docker. The checks do not depend on each other: run the ones 
 | code in `packages/` | `typecheck`, `lint`, `test`, `corpus-library`, `corpus-samples`, `corpus-exports`, `corpus-cronus`, `corpus-properties` |
 | what reads declarations, builds scopes or binds names: `declarations/`, `platform/`, `meaning/` in the core | also `corpus-declarations`, `corpus-names`, `corpus-problems`, `product-binding`; with `-e SHOW=40` or `-e NAMES=1` they name what is wrong |
 | `features/rename/`, `renameEdits` | also `corpus-rename`, and `package` with `test-vscode` for the encodings |
+| `features/fixes/` | also `corpus-fixes`; with `-e NAMES=1` it shows what went wrong |
 | `features/checks/` | also `corpus-problems` (also on `samples` and `.cache/nav2018-product/exports`), `product-binding`, `product-types` and `product-warnings` |
 | `features/completion/`, `features/properties/`, `candidate-names.ts`, or the server's `completion/` | also `corpus-completion`; with `-e NAMES=1` it names what is missing |
 | `meaning/typing/`, `type-rules.ts` | also `product-types` and `corpus-problems`; with `-e NAMES=1` they show the places |

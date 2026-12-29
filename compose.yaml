@@ -173,6 +173,14 @@ services:
     environment: [NAMES]
     command: node packages/core/checks/check-problems.ts corpus/cal-open-library
 
+  # Mistakes are made in real files, and the quick fixes must repair them (D9)
+  corpus-fixes:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    environment: [NAMES, MOST]
+    command: node packages/core/checks/check-fixes.ts corpus/cal-open-library
+
   # Every variable, function and field of real files is renamed, found again, and renamed back (D7)
   corpus-rename:
     <<: *node

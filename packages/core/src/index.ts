@@ -22,6 +22,7 @@ export * from './features/checks/unreachable-code.ts';
 export * from './meaning/typing/expression-types.ts';
 export * from './features/completion/completion.ts';
 export * from './features/completion/declaring.ts';
+export * from './features/fixes/quick-fixes.ts';
 export * from './features/rename/rename-edits.ts';
 export * from './features/rename/rename-target.ts';
 export * from './features/signature/signature.ts';

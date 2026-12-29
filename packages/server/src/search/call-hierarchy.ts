@@ -4,7 +4,9 @@ import {
   type ObjectDeclaration,
   foldCase,
   functionRange,
+  UNKNOWN,
   identity,
+  isShared,
   objectTypeOf,
 } from '@cal/core';
 import {
@@ -57,13 +59,12 @@ export class CallHierarchy {
     }));
     const { object, function: routine, file } = called;
     const meaning = { is: 'function', object, function: routine } as const;
-    const isPrivate = routine.local && !routine.publishes;
     const uses = await findInWorkspace(this.session, this.session.documents.get(item.uri), {
       search: {
         identity: `${identity({ meaning, type: { kind: '' } })}`,
         words: [foldCase(routine.name)],
         rows: true,
-        only: isPrivate ? new Set([file]) : undefined,
+        only: isPrivate(called) ? new Set([file]) : undefined,
       },
       title: 'Looking for callers',
       token,
@@ -145,9 +146,10 @@ export class CallHierarchy {
   }
 
   /** A local function can only be that of the same file, whoever else has the object. */
-  private meantIn(file: string, { object, function: called }: CalledFunction): FoundFunction[] {
-    const found = this.functions({ type: object.type, id: object.id, name: called.name });
-    return called.local ? found.filter((candidate) => candidate.file === file) : found;
+  private meantIn(file: string, called: CalledFunction): FoundFunction[] {
+    const { type, id } = called.object;
+    const found = this.functions({ type, id, name: called.function.name });
+    return isPrivate(called) ? found.filter((candidate) => candidate.file === file) : found;
   }
 
   private functions({ type, id, name }: FunctionKey): FoundFunction[] {
@@ -163,6 +165,10 @@ export class CallHierarchy {
     return found.find(({ file }) => file === fileOf(uri)) ?? found[0];
   }
 }
+
+/** Subscribers of other objects may name a local publisher. */
+const isPrivate = ({ object, function: routine }: CalledFunction) =>
+  !isShared({ meaning: { is: 'function', object, function: routine }, type: UNKNOWN });
 
 function functionItem(found: FoundFunction): CallHierarchyItem {
   const { object, function: routine } = found;

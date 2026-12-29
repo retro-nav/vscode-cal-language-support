@@ -141,6 +141,25 @@ test('D11: uses that were never saved go when the document is closed, and the ed
   await vi.waitFor(() => expect(refreshes).toBeGreaterThan(0), 5000);
 });
 
+test('D11: a document outside of the workspace counts while it is open, and one that opened with unsaved text until then', async () => {
+  const other = makeTemporaryFolder();
+  const uri = pathToFileURL(join(other, 'loose.txt')).href;
+  const goes = async () => (await titlesIn('table.txt')).Go;
+  expect(await goes()).toBe('1 use');
+  const closeUri = () => editor.sendNotification('textDocument/didClose', { textDocument: { uri } });
+  await openDocument(editor, uri, callerOfGo(50011, '      T.Go;\r\n'));
+  expect(await goes()).toBe('2 uses');
+  await closeUri();
+  expect(await goes()).toBe('1 use');
+  await openDocument(editor, uriOf('caller.txt'), callerOfGo(50001, '      T.Go;\r\n      T.Go;\r\n'));
+  await openDocument(editor, uri, callerOfGo(50011, '')); // so that all are counted anew
+  expect(await goes()).toBe('2 uses');
+  await close('caller.txt');
+  expect(await goes()).toBe('1 use');
+  await closeUri();
+  rmSync(other, { recursive: true, force: true });
+});
+
 test('D11: a file that is no C/AL takes no number away', async () => {
   await openDocument(editor, uriOf('upgrade.txt'), UPGRADE);
   const titles = titlesIn('upgrade.txt'); // counted for the first time
@@ -160,7 +179,7 @@ test('RES-031, RES-032, DCL-032: why something may run although nothing names it
     ShowHelp: 'not named in this workspace (a notification may run it)',
     Shared: outside,
     Own: 'not named in this workspace',
-    OnNothing: 'not named in this workspace',
+    OnNothing: 'not named in this workspace (extensions are not seen)',
   });
 });
 

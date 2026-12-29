@@ -173,7 +173,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected with tests; deleted objects were built anew. The corrections were not reviewed yet. Then F-TST-2 (recognise test code), and step 8, which also has to measure the lenses on 300 MB.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour; this last round was not reviewed. Then F-TST-2 (recognise test code), and step 8, which also has to measure the lenses on 300 MB.
 2. Then milestone 5 with a detailed spec first.
 3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
 

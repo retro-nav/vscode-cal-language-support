@@ -29,6 +29,7 @@ interface UseLensData {
 const NOT_SEEN = {
   object: 'menus, web services and job queues are not seen',
   member: 'web services and extensions are not seen',
+  event: 'extensions are not seen',
 };
 
 /** A file with more fields than this holds a whole module: lenses above each of them would delay every answer (Q-PER-1). */
@@ -133,7 +134,7 @@ function reasonFor(document: OpenDocument | undefined, { range }: CodeLens, is: 
 
 function reasonForFunction({ doc }: OpenDocument, { at, local, publishes, parameters }: FunctionDeclaration): string {
   if (publishes) {
-    return ''; // subscribers and whoever raises it would name it
+    return NOT_SEEN.event;
   }
   const path = pathTo(doc, at + 1);
   const object = path.find(({ node }) => node.kind === SyntaxKind.ObjectDecl);

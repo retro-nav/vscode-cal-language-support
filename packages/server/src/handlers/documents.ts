@@ -1,10 +1,7 @@
 import { declarations, pack } from '@cal/core';
 import { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
-import { fileOf } from '../workspace/index.ts';
 import { publishProblems } from './problems.ts';
-
-const hasFile = (uri: string) => fileOf(uri) !== uri;
 
 /** What the user opens, types and closes. */
 export function registerDocuments(session: Session) {
@@ -15,9 +12,8 @@ export function registerDocuments(session: Session) {
     if (session.isCurrentSource(uri)) {
       session.index.opened(uri, () => pack(declarations(document.doc), document.lines));
     }
-    if (!hasFile(uri)) {
-      session.useCounts.forget();
-    }
+    session.useCounts.documentOpened(document);
+    session.refresher.schedule();
     session.deletedObjects.documentOpened(document);
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
@@ -38,8 +34,9 @@ export function registerDocuments(session: Session) {
     session.problemSearch.documentChanged(uri);
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
-    if (documents.get(uri)?.edits || !hasFile(uri)) {
-      session.useCounts.forget();
+    const document = documents.get(uri);
+    if (document) {
+      session.useCounts.documentClosed(document);
     }
     documents.delete(uri);
     session.index.closed(uri);

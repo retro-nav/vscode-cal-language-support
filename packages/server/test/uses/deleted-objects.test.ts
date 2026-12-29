@@ -175,3 +175,75 @@ test('D12: marks move with the text, and go from closed files too when they are 
   await setOff([]);
   await untilMarked(MARKED);
 });
+
+test('D12: undo hides the marks, and redo or closing without saving brings them back', async () => {
+  await write();
+  await untilKnown(1);
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
+  await setText('');
+  await save('');
+  await untilMarked(MARKED);
+  await setText(TABLE_WITH_GO);
+  await untilMarked([]);
+  await setText('');
+  await untilMarked(MARKED);
+  await setText(TABLE_WITH_GO);
+  await untilMarked([]);
+  await close();
+  await untilMarked(MARKED);
+  await write();
+  await untilMarked([]);
+  await untilKnown(1);
+});
+
+test('D12: a document saved while the change of a branch is still being read marks nothing', async () => {
+  const other = TABLE_WITH_GO.replace('50000', '50009');
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
+  await settled();
+  writeFileSync(pathOf('table.txt'), other);
+  await onDisk(2);
+  await setText(other);
+  await editor.sendNotification('textDocument/didSave', { textDocument: { uri: uriOf('table.txt') } });
+  await expectNoMarks();
+  await close();
+  await write();
+  await untilKnown(1);
+});
+
+test('D12: a number that was saved while the header was being typed marks nothing', async () => {
+  await deleteOutside();
+  await untilKnown(0);
+  await write('', 'new.txt');
+  await openDocument(editor, uriOf('new.txt'), '');
+  await settled();
+  await setText(TABLE_WITH_GO, 'new.txt');
+  await save(TABLE_WITH_GO, 'new.txt');
+  await settled();
+  const longer = TABLE_WITH_GO.replace('50000', '500001');
+  await setText(longer, 'new.txt');
+  await save(longer, 'new.txt');
+  await expectNoMarks();
+  await close('new.txt');
+  await deleteOutside('new.txt');
+  await untilKnown(0);
+  await write();
+  await untilKnown(1);
+});
+
+test('D12: a file is deleted although its document no longer shows the object', async () => {
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
+  await setText('');
+  await deleteInEditor();
+  await close();
+  await untilMarked(MARKED);
+});
+
+test('D12: a document without a file has no marks once it is closed', async () => {
+  const uri = 'untitled:Untitled-1';
+  await openDocument(editor, uri, CALLER);
+  await vi.waitFor(() => expect(marks.get(uri)).toEqual(MARKED), within);
+  await editor.sendNotification('textDocument/didClose', { textDocument: { uri } });
+  await vi.waitFor(() => expect(marks.get(uri)).toEqual([]), within);
+  await settled();
+  expect(marks.get(uri)).toEqual([]);
+});

@@ -1,4 +1,5 @@
 import type { CancellationToken } from 'vscode-languageserver/node';
+import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 import { fileOf } from '../workspace/index.ts';
 import { type CountsByFile, findUsesInFiles } from './uses.ts';
@@ -59,9 +60,20 @@ export class UseCounts {
     });
   }
 
-  /** A text that was counted is not there any more, or one that is no file has come. */
-  forget() {
-    this.forgotten++;
+  /** A text that no search has read, because it is in no file of the workspace. */
+  documentOpened({ uri }: OpenDocument) {
+    if (!this.session.index.declaredOnDisk(fileOf(uri))) {
+      this.forgotten++;
+    }
+  }
+
+  /** What was counted in the document may not be in its file. A document can differ from it without an edit: the editor restores unsaved text. */
+  documentClosed({ uri, doc, edits }: OpenDocument) {
+    const { index } = this.session;
+    const file = fileOf(uri);
+    if (edits || !index.declaredOnDisk(file) || index.size(file) !== doc.text.length) {
+      this.forgotten++;
+    }
   }
 
   stop() {

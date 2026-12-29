@@ -220,3 +220,9 @@ test('D10, OBJ-080: a local function is that of its own file, although the objec
   });
   expect(calls.map(({ to }) => to.uri)).toEqual([uriOf('quay.txt')]);
 });
+
+test('D10, DCL-046: from the attribute of a subscriber to a local publisher in another file', async () => {
+  await openDocument(editor, uriOf('crew.txt'), contentOf('crew.txt'));
+  const [event] = await itemsAt('OnLanded)]', 'OnLanded', 'crew.txt');
+  expect(event).toMatchObject({ name: 'OnLanded', uri: uriOf('pier.txt') });
+});

@@ -6,15 +6,17 @@ import {
   Lines,
   Meanings,
   type ObjectDeclaration,
+  Routines,
   type Section,
   SyntaxKind,
   type Workspace,
+  covers,
   decode,
+  childrenOf,
   detectEncoding,
   foldCase,
   identity,
   objectTexts,
-  pathTo,
   unproven,
 } from '@cal/core';
 import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
@@ -146,11 +148,15 @@ function howUsed(binding: Binding): number {
   );
 }
 
-function whereUsed(doc: CalDocument, { start }: Binding): number {
-  const kinds = new Set(pathTo(doc, start + 1).map(({ node }) => node.kind));
-  return (
-    (kinds.has(SyntaxKind.Attribute) ? IN_ATTRIBUTE : 0) + (kinds.has(SyntaxKind.EventHandler) ? IN_EVENT_HANDLER : 0)
+function whereUsed(routines: Routines, { start }: Binding): number {
+  const place = routines.around(start)?.place;
+  if (!place) {
+    return 0;
+  }
+  const isInAttribute = [...childrenOf(place)].some(
+    (child) => child.node.kind === SyntaxKind.Attribute && covers(child, start),
   );
+  return (isInAttribute ? IN_ATTRIBUTE : 0) + (place.node.kind === SyntaxKind.EventHandler ? IN_EVENT_HANDLER : 0);
 }
 
 /** Its identity, or else why it has none: `unknown`, `no member`. */
@@ -191,10 +197,11 @@ async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promi
     return { places: [], counts: countByIdentity(bindings) };
   }
   const lines = new Lines(text);
+  const routines = job.rows ? new Routines(doc) : undefined;
   const places = bindings.map((binding) => {
     const { start, end } = binding;
     const { line, character } = lines.position(start);
-    const how = howUsed(binding) + (job.rows ? whereUsed(doc, binding) : 0);
+    const how = howUsed(binding) + (routines ? whereUsed(routines, binding) : 0);
     const place: Place = [firstLine + line, character, end - start, how];
     if (Array.isArray(job.identity)) {
       place.push(text.slice(start, end), undefined, meaningOf(binding));

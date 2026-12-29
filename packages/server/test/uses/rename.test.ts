@@ -335,3 +335,11 @@ ${codeSection(variable)}`;
     expect(await refusal('port.txt 10:6', 'Sum')).toBe('renamed');
   });
 });
+
+test('OQ-24, DCL-001: a function and a global variable of one object do not get the same name', async () => {
+  const taken = /already the name of a function or variable/;
+  await openFile('code.txt');
+  await expect(requestRename(placeOf('code.txt', 'Go@1', 'Go'), 'Boats')).rejects.toThrow(taken);
+  await expect(requestRename(placeOf('code.txt', 'Boats@3', 'Boats'), 'Go')).rejects.toThrow(taken);
+  await closeFile('code.txt');
+});

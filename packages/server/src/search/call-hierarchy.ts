@@ -1,0 +1,183 @@
+import {
+  type Binding,
+  type FunctionDeclaration,
+  type ObjectDeclaration,
+  foldCase,
+  functionRange,
+  identity,
+  objectTypeOf,
+} from '@cal/core';
+import {
+  type CallHierarchyIncomingCall,
+  type CallHierarchyItem,
+  type CallHierarchyOutgoingCall,
+  type CancellationToken,
+  type Range,
+  SymbolKind,
+} from 'vscode-languageserver/node';
+import type { Session } from '../session/session.ts';
+import { type FoundFunction, fileOf } from '../workspace/index.ts';
+import { functionLocation, titleOf } from './find.ts';
+import { locationOf } from './location.ts';
+import { sourceAround } from './source-of.ts';
+import { type WorkspaceUse, findInWorkspace } from './workspace-search.ts';
+
+/** What finds a function again when the editor asks about an item. */
+interface FunctionKey {
+  type: string;
+  id: number;
+  name: string;
+}
+/** An attribute names an event, and does not raise it. */
+const SUBSCRIPTION = /^\[.*\bEventSubscriber\b/i;
+
+/** Who calls whom, through events too: raising an event calls its subscribers (F-NAV-8, DCL-046). */
+export class CallHierarchy {
+  private readonly session: Session;
+
+  constructor(session: Session) {
+    this.session = session;
+  }
+
+  /** The function that a name means; two files may have the same one (OBJ-080). */
+  itemsFor({ meaning }: Binding): CallHierarchyItem[] {
+    if (meaning.is !== 'function') {
+      return [];
+    }
+    const { object, function: called } = meaning;
+    return this.functions({ type: object.type, id: object.id, name: called.name }).map(functionItem);
+  }
+
+  async callersOf(item: CallHierarchyItem, token: CancellationToken): Promise<CallHierarchyIncomingCall[]> {
+    const called = this.functionOf(item);
+    if (!called) {
+      return [];
+    }
+    const publishers = this.publishersFor(called).map((publisher) => ({
+      from: functionItem(publisher),
+      fromRanges: [functionLocation(publisher).range],
+    }));
+    const { object, function: routine, file } = called;
+    const meaning = { is: 'function', object, function: routine } as const;
+    const isPrivate = routine.local && !routine.publishes;
+    const uses = await findInWorkspace(this.session, this.session.documents.get(item.uri), {
+      search: {
+        identity: `${identity({ meaning, type: { kind: '' } })}`,
+        words: [foldCase(routine.name)],
+        rows: true,
+        only: isPrivate ? new Set([file]) : undefined,
+      },
+      title: 'Looking for callers',
+      token,
+    });
+    const calls = uses.filter(({ declares, row = '' }) => !declares && !SUBSCRIPTION.test(row));
+    return [...publishers, ...this.groupByCaller(calls)];
+  }
+
+  async calledBy(item: CallHierarchyItem): Promise<CallHierarchyOutgoingCall[]> {
+    const caller = this.functionOf(item);
+    if (!caller) {
+      return [];
+    }
+    const { object, function: routine } = caller;
+    if (routine.publishes) {
+      const fromRanges = [functionLocation(caller).range];
+      return this.session.index
+        .subscribers(object.type, object.id, object.name, routine.name)
+        .map((subscriber) => ({ to: functionItem(subscriber), fromRanges }));
+    }
+    const calls = await this.callsIn(caller);
+    return [...calls.values()].flatMap(({ called, ranges }) =>
+      this.functions(called).map((found) => ({ to: functionItem(found), fromRanges: ranges })),
+    );
+  }
+
+  private async callsIn(caller: FoundFunction): Promise<Map<string, { called: FunctionKey; ranges: Range[] }>> {
+    const { start } = functionLocation(caller).range;
+    const source = await sourceAround(this.session, caller.file, start.line);
+    const range = source && functionRange(source.doc, source.offset(start));
+    const calls = new Map<string, { called: FunctionKey; ranges: Range[] }>();
+    if (!range) {
+      return calls;
+    }
+    for (const binding of source.meanings.between(range.start, range.end)) {
+      const { meaning, declares } = binding;
+      if (declares || meaning.is !== 'function') {
+        continue;
+      }
+      const { type, id } = meaning.object;
+      const key = `${identity(binding)}`;
+      const call = calls.get(key) ?? { called: { type, id, name: meaning.function.name }, ranges: [] };
+      call.ranges.push(source.range(binding.start, binding.end));
+      calls.set(key, call);
+    }
+    return calls;
+  }
+
+  /** Code outside of functions stands in triggers and properties: then the object is the caller. */
+  private groupByCaller(calls: WorkspaceUse[]): CallHierarchyIncomingCall[] {
+    const { index } = this.session;
+    const callers = new Map<string, CallHierarchyIncomingCall>();
+    for (const { file, location } of calls) {
+      const { object, function: routine } = index.around(file, location.range.start.line);
+      if (!object) {
+        continue;
+      }
+      const from = routine ? functionItem({ file, object, function: routine }) : objectItem(file, object);
+      const key = `${from.uri} ${object.type} ${object.id} ${routine?.at}`;
+      const known = callers.get(key);
+      if (known) {
+        known.fromRanges.push(location.range);
+      } else {
+        callers.set(key, { from, fromRanges: [location.range] });
+      }
+    }
+    return [...callers.values()];
+  }
+
+  private publishersFor({ function: { subscribes } }: FoundFunction): FoundFunction[] {
+    const type = subscribes && objectTypeOf(subscribes.type);
+    if (!type) {
+      return [];
+    }
+    const { index } = this.session;
+    const { object, event } = subscribes;
+    const id = /^\d+$/.test(object) ? Number(object) : index.named(type, object)?.id;
+    return id === undefined ? [] : this.functions({ type, id, name: event });
+  }
+
+  private functions({ type, id, name }: FunctionKey): FoundFunction[] {
+    return this.session.index.objects(type, id).flatMap(({ file, object }) => {
+      const routine = object.functions.find((candidate) => foldCase(candidate.name) === foldCase(name));
+      return routine ? [{ file, object, function: routine }] : [];
+    });
+  }
+
+  /** Looked up again, because the text may have changed since. */
+  private functionOf({ data, uri }: CallHierarchyItem): FoundFunction | undefined {
+    const found = data ? this.functions(data as FunctionKey) : [];
+    return found.find(({ file }) => file === fileOf(uri)) ?? found[0];
+  }
+}
+
+function functionItem(found: FoundFunction): CallHierarchyItem {
+  const { object, function: routine } = found;
+  const { uri, range } = functionLocation(found);
+  const data: FunctionKey = { type: object.type, id: object.id, name: routine.name };
+  return {
+    name: routine.name,
+    kind: kindOf(routine),
+    detail: titleOf(object),
+    uri,
+    range,
+    selectionRange: range,
+    data,
+  };
+}
+
+const kindOf = ({ publishes }: FunctionDeclaration) => (publishes ? SymbolKind.Event : SymbolKind.Function);
+
+function objectItem(file: string, object: ObjectDeclaration): CallHierarchyItem {
+  const { uri, range } = locationOf({ file }, object);
+  return { name: titleOf(object), kind: SymbolKind.Class, detail: 'triggers', uri, range, selectionRange: range };
+}

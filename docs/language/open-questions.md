@@ -19,6 +19,7 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-21** | In `PAGE.RUN(0,Entry,Quantity)`, is the field looked up in `Entry` or in the surrounding record? | in the CRONUS calls both are the same record | unknown where they differ | compile |
 | **OQ-22** | Can a field that only the request page's `Rec` has (OBJ-036), or the record of an XMLport's element, be named alone in the trigger of a data item or element? | CRONUS always names the record | unknown | compile |
 | **OQ-23** | A codeunit has its own `Encrypt(Text)`. Which function does `ENCRYPT(Text)` call from another function of that codeunit: its own, or the platform's? | in codeunit 1266 it is the platform's, but the only two such calls stand inside the function of that name itself. Table 7828 calls its own `Exists(RecordID)` and not the platform's `EXISTS(Text)`; there the type of the argument may have decided | show both; no diagnostic | compile and run |
+| **OQ-24** | Can a function and a global variable of one object have the same name? | none of 249 public objects has such a pair, and no source says either | no diagnostic; rename refuses to make one | compile |
 
 ## Settled
 

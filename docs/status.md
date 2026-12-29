@@ -45,7 +45,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| Access to C/SIDE on Windows | milestone 4 | settles most of the 15 [open questions](language/open-questions.md) and tests edited files |
+| Access to C/SIDE on Windows | milestone 4 | settles most of the 16 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
 
@@ -173,7 +173,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is next: call hierarchy, lenses, deleted objects.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Of step 7 the call hierarchy is built; next are the lenses that count uses, and deleted objects.
 2. Then milestone 5 with a detailed spec first.
 3. Then the owner decides about a release.
 

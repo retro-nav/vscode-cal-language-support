@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import { type Connection, ProposedFeatures, createConnection } from 'vscode-languageserver/node';
+import { registerCalls } from './handlers/calls.ts';
 import { registerCompletion } from './handlers/completion.ts';
 import { registerDocuments } from './handlers/documents.ts';
 import { registerFixes } from './handlers/fixes.ts';
@@ -27,6 +28,7 @@ export function serve(connection: Connection, worker: string, seeker: string, pa
   registerSignature(session);
   registerNavigation(session);
   registerUses(session);
+  registerCalls(session);
   registerRename(session);
   registerFixes(session);
   registerLenses(session);

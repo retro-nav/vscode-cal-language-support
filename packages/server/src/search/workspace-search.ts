@@ -18,7 +18,7 @@ export interface WorkspaceUse {
   row?: string;
 }
 interface Task {
-  search: Omit<Search, 'open' | 'only'>;
+  search: Omit<Search, 'open'>;
   /** For the progress in the editor. */
   title: string;
   token: CancellationToken;
@@ -27,7 +27,7 @@ interface Task {
 /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
 export async function findInWorkspace(
   session: Session,
-  asked: OpenDocument,
+  asked: OpenDocument | undefined,
   { search, title, token }: Task,
 ): Promise<WorkspaceUse[]> {
   const { connection, index, programs } = session;
@@ -57,12 +57,12 @@ export async function findInWorkspace(
 }
 
 /** The open files, the one that was asked in first. */
-export function filesInOrder({ documents }: Session, asked: OpenDocument): Map<string, OpenDocument> {
-  const askedFile = fileOf(asked.uri);
+export function filesInOrder({ documents }: Session, asked?: OpenDocument): Map<string, OpenDocument> {
+  const askedFile = asked && fileOf(asked.uri);
   const others = [...documents.values()]
     .filter(({ uri }) => uri.startsWith('file:') && fileOf(uri) !== askedFile)
     .sort((a, b) => (a.uri < b.uri ? -1 : 1));
-  return new Map([asked, ...others].map((document) => [fileOf(document.uri), document]));
+  return new Map([...(asked ? [asked] : []), ...others].map((document) => [fileOf(document.uri), document]));
 }
 
 function sortUses(uses: Uses[], filesFirst: string[]): Uses[] {

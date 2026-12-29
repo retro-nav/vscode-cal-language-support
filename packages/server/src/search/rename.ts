@@ -23,9 +23,11 @@ import { MAX_WAIT_MS, type Session } from '../session/session.ts';
 import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
 import { fileOf } from '../workspace/index.ts';
 import { readSource } from '../workspace/source.ts';
+import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
 import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
+import { sourceAround } from './source-of.ts';
 import { type SearchControl, type SearchedIndex, findUsesInFiles } from './uses.ts';
 import { filesInOrder } from './workspace-search.ts';
 
@@ -79,6 +81,7 @@ export async function rename(session: Session, question: Question): Promise<Rena
   refuseDoubled(session, name);
   refuseTaken(name, to);
   refuseTakenByGlobal(session, question);
+  await refuseSharedWithFunction(session, question);
   return new Rename(session, question, { from, to }).run();
 }
 
@@ -138,6 +141,26 @@ function refuseTakenByGlobal({ index }: Session, { document, name, to }: Questio
   const other = document.meanings(index).globalNamed(to, name.start);
   if (other && other.at !== meaning.variable.at) {
     throw new RenameRefused(`'${to}' is already declared in this object.`);
+  }
+}
+
+/** Nobody has shown that a function and a variable of the whole object can have the same name (OQ-24). */
+async function refuseSharedWithFunction(session: Session, { document, name, to }: Question) {
+  const { meaning } = name;
+  let isTaken = false;
+  if (meaning.is === 'variable' && meaning.variable.scope === 'global') {
+    const functions = session.objectAt(document, name.start)?.functions ?? [];
+    isTaken = functions.some((routine) => foldCase(routine.name) === foldCase(to));
+  } else if (meaning.is === 'function') {
+    const { type, id } = meaning.object;
+    for (const { file, object } of session.index.objects(type, id)) {
+      const place = locationOf({ file }, object).range.start;
+      const source = await sourceAround(session, file, place.line);
+      isTaken ||= source?.meanings.globalNamed(to, source.offset(place)) !== undefined;
+    }
+  }
+  if (isTaken) {
+    throw new RenameRefused(`'${to}' is already the name of a function or variable in this object.`);
   }
 }
 

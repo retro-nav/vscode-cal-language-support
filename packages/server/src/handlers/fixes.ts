@@ -9,6 +9,9 @@ import {
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 
+/** Each is tried out, which takes a while in a large object; somebody may have selected all of it (Q-PER-4). */
+const MOST_PROBLEMS = 10;
+
 /** Small repairs at the cursor (F-REF-3). */
 export function registerFixes(session: Session) {
   session.connection.onCodeAction((params) => findFixes(session, params));
@@ -22,13 +25,13 @@ function findFixes({ documents, index }: Session, { textDocument, range, context
   }
   const { doc } = document;
   const meanings = document.meanings(index);
-  const ofProblems = context.diagnostics.flatMap((diagnostic) => {
+  const ofProblems = context.diagnostics.slice(0, MOST_PROBLEMS).flatMap((diagnostic) => {
     const [start, end] = [document.offset(diagnostic.range.start), document.offset(diagnostic.range.end)];
     return fixesOf(doc, meanings, index, { code: `${diagnostic.code}`, start, end }).map((fix) =>
       toAction(document, fix, diagnostic),
     );
   });
-  const ofPlace = fixesAt(doc, meanings, document.offset(range.start)).map((fix) => toAction(document, fix));
+  const ofPlace = fixesAt(doc, meanings, index, document.offset(range.start)).map((fix) => toAction(document, fix));
   return [...ofProblems, ...ofPlace];
 }
 

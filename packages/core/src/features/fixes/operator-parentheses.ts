@@ -1,10 +1,9 @@
-import type { CalDocument, Placed } from '../../document/document.ts';
+import type { Placed } from '../../document/document.ts';
 import { endOf, pathTo } from '../../document/place-queries.ts';
-import type { Meanings } from '../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { typePairs } from '../checks/type-problems.ts';
-import { type QuickFix, typesAround } from './quick-fix.ts';
+import { pairsAt } from '../checks/type-problems.ts';
+import type { FixContext, QuickFix } from './quick-fix.ts';
 
 const OPERATIONS = new Set<number>([SyntaxKind.Comparison, SyntaxKind.Sum, SyntaxKind.Product]);
 const LOGICAL = new Set<number>([SyntaxKind.And, SyntaxKind.Or, SyntaxKind.Xor]);
@@ -19,18 +18,24 @@ const COMPARES = new Set<number>([
 ]);
 
 /**
- * `a = 1 AND b = 2` means `a = (1 AND b) = 2` (EXP-001). Puts each comparison in parentheses, where the types prove
- * that it cannot have been meant as it is written, and that it goes together afterwards.
+ * `a = 1 AND b = 2` means `a = (1 AND b) = 2` (EXP-001). Puts each comparison in parentheses, where the types show that the operators
+ * cannot go together as they are written, and do so afterwards.
  */
-export function operatorParentheses(doc: CalDocument, meanings: Meanings, offset: number): QuickFix | undefined {
-  const comparison = pathTo(doc, offset + 1).find(({ node }) => node.kind === SyntaxKind.Comparison);
-  const types = comparison && typesAround(doc, meanings, offset);
-  if (!types || comparison.node.hasProblem) {
+export function operatorParentheses(context: FixContext, offset: number): QuickFix | undefined {
+  const comparison = comparisonAt(pathTo(context.doc, offset + 1));
+  const routine = comparison && context.routineAt(offset);
+  if (!routine || comparison.node.hasProblem) {
     return undefined;
   }
   const conditions = splitAtLogicalOperators(comparison);
-  const isWrong = [...typePairs(comparison, types)].some(({ fits }) => fits === false);
-  if (conditions.length < 2 || !isWrong || !conditions.every((condition) => isBoolean(condition, types))) {
+  if (conditions.length < 2) {
+    return undefined;
+  }
+  const types = context.typesIn(routine);
+  const wrong = operationsIn(comparison).flatMap((operation) =>
+    [...pairsAt(operation, types)].filter(({ fits }) => fits === false),
+  );
+  if (!wrong.length || !conditions.every((condition) => isBoolean(condition, types))) {
     return undefined;
   }
   const edits = conditions.filter(hasComparison).flatMap((condition) => {
@@ -41,7 +46,23 @@ export function operatorParentheses(doc: CalDocument, meanings: Meanings, offset
       { start: end, end, text: ')' },
     ];
   });
-  return { title: 'Put each comparison in parentheses', edits, isPreferred: true };
+  return context.isRepairedBy(edits, offset, { code: 'impossible-operands', fewer: wrong.length })
+    ? { title: 'Put each comparison in parentheses', edits, isPreferred: true }
+    : undefined;
+}
+
+/** The innermost one, with all operators around it that no parentheses separate from it. */
+function comparisonAt(path: Placed[]): Placed | undefined {
+  let index = path.findLastIndex(({ node }) => node.kind === SyntaxKind.Comparison);
+  while (index > 0 && OPERATIONS.has(path[index - 1].node.kind)) {
+    index--;
+  }
+  return path[index];
+}
+
+function operationsIn(expression: Placed): Placed[] {
+  const inside = partsOf(expression).filter(({ node }) => OPERATIONS.has(node.kind));
+  return [expression, ...inside.flatMap(operationsIn)];
 }
 
 /** What stands between the `AND` and `OR` of an expression, as somebody reads it who does not know their precedence. */

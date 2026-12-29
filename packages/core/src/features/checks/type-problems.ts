@@ -49,7 +49,8 @@ export function* typePairs(code: Placed, types: ExpressionTypes): Generator<Type
   }
 }
 
-function pairsAt(place: Placed, types: ExpressionTypes): Iterable<TypePair> {
+/** Those of this node alone. */
+export function pairsAt(place: Placed, types: ExpressionTypes): Iterable<TypePair> {
   const { kind } = place.node;
   if (HAS_CONDITION.has(kind)) {
     return conditionPairs(place, types);

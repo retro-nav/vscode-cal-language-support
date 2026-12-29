@@ -228,7 +228,7 @@ function insertionInto(doc: CalDocument, variables: Placed, eol: string): Insert
   return word && { at: endOf(word), before: `${eol}${indentation(doc.text, word.start)}  `, after: '' };
 }
 
-/** Behind its semicolon and a comment on the same line. A variable without a semicolon is not finished. */
+/** Behind its semicolon and the comments on the same line. A variable without a semicolon is not finished. */
 function endOfVariable(doc: CalDocument, variable: Placed): number | undefined {
   const semicolon = [...childrenOf(variable)].findLast(({ node }) => node.kind === SyntaxKind.Semicolon);
   if (!semicolon) {
@@ -236,7 +236,7 @@ function endOfVariable(doc: CalDocument, variable: Placed): number | undefined {
   }
   const end = semicolon.start + 1;
   const rest = restOfLine(doc.text, end);
-  return /^\s*(?:\/\/.*)?$/.test(rest) ? end + rest.length : end;
+  return /^\s*(?:\{[^}]*\}\s*)*(?:\/\/.*)?$/.test(rest) ? end + rest.length : end;
 }
 
 /** The name C/AL code gives a variable of an object: `Sales Header` → `SalesHeader`. */

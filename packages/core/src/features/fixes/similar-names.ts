@@ -1,13 +1,10 @@
 import { unquoted } from '../../declarations/names.ts';
-import type { CalDocument } from '../../document/document.ts';
-import type { Workspace } from '../../meaning/binding/binding.ts';
 import { isFunction, passedTo, takes } from '../../meaning/binding/call-forms.ts';
-import type { Meanings } from '../../meaning/meanings.ts';
 import { foldCase } from '../../platform/platform.ts';
 import type { TextRange } from '../../text/text-range.ts';
 import { asWrittenInCode } from '../completion/code-names.ts';
 import { completion } from '../completion/completion.ts';
-import type { QuickFix } from './quick-fix.ts';
+import type { FixContext, QuickFix } from './quick-fix.ts';
 
 /** In a shorter name every letter counts. */
 const SHORTEST = 3;
@@ -16,12 +13,8 @@ const MOST_MISTAKES = 2;
 const MOST_FIXES = 3;
 
 /** Names that can stand in the place of one that does not exist, and are written nearly like it. */
-export function similarNames(
-  doc: CalDocument,
-  meanings: Meanings,
-  workspace: Workspace,
-  { start, end }: TextRange,
-): QuickFix[] {
+export function similarNames(context: FixContext, { start, end }: TextRange): QuickFix[] {
+  const { doc, meanings, workspace } = context;
   const wrong = foldCase(unquoted(doc.text.slice(start, end)));
   const binding = meanings.at(start);
   if (wrong.length < SHORTEST || !binding) {
@@ -34,10 +27,13 @@ export function similarNames(
     .map(({ name }) => ({ name, mistakes: mistakesBetween(wrong, foldCase(name), most) }))
     .filter(({ mistakes }) => mistakes <= most)
     .sort((a, b) => a.mistakes - b.mistakes || (a.name < b.name ? -1 : 1));
-  return found.slice(0, MOST_FIXES).map(({ name }) => {
-    const text = asWrittenInCode(name);
-    return { title: `Change to ${text}`, edits: [{ start, end, text }] };
-  });
+  return found
+    .slice(0, MOST_FIXES)
+    .map(({ name }) => {
+      const text = asWrittenInCode(name);
+      return { title: `Change to ${text}`, edits: [{ start, end, text }] };
+    })
+    .filter(({ edits }) => context.isRepairedBy(edits, start, { code: 'unknown-name', fewer: 1 }));
 }
 
 /** How many letters are missing, too many, wrong, or changed places with the next one. More than `most` is not counted. */

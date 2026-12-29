@@ -66,6 +66,12 @@ export class CalDocument {
       }
     }
   }
+  /** Another document with these changes, in the order of the text; this one stays as it is. */
+  changed(edits: readonly Edit[]): CalDocument {
+    const copy: CalDocument = Object.assign(Object.create(CalDocument.prototype), this);
+    copy.editAll(edits.toReversed());
+    return copy;
+  }
   /** Changes the text, and the tree as far as reading a part is enough. False when everything has to be read. */
   private tryEdit(edit: Edit): boolean {
     const rereading = new Rereading(this.text, this.root, this.farSearches, edit);

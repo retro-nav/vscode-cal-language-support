@@ -66,8 +66,8 @@ function fixesFor(text: string): Map<string, string> {
   return new Map(fixes.map(({ title, edits }) => [title, applyEdits(text, edits.toReversed())]));
 }
 function fixesHere(text: string, word: string, boat = BOAT): Map<string, string> {
-  const { doc, meanings } = read(text, boat);
-  const fixes = fixesAt(doc, meanings, text.indexOf(word));
+  const { doc, meanings, workspace } = read(text, boat);
+  const fixes = fixesAt(doc, meanings, workspace, text.indexOf(word));
   return new Map(fixes.map(({ title, edits }) => [title, applyEdits(text, edits.toReversed())]));
 }
 const problemsIn = (text: string) =>
@@ -146,34 +146,128 @@ LOCAL PROCEDURE Sunk@1(${parameters});
 BEGIN
 ${body}END;`);
 
-test('D9, DCL-041, DCL-047: a subscriber takes over the parameters of its publisher', () => {
-  const all = 'VAR Boat@1000 : Record 50000;Depth@1001 : Decimal;VAR IsHandled@1002 : Boolean';
-  const fixed = (parameters: string, body?: string) =>
-    fixesHere(subscriber(parameters, body), 'PROCEDURE Sunk').get('Take over the parameters of OnSink');
-  expect(fixed('')).toBe(subscriber(all));
-  expect(fixed('VAR Boat@1000 : Record 50000;Depth@1001 : Integer;IsHandled@1002 : Boolean')).toBe(subscriber(all));
-  expect(fixed(all)).toBeUndefined();
-  expect(fixed('Speed@1000 : Integer', '  Speed := 1;\n')).toBeUndefined();
-  expect(fixesHere(subscriber(''), 'BEGIN').size).toBe(0);
+/** What the fix makes of the parameters; undefined when none is offered. */
+const takenOver = (parameters: string, { body = '', boat = BOAT } = {}) =>
+  [...fixesHere(subscriber(parameters, body), 'PROCEDURE Sunk', boat).values()][0];
+const ALL = 'VAR Boat@1000 : Record 50000;Depth@1001 : Decimal;VAR IsHandled@1002 : Boolean';
+
+test('D9, DCL-041, DCL-047: a subscriber that does not fit takes over the parameters of its publisher', () => {
+  expect(takenOver('VAR Boat@1000 : Record 50000;Depth@1001 : Integer;IsHandled@1002 : Boolean')).toBe(subscriber(ALL));
+  expect(takenOver('Speed@1000 : Integer', { body: '  Speed := 1;\n' })).toBeUndefined();
+  expect(fixesHere(subscriber('IsHandled@1002 : Boolean'), 'BEGIN').size).toBe(0);
+});
+
+test('DCL-041, SEM-100: integration events may be taken in part, business events may not', () => {
+  const business = BOAT.replace('[Integration(TRUE)]', '[Business(TRUE)]');
+  for (const parameters of ['', 'VAR IsHandled@1002 : Boolean', ALL]) {
+    expect(takenOver(parameters)).toBeUndefined();
+  }
+  expect(takenOver('', { boat: business })).toBe(subscriber(ALL));
+  expect(takenOver(ALL, { boat: business })).toBeUndefined();
 });
 
 test('D9, DCL-042, FMT-052: the sender of an event and the numbers of parameters stay', () => {
-  const fixes = fixesHere(subscriber('VAR Sender@7 : Record 50000;IsHandled@9 : Boolean'), 'PROCEDURE Sunk');
   const right =
     'VAR Sender@7 : Record 50000;VAR Boat@1000 : Record 50000;Depth@1001 : Decimal;VAR IsHandled@9 : Boolean';
-  expect([...fixes.values()]).toEqual([subscriber(right)]);
+  expect(takenOver('VAR Sender@7 : Record 50000;IsHandled@9 : Boolean')).toBe(subscriber(right));
+  expect(takenOver('Sender@7 : Record 50000;VAR IsHandled@9 : Boolean')).toBe(subscriber(right));
 });
 
 test('DCL-042, SEM-100: a parameter that may be a global of the publisher is not thrown away', () => {
   const open = BOAT.replace('[Integration(TRUE)]', '[Integration(TRUE,TRUE)]');
-  expect(fixesHere(subscriber('Speed@1000 : Integer'), 'PROCEDURE Sunk', open).size).toBe(0);
-  expect(fixesHere(subscriber('Speed@1000 : Integer'), 'PROCEDURE Sunk').size).toBe(1);
+  expect(takenOver('Speed@1000 : Integer', { boat: open })).toBeUndefined();
+  expect(takenOver('Speed@1000 : Integer')).toBeDefined();
+});
+
+test.each([
+  ['the body names a global', (text: string) => text.replace('BEGIN', 'BEGIN\r\n      Depth := 1;')],
+  ['a local has it', (text: string) => text.replace('BEGIN', 'VAR\r\n      Depth@1003 : Integer;\r\n    BEGIN')],
+  ['the return value has it', (text: string) => text.replace(' : Boolean);', ' : Boolean) Depth : Integer;')],
+])('D9, DCL-001: no parameter gets a name that means something already: %s', (_, change) => {
+  const text = change(subscriber('IsHandled@1002 : Boolean'));
+  expect(fixesHere(text, 'PROCEDURE Sunk').size).toBe(0);
+});
+
+test('D9, FMT-060: parameters with a comment or lines of their own are left alone', () => {
+  expect(takenOver('IsHandled@1002 : Boolean{ done }')).toBeUndefined();
+  expect(takenOver('Boat@1000 : Record 50000;{ in metres }Depth@1001 : Integer')).toBeUndefined();
+  expect(takenOver('Boat@1000 : Record 50000;\r\n      Depth@1001 : Integer')).toBeUndefined();
+});
+
+test('TYP-001, DCL-042: an array is not the record that it is made of', () => {
+  expect(takenOver('VAR Boat@1000 : ARRAY [3] OF Record 50000')).toBe(subscriber(ALL));
+});
+
+test('SEM-100: nothing is taken from a publisher that exists twice', () => {
+  const { doc, meanings, workspace } = read(subscriber('IsHandled@1002 : Boolean'));
+  const doubled = { ...workspace, isDoubled: ({ type }: { type: string }) => type === 'Table' };
+  expect(fixesAt(doc, meanings, doubled, doc.text.indexOf('PROCEDURE Sunk'))).toEqual([]);
 });
 
 test('D9, DCL-043: a subscriber of a table event takes over the parameters of the platform', () => {
-  const text = subscriber('').replace('OnSink', 'OnAfterInsertEvent');
+  const text = subscriber('Rec@1000 : Record 50000').replace('OnSink', 'OnAfterInsertEvent');
   const [fixed] = fixesHere(text, 'PROCEDURE Sunk').values();
   expect(fixed).toContain('Sunk@1(VAR Rec@1000 : Record 50000;RunTrigger@1001 : Boolean);');
+});
+
+test.each(['Flag = (Total = Letter) AND Flag', 'Flag = Check(Letter) AND Flag', 'Total = 1 AND Letter = 2'])(
+  'EXP-001, SEM-100: what is wrong in %s is not the precedence, so it is left alone',
+  (condition) => {
+    const text = inFunction(`IF ${condition} THEN;`)
+      .replace(
+        'Total@1002 : Integer;',
+        'Total@1002 : Integer;\r\n      Flag@1003 : Boolean;\r\n      Letter@1004 : Text;',
+      )
+      .replace(
+        '    PROCEDURE Go',
+        '    PROCEDURE Check@2(No@1000 : Integer) : Boolean;\r\n    BEGIN\r\n    END;\r\n\r\n    PROCEDURE Go',
+      );
+    expect(fixesHere(text, condition).size).toBe(0);
+  },
+);
+
+test('EXP-001: the comparison at the cursor is repaired, not the one around its call', () => {
+  const inner = 'Total = 1 AND Total = 2';
+  const text = inFunction(`IF Boat.FIND = Check(${inner}) THEN;`).replace(
+    '    PROCEDURE Go',
+    '    PROCEDURE Check@2(Is@1000 : Boolean) : Boolean;\r\n    BEGIN\r\n    END;\r\n\r\n    PROCEDURE Go',
+  );
+  expect([...fixesHere(text, inner).values()]).toEqual([text.replace(inner, '(Total = 1) AND (Total = 2)')]);
+});
+
+test.each([
+  ['FOR Weight := 010118D TO 020118D DO;', 'Date'],
+  ['FOR Weight := FALSE TO TRUE DO;', 'Boolean'],
+])('D9, TYP-032: the counter in %s is a %s', (statement, type) => {
+  expect([...fixesFor(inFunction(statement)).keys()]).toEqual([`Declare Weight as a local variable: ${type}`]);
+});
+
+test.each([
+  [`Weight := 1;`, `Weight := 'x';`],
+  ['WITH Boat DO', '  "Sail Area" := 1;', '"Sail Area" := 1;'],
+])('D9, OQ-14: a name with several uses gets no type that only one of them fits: %s', (...statements) => {
+  const titles = [...fixesFor(inFunction(...statements)).keys()];
+  expect(titles.filter((title) => title.startsWith('Declare'))).toEqual([]);
+});
+
+test('D9: a name is not changed to one that is wrong there', () => {
+  const condition = inFunction('IF Totl THEN;');
+  expect(fixesFor(condition).has('Change to Total')).toBe(false);
+  expect(fixesFor(inFunction('Totl;')).has('Change to Total')).toBe(false);
+});
+
+test('SEM-100: a problem that is older than the text repairs nothing', () => {
+  const { doc, meanings, workspace } = read(inFunction('Total := 1;'));
+  const start = doc.text.indexOf('Total := 1');
+  for (const code of ['semicolon-before-else', 'unknown-name']) {
+    expect(fixesOf(doc, meanings, workspace, { code, start, end: start + 5 })).toEqual([]);
+  }
+});
+
+test('D9, FMT-060: a comment stays with the variable that it is about', () => {
+  const text = inFunction('Weight := Depth;').replace('Total@1002 : Integer;', 'Total@1002 : Integer; { kg }');
+  const right = text.replace('{ kg }', '{ kg }\r\n      Weight@1003 : Decimal;');
+  expect([...fixesFor(text).values()]).toEqual([right]);
 });
 
 const editor = connectEditor();

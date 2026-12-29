@@ -258,3 +258,19 @@ test('F-TST-2, OBJ-064, OBJ-066: a project says which numbers and tags are its t
   await waitFor(uri, []);
   await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: {} } });
 });
+
+test('Q-PER-1: a thousand problems are shown, errors first, and one line says how many more there are', async () => {
+  const uri = uriOf('many.cal');
+  const lines = Array.from({ length: 1200 }, (_, i) => `Total := Missing${i};`);
+  await openDocument(editor, uri, harbour(...lines).replace('VAR\n', 'VAR\n      Unused@1002 : Integer;\n'));
+  await expect.poll(() => diagnosticsOf(uri).length, { timeout: 10_000 }).toBe(1000);
+  const shown = diagnosticsOf(uri);
+  expect(shown.slice(0, -1).every(({ code }) => code === 'unknown-name')).toBe(true);
+  expect(shown.at(-1)).toMatchObject({
+    severity: DiagnosticSeverity.Information,
+    message: '203 more problems are not shown.',
+  });
+  await change(uri, 2, 8, 'x := := 1;\n');
+  await expect.poll(() => codesOf(uri)[0], { timeout: 5000 }).not.toBe('unknown-name');
+  expect(diagnosticsOf(uri)).toHaveLength(1000);
+});

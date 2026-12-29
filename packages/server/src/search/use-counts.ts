@@ -10,6 +10,9 @@ const COLLECT_MS = 100;
 /** How long to wait at a time while files are read. */
 const READING_MS = 1000;
 
+/** Counting for one screen takes a second of processor time for every 5 MB: in more than this, only somebody who asks for uses gets them. */
+const MAX_COUNTED_BYTES = 50e6;
+
 export interface UseCount {
   uses: number;
   files: number;
@@ -48,7 +51,12 @@ export class UseCounts {
     this.session = session;
   }
 
-  /** Undefined when nobody can say: the workspace is not read, a file could not be, or the search was stopped. */
+  /** The workspace is too large to count without being asked. */
+  get isTooMuch(): boolean {
+    return this.session.index.bytes > MAX_COUNTED_BYTES;
+  }
+
+  /** Undefined when nobody can say: the workspace is too large or is not read, a file could not be, or the search was stopped. */
   count(wanted: WantedCount, token: CancellationToken): Promise<UseCount | undefined> {
     this.forgetOld();
     const known = this.known.get(wanted.identity);
@@ -147,7 +155,7 @@ export class UseCounts {
     while (index.busy && !isUnwanted()) {
       await index.ready(READING_MS);
     }
-    if (isUnwanted() || !(await index.ready()) || index.status.failed) {
+    if (isUnwanted() || !(await index.ready()) || index.status.failed || this.isTooMuch) {
       return undefined;
     }
     this.forgetOld();

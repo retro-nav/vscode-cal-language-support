@@ -30,15 +30,19 @@ const TAGS: { [look in Look]?: DiagnosticTag[] } = {
 
 const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
 
+/** VS Code shows no more in one file either. Sending thousands with every key would delay it (Q-PER-1). */
+const MAX_SHOWN = 1000;
+
 type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
 
 /** Errors of syntax are found at once; the others are those of the last search. */
 export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
   const { text } = document.doc;
   const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
-  const diagnostics = found
-    .filter(({ code }) => isShown(code, settings))
-    .map((problem) => toDiagnostic(document, problem));
+  const diagnostics = diagnosticsOf(
+    document,
+    found.filter(({ code }) => isShown(code, settings)),
+  );
   void connection.sendDiagnostics({
     uri: document.uri,
     version: document.version,
@@ -49,12 +53,32 @@ export function publishProblems({ connection, settings, deletedObjects }: Sessio
 const isShown = (code: string, { problemsOff, problemsOn }: Settings) =>
   !problemsOff.has(code) && (isOnAtFirst(code) || problemsOn.has(code));
 
+function diagnosticsOf(document: OpenDocument, found: CodeProblem[]): Diagnostic[] {
+  if (found.length <= MAX_SHOWN) {
+    return found.map((problem) => toDiagnostic(document, problem));
+  }
+  const errorsFirst = found.toSorted((a, b) => severityOf(a.code) - severityOf(b.code));
+  const shown = errorsFirst.slice(0, MAX_SHOWN - 1).map((problem) => toDiagnostic(document, problem));
+  const rest: Diagnostic = {
+    range: shown[shown.length - 1].range,
+    severity: DiagnosticSeverity.Information,
+    source: 'C/AL',
+    message: `${found.length - shown.length} more problems are not shown.`,
+  };
+  return [...shown, rest];
+}
+
+function severityOf(code: string): DiagnosticSeverity {
+  const { look } = RULES[code];
+  return look ? SEVERITY[look] : DiagnosticSeverity.Error;
+}
+
 function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }: CodeProblem): Diagnostic {
   const { rule, message, look } = RULES[code];
   const tags = look && TAGS[look];
   return {
     range: document.range(start, end),
-    severity: look ? SEVERITY[look] : DiagnosticSeverity.Error,
+    severity: severityOf(code),
     ...(tags && { tags }),
     source: 'C/AL',
     code,

@@ -120,6 +120,10 @@ export class Index implements Workspace {
   size(file: string) {
     return this.stamps.get(file)?.size ?? 0;
   }
+  /** The size of all files that hold C/AL. */
+  get bytes() {
+    return this.paths().reduce((sum, file) => sum + this.size(file), 0);
+  }
   get codePage() {
     return this.encoding;
   }

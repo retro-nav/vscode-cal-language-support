@@ -72,7 +72,7 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node_modules/.bin/tsc -p .
+    command: sh -c "node_modules/.bin/tsc -p . && node_modules/.bin/tsc -p packages/core"
 
   lint:
     <<: *node

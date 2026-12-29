@@ -13,7 +13,7 @@ export const startThread = (program: string) =>
 /** The port to the thread that started this one. */
 export function portToParent(): MessagePort {
   if (!parentPort) {
-    throw new Error('this program runs only as a thread of the server');
+    throw new Error('this program runs only in a thread');
   }
   return parentPort;
 }

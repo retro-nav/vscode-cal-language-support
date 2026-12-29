@@ -1,18 +1,28 @@
 import { globSync, readFileSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
 import { expect, test } from 'vitest';
 
-/** What the sources of a package import from other packages, and from Node. */
+/** `from '…'` and `import '…'`; in `import(…)` also a template. A comment may well say: from `Document`. */
+const IMPORT = /\b(?:(?:from|import)\s*(?=['"])|import\s*\(\s*)(['"`])(?<module>[^'"`\s]+)\1/g;
+
+/** What the sources of a package import from outside of it: other packages, Node, and files that a relative path reaches. */
 function importsOf(name: string): string[] {
+  const root = resolve('packages', name, 'src') + sep;
   const files = globSync(`packages/${name}/src/**/*.ts`);
   expect(files.length).toBeGreaterThan(0);
+  const isOutside = (file: string, module: string) =>
+    !module.startsWith('.') || !resolve(dirname(file), module).startsWith(root);
   const imported = files.flatMap((file) =>
-    [...readFileSync(file, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*'([^'.][^']*)'/g)].map(([, module]) => module),
+    [...readFileSync(file, 'utf8').matchAll(IMPORT)]
+      .map(({ groups }) => groups?.module ?? '')
+      .filter((module) => isOutside(file, module)),
   );
   return [...new Set(imported)].sort();
 }
 
-test('Q-OPS-4: the core needs neither VS Code, nor its protocol, nor Node', () => {
-  expect(importsOf('core')).toEqual([]);
+test('Q-OPS-4: the core imports only its own files and the catalog', () => {
+  // That it uses nothing of Node without an import, `typecheck` shows: packages/core/tsconfig.json knows no types of Node.
+  expect(importsOf('core').filter((module) => !/^(?:\.\.\/)+catalog\/[\w-]+\.json$/.test(module))).toEqual([]);
 });
 
 test('ADR 0006: the workspace needs only the core and Node, so that a program without an editor can use it', () => {

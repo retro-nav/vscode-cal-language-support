@@ -43,7 +43,7 @@ jobs:
           path: dist/cal-language.vsix
 
   # Installs the package from above in VS Code on each system. Containers are Linux, so on Windows and Mac
-  # this and the server's tests run on the machine itself (ADR 0003); on Linux `check` has run the server's tests.
+  # this and the tests of workspace and server run on the machine itself (ADR 0003); on Linux `check` has run them.
   vscode:
     name: VS Code on ${{ matrix.system }}
     needs: check

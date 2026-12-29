@@ -5,6 +5,9 @@ const fs = require('node:fs');
 
 const folder = () => vscode.workspace.workspaceFolders[0].uri;
 const file = (name) => vscode.Uri.joinPath(folder(), name);
+/** The open document of a file. By its whole address: in a path alone, Windows has `C:` in one place and `c:` in another. */
+const documentOf = (uri) =>
+  vscode.workspace.textDocuments.find((document) => document.uri.toString() === uri.toString());
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const LONGEST_WAIT_MS = 60_000;
 /** Asks until there is an answer that counts as true, and returns it. */
@@ -37,11 +40,7 @@ const tests = {
   },
   async 'F-WSP-3: a .txt with an object header becomes C/AL, a letter does not'() {
     const page = await vscode.workspace.openTextDocument(file('page.txt'));
-    await until(
-      'language',
-      () =>
-        vscode.workspace.textDocuments.find((document) => document.uri.path === page.uri.path)?.languageId === 'cal',
-    );
+    await until('language', () => documentOf(page.uri)?.languageId === 'cal');
     const letter = await vscode.workspace.openTextDocument(file('letter.txt'));
     await sleep(500);
     assert.equal(letter.languageId, 'plaintext');
@@ -57,15 +56,11 @@ const tests = {
       return uri;
     };
     try {
-      for (const extension of ['cal', 'CAL', 'txt', 'TXT', 'nav', 'NAV', 'Nav']) {
+      for (const [n, extension] of ['cal', 'CAL', 'txt', 'TXT', 'nav', 'NAV', 'Nav'].entries()) {
         for (const [i, bytes] of [source, Buffer.concat([Buffer.from('\r\n'), source])].entries()) {
-          const uri = make(`kind-${extension}-${i}.${extension}`, bytes);
+          const uri = make(`kind-${n}-${i}.${extension}`, bytes);
           await vscode.workspace.openTextDocument(uri);
-          await until(
-            `C/AL for ${uri.path}`,
-            () =>
-              vscode.workspace.textDocuments.find((document) => document.uri.path === uri.path)?.languageId === 'cal',
-          );
+          await until(`C/AL for ${uri.path}`, () => documentOf(uri)?.languageId === 'cal');
           assert.ok(names(await symbols(uri)).includes('Page 50000 Case'), uri.path);
         }
       }
@@ -187,12 +182,10 @@ const tests = {
     await settings.update('encoding', 'windows1252', vscode.ConfigurationTarget.Workspace);
     try {
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
-      const doc = await until('right encoding', () =>
-        vscode.workspace.textDocuments.find(
-          (document) =>
-            document.uri.path === copy.path && document.languageId === 'cal' && document.encoding === 'windows1252',
-        ),
-      );
+      const doc = await until('right encoding', () => {
+        const document = documentOf(copy);
+        return document?.languageId === 'cal' && document.encoding === 'windows1252' && document;
+      });
       await until('right letters', () => doc.getText().includes('Größe') && !doc.getText().includes('\ufffd')); // the text follows the encoding a moment later
       assert.equal(vscode.workspace.getConfiguration('files').inspect('associations').workspaceValue, undefined);
     } finally {
@@ -282,7 +275,7 @@ const tests = {
     const copy = file('wrong.cal');
     const bytes = Buffer.from(fs.readFileSync(file('page.txt').fsPath, 'latin1').replace('Post', 'Größe'), 'utf8');
     fs.writeFileSync(copy.fsPath, bytes);
-    const now = () => vscode.workspace.textDocuments.find((document) => document.uri.path === copy.path);
+    const now = () => documentOf(copy);
     try {
       await vscode.commands.executeCommand('notifications.clearAll');
       await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));

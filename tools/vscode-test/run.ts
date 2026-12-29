@@ -54,13 +54,12 @@ function makeFolders() {
 }
 
 function install(vscode: string, profile: string[]) {
-  const isWindows = process.platform === 'win32';
-  const quoted = (text: string) => (isWindows ? `"${text}"` : text); // Windows starts `code.cmd` only through its shell
-  const command = quoted(resolveCliPathFromVSCodeExecutablePath(vscode));
-  const { status, error } = spawnSync(command, [...profile, `--install-extension=${PACKAGE}`].map(quoted), {
-    shell: isWindows,
-    stdio: 'inherit',
-  });
+  const command = [resolveCliPathFromVSCodeExecutablePath(vscode), ...profile, `--install-extension=${PACKAGE}`];
+  const [program, ...options] = command;
+  const { status, error } =
+    process.platform === 'win32' // starts `code.cmd` only through its shell
+      ? spawnSync(command.map((part) => `"${part}"`).join(' '), { shell: true, stdio: 'inherit' })
+      : spawnSync(program, options, { stdio: 'inherit' });
   if (error || status !== 0) {
     throw new Error(`the package cannot be installed: ${error ?? `exit ${status}`}`);
   }
@@ -86,9 +85,9 @@ const failure = await runTests({
   (error: Error) => error,
 );
 const report = existsSync(folders.report) ? readFileSync(folders.report, 'utf8') : '';
-console.log(report);
 if (failure || !/^ok /m.test(report)) {
-  console.error(readFileSync(folders.log, 'utf8').split('\n').slice(-40).join('\n'));
-  console.error(failure?.message ?? 'no test has run');
+  console.log(readFileSync(folders.log, 'utf8').split('\n').slice(-40).join('\n'));
+  console.log(failure?.message ?? 'no test has run');
   process.exitCode = 1;
 }
+console.log(`\n${report}`);

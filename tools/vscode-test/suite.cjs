@@ -210,6 +210,58 @@ const tests = {
     assert.match(editor.document.lineAt(line).text, /^ {6}\/\/ w := 1;/);
     await vscode.commands.executeCommand('workbench.action.files.revert');
   },
+  async 'F-REF-1, FMT-060: a rename changes files that nobody has open, each in its own encoding'() {
+    const object = (header, body) =>
+      [header, '{', '  CODE', '  {', ...body, '    BEGIN', '    END.', '  }', '}', ''].join('\r\n');
+    const caller = (id) =>
+      object(`OBJECT Codeunit ${id} Größe ${id}`, [
+        '    PROCEDURE Go@1();',
+        '    VAR',
+        '      Ship@1000 : Codeunit 50090;',
+        '    BEGIN',
+        '      Ship.Launch; // Größe',
+        '    END;',
+        '',
+      ]);
+    const cp850 = (text) => Buffer.from(text.replaceAll('ö', '\x94').replaceAll('ß', '\xe1'), 'latin1');
+    const contents = {
+      'ship.cal': cp850(
+        object('OBJECT Codeunit 50090 Ship', ['    PROCEDURE Launch@1();', '    BEGIN', '    END;', '']),
+      ),
+      'caller-850.txt': cp850(caller(50091)),
+      'caller-utf8.txt': Buffer.from(caller(50092), 'utf8'),
+    };
+    const state = async () => {
+      const uri = file('ship.cal');
+      const edit = await vscode.commands
+        .executeCommand('vscode.executeDocumentRenameProvider', uri, new vscode.Position(4, 16), 'Set Sail')
+        .then(undefined, () => undefined);
+      return edit?.entries().length === 3 && edit;
+    };
+    try {
+      for (const [name, bytes] of Object.entries(contents)) {
+        fs.writeFileSync(file(name).fsPath, bytes);
+      }
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('ship.cal')));
+      const edit = await until('rename in three files', state);
+      const applied = vscode.workspace.applyEdit(edit, { isRefactoring: true });
+      await until('the preview is accepted', async () => {
+        await vscode.commands.executeCommand('refactorPreview.apply').then(undefined, () => {});
+        return Promise.race([applied, sleep(200)]);
+      });
+      await vscode.workspace.saveAll(false);
+      await until('the files are saved', () => fs.readFileSync(file('caller-utf8.txt').fsPath).includes('Set Sail'));
+      for (const [name, bytes] of Object.entries(contents)) {
+        const expected = bytes.toString('latin1').replaceAll('Launch', '"Set Sail"');
+        assert.equal(fs.readFileSync(file(name).fsPath, 'latin1'), expected, name);
+      }
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      for (const name of Object.keys(contents)) {
+        fs.rmSync(file(name).fsPath);
+      }
+    }
+  },
   async 'F-WSP-2: the button of the warning opens the file again in the right encoding, and leaves the file alone'() {
     const copy = file('wrong.cal');
     const bytes = Buffer.from(fs.readFileSync(file('page.txt').fsPath, 'latin1').replace('Post', 'Größe'), 'utf8');

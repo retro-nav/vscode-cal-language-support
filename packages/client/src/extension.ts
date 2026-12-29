@@ -4,6 +4,7 @@ import { checkAgain, documentOpened } from './encoding.ts';
 import { goToObject } from './go-to-object.ts';
 import { warnAboutOtherOwner } from './other-owners.ts';
 import { showPlaces } from './places.ts';
+import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
 
@@ -11,10 +12,12 @@ let client: LanguageClient | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
   const log = vscode.window.createOutputChannel('C/AL', { log: true });
-  const started = createClient(context, log);
+  const filesToRename = new FilesToRename(log);
+  const started = createClient(context, log, filesToRename);
   client = started;
   context.subscriptions.push(
     log,
+    filesToRename,
     started,
     vscode.workspace.onDidOpenTextDocument((document) => void documentOpened(document, log)),
     vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
@@ -36,7 +39,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
 export const deactivate = () => client?.stop();
 
-function createClient(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): LanguageClient {
+function createClient(
+  context: vscode.ExtensionContext,
+  log: vscode.LogOutputChannel,
+  filesToRename: FilesToRename,
+): LanguageClient {
   const module = context.asAbsolutePath('dist/server.js');
   const settings = vscode.workspace.getConfiguration('cal');
   return new LanguageClient(
@@ -57,6 +64,16 @@ function createClient(context: vscode.ExtensionContext, log: vscode.LogOutputCha
         numberRanges: settings.get('numberRanges'),
       },
       synchronize: { configurationSection: 'cal' },
+      middleware: {
+        // biome-ignore lint/complexity/useMaxParams: the library decides which there are
+        async provideRenameEdits(document, position, newName, token, next) {
+          const edit = await next(document, position, newName, token);
+          if (edit) {
+            await filesToRename.open(edit);
+          }
+          return edit;
+        },
+      },
     },
   );
 }

@@ -1,6 +1,6 @@
 import type { Binding, Scope, Variable, Workspace } from './binding/binder.ts';
 import { type LanguageText, textConstant } from '../declarations/constant.ts';
-import { type ObjectDeclaration, declarations } from '../declarations/declarations.ts';
+import { type ObjectDeclaration, declarations, unquoted } from '../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
@@ -163,7 +163,16 @@ export class Meanings {
   /** The same for an `identity`, or for what `callsOn` gives. One of the words stands wherever it is named. */
   *uses(wanted: unknown, words: string[], also: (binding: Binding) => boolean = () => true): Generator<Binding[]> {
     const isMeant = meansWanted(wanted);
-    const isUse = (binding: Binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding);
+    yield* this.where(words, (binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding));
+  }
+
+  /** Every place that spells one of these names, given in small letters, whatever it means there. */
+  *spelled(names: string[]): Generator<Binding[]> {
+    const wanted = new Set(names);
+    yield* this.where(names, ({ start, end }) => wanted.has(foldCase(unquoted(this.doc.text.slice(start, end)))));
+  }
+
+  private *where(words: string[], isUse: (binding: Binding) => boolean): Generator<Binding[]> {
     // Reading for the word is much faster than finding out what each name means.
     const holdsWord = (place: Placed) => {
       const text = foldCase(this.doc.slice(place));

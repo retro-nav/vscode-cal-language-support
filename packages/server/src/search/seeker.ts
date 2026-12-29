@@ -11,9 +11,11 @@ import {
   decode,
   detectEncoding,
   foldCase,
+  identity,
   objectTexts,
+  unproven,
 } from '@cal/core';
-import { DECLARED, TEMPORARY, WRITTEN } from './use-flags.ts';
+import { DECLARED, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
 import { LARGE_FILE_BYTES, withFile } from '../workspace/disk.ts';
 import { portToParent } from '../workspace/threads.ts';
 
@@ -24,7 +26,8 @@ export interface Seek {
   /** Documents that are open: their text counts, and not the file. */
   texts?: Record<string, string>;
   encoding?: string;
-  identity: string;
+  /** What is looked for; without it, every place that spells one of the words, with what it means there. */
+  identity?: string;
   words: string[];
   /** A text without this number holds nothing: whoever has a record names its table by number. */
   number?: number;
@@ -33,10 +36,10 @@ export interface Seek {
 }
 /** `Table 18`, or `Table:Customer`. */
 export type Key = string;
-/** Line, column and length of each use, and whether the thing is declared (1), gets a value (2) or is a temporary record (4) there. */
+/** Line, column and length of each use, and how it is used there (`use-flags.ts`). */
 export interface Uses {
   file: string;
-  places: [line: number, column: number, length: number, how: number, word?: string, row?: string][];
+  places: [line: number, column: number, length: number, how: number, word?: string, row?: string, means?: string][];
 }
 export type FromSeeker =
   | { need: Key[] }
@@ -111,10 +114,11 @@ function mayHoldUses(text: string, { words, number }: Seek): boolean {
   );
 }
 
-async function bindingsIn(doc: CalDocument, { identity, words }: Seek): Promise<Binding[]> {
+async function bindingsIn(doc: CalDocument, { identity: wanted, words }: Seek): Promise<Binding[]> {
   for (let round = 1; ; round++) {
     workspace.forgetMissing();
-    const found = [...new Meanings(doc, workspace).uses(identity, words)].flat();
+    const meanings = new Meanings(doc, workspace);
+    const found = [...(wanted === undefined ? meanings.spelled(words) : meanings.uses(wanted, words))].flat();
     if (!workspace.isMissingSome || round >= MAX_ROUNDS) {
       return found;
     }
@@ -122,10 +126,22 @@ async function bindingsIn(doc: CalDocument, { identity, words }: Seek): Promise<
   }
 }
 
-function howUsed({ declares, writes, temporary }: Binding): number {
+function howUsed(binding: Binding): number {
+  const { declares, writes, temporary, repeats } = binding;
   const role = writes ? WRITTEN : 0;
-  return (declares ? DECLARED : role) + (temporary ? TEMPORARY : 0);
+  return (
+    (declares ? DECLARED : role) +
+    (temporary ? TEMPORARY : 0) +
+    (repeats ? REPEATED : 0) +
+    (unproven(binding) ? UNPROVEN : 0)
+  );
 }
+
+/** Its identity, or else why it has none: `unknown`, `no member`. */
+const meaningOf = (binding: Binding): string => {
+  const known = identity(binding);
+  return typeof known === 'string' ? known : binding.meaning.is;
+};
 
 function rowAt(text: string, lines: Lines, line: number): string {
   const end = line + 1 < lines.count ? lines.start(line + 1) : undefined;
@@ -144,6 +160,8 @@ async function placesIn({ text, line: firstLine }: TextToSearch, job: Seek): Pro
     const place: Place = [firstLine + line, character, end - start, howUsed(binding)];
     if (job.rows) {
       place.push(text.slice(start, end), rowAt(text, lines, line));
+    } else if (job.identity === undefined) {
+      place.push(text.slice(start, end), undefined, meaningOf(binding));
     }
     return place;
   });

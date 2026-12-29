@@ -63,6 +63,8 @@ export interface ClientSupport {
   refreshColours: boolean;
   refreshHints: boolean;
   refreshLenses: boolean;
+  /** Changes can wait for the user's consent. */
+  confirmsChanges: boolean;
 }
 
 export function readClientSupport({ window, workspace, textDocument }: ClientCapabilities = {}): ClientSupport {
@@ -74,5 +76,6 @@ export function readClientSupport({ window, workspace, textDocument }: ClientCap
     refreshColours: workspace?.semanticTokens?.refreshSupport === true,
     refreshHints: workspace?.inlayHint?.refreshSupport === true,
     refreshLenses: workspace?.codeLens?.refreshSupport === true,
+    confirmsChanges: workspace?.workspaceEdit?.changeAnnotationSupport !== undefined,
   };
 }

@@ -27,6 +27,7 @@ const CAPABILITIES: ServerCapabilities = {
   definitionProvider: true,
   typeDefinitionProvider: true,
   referencesProvider: true,
+  renameProvider: { prepareProvider: true },
   implementationProvider: true,
   codeLensProvider: {},
   workspaceSymbolProvider: true,

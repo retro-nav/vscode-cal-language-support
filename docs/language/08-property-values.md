@@ -24,7 +24,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 ## Names in property values
 
 - **PRP-002** `[CORPUS]` Unlike code, names here are often **unquoted with spaces**: `WHERE (Table Name=CONST(Customer),No.=FIELD(No.))`. A name ends at `=`, `,`, `(`, `)`, `.` before a name, or `::`, not at a space. Names may contain `.`, `-`, `/`, `%`, `&`, `+` and parentheses (`Balance (LCY)`, `Tolerance (+)`).
-- **PRP-003** `[CORPUS]` Table names in formulas are quoted when needed; field names inside `WHERE` are not. `Field.No.` is table `Field`, field `No.`.
+- **PRP-003** `[CORPUS]` Table names in formulas are quoted when needed; field names inside `WHERE` are not. `Field.No.` is table `Field`, field `No.`. `[OBS]` Behind the table a field is quoted as well, but dots alone need no quotes: `"User Setup"."User ID"`, `"Production Order".No.`.
 - **PRP-004** `[OBS]` Some exports name tables and fields by number: `Table18`, `Field1`. `[PRODUCT]` The CRONUS database stores them this way: `LinkFields=Field34=FIELD(Field34)`. Resolve a number to the name before comparing.
 - **PRP-006** `[OBS]` Parentheses in a name need not balance. NAV cuts names at 30 characters wherever that falls, leaving `Default Shipping Address (Exte`. Counting brackets across a name swallows the entries after it.
 - **PRP-007** `[OBS]` Names and texts contain keywords: fields `End Date` and `Var. Code`, option member `Title Case`, caption `Begin-Total`. Outside a trigger body no keyword opens or closes anything. Inside one, keywords in comments do not count either: a commented-out `// CASE` has no `END`.

@@ -1,5 +1,5 @@
 import type { Worker } from 'node:worker_threads';
-import type { ObjectDeclaration, Section } from '@cal/core';
+import type { ObjectDeclaration, Section, Workspace } from '@cal/core';
 import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
 import type { Index } from '../workspace/index.ts';
 import type { FromSeeker, Key, Seek, ToSeeker, Uses } from './seeker.ts';
@@ -15,7 +15,11 @@ const STOP_CHECK = 100;
 export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> {
   /** The text of open documents, as it is at the beginning. */
   open: Map<string, string>;
+  /** Only these files, and not the whole workspace. */
+  only?: ReadonlySet<string>;
 }
+/** What a search asks the index. */
+export type SearchedIndex = Pick<Index, 'paths' | 'size' | 'codePage'> & Pick<Workspace, 'object' | 'named'>;
 export interface SearchControl {
   /** The search ends early when this says so. */
   stopped(): boolean;
@@ -44,7 +48,7 @@ const filesOf = (task: Task) => (task.is === 'files' ? task.files : [task.file])
 
 /** Uses of one thing in all files of the workspace (RES-020). */
 export function findUsesInFiles(
-  index: Index,
+  index: SearchedIndex,
   program: string,
   search: Search,
   control: SearchControl,
@@ -53,7 +57,7 @@ export function findUsesInFiles(
 }
 
 class UseSearch {
-  private readonly index: Index;
+  private readonly index: SearchedIndex;
   private readonly program: string;
   private readonly search: Search;
   private readonly control: SearchControl;
@@ -66,7 +70,7 @@ class UseSearch {
   private nextTask = 0;
   private finishedFiles = 0;
 
-  constructor(index: Index, program: string, search: Search, control: SearchControl) {
+  constructor(index: SearchedIndex, program: string, search: Search, control: SearchControl) {
     this.index = index;
     this.program = program;
     this.search = search;
@@ -101,7 +105,7 @@ class UseSearch {
     return this.isStopped ? undefined : this.tasks[this.nextTask++];
   }
   seekOf(task: Task): Seek {
-    const { open, ...wanted } = this.search;
+    const { open, only: _, ...wanted } = this.search;
     const files = filesOf(task);
     const texts: Record<string, string> = {};
     for (const file of files) {
@@ -146,11 +150,12 @@ class UseSearch {
   // ---- before and after
 
   private plan(): Task[] {
-    const { open } = this.search;
+    const { open, only } = this.search;
+    const isLeftOut = (file: string) => only !== undefined && !only.has(file);
     const tasks: Task[] = [];
-    const small = [...open.keys()];
+    const small = [...open.keys()].filter((file) => !isLeftOut(file));
     for (const file of this.index.paths()) {
-      if (open.has(file)) {
+      if (open.has(file) || isLeftOut(file)) {
         continue;
       }
       const size = this.index.size(file);

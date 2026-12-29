@@ -173,6 +173,14 @@ services:
     environment: [NAMES]
     command: node packages/core/checks/check-problems.ts corpus/cal-open-library
 
+  # Every variable, function and field of real files is renamed, found again, and renamed back (D7)
+  corpus-rename:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    environment: [NAMES, ONE_OF]
+    command: node packages/core/checks/check-rename.ts corpus/cal-open-library
+
   # With the cursor before each name of real code, that name must be among the proposals (C17)
   corpus-completion:
     <<: *node

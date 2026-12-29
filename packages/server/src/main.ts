@@ -8,6 +8,7 @@ import { registerLifecycle } from './handlers/lifecycle.ts';
 import { registerLooks } from './handlers/looks.ts';
 import { registerNavigation } from './handlers/navigation.ts';
 import { publishProblems } from './handlers/problems.ts';
+import { registerRename } from './handlers/rename.ts';
 import { registerSignature } from './handlers/signature.ts';
 import { registerState } from './handlers/state.ts';
 import { registerStructure } from './handlers/structure.ts';
@@ -25,6 +26,7 @@ export function serve(connection: Connection, worker: string, seeker: string, pa
   registerSignature(session);
   registerNavigation(session);
   registerUses(session);
+  registerRename(session);
   registerLenses(session);
   registerLooks(session);
   registerState(session);

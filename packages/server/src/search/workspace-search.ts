@@ -18,7 +18,7 @@ export interface WorkspaceUse {
   row?: string;
 }
 interface Task {
-  search: Omit<Search, 'open'>;
+  search: Omit<Search, 'open' | 'only'>;
   /** For the progress in the editor. */
   title: string;
   token: CancellationToken;
@@ -57,7 +57,7 @@ export async function findInWorkspace(
 }
 
 /** The open files, the one that was asked in first. */
-function filesInOrder({ documents }: Session, asked: OpenDocument): Map<string, OpenDocument> {
+export function filesInOrder({ documents }: Session, asked: OpenDocument): Map<string, OpenDocument> {
   const askedFile = fileOf(asked.uri);
   const others = [...documents.values()]
     .filter(({ uri }) => uri.startsWith('file:') && fileOf(uri) !== askedFile)

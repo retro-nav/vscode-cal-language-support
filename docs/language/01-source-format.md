@@ -64,7 +64,7 @@ OBJECT <Type> <ID> <Name>
 
 ## Entries
 
-- **FMT-040** `[CORPUS]` An entry is `{ col ;col ;… ;properties }`. Columns are positional and space-padded; padding is not significant, and trimmed values are the data. A long column pushes the next one to the right.
+- **FMT-040** `[CORPUS]` An entry is `{ col ;col ;… ;properties }`. Columns are positional and space-padded; padding is not significant, and trimmed values are the data. A long column pushes the next one to the right. `[OBS]` The name in `FIELDS` is filled up to 20 characters, the list of fields in `KEYS` and `FIELDGROUPS` to 40, and one blank more stands before the `}` that ends an entry.
 - **FMT-041** `[CORPUS]` Names in columns are **unquoted**, even when code must quote them: column `Data Exch. No.`, code `"Data Exch. No."`.
 
 | Section | Columns |

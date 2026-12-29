@@ -28,7 +28,7 @@ export const FILES: Record<string, string> = {
   }
   FIELDGROUPS
   {
-    { 1   ;DropDown            ;No.,«Name                                }
+    { 1   ;DropDown            ;No.,«Name                                 }
   }
 ${codeSection(`    PROCEDURE Rename@1(Name@1000 : Text);
     BEGIN

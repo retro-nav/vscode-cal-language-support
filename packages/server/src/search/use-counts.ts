@@ -1,19 +1,31 @@
+import type { CancellationToken } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
 import { fileOf } from '../workspace/index.ts';
 import { type CountsByFile, findUsesInFiles } from './uses.ts';
 
 /** The editor asks for each visible lens by itself; those that come within this time are counted together, in milliseconds. */
 const COLLECT_MS = 100;
+/** How long to wait at a time while files are read. */
+const READING_MS = 1000;
 
 export interface UseCount {
   uses: number;
   files: number;
 }
-interface Wanted {
+export interface WantedCount {
   identity: string;
   words: string[];
+  /** The file of the document that asks, or its address when it has none. */
+  file: string;
+  /** Nothing outside of that file can name it. */
+  isPrivate: boolean;
 }
-type Answer = (count: UseCount | undefined) => void;
+interface Waiting {
+  wanted: WantedCount;
+  token: CancellationToken;
+  answer(count: UseCount | undefined): void;
+}
+type ByFile = ReadonlyMap<string, number>;
 
 /**
  * How often things are used in the workspace, for lenses (F-LNS-1). Everything that is asked for together is counted in one search, and one
@@ -21,9 +33,11 @@ type Answer = (count: UseCount | undefined) => void;
  */
 export class UseCounts {
   private readonly session: Session;
-  private known = new Map<string, UseCount>();
-  private knownFor = -1;
-  private readonly waiting = new Map<string, { words: string[]; answers: Answer[] }>();
+  private known = new Map<string, ByFile>();
+  private knownFor = '';
+  /** Grows when the numbers may be wrong although no file has changed. */
+  private forgotten = 0;
+  private waiting: Waiting[] = [];
   private timer: NodeJS.Timeout | undefined;
   private isSearching = false;
   private isStopped = false;
@@ -33,31 +47,40 @@ export class UseCounts {
   }
 
   /** Undefined when nobody can say: the workspace is not read, a file could not be, or the search was stopped. */
-  count({ identity, words }: Wanted): Promise<UseCount | undefined> {
+  count(wanted: WantedCount, token: CancellationToken): Promise<UseCount | undefined> {
     this.forgetOld();
-    const known = this.known.get(identity);
+    const known = this.known.get(wanted.identity);
     if (known || this.isStopped) {
-      return Promise.resolve(known);
+      return Promise.resolve(known && this.countFor(wanted, known));
     }
     return new Promise((answer) => {
-      const waiting = this.waiting.get(identity) ?? { words, answers: [] };
-      waiting.answers.push(answer);
-      this.waiting.set(identity, waiting);
+      this.waiting.push({ wanted, token, answer });
       this.schedule();
     });
+  }
+
+  /** A text that was counted is not there any more, or one that is no file has come. */
+  forget() {
+    this.forgotten++;
   }
 
   stop() {
     this.isStopped = true;
     clearTimeout(this.timer);
-    this.answer(this.takeWaiting(), undefined);
+    for (const { answer } of this.waiting.splice(0)) {
+      answer(undefined);
+    }
+  }
+
+  private get state() {
+    return `${this.session.index.fileGeneration} ${this.forgotten}`;
   }
 
   private forgetOld() {
-    const { fileGeneration } = this.session.index;
-    if (fileGeneration !== this.knownFor) {
+    const { state } = this;
+    if (state !== this.knownFor) {
       this.known = new Map();
-      this.knownFor = fileGeneration;
+      this.knownFor = state;
     }
   }
 
@@ -68,60 +91,64 @@ export class UseCounts {
     }
   }
 
-  private takeWaiting() {
-    const taken = new Map(this.waiting);
-    this.waiting.clear();
-    return taken;
-  }
-
-  private answer(asked: ReturnType<UseCounts['takeWaiting']>, counts: CountsByFile | undefined) {
-    for (const [identity, { answers }] of asked) {
-      const files = [...(counts?.get(identity)?.values() ?? [])];
-      const count = counts && { uses: files.reduce((sum, uses) => sum + uses, 0), files: files.length };
-      if (count) {
-        this.known.set(identity, count);
-      }
-      for (const answer of answers) {
-        answer(count);
-      }
-    }
+  /** As in the list of references: of the documents without a file only the one that asks counts. */
+  private countFor({ file, isPrivate }: WantedCount, byFile: ByFile): UseCount {
+    const isElsewhere = (other: string) => isPrivate || (this.session.documents.has(other) && fileOf(other) === other);
+    const counts = [...byFile].filter(([other]) => other === file || !isElsewhere(other)).map(([, uses]) => uses);
+    return { uses: counts.reduce((sum, uses) => sum + uses, 0), files: counts.length };
   }
 
   private async search() {
     this.isSearching = true;
-    const asked = this.takeWaiting();
+    const asked = this.waiting.splice(0);
     let counts: CountsByFile | undefined;
     try {
       counts = await this.countAll(asked);
     } catch (error) {
       this.session.connection.console.error(`Counting uses failed: ${error}`);
     }
-    this.answer(asked, counts);
+    for (const { wanted, answer } of asked) {
+      answer(counts && this.countFor(wanted, counts.get(wanted.identity) ?? new Map()));
+    }
     this.isSearching = false;
-    if (this.waiting.size && !this.isStopped) {
+    if (this.waiting.length && !this.isStopped) {
       this.schedule();
     }
   }
 
-  private async countAll(asked: ReturnType<UseCounts['takeWaiting']>): Promise<CountsByFile | undefined> {
+  /** What changes meanwhile makes the numbers old, not worthless: they are given, but not kept. */
+  private async countAll(asked: Waiting[]): Promise<CountsByFile | undefined> {
     const { index, documents, programs } = this.session;
-    if (!(await index.ready()) || index.status.failed) {
+    const isUnwanted = () => this.isStopped || asked.every(({ token }) => token.isCancellationRequested);
+    while (index.busy && !isUnwanted()) {
+      await index.ready(READING_MS);
+    }
+    if (isUnwanted() || !(await index.ready()) || index.status.failed) {
       return undefined;
     }
-    const { fileGeneration } = index;
-    const open = [...documents.values()].filter(({ uri }) => uri.startsWith('file:'));
-    const isOld = () => this.isStopped || index.fileGeneration !== fileGeneration;
+    this.forgetOld();
+    const { state } = this;
+    const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
+    const identities = new Set(asked.map(({ wanted }) => wanted.identity));
     const { counts, failed } = await findUsesInFiles(
       index,
       programs.seeker,
       {
-        identity: [...asked.keys()],
+        identity: [...identities],
         counts: true,
-        words: [...new Set([...asked.values()].flatMap(({ words }) => words))],
+        words: [...new Set(asked.flatMap(({ wanted }) => wanted.words))],
         open: new Map(open.map(({ uri, doc }) => [fileOf(uri), doc.text])),
       },
-      { stopped: isOld, progress: () => {} },
+      { stopped: isUnwanted, progress: () => {} },
     );
-    return failed || isOld() ? undefined : counts;
+    if (failed || isUnwanted()) {
+      return undefined;
+    }
+    if (state === this.state && state === this.knownFor) {
+      for (const identity of identities) {
+        this.known.set(identity, counts.get(identity) ?? new Map());
+      }
+    }
+    return counts;
   }
 }

@@ -2,98 +2,149 @@ import {
   type FunctionDeclaration,
   type Meaning,
   type ObjectDeclaration,
+  SyntaxKind,
   UNKNOWN,
   identity,
+  isRunByPlatform,
+  isShared,
+  pathTo,
   spellings,
 } from '@cal/core';
-import type { CodeLens, Location } from 'vscode-languageserver/node';
+import type { CancellationToken, CodeLens, Location } from 'vscode-languageserver/node';
 import type { UseCount } from '../search/use-counts.ts';
 import { locationOf } from '../search/location.ts';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
-import type { Index } from '../workspace/index.ts';
+import { type Index, fileOf } from '../workspace/index.ts';
 
+type Subject = 'object' | 'field' | 'function';
 /** What a lens needs to be counted when it comes into view. */
 interface UseLensData {
   uri: string;
   identity: string;
   words: string[];
-  /** Why something may be used although nothing names it (RES-031, RES-032). */
-  reason: string;
-  isObject?: true;
+  is: Subject;
+  isPrivate?: true;
 }
-const OUTSIDE = 'menus, web services and job queues are not seen';
+const NOT_SEEN = {
+  object: 'menus, web services and job queues are not seen',
+  member: 'web services and extensions are not seen',
+};
+
+/** A file with more fields than this holds a whole module: lenses above each of them would delay every answer (Q-PER-1). */
+const MAX_FIELDS = 5000;
 
 /** Without numbers: only what is visible is counted (F-LNS-1, F-LNS-3). */
-export function useLensesOf(index: Index, document: OpenDocument, object: ObjectDeclaration): CodeLens[] {
-  if (object.at < 0) {
-    return [];
-  }
-  const { type, id, name, functions, fields } = object;
-  const lens = (
-    place: { name: string; at: number },
-    meaning: Meaning,
-    details: Pick<UseLensData, 'reason' | 'isObject'>,
-  ) => ({
-    range: document.range(place.at, place.at + place.name.length),
+export function useLensesOf(index: Index, document: OpenDocument): CodeLens[] {
+  const objects = document.objects().filter(({ at }) => at >= 0);
+  const pages = objects.some(isTable) ? pagesByTable(index) : new Map<number, Location[]>();
+  const hasFieldLenses = objects.reduce((count, { fields }) => count + fields.length, 0) <= MAX_FIELDS;
+  return objects.flatMap((object) => [
+    toLens(document, object, { is: 'object', type: object.type, object, name: object.name, id: object.id }),
+    ...(isTable(object) ? pageLens(document, object, pages.get(object.id)) : []),
+    ...(hasFieldLenses ? object.fields : []).map((field) =>
+      toLens(document, field, { is: 'field', table: object, field }),
+    ),
+    ...object.functions
+      .filter(({ subscribes }) => !subscribes) // its other lens says who runs it
+      .map((routine) => toLens(document, routine, { is: 'function', object, function: routine })),
+  ]);
+}
+
+function toLens(
+  document: OpenDocument,
+  { name, at }: { name: string; at: number },
+  meaning: Meaning & { is: Subject },
+): CodeLens {
+  const binding = { meaning, type: UNKNOWN };
+  return {
+    range: document.range(at, at + name.length),
     data: {
       uri: document.uri,
-      identity: `${identity({ meaning, type: UNKNOWN })}`,
-      words: spellings({ meaning }),
-      ...details,
+      identity: `${identity(binding)}`,
+      words: spellings(binding).filter(Boolean),
+      is: meaning.is,
+      ...(!isShared(binding) && { isPrivate: true }),
     } satisfies UseLensData,
-  });
-  return [
-    lens(object, { is: 'object', type, object, name, id }, { reason: OUTSIDE, isObject: true }),
-    ...pagesOn(index, document, object),
-    ...fields.map((field) => lens(field, { is: 'field', table: object, field }, { reason: '' })),
-    ...functions
-      .filter(({ subscribes }) => !subscribes) // its other lens says who runs it
-      .map((routine) => lens(routine, { is: 'function', object, function: routine }, { reason: reasonFor(routine) })),
-  ];
+  };
 }
 
-/** Test functions and handlers are run by the platform (OBJ-062). */
-const reasonFor = ({ attributes = [] }: FunctionDeclaration) =>
-  attributes.some((name) => /^(?:Test|\w*Handler)$/i.test(name)) ? 'run by the test runner' : '';
+const isTable = ({ type }: ObjectDeclaration) => type === 'Table';
 
-/** The pages that show a table. */
-function pagesOn(index: Index, document: OpenDocument, table: ObjectDeclaration): CodeLens[] {
-  if (table.type !== 'Table') {
-    return [];
-  }
-  const pages: Location[] = [];
+/** The pages that show each table, in one pass: a file may hold thousands of tables. */
+function pagesByTable(index: Index): Map<number, Location[]> {
+  const pages = new Map<number, Location[]>();
   for (const { file, object } of index.all()) {
-    if (object.type === 'Page' && object.table === table.id) {
-      pages.push(locationOf({ file }, object));
+    if (object.type === 'Page' && object.table) {
+      const known = pages.get(object.table) ?? [];
+      known.push(locationOf({ file }, object));
+      pages.set(object.table, known);
     }
   }
-  const range = document.range(table.at, table.at + table.name.length);
-  const title = `bound by ${counted(pages.length, 'page')}`;
-  return pages.length
-    ? [{ range, command: { title, command: 'cal.showPlaces', arguments: [document.uri, range.start, pages] } }]
-    : [];
+  return pages;
 }
 
-export async function resolveUseLens(session: Session, lens: CodeLens): Promise<CodeLens> {
-  const { uri, ...wanted } = lens.data as UseLensData;
-  const count = await session.useCounts.count(wanted);
+function pageLens(document: OpenDocument, { at, name }: ObjectDeclaration, pages: Location[] = []): CodeLens[] {
+  if (!pages.length) {
+    return [];
+  }
+  const range = document.range(at, at + name.length);
+  const title = `bound by ${counted(pages.length, 'page')}`;
+  return [{ range, command: { title, command: 'cal.showPlaces', arguments: [document.uri, range.start, pages] } }];
+}
+
+export async function resolveUseLens(session: Session, lens: CodeLens, token: CancellationToken): Promise<CodeLens> {
+  const { uri, identity: wanted, words, is, isPrivate = false } = lens.data as UseLensData;
+  const count = await session.useCounts.count({ identity: wanted, words, file: fileOf(uri), isPrivate }, token);
   const isListed = count !== undefined && count.uses > 0;
   return {
     ...lens,
     command: {
-      title: count ? titleOf(count, wanted) : 'uses not counted: the workspace is not read completely',
+      title: titleOf(count, is, () => reasonFor(session.documents.get(uri), lens, is)),
       command: isListed ? 'cal.showUses' : '',
       arguments: isListed ? [uri, lens.range.start] : [],
     },
   };
 }
 
-function titleOf({ uses, files }: UseCount, { isObject, reason }: Omit<UseLensData, 'uri'>): string {
-  if (!uses) {
-    return `not named in this workspace${reason && ` (${reason})`}`;
+function titleOf(count: UseCount | undefined, is: Subject, reason: () => string): string {
+  if (!count) {
+    return 'uses not counted: the workspace is not read completely';
   }
-  return isObject ? `used in ${counted(files, 'file')}` : counted(uses, 'use');
+  if (!count.uses) {
+    const why = reason();
+    return `not named in this workspace${why && ` (${why})`}`;
+  }
+  return is === 'object' ? `used in ${counted(count.files, 'file')}` : counted(count.uses, 'use');
+}
+
+/** Why something may be used although nothing names it (RES-031, RES-032). */
+function reasonFor(document: OpenDocument | undefined, { range }: CodeLens, is: Subject): string {
+  if (is !== 'function') {
+    return is === 'object' ? NOT_SEEN.object : NOT_SEEN.member;
+  }
+  const at = document?.offset(range.start);
+  const routine = document
+    ?.objects()
+    .flatMap(({ functions }) => functions)
+    .find((candidate) => candidate.at === at);
+  return document && routine ? reasonForFunction(document, routine) : '';
+}
+
+function reasonForFunction({ doc }: OpenDocument, { at, local, publishes, parameters }: FunctionDeclaration): string {
+  if (publishes) {
+    return ''; // subscribers and whoever raises it would name it
+  }
+  const path = pathTo(doc, at + 1);
+  const object = path.find(({ node }) => node.kind === SyntaxKind.ObjectDecl);
+  const place = path.find(({ node }) => node.kind === SyntaxKind.Function);
+  if (object && place && isRunByPlatform(doc, { object, place })) {
+    return 'the platform may run it';
+  }
+  if (parameters.some(({ type }) => /^Notification$/i.test(type))) {
+    return 'a notification may run it';
+  }
+  return local ? '' : NOT_SEEN.member;
 }
 
 const counted = (count: number, what: string) => `${count} ${what}${count === 1 ? '' : 's'}`;

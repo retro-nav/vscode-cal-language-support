@@ -1,41 +1,48 @@
 import { foldCase } from '@cal/core';
-import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
+import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import { titleOf } from '../search/symbol-search.ts';
 import type { Uses } from '../search/seeker.ts';
+import { titleOf } from '../search/symbol-search.ts';
 import { DECLARED } from '../search/use-flags.ts';
 import { findUsesInFiles } from '../search/uses.ts';
-import { fileOf } from '../workspace/index.ts';
+import { type Found, fileOf } from '../workspace/index.ts';
 import { isInside } from '../workspace/paths.ts';
-import { readSource } from '../workspace/source.ts';
-import type { OpenDocument } from './open-document.ts';
+import type { DeletedObject, OpenDocument } from './open-document.ts';
 import type { Session } from './session.ts';
 
 const SETTLE_MS = 300;
 export const DELETED_OBJECT = 'deleted-object';
 
-interface Deleted {
-  type: string;
-  id: number;
-  name: string;
+interface Mark {
+  range: Range;
+  object: DeletedObject;
 }
-const keyOf = ({ type, id }: Deleted) => `${type} ${id}`;
+const keyOf = ({ type, id }: DeletedObject) => `${type} ${id}`;
+const withoutParts = ({ type, id, name }: DeletedObject): DeletedObject => ({ type, id, name });
+const hasFile = (uri: string) => fileOf(uri) !== uri;
 
 /**
- * Objects that somebody deleted in the editor, and the places that still name them (F-WSP-11). They stay marked until the object is back or
- * the place no longer names it. What is only gone from the disk, as after a branch switch, marks nothing.
+ * Objects that somebody deleted in the editor, and the places that still name them (F-WSP-11), until the object is back. Two things are
+ * certainly a deletion: the editor says that it has deleted a file, or a document is saved without an object that its file had. All else, as
+ * a branch switch or a number that is still being typed, marks nothing.
  */
 export class DeletedObjects {
   private readonly session: Session;
   private readonly publish: (document: OpenDocument) => void;
-  private readonly deleted = new Map<string, Deleted>();
-  /** What the editor is about to delete: files are gone only later, or not at all. */
-  private readonly leaving = new Map<string, Deleted>();
-  /** The objects of each open document when somebody last looked. */
-  private readonly seen = new Map<string, Deleted[]>();
-  private marks = new Map<string, Diagnostic[]>();
+  private readonly deleted = new Map<string, DeletedObject>();
+  /** What the editor is about to delete, by the file or folder; afterwards nobody would know what was in it. */
+  private readonly leaving = new Map<string, Found[]>();
+  /** What was in deleted files. A document that is still open may hold it yet. */
+  private gone: Found[] = [];
+  /** By file, as the last search found them. In an open document they move with its text. */
+  private readonly marks = new Map<string, Mark[]>();
   private timer: NodeJS.Timeout | undefined;
+  /** Files whose text is not that of the last search. */
+  private readonly touched = new Set<string>();
+  /** The objects and the state of the files that were searched last. */
   private searched = '';
+  /** The objects that are being searched for. */
+  private searching = '';
   /** Grows with each search; an older one that still runs sees it and ends. */
   private run = 0;
 
@@ -45,27 +52,83 @@ export class DeletedObjects {
   }
 
   marksIn(uri: string): Diagnostic[] {
-    return this.session.settings.problemsOff.has(DELETED_OBJECT) ? [] : (this.marks.get(fileOf(uri)) ?? []);
+    if (this.session.settings.problemsOff.has(DELETED_OBJECT)) {
+      return [];
+    }
+    const document = this.session.documents.get(uri);
+    const marks = document
+      ? document.deletedNames.map(({ start, end, object }) => ({ range: document.range(start, end), object }))
+      : (this.marks.get(fileOf(uri)) ?? []);
+    return marks.map(toDiagnostic);
   }
 
+  // ---- what happens in the editor
+
   filesWillGo(uris: string[]) {
-    const paths = uris.map(fileOf);
-    for (const { file, object } of this.session.index.all()) {
-      if (paths.some((path) => file === path || isInside(file, path))) {
-        const { type, id, name } = object;
-        this.leaving.set(keyOf(object), { type, id, name });
-      }
+    for (const path of uris.map(fileOf)) {
+      const inside = [...this.session.index.all()].filter(({ file }) => file === path || isInside(file, path));
+      this.leaving.set(path, inside);
     }
   }
 
-  /** Something changed, in a document or on the disk. */
+  filesAreGone(uris: string[]) {
+    for (const path of uris.map(fileOf)) {
+      this.gone.push(...(this.leaving.get(path) ?? []));
+      this.leaving.delete(path);
+    }
+    // The news about the disk may come later than this.
+    void this.session.index.filesChanged(uris.map((uri) => ({ uri, deleted: true })));
+    this.schedule();
+  }
+
+  documentSaved(document: OpenDocument) {
+    const { index } = this.session;
+    for (const object of index.declaredOnDisk(fileOf(document.uri)) ?? []) {
+      if (!index.object(object.type, object.id)) {
+        this.deleted.set(keyOf(object), withoutParts(object));
+      }
+    }
+    this.schedule();
+  }
+
+  documentOpened(document: OpenDocument) {
+    const marks = this.marks.get(fileOf(document.uri)) ?? [];
+    document.deletedNames = marks.map(({ range, object }) => ({
+      start: document.offset(range.start),
+      end: document.offset(range.end),
+      object,
+    }));
+    this.documentChanged(document.uri);
+  }
+
+  documentChanged(uri: string) {
+    this.touched.add(fileOf(uri));
+    this.schedule();
+  }
+
+  documentClosed(uri: string) {
+    if (hasFile(uri)) {
+      this.touched.add(fileOf(uri));
+    } else {
+      this.marks.delete(uri);
+    }
+    this.schedule();
+  }
+
+  /** Something changed on the disk, or in a document. */
   schedule() {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      this.look().catch((error) =>
-        this.session.connection.console.error(`Looking for deleted objects failed: ${error}`),
-      );
+      this.look().catch((error) => {
+        this.searching = '';
+        this.session.connection.console.error(`Looking for deleted objects failed: ${error}`);
+      });
     }, SETTLE_MS);
+  }
+
+  /** The marks in files that are not open; the others go along with the problems of their document. */
+  publishClosedFiles() {
+    this.publishMarks(this.marks.keys(), { open: false });
   }
 
   stop() {
@@ -73,126 +136,165 @@ export class DeletedObjects {
     clearTimeout(this.timer);
   }
 
+  // ---- looking for places
+
   private async look() {
     const { index } = this.session;
     if (index.busy) {
       return; // the end of reading schedules again
     }
-    this.lookAtDocuments();
-    for (const [key, object] of this.leaving) {
-      if (!index.object(object.type, object.id)) {
-        this.deleted.set(key, object);
-        this.leaving.delete(key);
-      }
-    }
+    this.gone = this.gone.filter((found) => !this.isDecided(found));
     for (const [key, { type, id }] of this.deleted) {
       if (index.object(type, id)) {
         this.deleted.delete(key);
       }
     }
-    await this.findPlaces();
-  }
-
-  private lookAtDocuments() {
-    const { documents, index } = this.session;
-    for (const uri of this.seen.keys()) {
-      if (!documents.has(uri)) {
-        this.seen.delete(uri);
-      }
-    }
-    for (const [uri, document] of documents) {
-      if (!this.session.isCurrentSource(uri)) {
-        continue;
-      }
-      const now = document.objects().map(({ type, id, name }) => ({ type, id, name }));
-      const gone = (this.seen.get(uri) ?? []).filter(({ type, id }) => !index.object(type, id));
-      if (gone.length && !isAsOnDisk(document, index.codePage)) {
-        for (const object of gone) {
-          this.deleted.set(keyOf(object), object);
-        }
-      }
-      this.seen.set(uri, now);
+    if (this.deleted.size) {
+      await this.findPlaces();
+    } else {
+      this.forgetMarks();
     }
   }
 
+  /** False while a document that is still open holds the object of its deleted file. */
+  private isDecided({ file, object }: Found): boolean {
+    const { index } = this.session;
+    if (index.declaredOnDisk(file)) {
+      return true; // the file is back
+    }
+    const others = index.objects(object.type, object.id);
+    if (!others.length) {
+      this.deleted.set(keyOf(object), withoutParts(object));
+    }
+    return !others.some((other) => other.file === file);
+  }
+
+  private forgetMarks() {
+    this.run++;
+    this.searched = '';
+    this.searching = '';
+    this.touched.clear();
+    const files = [...this.marks.keys()];
+    this.marks.clear();
+    for (const document of this.session.documents.values()) {
+      document.deletedNames = [];
+    }
+    this.publishMarks(files);
+  }
+
+  /** A search for the same objects goes on whatever happens meanwhile, or it would never end while somebody types. */
   private async findPlaces() {
-    const { index, documents } = this.session;
-    const state = `${[...this.deleted.keys()].join()} ${index.currentGeneration()}`;
-    if (state === this.searched || (!this.deleted.size && !this.marks.size)) {
+    const objects = [...this.deleted.keys()].join();
+    if (this.searching === objects) {
+      return;
+    }
+    const state = this.stateFor(objects);
+    const only = state === this.searched ? new Set(this.touched) : undefined;
+    if (only?.size === 0) {
       return;
     }
     const run = ++this.run;
-    const objects = byIdentity(this.deleted.values());
-    const { uses, failed } = objects.size ? await this.search(objects, run) : { uses: [], failed: 0 };
+    this.searching = objects;
+    this.touched.clear();
+    const edits = new Map([...this.session.documents.values()].map((document) => [document, document.edits]));
+    const { found, failed } = await this.search(run, only);
     if (run !== this.run) {
       return;
     }
+    this.searching = '';
     this.searched = failed ? '' : state;
-    const before = this.marks;
-    this.marks = new Map(uses.map(({ file, places }) => [file, places.flatMap((place) => toMarks(place, objects))]));
-    const open = new Map([...documents.values()].map((document) => [fileOf(document.uri), document]));
-    for (const file of new Set([...before.keys(), ...this.marks.keys()])) {
-      const document = open.get(file);
-      if (document) {
-        this.publish(document);
-      } else {
-        const uri = uriOf(file);
-        void this.session.connection.sendDiagnostics({ uri, diagnostics: this.marksIn(uri) });
-      }
+    this.take(found, only ?? new Set([...this.marks.keys(), ...found.keys()]), edits);
+    if (this.touched.size || (!failed && state !== this.stateFor(objects))) {
+      this.schedule();
     }
   }
 
-  private search(objects: Map<string, Deleted>, run: number) {
+  private stateFor(objects: string) {
+    return `${objects} ${this.session.index.fileGeneration}`;
+  }
+
+  private async search(run: number, only: Set<string> | undefined) {
     const { index, documents, programs } = this.session;
-    const open = [...documents.values()].filter(({ uri }) => uri.startsWith('file:'));
+    const objects = byIdentity(this.deleted.values());
+    const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const words = [...objects.values()].flatMap(({ id, name }) => [`${id}`, foldCase(name)]).filter(Boolean);
-    return findUsesInFiles(
+    const { uses, failed } = await findUsesInFiles(
       index,
       programs.seeker,
       {
         identity: [...objects.keys()],
         words: [...new Set(words)],
         open: new Map(open.map(({ uri, doc }) => [fileOf(uri), doc.text])),
+        only,
       },
       { stopped: () => run !== this.run, progress: () => {} },
     );
+    const found = new Map(uses.map(({ file, places }) => [file, places.flatMap((place) => toMarks(place, objects))]));
+    return { found, failed };
+  }
+
+  private take(found: Map<string, Mark[]>, files: Set<string>, edits: Map<OpenDocument, number>) {
+    const open = this.openDocuments();
+    for (const file of files) {
+      const marks = found.get(file) ?? [];
+      if (marks.length) {
+        this.marks.set(file, marks);
+      } else {
+        this.marks.delete(file);
+      }
+      const document = open.get(file);
+      if (document && document.edits !== edits.get(document)) {
+        this.touched.add(file); // the places are those of an older text
+      } else if (document) {
+        document.deletedNames = marks.map(({ range, object }) => ({
+          start: document.offset(range.start),
+          end: document.offset(range.end),
+          object,
+        }));
+      }
+    }
+    this.publishMarks(files);
+  }
+
+  private publishMarks(files: Iterable<string>, { open: isOpenWanted = true } = {}) {
+    const open = this.openDocuments();
+    for (const file of files) {
+      const document = open.get(file);
+      if (!document) {
+        const uri = uriOf(file);
+        void this.session.connection.sendDiagnostics({ uri, diagnostics: this.marksIn(uri) });
+      } else if (isOpenWanted) {
+        this.publish(document);
+      }
+    }
+  }
+
+  private openDocuments() {
+    return new Map([...this.session.documents.values()].map((document) => [fileOf(document.uri), document]));
   }
 }
 
 /** By what a place means that names them. One that writes the name of an object that is not here is known by that name alone. */
-const byIdentity = (objects: Iterable<Deleted>): Map<string, Deleted> =>
+const byIdentity = (objects: Iterable<DeletedObject>): Map<string, DeletedObject> =>
   new Map(
-    [...objects].flatMap((object): [string, Deleted][] => [
+    [...objects].flatMap((object): [string, DeletedObject][] => [
       [`object ${object.type} ${object.id}`, object],
       [`object ${object.type} ${foldCase(object.name)}`, object],
     ]),
   );
 
-function toMarks(place: Uses['places'][number], objects: Map<string, Deleted>): Diagnostic[] {
+function toMarks(place: Uses['places'][number], objects: Map<string, DeletedObject>): Mark[] {
   const [line, character, length, flags, , , means = ''] = place;
   const object = objects.get(means);
-  if (flags & DECLARED || !object) {
-    return [];
-  }
-  return [
-    {
-      range: { start: { line, character }, end: { line, character: character + length } },
-      severity: DiagnosticSeverity.Warning,
-      source: 'C/AL',
-      code: DELETED_OBJECT,
-      message: `${titleOf(object)} was deleted, and is still named here.`,
-    },
-  ];
+  return flags & DECLARED || !object
+    ? []
+    : [{ range: { start: { line, character }, end: { line, character: character + length } }, object }];
 }
 
-/** Then somebody else changed the file, and the editor only shows it. */
-function isAsOnDisk({ uri, doc }: OpenDocument, encoding: string | undefined): boolean {
-  if (!uri.startsWith('file:')) {
-    return false;
-  }
-  try {
-    return readSource(fileOf(uri), encoding).text === doc.text;
-  } catch {
-    return false; // no file any more, but the text was changed here
-  }
-}
+const toDiagnostic = ({ range, object }: Mark): Diagnostic => ({
+  range,
+  severity: DiagnosticSeverity.Warning,
+  source: 'C/AL',
+  code: DELETED_OBJECT,
+  message: `${titleOf(object)} was deleted, and is still named here.`,
+});

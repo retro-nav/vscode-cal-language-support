@@ -7,15 +7,17 @@ import {
   Meanings,
   type ObjectDeclaration,
   type Section,
+  SyntaxKind,
   type Workspace,
   decode,
   detectEncoding,
   foldCase,
   identity,
   objectTexts,
+  pathTo,
   unproven,
 } from '@cal/core';
-import { DECLARED, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
+import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
 import { LARGE_FILE_BYTES, withFile } from '../workspace/disk.ts';
 import { portToParent } from '../workspace/threads.ts';
 
@@ -144,6 +146,13 @@ function howUsed(binding: Binding): number {
   );
 }
 
+function whereUsed(doc: CalDocument, { start }: Binding): number {
+  const kinds = new Set(pathTo(doc, start + 1).map(({ node }) => node.kind));
+  return (
+    (kinds.has(SyntaxKind.Attribute) ? IN_ATTRIBUTE : 0) + (kinds.has(SyntaxKind.EventHandler) ? IN_EVENT_HANDLER : 0)
+  );
+}
+
 /** Its identity, or else why it has none: `unknown`, `no member`. */
 const meaningOf = (binding: Binding): string => {
   const known = identity(binding);
@@ -185,7 +194,8 @@ async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promi
   const places = bindings.map((binding) => {
     const { start, end } = binding;
     const { line, character } = lines.position(start);
-    const place: Place = [firstLine + line, character, end - start, howUsed(binding)];
+    const how = howUsed(binding) + (job.rows ? whereUsed(doc, binding) : 0);
+    const place: Place = [firstLine + line, character, end - start, how];
     if (Array.isArray(job.identity)) {
       place.push(text.slice(start, end), undefined, meaningOf(binding));
     } else if (job.rows) {

@@ -34,53 +34,144 @@ afterAll(() => {
 });
 
 const LINE = CALLER.split('\r\n').findIndex((line) => line.includes('Record 50000'));
-const MARKED = [`${LINE}: Table 50000 T was deleted, and is still named here.`];
+const markAt = (line: number) => [`${line}: Table 50000 T was deleted, and is still named here.`];
+const MARKED = markAt(LINE);
 const within = { timeout: 20_000, interval: 50 };
 /** Longer than changes take to settle. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 1500));
-const changed = (type: 1 | 3) =>
-  editor.sendNotification('workspace/didChangeWatchedFiles', { changes: [{ uri: uriOf('table.txt'), type }] });
+const onDisk = (type: 1 | 2 | 3, name = 'table.txt') =>
+  editor.sendNotification('workspace/didChangeWatchedFiles', { changes: [{ uri: uriOf(name), type }] });
+const files = (name: string) => ({ files: [{ uri: uriOf(name) }] });
+const willDelete = (name = 'table.txt') => editor.sendRequest('workspace/willDeleteFiles', files(name));
+async function deleteInEditor(name = 'table.txt') {
+  await willDelete(name);
+  unlinkSync(pathOf(name));
+  await editor.sendNotification('workspace/didDeleteFiles', files(name));
+  await onDisk(3, name);
+}
+async function deleteOutside(name = 'table.txt') {
+  unlinkSync(pathOf(name));
+  await onDisk(3, name);
+}
+async function write(text = TABLE_WITH_GO, name = 'table.txt') {
+  writeFileSync(pathOf(name), text);
+  await onDisk(1, name);
+}
 let version = 1;
-const setText = (text: string) =>
+const setText = (text: string, name = 'table.txt') =>
   editor.sendNotification('textDocument/didChange', {
-    textDocument: { uri: uriOf('table.txt'), version: ++version },
+    textDocument: { uri: uriOf(name), version: ++version },
     contentChanges: [{ text }],
   });
-
-test('D12: a file that goes without the editor, as in a branch switch, marks nothing', async () => {
-  unlinkSync(pathOf('table.txt'));
-  await changed(3);
+async function save(text: string, name = 'table.txt') {
+  writeFileSync(pathOf(name), text);
+  await editor.sendNotification('textDocument/didSave', { textDocument: { uri: uriOf(name) } });
+  await onDisk(2, name);
+}
+const close = (name = 'table.txt') =>
+  editor.sendNotification('textDocument/didClose', { textDocument: { uri: uriOf(name) } });
+const untilMarked = (expected: string[]) =>
+  vi.waitFor(() => expect(marks.get('caller.txt') ?? []).toEqual(expected), within);
+const untilKnown = (count: number) =>
+  vi.waitFor(async () => {
+    const { objects } = await editor.sendRequest<{ objects: object[] }>('cal/objects', { query: 't50000' });
+    expect(objects.length).toBe(count);
+  }, within);
+async function expectNoMarks() {
   await settled();
   expect(marks.get('caller.txt') ?? []).toEqual([]);
-  writeFileSync(pathOf('table.txt'), TABLE_WITH_GO);
-  await changed(1);
-  await vi.waitFor(async () => {
-    const { objects } = await editor.sendRequest<{ objects: object[] }>('cal/objects', { query: 't50000' });
-    expect(objects.length).toBe(1);
-  }, within);
+}
+
+test('D12: a file that goes without the editor, as in a branch switch, marks nothing', async () => {
+  await deleteOutside();
+  await expectNoMarks();
+  await write();
+  await untilKnown(1);
 });
 
 test('D12: a file deleted in the editor marks what names its object, until it is back', async () => {
-  await editor.sendRequest('workspace/willDeleteFiles', { files: [{ uri: uriOf('table.txt') }] });
-  unlinkSync(pathOf('table.txt'));
-  await changed(3);
-  await vi.waitFor(() => expect(marks.get('caller.txt')).toEqual(MARKED), within);
-  writeFileSync(pathOf('table.txt'), TABLE_WITH_GO);
-  await changed(1);
-  await vi.waitFor(() => expect(marks.get('caller.txt')).toEqual([]), within);
+  await deleteInEditor();
+  await untilMarked(MARKED);
+  await write();
+  await untilMarked([]);
 });
 
-test('D12: an object that is cut out of an open text is marked, and undone again; not when the disk says the same', async () => {
+test('D12: one of two files with the object is deleted, and the other goes later by itself', async () => {
+  await write(TABLE_WITH_GO, 'copy.txt');
+  await untilKnown(2);
+  await deleteInEditor('copy.txt');
+  await untilKnown(1);
+  await expectNoMarks();
+  await deleteOutside();
+  await expectNoMarks();
+  await write();
+  await untilKnown(1);
+});
+
+test('D12: a deletion that was announced and did not happen marks nothing later', async () => {
+  await willDelete();
+  await settled();
+  await deleteOutside();
+  await expectNoMarks();
+  await write();
+  await untilKnown(1);
+});
+
+test('D12: a deleted file that is still open is marked when its document is closed', async () => {
   await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
-  await settled();
+  await deleteInEditor();
+  await expectNoMarks();
+  await close();
+  await untilMarked(MARKED);
+  await write();
+  await untilMarked([]);
+});
+
+test('D12: an object cut out of a document is deleted when that is saved, at once too, and undone again', async () => {
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
   await setText('');
-  await vi.waitFor(() => expect(marks.get('caller.txt')).toEqual(MARKED), within);
+  await expectNoMarks();
   await setText(TABLE_WITH_GO);
-  await vi.waitFor(() => expect(marks.get('caller.txt')).toEqual([]), within);
-  await settled();
+  await setText('');
+  await save('');
+  await untilMarked(MARKED);
+  await setText(TABLE_WITH_GO);
+  await untilMarked([]);
+  await save(TABLE_WITH_GO);
+  await expectNoMarks();
+});
+
+test('D12: a document that shows what changed outside marks nothing, nor does a number that is being typed', async () => {
   const other = TABLE_WITH_GO.replace('50000', '50009');
   writeFileSync(pathOf('table.txt'), other);
+  await onDisk(2);
   await setText(other);
+  await expectNoMarks();
+  await setText(TABLE_WITH_GO);
   await settled();
-  expect(marks.get('caller.txt')).toEqual([]);
+  await setText(TABLE_WITH_GO.replace('50000', '500001'));
+  await expectNoMarks();
+  await setText(TABLE_WITH_GO);
+  await save(TABLE_WITH_GO);
+  await close();
+  await untilKnown(1);
+});
+
+test('D12: marks move with the text, and go from closed files too when they are switched off', async () => {
+  await deleteInEditor();
+  await untilMarked(MARKED);
+  await openDocument(editor, uriOf('caller.txt'), CALLER);
+  await editor.sendNotification('textDocument/didChange', {
+    textDocument: { uri: uriOf('caller.txt'), version: ++version },
+    contentChanges: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text: '\r\n' }],
+  });
+  await vi.waitFor(() => expect(marks.get('caller.txt')).toEqual(markAt(LINE + 1)), { timeout: 250, interval: 10 });
+  await close('caller.txt');
+  await untilMarked(MARKED);
+  const setOff = (off: string[]) =>
+    editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { problems: { off } } } });
+  await setOff(['deleted-object']);
+  await untilMarked([]);
+  await setOff([]);
+  await untilMarked(MARKED);
 });

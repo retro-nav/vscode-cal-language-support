@@ -16,16 +16,16 @@ export function registerLenses(session: Session) {
       return [];
     }
     const { settings, index } = session;
-    return document
-      .objects()
-      .flatMap((object) => [
-        ...(settings.showsUseLenses ? useLensesOf(index, document, object) : []),
-        ...(settings.showsEventLenses
-          ? object.functions.flatMap((routine) => lensesOf(index, document, object, routine))
-          : []),
-      ]);
+    return [
+      ...(settings.showsUseLenses ? useLensesOf(index, document) : []),
+      ...(settings.showsEventLenses
+        ? document
+            .objects()
+            .flatMap((object) => object.functions.flatMap((routine) => lensesOf(index, document, object, routine)))
+        : []),
+    ];
   });
-  session.connection.onCodeLensResolve((lens) => resolveUseLens(session, lens));
+  session.connection.onCodeLensResolve((lens, token) => resolveUseLens(session, lens, token));
 }
 
 function lensesOf(

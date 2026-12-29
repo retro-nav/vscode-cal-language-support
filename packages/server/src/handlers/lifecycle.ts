@@ -17,8 +17,9 @@ import {
 } from '../session/settings.ts';
 import { publishProblems } from './problems.ts';
 
+const ALL_FILES = { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] };
 const CAPABILITIES: ServerCapabilities = {
-  textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
+  textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: true },
   documentSymbolProvider: true,
   foldingRangeProvider: true,
   selectionRangeProvider: true,
@@ -44,7 +45,7 @@ const CAPABILITIES: ServerCapabilities = {
   },
   workspace: {
     workspaceFolders: { supported: true, changeNotifications: true },
-    fileOperations: { willDelete: { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] } },
+    fileOperations: { willDelete: ALL_FILES, didDelete: ALL_FILES },
   },
 };
 
@@ -114,6 +115,7 @@ function changeSettings(session: Session, written: WrittenSettings | undefined) 
   for (const document of session.documents.values()) {
     publishProblems(session, document);
   }
+  session.deletedObjects.publishClosedFiles();
   session.refresher.refresh();
   if (session.settings.encoding !== previousEncoding) {
     session.readWorkspace();

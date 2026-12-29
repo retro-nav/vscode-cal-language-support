@@ -28,8 +28,10 @@ interface FunctionKey {
   id: number;
   name: string;
 }
-/** An attribute names an event, and does not raise it. */
-const SUBSCRIPTION = /^\[.*\bEventSubscriber\b/i;
+interface CalledFunction {
+  object: ObjectDeclaration;
+  function: FunctionDeclaration;
+}
 
 /** Who calls whom, through events too: raising an event calls its subscribers (F-NAV-8, DCL-046). */
 export class CallHierarchy {
@@ -39,13 +41,9 @@ export class CallHierarchy {
     this.session = session;
   }
 
-  /** The function that a name means; two files may have the same one (OBJ-080). */
-  itemsFor({ meaning }: Binding): CallHierarchyItem[] {
-    if (meaning.is !== 'function') {
-      return [];
-    }
-    const { object, function: called } = meaning;
-    return this.functions({ type: object.type, id: object.id, name: called.name }).map(functionItem);
+  /** The function that a name in this document means; two files may have the same one (OBJ-080). */
+  itemsFor({ meaning }: Binding, uri: string): CallHierarchyItem[] {
+    return meaning.is === 'function' ? this.meantIn(fileOf(uri), meaning).map(functionItem) : [];
   }
 
   async callersOf(item: CallHierarchyItem, token: CancellationToken): Promise<CallHierarchyIncomingCall[]> {
@@ -70,7 +68,7 @@ export class CallHierarchy {
       title: 'Looking for callers',
       token,
     });
-    const calls = uses.filter(({ declares, row = '' }) => !declares && !SUBSCRIPTION.test(row));
+    const calls = uses.filter(({ declares, isInAttribute }) => !declares && !isInAttribute);
     return [...publishers, ...this.groupByCaller(calls)];
   }
 
@@ -88,15 +86,15 @@ export class CallHierarchy {
     }
     const calls = await this.callsIn(caller);
     return [...calls.values()].flatMap(({ called, ranges }) =>
-      this.functions(called).map((found) => ({ to: functionItem(found), fromRanges: ranges })),
+      this.meantIn(caller.file, called).map((found) => ({ to: functionItem(found), fromRanges: ranges })),
     );
   }
 
-  private async callsIn(caller: FoundFunction): Promise<Map<string, { called: FunctionKey; ranges: Range[] }>> {
+  private async callsIn(caller: FoundFunction): Promise<Map<string, { called: CalledFunction; ranges: Range[] }>> {
     const { start } = functionLocation(caller).range;
     const source = await sourceAround(this.session, caller.file, start.line);
     const range = source && functionRange(source.doc, source.offset(start));
-    const calls = new Map<string, { called: FunctionKey; ranges: Range[] }>();
+    const calls = new Map<string, { called: CalledFunction; ranges: Range[] }>();
     if (!range) {
       return calls;
     }
@@ -105,21 +103,21 @@ export class CallHierarchy {
       if (declares || meaning.is !== 'function') {
         continue;
       }
-      const { type, id } = meaning.object;
       const key = `${identity(binding)}`;
-      const call = calls.get(key) ?? { called: { type, id, name: meaning.function.name }, ranges: [] };
+      const call = calls.get(key) ?? { called: meaning, ranges: [] };
       call.ranges.push(source.range(binding.start, binding.end));
       calls.set(key, call);
     }
     return calls;
   }
 
-  /** Code outside of functions stands in triggers and properties: then the object is the caller. */
+  /** Code outside of functions stands in triggers, properties and event handlers: then the object is the caller. */
   private groupByCaller(calls: WorkspaceUse[]): CallHierarchyIncomingCall[] {
     const { index } = this.session;
     const callers = new Map<string, CallHierarchyIncomingCall>();
-    for (const { file, location } of calls) {
-      const { object, function: routine } = index.around(file, location.range.start.line);
+    for (const { file, location, isInEventHandler } of calls) {
+      const { object, function: above } = index.around(file, location.range.start.line);
+      const routine = isInEventHandler ? undefined : above;
       if (!object) {
         continue;
       }
@@ -144,6 +142,12 @@ export class CallHierarchy {
     const { object, event } = subscribes;
     const id = /^\d+$/.test(object) ? Number(object) : index.named(type, object)?.id;
     return id === undefined ? [] : this.functions({ type, id, name: event });
+  }
+
+  /** A local function can only be that of the same file, whoever else has the object. */
+  private meantIn(file: string, { object, function: called }: CalledFunction): FoundFunction[] {
+    const found = this.functions({ type: object.type, id: object.id, name: called.name });
+    return called.local ? found.filter((candidate) => candidate.file === file) : found;
   }
 
   private functions({ type, id, name }: FunctionKey): FoundFunction[] {

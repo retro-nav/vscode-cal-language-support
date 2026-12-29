@@ -54,7 +54,7 @@ export class Index implements Workspace {
   private readSinceSaved = 0;
   /** Grows with every change of what is known; answers made before it may be old. */
   generation = 0;
-  /** Grows only when a file on the disk is read or gone. */
+  /** Grows only when a file with C/AL on the disk is read or gone, or a file cannot be read. */
   fileGeneration = 0;
   /** Which start this is: what an older one still finds is dropped. */
   private run = 0;
@@ -107,6 +107,10 @@ export class Index implements Workspace {
   around(file: string, line: number): { object?: ObjectDeclaration; function?: FunctionDeclaration } {
     this.refresh();
     return this.lookup.around(file, line);
+  }
+  /** What the file itself declares, whatever a document says; undefined when there is no such file with C/AL. */
+  declaredOnDisk(file: string): readonly ObjectDeclaration[] | undefined {
+    return this.files.get(file);
   }
   /** The files that hold C/AL. */
   paths() {
@@ -375,12 +379,15 @@ export class Index implements Workspace {
     this.reader.want(file, size);
   }
   private forget(file: string) {
-    this.fileGeneration++;
     this.reader.forget(file);
-    this.unreadable.delete(file);
+    const wasUnreadable = this.unreadable.delete(file);
     this.stamps.delete(file);
-    if (this.files.delete(file)) {
+    const wasCal = this.files.delete(file);
+    if (wasCal) {
       this.stale.add(file);
+    }
+    if (wasCal || wasUnreadable) {
+      this.fileGeneration++;
     }
   }
   private fileRead({ path, state, objects, stamp }: ReadFile) {
@@ -400,6 +407,7 @@ export class Index implements Workspace {
       this.stamps.set(path, stamp);
     }
     if (state === 'failed') {
+      this.fileGeneration++;
       this.unreadable.add(path);
     }
   }

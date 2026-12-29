@@ -7,7 +7,7 @@ export function registerCalls(session: Session) {
   const { callHierarchy } = session.connection.languages;
   callHierarchy.onPrepare(async (place, token) => {
     const found = await session.nameAt(place, token);
-    const items = found ? hierarchy.itemsFor(found.name) : [];
+    const items = found ? hierarchy.itemsFor(found.name, place.textDocument.uri) : [];
     return items.length ? items : null;
   });
   callHierarchy.onIncomingCalls(({ item }, token) => hierarchy.callersOf(item, token));

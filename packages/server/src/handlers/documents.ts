@@ -1,7 +1,10 @@
 import { declarations, pack } from '@cal/core';
 import { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
+import { fileOf } from '../workspace/index.ts';
 import { publishProblems } from './problems.ts';
+
+const hasFile = (uri: string) => fileOf(uri) !== uri;
 
 /** What the user opens, types and closes. */
 export function registerDocuments(session: Session) {
@@ -12,9 +15,12 @@ export function registerDocuments(session: Session) {
     if (session.isCurrentSource(uri)) {
       session.index.opened(uri, () => pack(declarations(document.doc), document.lines));
     }
+    if (!hasFile(uri)) {
+      session.useCounts.forget();
+    }
+    session.deletedObjects.documentOpened(document);
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
-    session.deletedObjects.schedule();
   });
   connection.onDidChangeTextDocument(({ textDocument: { uri, version }, contentChanges }) => {
     const document = documents.get(uri);
@@ -26,20 +32,34 @@ export function registerDocuments(session: Session) {
     if (documents.size > 1) {
       session.refresher.schedule();
     }
-    session.deletedObjects.schedule();
+    session.deletedObjects.documentChanged(uri);
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
+    if (documents.get(uri)?.edits || !hasFile(uri)) {
+      session.useCounts.forget();
+    }
     documents.delete(uri);
     session.index.closed(uri);
+    session.refresher.schedule();
     session.problemSearch.documentChanged();
+    session.deletedObjects.documentClosed(uri);
     void connection.sendDiagnostics({ uri, diagnostics: session.deletedObjects.marksIn(uri) });
   });
-  // Only the editor asks this. What a branch switch deletes is seen by watching files, and marks nothing (F-WSP-11).
+  connection.onDidSaveTextDocument(({ textDocument: { uri } }) => {
+    const document = documents.get(uri);
+    if (document) {
+      session.deletedObjects.documentSaved(document);
+    }
+  });
+  // Only the editor says this. What a branch switch deletes is seen by watching files, and marks nothing (F-WSP-11).
   connection.workspace.onWillDeleteFiles(({ files }) => {
     session.deletedObjects.filesWillGo(files.map(({ uri }) => uri));
     return null;
+  });
+  connection.workspace.onDidDeleteFiles(({ files }) => {
+    session.deletedObjects.filesAreGone(files.map(({ uri }) => uri));
   });
 }

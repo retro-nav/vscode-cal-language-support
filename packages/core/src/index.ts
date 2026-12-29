@@ -7,6 +7,7 @@ export { SyntaxKind, isReservedWord, isTrivia, kindName } from './syntax/kinds.t
 export { Lines } from './text/lines.ts';
 export type { TextRange } from './text/text-range.ts';
 export { type OutlineItem, type OutlineKind, outline } from './features/structure/outline.ts';
+export { pathTo } from './document/place-queries.ts';
 export { functionRange } from './features/structure/function-range.ts';
 export { type Fold, folds, selections } from './features/structure/ranges.ts';
 export { Parser } from './parser/structure.ts';
@@ -17,6 +18,7 @@ export * from './features/checks/code-problem.ts';
 export * from './features/checks/translation-problems.ts';
 export * from './features/checks/record-hints.ts';
 export * from './features/checks/reported-problems.ts';
+export { isRunByPlatform } from './features/checks/run-by-platform.ts';
 export * from './features/checks/semantic-problems.ts';
 export * from './features/checks/type-problems.ts';
 export * from './features/checks/unreachable-code.ts';

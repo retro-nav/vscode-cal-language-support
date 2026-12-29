@@ -16,7 +16,10 @@ async function until(what, probe) {
       return result;
     }
     if (Date.now() > end) {
-      throw new Error(`never happened: ${what}`);
+      const shown = vscode.languages
+        .getDiagnostics()
+        .flatMap(([uri, found]) => found.map(({ message }) => `${uri.path}: ${message}`));
+      throw new Error(`never happened: ${what}; problems: ${shown.join(' | ')}`);
     }
     await sleep(100);
   }
@@ -126,17 +129,16 @@ const tests = {
   async 'F-DIA-1: one error at the semicolon, gone when it is removed'() {
     const uri = file('else.cal');
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
-    const [error] = await until('error', () => {
-      const found = vscode.languages.getDiagnostics(uri);
-      return found.length && found;
-    });
-    assert.equal(vscode.languages.getDiagnostics(uri).length, 1);
-    assert.equal(error.code.value, 'semicolon-before-else');
+    const syntaxErrors = () =>
+      vscode.languages.getDiagnostics(uri).filter(({ code }) => code.value === 'semicolon-before-else');
+    const [error] = await until('error', () => syntaxErrors().length && syntaxErrors());
+    assert.equal(syntaxErrors().length, 1);
     assert.equal(editor.document.getText(error.range), ';');
     await editor.edit((edit) => edit.delete(error.range));
-    await until('no error', () => vscode.languages.getDiagnostics(uri).length === 0);
+    // Afterwards the names in the statement are looked at, which nobody has declared.
+    await until('no error', () => syntaxErrors().length === 0);
     await vscode.commands.executeCommand('undo');
-    await until('error again', () => vscode.languages.getDiagnostics(uri).length === 1);
+    await until('error again', () => syntaxErrors().length === 1);
     await vscode.commands.executeCommand('workbench.action.files.revert');
   },
   async 'F-EDT-1, F-EDT-2: folding and selection'() {

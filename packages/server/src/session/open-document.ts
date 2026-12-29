@@ -6,6 +6,7 @@ import {
   Meanings,
   type ObjectDeclaration,
   type ReportedProblemCode,
+  type TextRange,
   type Workspace,
   applyEdits,
   declarations,
@@ -23,6 +24,15 @@ interface Derived<T> {
   generation: number;
 }
 type FoundProblem = CodeProblem<ReportedProblemCode>;
+export interface DeletedObject {
+  type: string;
+  id: number;
+  name: string;
+}
+/** A place that names an object that was deleted. */
+interface DeletedName extends TextRange {
+  object: DeletedObject;
+}
 type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
 /** The index with a number that grows whenever other files declare something else. */
@@ -42,6 +52,8 @@ export class OpenDocument {
   private text: string;
   /** Found by the last search, and moved with the text since. */
   private foundProblems: FoundProblem[] = [];
+  /** Moved with the text too. */
+  deletedNames: DeletedName[] = [];
   private searchedState?: Derived<true>;
   private derivedMeanings?: Derived<Meanings>;
   private derivedObjects?: Derived<ObjectDeclaration[]>;
@@ -110,6 +122,7 @@ export class OpenDocument {
       if (!('range' in change)) {
         batch = [];
         this.foundProblems = [];
+        this.deletedNames = [];
         this.show(change.text);
         mustReadAll = true;
         continue;
@@ -124,6 +137,7 @@ export class OpenDocument {
       }
       batch.push(edit);
       this.foundProblems = this.foundProblems.flatMap((problem) => movedBy(edit, problem));
+      this.deletedNames = this.deletedNames.flatMap((name) => movedBy(edit, name));
     }
     if (mustReadAll) {
       if (batch.length) {
@@ -167,11 +181,11 @@ export class OpenDocument {
   }
 }
 
-/** Where a problem stands after an edit; none where the edit touches it. */
-function movedBy({ start, end, text }: Edit, problem: FoundProblem): FoundProblem[] {
-  if (problem.end < start) {
-    return [problem];
+/** Where something stands after an edit; none where the edit touches it. */
+function movedBy<T extends TextRange>({ start, end, text }: Edit, place: T): T[] {
+  if (place.end < start) {
+    return [place];
   }
   const shift = text.length - (end - start);
-  return problem.start > end ? [{ ...problem, start: problem.start + shift, end: problem.end + shift }] : [];
+  return place.start > end ? [{ ...place, start: place.start + shift, end: place.end + shift }] : [];
 }

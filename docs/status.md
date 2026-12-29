@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-29: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is in progress on the branch `milestone-4`. The owner decided on 2026-12-28 to finish all five milestones before a release is discussed. Read this first when resuming; update it when something here changes.
+State on 2026-12-29: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is in progress on the branch `milestone-4`. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,7 +12,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 604 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | five milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md) |
+| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md) |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
@@ -36,7 +36,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
 | Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
 | Formatter and strict lint limits for our own code | functions of at most 60 lines, 4 parameters and a complexity of 15; no nested conditional expressions, no unchecked `!` | `biome.json`; `format` applies what can be applied |
-| No style rules in the core | taste mixed with errors costs trust | [inventory](research/tooling-inventory.md#checks) |
+| Code rules are an optional layer, off without the project's rule file; milestones 6 and 7 | taste mixed with errors costs trust | [ADR 0006](decisions/0006-code-rules.md) |
 
 ## Open
 
@@ -173,9 +173,9 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects; its review is next. Then F-TST-2 (recognise test code), and step 8, which also has to measure the lenses on 300 MB.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected with tests; deleted objects were built anew. The corrections were not reviewed yet. Then F-TST-2 (recognise test code), and step 8, which also has to measure the lenses on 300 MB.
 2. Then milestone 5 with a detailed spec first.
-3. Then the owner decides about a release.
+3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
 
 ## Local data
 

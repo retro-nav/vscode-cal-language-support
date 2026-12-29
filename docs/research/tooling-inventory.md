@@ -57,7 +57,7 @@ Lessons: every answer says whether the index was ready. Nothing starts a second 
 
 ## Checks
 
-Facts behind useful checks are rules SEM-050 to SEM-083. The rest is style or team policy, which we leave out on purpose: a language server that mixes taste with errors is not trusted. Listed so that nobody has to collect them again. Many match [CodeCop](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/analyzers/codecop), Microsoft's rules for AL.
+Facts behind useful checks are rules SEM-050 to SEM-083. The rest is style or team policy, which the language support leaves out on purpose: one that mixes taste with errors is not trusted. They are candidates for the optional rules of milestones 6 and 7 ([ADR 0006](../decisions/0006-code-rules.md)). Many match [CodeCop](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/analyzers/codecop), Microsoft's rules for AL.
 
 | Group | Checks |
 | --- | --- |
@@ -71,4 +71,4 @@ Facts behind useful checks are rules SEM-050 to SEM-083. The rest is style or te
 | Results | ignored `GET` results; paths without a return value; unreachable code; `DELETEALL` without `ISEMPTY` |
 | Rejected | *triggers do not run on temporary records*: they do (OBJ-016), and removing `TRUE` breaks code. *`GET` needs every key field*: it does not (SEM-053). *Assigning a FlowFilter has no effect*: it stores the value (SEM-050) |
 
-Around checks, tools also offer: one configuration for editor and build server; accepted old findings, recognised by the content of the line rather than its number; checking only changed files while knowing the whole project; reports for review systems. **F-CHK-1** keeps the door open for others to add these.
+Around checks, tools also offer: one configuration for editor and build server; accepted old findings, recognised by the content of the line rather than its number; checking only changed files while knowing the whole project; reports for review systems. F-RUL-1 to 7 take these up.

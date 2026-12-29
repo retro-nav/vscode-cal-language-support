@@ -6,7 +6,7 @@
 
 **Free and open source** ([AGPL 3.0](../docs/decisions/0005-licence.md)). There is no paid version; users who like it can sponsor the project.
 
-**Scope:** language intelligence, and what follows directly from it: unused code, translations, tests. **Out of scope:** style and best-practice rules, CI reporting, importing or compiling in NAV, AL, conversion to AL. The core must allow others to build these on top (F-CHK-1, F-EXT-1). What other tools do is listed in the [inventory](../docs/research/tooling-inventory.md).
+**Scope:** language intelligence, and what follows directly from it: unused code, translations, tests. On top of it, and only where a project asks for them: code rules with a baseline and reports for build servers ([ADR 0006](../docs/decisions/0006-code-rules.md)). **Out of scope:** importing or compiling in NAV, AL, conversion to AL. Others can build on the core too (F-CHK-1, F-EXT-1). What other tools do is listed in the [inventory](../docs/research/tooling-inventory.md).
 
 Priorities: **P1** the plugin is not useful without it, **P2** expected from a mature plugin, **P3** later. Milestones are at the end.
 
@@ -161,6 +161,20 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | **F-TST-2** | Test code is recognised (OBJ-064), so checks can judge it differently (OBJ-066) | P2 | 4 |
 | **F-TST-3** | New test function from a declaration: correct attributes, handlers and signature; body left to the user | P3 | 5 |
 
+## Code rules
+
+An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing above depends on it.
+
+| ID | Requirement | P | M |
+| --- | --- | :-: | :-: |
+| **F-RUL-1** | Without the project's rule file no rule runs, and everything else works in full | P1 | 6 |
+| **F-RUL-2** | One file for editor and build server: rules on and off, severity, options, object types and number ranges. Where it exists, every rule is on unless it says otherwise | P1 | 6 |
+| **F-RUL-3** | An action, linked from the settings page, writes that file with every rule in it | P2 | 6 |
+| **F-RUL-4** | A baseline accepts what is found today, survives moved lines and files, and shrinks by itself but grows only on request | P1 | 6 |
+| **F-RUL-5** | A program on the command line checks the project and says by its exit code: clean, new findings, or not able to check | P1 | 6 |
+| **F-RUL-6** | Reports that GitHub, GitLab and Azure DevOps show themselves | P1 | 6 |
+| **F-RUL-7** | Rule sets after CodeCop, Microsoft's C/AL guidelines and others, each rule with its source and its count in CRONUS | P1 | 7 |
+
 ## Interfaces
 
 | ID | Requirement | P | M |
@@ -198,6 +212,8 @@ The numbers in Q-PER are targets. What has been measured is in the [status](../d
 | 2 | **Meaning** | hover, definition, object names behind ids, symbol search | index, binder, catalogs |
 | 3 | **Writing** | completion, signatures, references, events | reverse index, cache |
 | 4 | **Checking and changing** | semantic errors, rename, quick fixes, call hierarchy | type checker, control flow |
-| 5 | **Maintaining** | unused code, translations, tests, menu problems | whole-project reports |
+| 5 | **Maintaining** | unused code, translations, tests, menu problems | whole-project reports, the index outside of the server |
+| 6 | **Rules** | code rules in editor and build server, baseline, reports | configuration, command line |
+| 7 | **Rule sets** | rules after CodeCop and C/AL guidelines | the rules, measured on CRONUS |
 
 Each milestone is releasable. Order follows dependency: a feature on an unreliable tree or binder would be rebuilt later. What can go wrong: [roadblocks](../docs/roadblocks.md).

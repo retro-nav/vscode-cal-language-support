@@ -10,7 +10,7 @@ import {
 } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
 import { MAX_ENTRIES, holdsLetters } from './completion-match.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 type FunctionAt = NonNullable<ReturnType<typeof functionAt>>;
 

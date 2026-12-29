@@ -1,9 +1,9 @@
 // Reads files for the index, in a thread of its own: a key in the editor never waits for it (Q-PER-4).
 import { statSync } from 'node:fs';
 import { Names, type ObjectDeclaration, type Section, fileDeclarations, largeFileDeclarations } from '@cal/core';
-import { LARGE_FILE_BYTES, withFile } from './disk.ts';
+import { LARGE_FILE_BYTES, withFile } from '../files/disk.ts';
 import { Portion } from './portion.ts';
-import { portToParent } from './threads.ts';
+import { portToParent } from '../threads.ts';
 
 export interface FileToRead {
   path: string;

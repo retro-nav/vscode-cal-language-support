@@ -20,15 +20,19 @@ import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
-import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
-import { fileOf } from '../workspace/index.ts';
-import { readSource } from '../workspace/source.ts';
+import {
+  fileOf,
+  findUsesInFiles,
+  LARGE_FILE_BYTES,
+  readSource,
+  type SearchControl,
+  type SearchedIndex,
+} from '@cal/workspace';
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
 import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
 import { sourceAround } from './source-of.ts';
-import { type SearchControl, type SearchedIndex, findUsesInFiles } from './uses.ts';
 import { filesInOrder } from './workspace-search.ts';
 
 /** Why a rename is refused, in words for the user. */

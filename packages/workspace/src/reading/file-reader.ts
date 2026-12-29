@@ -1,7 +1,7 @@
 import type { Worker } from 'node:worker_threads';
 import { type ObjectDeclaration, moveDown } from '@cal/core';
-import { LARGE_FILE_BYTES } from './disk.ts';
-import { sectionsOf, startThread, threadCount } from './threads.ts';
+import { LARGE_FILE_BYTES } from '../files/disk.ts';
+import { sectionsOf, startThread, threadCount } from '../threads.ts';
 import type { Answer, FileToRead, Job, Part, Stamp } from './worker.ts';
 
 /** So many files are one job for a thread. */

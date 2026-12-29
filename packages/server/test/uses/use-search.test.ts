@@ -5,9 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
 import type { Location } from 'vscode-languageserver/node';
 import { CalDocument, Meanings, identity } from '@cal/core';
-import { LARGE_FILE_BYTES } from '../../src/workspace/disk.ts';
-import { Index } from '../../src/workspace/index.ts';
-import { findUsesInFiles } from '../../src/search/uses.ts';
+import { findUsesInFiles, Index, LARGE_FILE_BYTES } from '@cal/workspace';
 import {
   SEEKER,
   WORKER,

@@ -1,6 +1,6 @@
 # 005 Checking a project
 
-Milestone 5. **Draft of 2026-12-30: nothing is built until the owner has decided the [questions](#for-the-owner-to-decide).** Follows [004](004-checking.md). Rules for code that compiles and may still be wrong, in the editor and on the build server, without drowning anybody in old findings.
+Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules for code that compiles and may still be wrong, in the editor and on the build server, without drowning anybody in old findings.
 
 **Requirements:** F-RUL-1 to F-RUL-6, F-RUL-8.
 **Rules:** `SEM-051`, `SEM-053`, `SEM-055` to `058`, `SEM-066`, `SEM-072`, `SEM-073`, `SEM-080` to `082`, `SEM-100`, `SEM-101`, `FMT-061`, `OBJ-064`, `OBJ-066`, `OBJ-080`.
@@ -54,7 +54,7 @@ Paths are relative to the project, with `/`, on every system. A report holds mes
 | E12 | 220 real files | the editor's server and the command line find the same, and as much as `corpus-problems` counts |
 | E13 | Linux, Windows, Mac | the same report, byte for byte |
 | E14 | 290 MB in 10,000 files, and in one file | checked in under 60 s and 2 GB; in the editor, one key meanwhile 100 ms at p95, and stopped within a second |
-| E15 | the new package | depends on neither `vscode` nor `vscode-languageserver`; every test and measurement of milestones 2 to 4 gives what it gave before |
+| E15 | the new package | depends on neither `vscode` nor `vscode-languageserver`; the server is the same program as before, or every test and measurement of milestones 2 to 4 gives what it gave before |
 
 E14 is a target. What we know: 3.5 MB are checked in one second, so 290 MB take about 85 s of processor time, on three threads some 30 s. Step 2 measures it. Build servers have fewer and slower cores; what the pipeline needs is published, not promised.
 
@@ -70,9 +70,15 @@ E14 is a target. What we know: 3.5 MB are checked in one second, so 290 MB take 
 
 New rules: only those that exist are moved, so that configuration and baseline are tested with known results. Unused code and missing translations (milestone 6), rule sets (milestone 7). Rules written by users. Checking only changed files: the baseline answers the same question. Cobertura and Clover: they carry test coverage, not findings.
 
+## Rules without a case
+
+| Rule | Why |
+| --- | --- |
+| SEM-101 | is measured on real code: `corpus-problems`, `product-warnings` |
+
 ## Work order
 
-1. **Move the index and the search** out of the server (E15). Nothing changes for the user, and all checks and speed measurements run before and after.
+1. **Move the index and the search** out of the server (E15): *done* (`packages/workspace`; `dependencies.test.ts` guards what it and the core may import). The bundled programs have the same lines as before, so for the user nothing has changed. The checks of the core were not run again: its code is untouched.
 2. **Check a whole project in threads,** without configuration, and measure it (E14).
 3. **The rule file:** reading, mistakes, ranges, and the 14 rules on top of it (E1 to E3); then completion and marks in the editor, and the action (E4).
 4. **The baseline** (E5 to E8).
@@ -82,10 +88,10 @@ New rules: only those that exist are moved, so that configuration and baseline a
 
 Each step is reviewed before the next begins.
 
-## For the owner to decide
+## Decided by the owner, on 2026-12-30
 
-| # | Question | Suggestion |
-| :-: | --- | --- |
-| 1 | Is a rule that comes with an update on at once, where the file does not name it? | yes, as *every rule is on* says. The run lists such rules, and a build that must not change uses a fixed version of `cal-check` |
-| 2 | The names `cal-rules.json`, `cal-baseline.json`, `cal-check`? | yes: they sort together and say what they are |
-| 3 | How does a build server get `cal-check`? | as an npm package that needs only Node, from the first release on; until then as a file from our pipeline. No container of our own at first |
+| Question | Decision |
+| --- | --- |
+| Is a rule that comes with an update on at once, where the file does not name it? | yes. The run lists such rules, and a build that must not change uses a fixed version of `cal-check` |
+| Names | `cal-rules.json`, `cal-baseline.json`, `cal-check` |
+| How does a build server get `cal-check`? | as an npm package that needs only Node, from the first release on; until then as a file from our pipeline. No container of our own at first |

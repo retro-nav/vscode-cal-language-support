@@ -38,6 +38,5 @@ The first release comes after milestone 7.
 
 ## Open
 
-- Whether a rule that comes with an update is on at once in projects that have the file already. That can break a build; a fixed version of the program avoids it.
 - Whether findings in own fields of Microsoft's tables count as inside a number range. They probably should.
-- The names of the file, the commands and the rules.
+- The names of the rules.

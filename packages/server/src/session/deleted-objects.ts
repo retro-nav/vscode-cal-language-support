@@ -1,12 +1,8 @@
 import { foldCase, hasSoundHeaders } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import type { Uses } from '../search/seeker.ts';
+import { DECLARED, fileOf, findUsesInFiles, foldersAround, type Found, type Uses } from '@cal/workspace';
 import { titleOf } from '../search/symbol-search.ts';
-import { DECLARED } from '../search/use-flags.ts';
-import { findUsesInFiles } from '../search/uses.ts';
-import { type Found, fileOf } from '../workspace/index.ts';
-import { foldersAround } from '../workspace/paths.ts';
 import type { DeletedObject, OpenDocument } from './open-document.ts';
 import type { Session } from './session.ts';
 

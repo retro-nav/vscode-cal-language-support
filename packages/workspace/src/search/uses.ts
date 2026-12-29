@@ -1,9 +1,9 @@
 import type { Worker } from 'node:worker_threads';
 import type { ObjectDeclaration, Section, Workspace } from '@cal/core';
-import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
-import type { Index } from '../workspace/index.ts';
+import { LARGE_FILE_BYTES } from '../files/disk.ts';
+import type { Index } from '../index/workspace-index.ts';
 import type { FromSeeker, Key, Seek, ToSeeker, Uses } from './seeker.ts';
-import { sectionsOf, startThread, threadCount } from '../workspace/threads.ts';
+import { sectionsOf, startThread, threadCount } from '../threads.ts';
 
 /** So many files are one job for a thread. */
 const BATCH = 40;

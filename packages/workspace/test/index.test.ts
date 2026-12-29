@@ -15,15 +15,17 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
 import { CalDocument, declarations, unpack } from '@cal/core';
-import { loadCache, saveCache } from '../src/workspace/cache.ts';
-import { LARGE_FILE_BYTES } from '../src/workspace/disk.ts';
-import { Index, fileOf } from '../src/workspace/index.ts';
-import { WORKER, makeTemporaryFolder, removeFolder } from './editor.ts';
+import { loadCache, saveCache } from '../src/index/cache.ts';
+import { LARGE_FILE_BYTES } from '../src/files/disk.ts';
+import { fileOf } from '../src/files/paths.ts';
+import { Index } from '../src/index/workspace-index.ts';
+import { makeTemporaryFolder, removeFolder } from './folder.ts';
+import { WORKER } from './programs.ts';
 
 /** A test can hold back the loading of the cache, which takes a second or two in a large workspace. */
 const gate = vi.hoisted(() => ({ open: Promise.resolve() }));
-vi.mock('../src/workspace/cache.ts', async (original) => {
-  const real = await original<typeof import('../src/workspace/cache.ts')>();
+vi.mock('../src/index/cache.ts', async (original) => {
+  const real = await original<typeof import('../src/index/cache.ts')>();
   return {
     ...real,
     loadCache: async (...given: Parameters<typeof real.loadCache>) => {

@@ -15,7 +15,7 @@ import type { UseCount } from '../search/use-counts.ts';
 import { locationOf } from '../search/location.ts';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
-import { type Index, fileOf } from '../workspace/index.ts';
+import { fileOf, type Index } from '@cal/workspace';
 
 type Subject = 'object' | 'field' | 'function';
 /** What a lens needs to be counted when it comes into view. */

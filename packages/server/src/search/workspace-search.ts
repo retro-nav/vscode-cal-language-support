@@ -1,12 +1,18 @@
 import type { CancellationToken, Location } from 'vscode-languageserver/node';
 import { uriOf } from './find.ts';
-import { fileOf } from '../workspace/index.ts';
+import {
+  DECLARED,
+  fileOf,
+  findUsesInFiles,
+  IN_ATTRIBUTE,
+  IN_EVENT_HANDLER,
+  type Search,
+  TEMPORARY,
+  type Uses,
+} from '@cal/workspace';
 import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
-import type { Uses } from './seeker.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
-import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, TEMPORARY } from './use-flags.ts';
-import { type Search, findUsesInFiles } from './uses.ts';
 
 export interface WorkspaceUse {
   location: Location;

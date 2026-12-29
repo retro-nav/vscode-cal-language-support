@@ -2,14 +2,11 @@ import { type Stats, promises as fs } from 'node:fs';
 import { sep } from 'node:path';
 import type { FunctionDeclaration, ObjectDeclaration, Workspace } from '@cal/core';
 import { type Kept, loadCache, saveCache } from './cache.ts';
-import { FileReader, type ReadFile } from './file-reader.ts';
+import { FileReader, type ReadFile } from '../reading/file-reader.ts';
 import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
-import { listFiles } from './folders.ts';
-import { fileOf, foldersAround, isHidden, isInside, mayBeCal } from './paths.ts';
-import type { Stamp } from './worker.ts';
-
-export type { Found, FoundFunction } from './object-lookup.ts';
-export { fileOf } from './paths.ts';
+import { listFiles } from '../files/folders.ts';
+import { fileOf, foldersAround, isHidden, isInside, mayBeCal } from '../files/paths.ts';
+import type { Stamp } from '../reading/worker.ts';
 
 export interface IndexState {
   /** `none` without a folder on this computer; `stopped` by the user: then answers stay incomplete (Q-PER-5). */

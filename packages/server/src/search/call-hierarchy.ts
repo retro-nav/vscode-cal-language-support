@@ -18,7 +18,7 @@ import {
   SymbolKind,
 } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
-import { type FoundFunction, fileOf } from '../workspace/index.ts';
+import { fileOf, type FoundFunction } from '@cal/workspace';
 import { functionLocation, titleOf } from './find.ts';
 import { locationOf } from './location.ts';
 import { sourceAround } from './source-of.ts';

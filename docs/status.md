@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md) has a draft that waits for the owner's decisions. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is in progress on the branch `milestone-5`. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,10 +12,10 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 604 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), and [005](../specs/005-project-checks.md) as a draft |
-| Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
+| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), [005](../specs/005-project-checks.md) |
+| Extension | `packages/core` (parser), `packages/workspace` (index and search), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
-| Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
+| Index of the workspace | `packages/workspace/src/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
 | Test cases | [`conformance/`](../conformance/README.md) | 320 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 4 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
@@ -196,7 +196,7 @@ Open, and accepted unless the owner says otherwise:
 ## Next steps
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
-2. Milestone 5: the owner decides the questions of its [draft](../specs/005-project-checks.md#for-the-owner-to-decide), then step 1.
+2. Milestone 5: step 1 of its [work order](../specs/005-project-checks.md#work-order) is built, the index in a package of its own. Next is step 2, checking a whole project in threads.
 3. Then milestone 6, unused code and missing translations, and milestone 7, selected rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after milestone 7.
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
@@ -254,6 +254,6 @@ Traps we fell into:
 - Images come from a public mirror, so no Docker login is needed.
 - The SQL Server container for CRONUS needs a normal container network. With `network_mode: none` logins hang.
 - Microsoft's help site limits the rate. The fetch tool is slow on purpose.
-- Several `test` containers at once disturb each other through the shared cache in `node_modules`; run fuzz seeds one after another.
+- Several `test` containers at once disturb each other through the shared cache in `node_modules`: after a change of `vitest.config.ts` or an `install`, whole files fail with `ENOENT` in `.vitest-cache`. Run one first, then the others; run fuzz seeds one after another.
 - After every change to documents or catalogs, run `docs-check` and `conformance-check`.
 - Microsoft's *language* topics (operators, statements, data types) are not in `.cache/nav2018-docs`, which has only functions, properties and triggers. Read them online through the links in the chapters.

@@ -4,8 +4,8 @@ import { dirname } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import { crc32 } from 'node:zlib';
 import type { ObjectDeclaration } from '@cal/core';
-import { Portion } from './portion.ts';
-import type { Stamp } from './worker.ts';
+import { Portion } from '../reading/portion.ts';
+import type { Stamp } from '../reading/worker.ts';
 
 /** What was read from a file; without objects when it is no C/AL. */
 export interface Kept extends Stamp {

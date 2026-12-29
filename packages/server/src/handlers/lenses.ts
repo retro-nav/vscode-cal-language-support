@@ -1,7 +1,7 @@
 import { type FunctionDeclaration, type ObjectDeclaration, foldCase, objectTypeOf } from '@cal/core';
 import type { CodeLens, Location } from 'vscode-languageserver/node';
 import { functionLocation, declarationLocations, titleOf } from '../search/find.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 import { resolveUseLens, useLensesOf } from './use-lenses.ts';

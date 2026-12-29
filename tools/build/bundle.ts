@@ -21,7 +21,7 @@ await Promise.all([
     external: ['vscode'],
   }),
   build({ ...common, entryPoints: ['packages/server/src/main.ts'], outfile: `${out}/server.js` }),
-  build({ ...common, entryPoints: ['packages/server/src/workspace/worker.ts'], outfile: `${out}/worker.js` }),
-  build({ ...common, entryPoints: ['packages/server/src/search/seeker.ts'], outfile: `${out}/seeker.js` }),
+  build({ ...common, entryPoints: ['packages/workspace/src/reading/worker.ts'], outfile: `${out}/worker.js` }),
+  build({ ...common, entryPoints: ['packages/workspace/src/search/seeker.ts'], outfile: `${out}/seeker.js` }),
 ]);
 copyFileSync('LICENSE', 'packages/client/LICENSE');

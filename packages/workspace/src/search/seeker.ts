@@ -20,8 +20,8 @@ import {
   unproven,
 } from '@cal/core';
 import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
-import { LARGE_FILE_BYTES, withFile } from '../workspace/disk.ts';
-import { portToParent } from '../workspace/threads.ts';
+import { LARGE_FILE_BYTES, withFile } from '../files/disk.ts';
+import { portToParent } from '../threads.ts';
 
 export interface Seek {
   files: string[];

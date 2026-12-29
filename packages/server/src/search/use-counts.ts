@@ -1,9 +1,7 @@
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
-import { fileOf } from '../workspace/index.ts';
-import { readSource } from '../workspace/source.ts';
-import { type CountsByFile, findUsesInFiles } from './uses.ts';
+import { type CountsByFile, fileOf, findUsesInFiles, readSource } from '@cal/workspace';
 
 /** The editor asks for each visible lens by itself; those that come within this time are counted together, in milliseconds. */
 const COLLECT_MS = 100;

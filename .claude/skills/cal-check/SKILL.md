@@ -24,7 +24,7 @@ Everything runs in Docker. The checks do not depend on each other: run the ones 
 | the parser, folding, outline or server | also `speed`, and after `package` also `speed-server`, each **alone**: other work spoils the numbers. A budget counts through the server (Q-PER-1) |
 | how a part is read again after an edit | also `test` with other seeds, one after another: `-e EDITS=250 -e SEED=11`, and more seeds |
 | `tools/build`, `tools/encodings` | first `generate`; Git must show no other change |
-| `packages/client`, `packages/server` | `package`, and **after** it `test-vscode`, which tests the package and not the source |
+| `packages/client`, `packages/server`, `packages/workspace` | `package`, and **after** it `test-vscode`, which tests the package and not the source |
 
 ```
 docker compose --profile tools run --rm <service>

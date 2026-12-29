@@ -1,5 +1,5 @@
 import { problemsToReport } from '@cal/core';
-import { SLICE_MS } from '../workspace/time-slice.ts';
+import { SLICE_MS } from '@cal/workspace';
 import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
 

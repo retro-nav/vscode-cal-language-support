@@ -75,6 +75,6 @@ jobs:
       - if: matrix.system != 'Linux'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - if: matrix.system != 'Linux'
-        run: node node_modules/vitest/vitest.mjs run packages/server/test
+        run: node node_modules/vitest/vitest.mjs run packages/workspace/test packages/server/test
       - if: matrix.system != 'Linux'
         run: node tools/vscode-test/run.ts

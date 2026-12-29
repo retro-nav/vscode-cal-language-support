@@ -1,6 +1,5 @@
 import type { Edit, Lines, TextRange } from '@cal/core';
-import { REPEATED, UNPROVEN } from './use-flags.ts';
-import type { Uses } from './seeker.ts';
+import { REPEATED, UNPROVEN, type Uses } from '@cal/workspace';
 
 type Place = Uses['places'][number];
 

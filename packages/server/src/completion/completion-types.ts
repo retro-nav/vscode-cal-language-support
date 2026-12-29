@@ -9,7 +9,7 @@ import {
   knownObjects,
   rankOf,
 } from './completion-match.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 /** Words behind which something else must follow, an object or a type. */
 const INCOMPLETE = new Set([

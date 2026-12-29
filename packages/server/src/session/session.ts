@@ -1,7 +1,6 @@
 import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
-import { SLICE_MS } from '../workspace/time-slice.ts';
-import { Index, fileOf } from '../workspace/index.ts';
+import { fileOf, Index, SLICE_MS } from '@cal/workspace';
 import type { OpenDocument } from './open-document.ts';
 import { UseCounts } from '../search/use-counts.ts';
 import { DeletedObjects } from './deleted-objects.ts';

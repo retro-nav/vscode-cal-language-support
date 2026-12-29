@@ -1,6 +1,6 @@
 import type { Location } from 'vscode-languageserver/node';
 import { type Binding, type Meaning, type ObjectDeclaration, findObject, foldCase } from '@cal/core';
-import { type FoundFunction, type Index, fileOf } from '../workspace/index.ts';
+import { fileOf, type FoundFunction, type Index } from '@cal/workspace';
 import { type NamedPlace, locationOf } from './location.ts';
 
 export { uriOf } from './location.ts';

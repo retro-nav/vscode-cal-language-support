@@ -14,6 +14,7 @@ export function registerDocuments(session: Session) {
     }
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
+    session.deletedObjects.schedule();
   });
   connection.onDidChangeTextDocument(({ textDocument: { uri, version }, contentChanges }) => {
     const document = documents.get(uri);
@@ -25,6 +26,7 @@ export function registerDocuments(session: Session) {
     if (documents.size > 1) {
       session.refresher.schedule();
     }
+    session.deletedObjects.schedule();
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
@@ -33,6 +35,11 @@ export function registerDocuments(session: Session) {
     documents.delete(uri);
     session.index.closed(uri);
     session.problemSearch.documentChanged();
-    void connection.sendDiagnostics({ uri, diagnostics: [] });
+    void connection.sendDiagnostics({ uri, diagnostics: session.deletedObjects.marksIn(uri) });
+  });
+  // Only the editor asks this. What a branch switch deletes is seen by watching files, and marks nothing (F-WSP-11).
+  connection.workspace.onWillDeleteFiles(({ files }) => {
+    session.deletedObjects.filesWillGo(files.map(({ uri }) => uri));
+    return null;
   });
 }

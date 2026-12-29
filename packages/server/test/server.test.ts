@@ -1,4 +1,5 @@
 // The server through its protocol: what an editor sends, and what it gets back.
+import { DELETED_OBJECT } from '../src/session/deleted-objects.ts';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -84,7 +85,7 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   const settings = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration
     .properties;
   const offered = (setting: string) => settings[setting].items.enum.toSorted();
-  expect(offered('cal.problems.off')).toEqual(Object.keys(known).sort());
+  expect(offered('cal.problems.off')).toEqual([...Object.keys(known), DELETED_OBJECT].sort());
   expect(offered('cal.problems.on')).toEqual(
     Object.keys(known)
       .filter((code) => !isOnAtFirst(code))

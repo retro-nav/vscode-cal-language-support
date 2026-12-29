@@ -29,8 +29,11 @@ export const callsOn = (table: number) => ({
   words: [...RECORD_CALLS.keys()].map(foldCase),
 });
 
-/** Does a name mean what `wanted` stands for: an identity, or what `callsOn` gives? */
+/** Does a name mean what `wanted` stands for: an identity, one of several, or what `callsOn` gives? */
 export function meansWanted(wanted: unknown): (binding: Binding) => boolean {
+  if (wanted instanceof Set) {
+    return (binding) => wanted.has(identity(binding));
+  }
   if (typeof wanted !== 'string' || !wanted.startsWith(CALLS_ON)) {
     return (binding) => identity(binding) === wanted;
   }

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import type { LanguageClient } from 'vscode-languageclient/node';
 
 /** Positions, ranges and places as the server sends them. */
 export interface PlainPosition {
@@ -27,6 +28,16 @@ export async function showPlaces(uri: string, from: PlainPosition, places: Place
     'goto',
     'Nothing in this workspace',
   );
+}
+
+/** The list behind a number of uses, searched when somebody asks for it. */
+export async function showUses(client: LanguageClient, uri: string, at: PlainPosition) {
+  const places = await client.sendRequest<Place[] | null>('textDocument/references', {
+    textDocument: { uri },
+    position: at,
+    context: { includeDeclaration: false },
+  });
+  await showPlaces(uri, at, places ?? []);
 }
 
 export async function openPlace({ uri, range }: Place) {

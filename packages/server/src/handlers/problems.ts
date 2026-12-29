@@ -33,13 +33,17 @@ const RULES: Record<string, { rule: string; message: string; look?: Look }> = { 
 type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
 
 /** Errors of syntax are found at once; the others are those of the last search. */
-export function publishProblems({ connection, settings }: Session, document: OpenDocument) {
+export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
   const { text } = document.doc;
   const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
   const diagnostics = found
     .filter(({ code }) => isShown(code, settings))
     .map((problem) => toDiagnostic(document, problem));
-  void connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics });
+  void connection.sendDiagnostics({
+    uri: document.uri,
+    version: document.version,
+    diagnostics: [...diagnostics, ...deletedObjects.marksIn(document.uri)],
+  });
 }
 
 const isShown = (code: string, { problemsOff, problemsOn }: Settings) =>

@@ -54,6 +54,8 @@ export class Index implements Workspace {
   private readSinceSaved = 0;
   /** Grows with every change of what is known; answers made before it may be old. */
   generation = 0;
+  /** Grows only when a file on the disk is read or gone. */
+  fileGeneration = 0;
   /** Which start this is: what an older one still finds is dropped. */
   private run = 0;
   /** How many looks through folders are under way. */
@@ -373,6 +375,7 @@ export class Index implements Workspace {
     this.reader.want(file, size);
   }
   private forget(file: string) {
+    this.fileGeneration++;
     this.reader.forget(file);
     this.unreadable.delete(file);
     this.stamps.delete(file);
@@ -382,6 +385,7 @@ export class Index implements Workspace {
   }
   private fileRead({ path, state, objects, stamp }: ReadFile) {
     if (state === 'read') {
+      this.fileGeneration++;
       this.unreadable.delete(path);
       if (stamp) {
         this.stamps.set(path, stamp);

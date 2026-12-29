@@ -88,9 +88,13 @@
           "type": "boolean", "default": true,
           "description": "Show above a publisher how many functions subscribe to its event, and above a subscriber whose event it is."
         },
+        "cal.lenses.uses": {
+          "type": "boolean", "default": true,
+          "description": "Show above objects, functions and fields how often they are used. The numbers are counted in the background, and again when files change on the disk."
+        },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "field-not-calculated", "too-many-key-values", "filter-as-value", "formula-in-one-language", "placeholder-without-value", "placeholders-differ", "option-captions-differ", "untranslated-name", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop", "obsolete-name", "incomplete-silencing", "cannot-be-silenced"] },
+          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "field-not-calculated", "too-many-key-values", "filter-as-value", "formula-in-one-language", "placeholder-without-value", "placeholders-differ", "option-captions-differ", "untranslated-name", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
           "description": "Problems that are not shown, by the code that stands beside each one."
         },
         "cal.problems.on": {

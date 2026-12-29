@@ -12,7 +12,7 @@ const SECTIONS_PER_THREAD = 2;
 /** How often a thread that is busy is asked whether somebody still waits for it, in milliseconds. */
 const STOP_CHECK = 100;
 
-export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> {
+export interface Search extends Pick<Seek, 'identity' | 'counts' | 'words' | 'number' | 'rows'> {
   /** The text of open documents, as it is at the beginning. */
   open: Map<string, string>;
   /** Only these files, and not the whole workspace. */
@@ -25,8 +25,12 @@ export interface SearchControl {
   stopped(): boolean;
   progress(done: number, all: number): void;
 }
+/** How often each identity is used, by file. */
+export type CountsByFile = Map<string, Map<string, number>>;
 export interface SearchResult {
   uses: Uses[];
+  /** Only of what the search was to count. */
+  counts: CountsByFile;
   /** So many files could not be read. */
   failed: number;
 }
@@ -64,6 +68,7 @@ class UseSearch {
   private readonly tasks: Task[];
   private readonly fileCount: number;
   private readonly uses: Uses[] = [];
+  private readonly counts: CountsByFile = new Map();
   /** A large file is one file, however many of its sections were lost. */
   private readonly lostLargeFiles = new Set<string>();
   private lostFiles = 0;
@@ -90,7 +95,7 @@ class UseSearch {
     for (const found of this.usesInLargeFiles()) {
       this.uses.push(found);
     }
-    return { uses: this.uses, failed: this.lostFiles + this.lostLargeFiles.size };
+    return { uses: this.uses, counts: this.counts, failed: this.lostFiles + this.lostLargeFiles.size };
   }
 
   // ---- for its threads
@@ -125,7 +130,17 @@ class UseSearch {
     const isNumber = key[at] === ' ' && /^\d+$/.test(name);
     return (isNumber ? this.index.object(type, Number(name)) : this.index.named(type, name)) ?? null;
   }
+  private addCounts({ file, counts = {} }: Uses) {
+    for (const [identity, count] of Object.entries(counts)) {
+      const byFile = this.counts.get(identity) ?? new Map<string, number>();
+      byFile.set(file, (byFile.get(file) ?? 0) + count);
+      this.counts.set(identity, byFile);
+    }
+  }
   finish(task: Task, result: SeekerResult) {
+    for (const found of result.uses ?? []) {
+      this.addCounts(found);
+    }
     if (task.is === 'section') {
       task.result = result;
     } else {

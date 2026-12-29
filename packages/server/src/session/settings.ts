@@ -6,7 +6,7 @@ export interface WrittenSettings {
   encoding?: unknown;
   completeWorkspace?: unknown;
   hints?: Partial<HintKinds>;
-  lenses?: { events?: unknown };
+  lenses?: { events?: unknown; uses?: unknown };
   numberRanges?: unknown;
   problems?: { off?: string[]; on?: string[] };
 }
@@ -27,6 +27,7 @@ export interface Settings {
   isWorkspaceComplete: boolean;
   hints: HintKinds;
   showsEventLenses: boolean;
+  showsUseLenses: boolean;
   ownNumbers: NumberRanges;
 }
 
@@ -38,6 +39,7 @@ export function readSettings(written: WrittenSettings = {}): Settings {
     isWorkspaceComplete: written.completeWorkspace === true,
     hints: readHints(written.hints),
     showsEventLenses: written.lenses?.events !== false,
+    showsUseLenses: written.lenses?.uses !== false,
     ownNumbers: numberRanges(written.numberRanges),
   };
 }

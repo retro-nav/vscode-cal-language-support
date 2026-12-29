@@ -3,6 +3,8 @@ import type { CancellationToken, Connection, Position } from 'vscode-languageser
 import { SLICE_MS } from '../workspace/time-slice.ts';
 import { Index, fileOf } from '../workspace/index.ts';
 import type { OpenDocument } from './open-document.ts';
+import { UseCounts } from '../search/use-counts.ts';
+import { DeletedObjects } from './deleted-objects.ts';
 import { ProblemSearch } from './problem-search.ts';
 import { showProgress } from './progress.ts';
 import { Refresher } from './refresher.ts';
@@ -36,6 +38,8 @@ export class Session {
   readonly documents = new Map<string, OpenDocument>();
   readonly refresher: Refresher;
   readonly problemSearch: ProblemSearch;
+  readonly deletedObjects: DeletedObjects;
+  readonly useCounts = new UseCounts(this);
   settings: Settings = readSettings();
   support: ClientSupport = readClientSupport();
   folders: string[] = [];
@@ -56,6 +60,7 @@ export class Session {
       () => this.support,
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
+    this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
     this.problemSearch = new ProblemSearch(
       this,
       (document) => publish(this, document),
@@ -74,6 +79,7 @@ export class Session {
         if (!index.busy) {
           this.refresher.schedule();
           this.problemSearch.schedule();
+          this.deletedObjects.schedule();
         }
       },
       folder,

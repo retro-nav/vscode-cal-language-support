@@ -26,11 +26,13 @@ export interface Seek {
   /** Documents that are open: their text counts, and not the file. */
   texts?: Record<string, string>;
   encoding?: string;
-  /** What is looked for; without it, every place that spells one of the words, with what it means there. */
-  identity?: string;
+  /** What is looked for, or several things; without it, every place that spells one of the words, with what it means there. */
+  identity?: string | string[];
   words: string[];
   /** A text without this number holds nothing: whoever has a record names its table by number. */
   number?: number;
+  /** Only numbers are wanted, without declarations. */
+  counts?: true;
   /** The line of source is wanted too. */
   rows?: boolean;
 }
@@ -42,6 +44,8 @@ export interface Uses {
   places: [line: number, column: number, length: number, how: number, word?: string, row?: string, means?: string][];
   /** The text has syntax errors, and the first of the words; so there may be more places. Only said where every place is asked for. */
   isDamaged?: boolean;
+  /** By identity, where only numbers are asked for. */
+  counts?: Record<string, number>;
 }
 export type FromSeeker =
   | { need: Key[] }
@@ -116,7 +120,8 @@ function mayHoldUses(text: string, { words, number }: Seek): boolean {
   );
 }
 
-async function bindingsIn(doc: CalDocument, { identity: wanted, words }: Seek): Promise<Binding[]> {
+async function bindingsIn(doc: CalDocument, { identity: asked, words }: Seek): Promise<Binding[]> {
+  const wanted = Array.isArray(asked) ? new Set(asked) : asked;
   for (let round = 1; ; round++) {
     workspace.forgetMissing();
     const meanings = new Meanings(doc, workspace);
@@ -150,18 +155,40 @@ function rowAt(text: string, lines: Lines, line: number): string {
   return text.slice(lines.start(line), end).trim().slice(0, MAX_ROW);
 }
 
+function countByIdentity(bindings: Binding[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const binding of bindings) {
+    if (!binding.declares) {
+      const key = meaningOf(binding);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+function addCounts(all: Record<string, number>, more: Record<string, number> = {}) {
+  for (const [key, count] of Object.entries(more)) {
+    all[key] = (all[key] ?? 0) + count;
+  }
+}
+
 async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promise<Omit<Uses, 'file'>> {
   if (!mayHoldUses(text, job)) {
     return { places: [] };
   }
   const doc = new CalDocument(text);
   const bindings = await bindingsIn(doc, job);
+  if (job.counts) {
+    return { places: [], counts: countByIdentity(bindings) };
+  }
   const lines = new Lines(text);
   const places = bindings.map((binding) => {
     const { start, end } = binding;
     const { line, character } = lines.position(start);
     const place: Place = [firstLine + line, character, end - start, howUsed(binding)];
-    if (job.rows) {
+    if (Array.isArray(job.identity)) {
+      place.push(text.slice(start, end), undefined, meaningOf(binding));
+    } else if (job.rows) {
       place.push(text.slice(start, end), rowAt(text, lines, line));
     } else if (job.identity === undefined) {
       place.push(text.slice(start, end), undefined, meaningOf(binding));
@@ -187,27 +214,32 @@ function textsOf(file: string, { texts, section, encoding }: Seek): Iterable<Tex
   return read ?? [];
 }
 
+async function usesInFile(file: string, job: Seek): Promise<Uses & { hasFailed: boolean }> {
+  const found: Uses & { hasFailed: boolean } = { file, places: [], isDamaged: false, hasFailed: false };
+  const counts: Record<string, number> = {};
+  try {
+    for (const text of textsOf(file, job)) {
+      const { places, isDamaged, counts: more } = await usesIn(text, job);
+      found.isDamaged ||= isDamaged === true;
+      addCounts(counts, more);
+      for (const place of places) {
+        found.places.push(place);
+      }
+    }
+  } catch (error) {
+    found.hasFailed = (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  }
+  return job.counts ? { ...found, counts } : found;
+}
+
 async function seek(job: Seek) {
   const all: Uses[] = [];
   let failed = 0;
   for (const file of job.files) {
-    const places: Place[] = [];
-    let isDamaged = false;
-    try {
-      for (const text of textsOf(file, job)) {
-        const found = await usesIn(text, job);
-        isDamaged ||= found.isDamaged === true;
-        for (const place of found.places) {
-          places.push(place);
-        }
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        failed++;
-      }
-    }
-    if (places.length || isDamaged) {
-      all.push({ file, places, isDamaged });
+    const { hasFailed, ...found } = await usesInFile(file, job);
+    failed += Number(hasFailed);
+    if (found.places.length || found.isDamaged || found.counts) {
+      all.push(found);
     }
   }
   port.postMessage({ uses: all, failed, lines: job.section?.lines, done: true } satisfies FromSeeker);

@@ -32,7 +32,7 @@ const CAPABILITIES: ServerCapabilities = {
   implementationProvider: true,
   callHierarchyProvider: true,
   codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
-  codeLensProvider: {},
+  codeLensProvider: { resolveProvider: true },
   workspaceSymbolProvider: true,
   documentHighlightProvider: true,
   inlayHintProvider: true,
@@ -42,7 +42,10 @@ const CAPABILITIES: ServerCapabilities = {
     range: true,
     full: false,
   },
-  workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
+  workspace: {
+    workspaceFolders: { supported: true, changeNotifications: true },
+    fileOperations: { willDelete: { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] } },
+  },
 };
 
 /** Start, settings, folders and files of the workspace, and the end. */
@@ -72,6 +75,8 @@ export function registerLifecycle(session: Session) {
   connection.onShutdown(() => {
     session.refresher.stop();
     session.problemSearch.stop();
+    session.useCounts.stop();
+    session.deletedObjects.stop();
     session.index.stop();
   });
 }

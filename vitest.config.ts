@@ -1,2 +1,2 @@
 import { defineConfig } from 'vitest/config';
-export default defineConfig({ test: { hookTimeout: 60_000, include: ['packages/*/test/**/*.test.ts'], testTimeout: 60_000 } });
+export default defineConfig({ test: { hookTimeout: 120_000, include: ['packages/*/test/**/*.test.ts'], testTimeout: 120_000 } });

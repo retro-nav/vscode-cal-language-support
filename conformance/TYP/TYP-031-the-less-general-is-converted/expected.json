@@ -1,0 +1,9 @@
+{
+  "types": {
+    "Letter + Whole": "Integer",
+    "Whole + Amount": "Decimal",
+    "Whole + Big": "BigInteger",
+    "No + Name": "Text"
+  },
+  "impossible": []
+}

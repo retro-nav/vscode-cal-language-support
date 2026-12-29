@@ -1,6 +1,8 @@
 // What NAV's compiler wrote into its C#: the type and number behind each variable, and the numbers of the fields that code uses.
 import { existsSync, readFileSync } from 'node:fs';
 import type { Variable } from '../../src/meaning/binding/binder.ts';
+import type { LanguageText } from '../../src/declarations/constant.ts';
+import { NOTE } from '../../src/declarations/text-constants.ts';
 import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
 import { foldCase } from '../../src/platform/platform.ts';
 import { type Type, typeOf } from '../../src/platform/types.ts';
@@ -52,6 +54,39 @@ export function readCompiledObject({ type, id }: ObjectDeclaration): CompiledObj
   return { globals: code.slice(0, firstScope), scopes, table };
 }
 
+/** The functions that are `LOCAL`, by their name in C#; a listing does not say which are. */
+export function localFunctionsOf({ type, id }: ObjectDeclaration): Set<string> {
+  const file = `${PRODUCT}/csharp/${foldCase(type)}-${id}.cs`;
+  const code = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const names = code.matchAll(/FunctionVisibility\.Internal\)\]\s+private [^\n(]*? @?(\w+)\(/g);
+  return new Set([...names].map(([, name]) => compiledName(name)));
+}
+
+// ---- text constants
+
+const TEXT_CONSTANT =
+  /NavTextConstant (?<name>@?\w+) = new NavTextConstant\([^{]*\{(?<languages>[^}]*)\}, new String\[\] \{(?<texts>[^\n]*)\}\);/g;
+
+/** Windows numbers the languages; NAV keeps the note to the translator as language 1. */
+const NOTE_LANGUAGE = '1';
+
+/** The texts of all constants, by their name in C#. Beside its notes, CRONUS has one language. */
+export function constantsIn(code: string): Map<string, LanguageText[]> {
+  const constants = new Map<string, LanguageText[]>();
+  for (const { groups = {} } of code.matchAll(TEXT_CONSTANT)) {
+    const languages = groups.languages.split(',').map((language) => language.trim());
+    const texts = [...groups.texts.matchAll(/@"((?:[^"]|"")*)"/g)];
+    constants.set(
+      compiledName(groups.name),
+      texts.map(([, text], i) => ({
+        language: languages[i] === NOTE_LANGUAGE ? NOTE : 'ENU',
+        text: text.replace(/""/g, '"'),
+      })),
+    );
+  }
+  return constants;
+}
+
 // ---- variables
 
 const KINDS_OF_HANDLES: Record<string, string> = {
@@ -64,11 +99,41 @@ const KINDS_OF_HANDLES: Record<string, string> = {
   XmlPort: 'XMLport',
   TestPage: 'TestPage',
 };
+/** `ByRef<NavText>`, `NavArray<Int32>` */
+const TYPES_OF_CLASSES: Record<string, string> = {
+  NavText: 'Text',
+  NavCode: 'Code',
+  NavOption: 'Option',
+  Int32: 'Integer',
+  Int64: 'BigInteger',
+  Decimal18: 'Decimal',
+  Boolean: 'Boolean',
+  Char: 'Char',
+  Byte: 'Byte',
+  NavDate: 'Date',
+  NavTime: 'Time',
+  NavDateTime: 'DateTime',
+  NavDuration: 'Duration',
+  NavDateFormula: 'DateFormula',
+  NavRecordId: 'RecordID',
+  Guid: 'GUID',
+};
+/** `Value` stands for a type that matters to nobody here, and for the elements of an array of which nobody knows how many dimensions it has. */
+function typeOfClass(written: string): Type {
+  const array = /^NavArray<(.*)>$/.exec(written);
+  if (array) {
+    return { kind: 'Value', array: true };
+  }
+  return { kind: TYPES_OF_CLASSES[written.replace(/^ByRef<(.*)>$/, '$1')] ?? 'Value' };
+}
+
 const FIELD_OF_CLASS =
   /^ {4,6}(?:public|private|internal) (?:static )?(?<type>[\w<>[\],. ]+?) (?<name>@?[\w\\]+)(?: = [^;]*)?;/gm;
 const OPTION = /(?<name>[\w]+)_metadata = NCLOptionMetadata\.Create\(@"(?<members>(?:[^"]|"")*)"\)/g;
 const HANDLE = /(?<name>[\w]+) = new Nav(?<handle>\w+?)Handle\(this, (?<id>\d+)/g;
 const ARRAY_OF_HANDLES = /(?<name>[\w]+) = new NavArray<Nav(?<handle>\w+?)Handle>\(new \w+\.Factory\(this, (?<id>\d+)/g;
+/** `new NavArray<NavText>(this,NavText.Default(250),3,4)`, `new NavArray<Decimal18>(this,0,3)`: the first value after `this` is what each element holds at first. */
+const ARRAY = /(?<name>\w+) = new NavArray<(?<element>\w+)>\(this, ?[\w.@"]+(?:\([^;]*?\))?(?<sizes>(?:, ?\d+)+)\);/g;
 const PARAMETER = /NavObjectId\(ObjectId = (?<id>\d+)\)\]I?Nav(?<handle>\w+?)Handle (?<name>@?\w+)/g;
 
 export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVariables {
@@ -82,12 +147,16 @@ export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVa
       }
     }
   };
-  // Every field of the class is a variable, also those whose type does not matter here.
+  // Every field of the class is a variable.
   for (const { groups = {} } of code.matchAll(FIELD_OF_CLASS)) {
-    add(groups.name, { kind: /^Nav(Text|Code|Option)/.exec(groups.type)?.[1] ?? 'Value' });
+    add(groups.name, typeOfClass(groups.type));
   }
   for (const { groups = {} } of code.matchAll(OPTION)) {
     add(groups.name, typeOf('Option', groups.members.replace(/""/g, '"')));
+  }
+  for (const { groups = {} } of code.matchAll(ARRAY)) {
+    const dimensions = groups.sizes.split(',').length - 1;
+    add(groups.name, { ...typeOfClass(groups.element), array: true, dimensions });
   }
   addHandles(HANDLE);
   addHandles(ARRAY_OF_HANDLES, { array: true });

@@ -1,5 +1,6 @@
-import type { Binding, Scope, Workspace } from './binding/binder.ts';
-import { type ObjectDeclaration, declarations } from '../declarations/declarations.ts';
+import type { Binding, Scope, Variable, Workspace } from './binding/binder.ts';
+import { type LanguageText, textConstant } from '../declarations/constant.ts';
+import { type ObjectDeclaration, declarations, unquoted } from '../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
@@ -14,6 +15,19 @@ export interface Part {
   place: Placed;
   declared: ObjectDeclaration;
   units: Units;
+}
+
+export interface CodeWithNames {
+  place: Placed;
+  names: Binding[];
+  /** By their names, in small letters. */
+  locals: ReadonlyMap<string, Variable>;
+}
+
+/** A function or field, or what stands outside of them: the names that are given there, and its code. */
+export interface Piece {
+  declared: Binding[];
+  code: CodeWithNames[];
 }
 
 /**
@@ -35,6 +49,17 @@ export class Meanings {
       place,
       declared: declared[index],
     }));
+  }
+
+  /** A table of which everything is known (SEM-100). */
+  table(id: number): ObjectDeclaration | undefined {
+    const table = this.workspace.object('Table', id);
+    return table && !table.damaged && !this.workspace.isDoubled?.(table) ? table : undefined;
+  }
+
+  /** The texts of a text constant; none for any other variable. */
+  textsOf({ constant }: Variable): LanguageText[] {
+    return constant ? textConstant(this.doc, constant) : [];
   }
 
   /** The objects that reach into this part of the text. */
@@ -67,6 +92,46 @@ export class Meanings {
       }
       yield* found.sort((a, b) => a.start - b.start || b.end - a.end);
     }
+  }
+
+  /** Everything, piece by piece: the names that are given, and those in code. */
+  *pieces(): Generator<Piece> {
+    for (const { units } of this.parts(0, this.doc.text.length)) {
+      yield this.namesIn(units);
+      for (const routine of units.routines) {
+        yield this.namesIn(routine.read());
+      }
+    }
+  }
+  /** Every piece of code, with the names in it. */
+  *code(): Generator<CodeWithNames> {
+    for (const { code } of this.pieces()) {
+      yield* code;
+    }
+  }
+  private namesIn({ declared, units }: Pieces): Piece {
+    const code = units.filter((unit) => 'scope' in unit);
+    return {
+      declared,
+      code: code.map((unit) => ({
+        place: unit.place,
+        names: this.bindingsOf(unit),
+        locals: unit.scope.locals,
+      })),
+    };
+  }
+
+  /** What has this name in the whole object around a place: a variable, or a data item or element (RES-015). */
+  globalNamed(name: string, offset: number): Variable | undefined {
+    for (const { units } of this.parts(offset, offset)) {
+      for (const pieces of [units, ...units.routines.map((routine) => routine.read())]) {
+        const code = pieces.units.find((unit) => 'scope' in unit);
+        if (code) {
+          return code.scope.globals.get(foldCase(name));
+        }
+      }
+    }
+    return undefined;
   }
 
   /** The smallest piece of code around a place, with what it can see. */
@@ -111,7 +176,16 @@ export class Meanings {
   /** The same for an `identity`, or for what `callsOn` gives. One of the words stands wherever it is named. */
   *uses(wanted: unknown, words: string[], also: (binding: Binding) => boolean = () => true): Generator<Binding[]> {
     const isMeant = meansWanted(wanted);
-    const isUse = (binding: Binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding);
+    yield* this.where(words, (binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding));
+  }
+
+  /** Every place that spells one of these names, given in small letters, whatever it means there. */
+  *spelled(names: string[]): Generator<Binding[]> {
+    const wanted = new Set(names);
+    yield* this.where(names, ({ start, end }) => wanted.has(foldCase(unquoted(this.doc.text.slice(start, end)))));
+  }
+
+  private *where(words: string[], isUse: (binding: Binding) => boolean): Generator<Binding[]> {
     // Reading for the word is much faster than finding out what each name means.
     const holdsWord = (place: Placed) => {
       const text = foldCase(this.doc.slice(place));

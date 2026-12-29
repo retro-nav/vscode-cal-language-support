@@ -1,0 +1,32 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Boats@1001 : ARRAY [2] OF Record 50000;
+      Kind@1002 : Integer;
+
+    PROCEDURE Moor@1();
+    BEGIN
+      CASE Boat OF
+        Boat: Kind := 1;
+      END;
+      CASE Boats[1] OF
+        Boat: Kind := 2;
+      END;
+      CASE Kind OF
+        1: Kind := 3;
+      END;
+      CASE TRUE OF
+        Kind = 2: Kind := 4;
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

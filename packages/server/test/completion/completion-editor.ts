@@ -9,6 +9,7 @@ import type {
   Hover,
   Position,
   SignatureHelp,
+  SignatureInformation,
   TextEdit,
 } from 'vscode-languageserver/node';
 import { MANY_TABLES, TABLES, yardWith } from './completion-fixtures.ts';
@@ -140,14 +141,18 @@ function applyTextEdits(text: string, edits: TextEdit[]): string {
 }
 
 /** The signature at the cursor in a line of code, with the parameter that is being written in ‹›. */
-export async function signatureInCode(line: string): Promise<string | null> {
-  const { position } = await show(yardWith(line));
+export const signatureInCode = async (line: string): Promise<string | null> =>
+  (await signaturesAt(yardWith(line)))[0] ?? null;
+
+/** All signatures at the cursor, the likeliest first. */
+export async function signaturesAt(marked: string): Promise<string[]> {
+  const { position } = await show(marked);
   const help = await askAt<SignatureHelp | null>('textDocument/signatureHelp', position);
-  if (!help) {
-    return null;
-  }
-  const { label, parameters } = help.signatures[0];
-  const active = parameters?.[help.activeParameter!]?.label as [start: number, end: number] | undefined;
+  return help ? help.signatures.map((signature) => withActive(signature, help.activeParameter)) : [];
+}
+
+function withActive({ label, parameters }: SignatureInformation, index: SignatureHelp['activeParameter']): string {
+  const active = parameters?.[index!]?.label as [start: number, end: number] | undefined;
   if (!active) {
     return label;
   }

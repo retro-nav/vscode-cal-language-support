@@ -13,7 +13,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 | Option list | `OptionString` | comma-separated members, blanks significant |
 | Enumeration | `PageType` `FieldClass` `Importance` | values in [`properties.json`](../../catalog/properties.json) |
 | Yes/No | `AutoIncrement` `Editable` | `Yes` `No`; some also take an expression |
-| Expression | `SourceExpr` `StyleExpr` `CaptionClass` `AutoFormatExpr` `DataCaptionExpr` `TableIDExpr`, dynamic `Visible` `Enabled` `Editable` | [chapter 04](04-expressions.md) |
+| Expression | `SourceExpr` `StyleExpr` `CaptionClass` `AutoFormatExpr` `DataCaptionExpr` `TableIDExpr` `IndentationColumnName`, dynamic `Visible` `Enabled` `Editable` | [chapter 04](04-expressions.md) |
 | Object reference | `SourceTable=Table18` `DataItemTable=Table18` `PagePartID=Page21` `RunObject=Page 21` `TableNo=18` `CardPageID` `LookupPageID` | three spellings of an id: joined, spaced, bare; sometimes a name `[OBS]` |
 | Field list | `SumIndexFields` `ReqFilterFields` `DataCaptionFields`, `KEYS` and `FIELDGROUPS` columns | unquoted names separated by `,` |
 | Formula | `CalcFormula` `TableRelation` | below |
@@ -24,7 +24,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 ## Names in property values
 
 - **PRP-002** `[CORPUS]` Unlike code, names here are often **unquoted with spaces**: `WHERE (Table Name=CONST(Customer),No.=FIELD(No.))`. A name ends at `=`, `,`, `(`, `)`, `.` before a name, or `::`, not at a space. Names may contain `.`, `-`, `/`, `%`, `&`, `+` and parentheses (`Balance (LCY)`, `Tolerance (+)`).
-- **PRP-003** `[CORPUS]` Table names in formulas are quoted when needed; field names inside `WHERE` are not. `Field.No.` is table `Field`, field `No.`.
+- **PRP-003** `[CORPUS]` Table names in formulas are quoted when needed; field names inside `WHERE` are not. `Field.No.` is table `Field`, field `No.`. `[OBS]` Behind the table a field is quoted as well, but dots alone need no quotes: `"User Setup"."User ID"`, `"Production Order".No.`.
 - **PRP-004** `[OBS]` Some exports name tables and fields by number: `Table18`, `Field1`. `[PRODUCT]` The CRONUS database stores them this way: `LinkFields=Field34=FIELD(Field34)`. Resolve a number to the name before comparing.
 - **PRP-006** `[OBS]` Parentheses in a name need not balance. NAV cuts names at 30 characters wherever that falls, leaving `Default Shipping Address (Exte`. Counting brackets across a name swallows the entries after it.
 - **PRP-007** `[OBS]` Names and texts contain keywords: fields `End Date` and `Var. Code`, option member `Title Case`, caption `Begin-Total`. Outside a trigger body no keyword opens or closes anything. Inside one, keywords in comments do not count either: a commented-out `// CASE` has no `END`.
@@ -108,6 +108,7 @@ The last two read the opposite way from the first. Getting this backwards resolv
 
 - **PRP-050** `[CORPUS]` `Permissions=TableData 17=rimd,TableData 21=r`: read, insert, modify, delete. `[OBS]` `AccessByPermission` has the same form with one object, and can also ask for execute `[MS]`.
 - **PRP-051** `[MS]` `DecimalPlaces=2:5` is minimum and maximum; either may be missing.
+- **PRP-056** `[PRODUCT]` `IndentationColumnName` is an expression, although its name says column: the metadata of CRONUS has the number of a field there, or a compiled expression of its own.
 - **PRP-052** `[MS]` `CaptionClass` is an expression producing `'area,…'`, resolved by application code, so its caption cannot be known statically.
 - **PRP-053** `[CORPUS]` `OptionString` and `OptionCaptionML` pair by position. Their counts should match.
 - **PRP-054** `[OBS]` Empty members count: in `[ ,Invoice,,Credit Memo]` the ordinals are 0 to 3, and member 2 has no name. A list that starts with a blank is bracketed; the brackets are not part of the first member.

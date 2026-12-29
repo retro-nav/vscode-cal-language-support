@@ -17,10 +17,14 @@ export interface ObjectDeclaration {
   /** The table behind the implicit record: `SourceTable`, `TableNo`; 0 if there is none (OBJ-001, OBJ-002). */
   table: number;
   fields: FieldDeclaration[];
+  /** How many fields the primary key of a table has, which is the first of its keys. */
+  keyLength?: number;
   functions: FunctionDeclaration[];
   /** The columns of a query (OBJ-050). */
   columns: ColumnDeclaration[];
   obsolete?: ObsoleteState;
+  /** What declares its parts has syntax errors, so something may be missing here. */
+  damaged?: true;
 }
 /** Objects and fields that are not obsolete have none (OBJ-014). */
 export type ObsoleteState = 'Pending' | 'Removed';

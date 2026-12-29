@@ -1,0 +1,11 @@
+{
+  "problems": [
+    "41 missing-expression"
+  ],
+  "faded": [
+    "13 unused-variable Unused",
+    "15 unused-variable \"Old Name\"",
+    "17 unused-variable Colour",
+    "18 unused-variable Note"
+  ]
+}

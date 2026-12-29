@@ -1,0 +1,61 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                      }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Init@1();
+    BEGIN
+    END;
+
+    PROCEDURE FindFirst@2(Name@1000 : Text);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Size@1001 : Integer;
+      Name@1002 : Text;
+
+    PROCEDURE Evaluate@1(Value@1000 : Integer;Text@1001 : Text;Format@1002 : Text;Culture@1003 : Text);
+    BEGIN
+    END;
+
+    PROCEDURE Calls@2();
+    BEGIN
+      EVALUATE(Size,Name);
+      Evaluate(Size,Name,Name,Name);
+      Boat.INIT;
+      Boat.FINDFIRST;
+      Boat.FindFirst(Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

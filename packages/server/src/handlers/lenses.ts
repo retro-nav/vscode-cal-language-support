@@ -4,6 +4,7 @@ import { functionLocation, declarationLocations, titleOf } from '../search/find.
 import type { Index } from '../workspace/index.ts';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
+import { resolveUseLens, useLensesOf } from './use-lenses.ts';
 
 type Subscription = NonNullable<FunctionDeclaration['subscribes']>;
 
@@ -11,13 +12,20 @@ type Subscription = NonNullable<FunctionDeclaration['subscribes']>;
 export function registerLenses(session: Session) {
   session.connection.onCodeLens(({ textDocument }) => {
     const document = session.documents.get(textDocument.uri);
-    if (!document || !session.settings.showsEventLenses) {
+    if (!document) {
       return [];
     }
-    return document
-      .objects()
-      .flatMap((object) => object.functions.flatMap((routine) => lensesOf(session.index, document, object, routine)));
+    const { settings, index } = session;
+    return [
+      ...(settings.showsUseLenses ? useLensesOf(index, document) : []),
+      ...(settings.showsEventLenses
+        ? document
+            .objects()
+            .flatMap((object) => object.functions.flatMap((routine) => lensesOf(index, document, object, routine)))
+        : []),
+    ];
   });
+  session.connection.onCodeLensResolve((lens, token) => resolveUseLens(session, lens, token));
 }
 
 function lensesOf(

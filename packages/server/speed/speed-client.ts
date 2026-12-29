@@ -80,6 +80,10 @@ export class SpeedClient {
     this.tell('textDocument/didChange', { textDocument: { uri, version }, contentChanges });
     return shown;
   }
+  /** Until the server has looked for problems that depend on names, and shows the last text again. */
+  searched(): Promise<unknown[]> {
+    return this.diagnosticsOf(this.version);
+  }
   stop() {
     this.server.removeAllListeners('exit');
     this.server.kill();

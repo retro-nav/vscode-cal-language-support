@@ -1,6 +1,6 @@
-// Measures Q-PER-3 and Q-PER-4 (B13, C14, C16): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, and starts again from its cache. Run `package` first.
+// Measures Q-PER-3 and Q-PER-4 (B13, C14, C16, F-LNS-1): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, looks for uses and counts them for lenses, and starts again from its cache. Run `package` first.
 import type { ChildProcess } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { largeObject } from '../../core/speed/large.ts';
 import { SpeedClient, inLine, linesOf, percentile } from './speed-client.ts';
@@ -8,10 +8,17 @@ import { makeExport } from './speed-export.ts';
 
 const FOLDER = '/tmp/export';
 const FOLDER_WITH_ONE_FILE = '/tmp/whole';
+const FOLDER_WITH_LENSES = '/tmp/part';
 const OBJECT = 'file:///large.cal';
 const BUDGET = { firstSeconds: 15, restartSeconds: 3, megabytes: 1500, keyMilliseconds: 100 };
 /** A name that every file has, and one that few have. */
 const SEARCHED = ['ERROR', 'GETLASTERRORTEXT'];
+/** The most that the server shows in one document. */
+const SHOWN_PROBLEMS = 1000;
+/** So many of the files are just under the size up to which lenses are counted. */
+const FILES_WITH_LENSES = 1550;
+/** So many lenses are on one screen at most. */
+const LENSES_ON_SCREEN = 40;
 
 interface IndexState {
   state: string;
@@ -99,6 +106,15 @@ async function measureReading(session: Session, what: string, isRestart: boolean
   return isFast && usualKey < BUDGET.keyMilliseconds && !index.failed;
 }
 
+/** The object names much that is not there. From now on every key sends as many problems as are ever shown. */
+async function untilProblemsShown(session: Session) {
+  await session.pressKey();
+  const { length } = await session.client.searched();
+  if (length < SHOWN_PROBLEMS) {
+    throw new Error(`only ${length} problems are shown, so keys are measured without the work of sending them`);
+  }
+}
+
 /** Looks for the uses of a word while somebody types (C16). */
 async function measureUses(session: Session, word: string): Promise<boolean> {
   const { client } = session;
@@ -130,6 +146,56 @@ async function measureUses(session: Session, word: string): Promise<boolean> {
   return usualKey < BUDGET.keyMilliseconds && uses.length > 0;
 }
 
+interface Lens {
+  command?: { title: string };
+}
+
+/** Counts for one screen of lenses in a table, while somebody types in another object (F-LNS-1). */
+async function measureLenses(folder: string): Promise<boolean> {
+  const session = new Session();
+  await session.open(folder, `${folder}.bin`);
+  await measureReading(session, `${FILES_WITH_LENSES} files`, false);
+  await untilProblemsShown(session);
+  const { client } = session;
+  const uri = `file://${join(folder, tableIn(folder))}`;
+  await client.open(uri, readFileSync(new URL(uri), 'latin1'));
+  const lenses = await client.ask<Lens[]>('textDocument/codeLens', { textDocument: { uri } });
+  const uncounted = lenses.filter(({ command }) => !command).slice(0, LENSES_ON_SCREEN);
+  const keys: number[] = [];
+  const start = performance.now();
+  const secondsBefore = processorSeconds(client.server);
+  let counted: Lens[] | undefined;
+  void Promise.all(uncounted.map((lens) => client.ask<Lens>('codeLens/resolve', lens))).then((answers) => {
+    counted = answers;
+  });
+  do {
+    keys.push(await session.pressKey());
+    await pause(30);
+  } while (!counted);
+  const seconds = (performance.now() - start) / 1000;
+  const processor = processorSeconds(client.server) - secondsBefore;
+  const usualKey = p95(keys);
+  const isCounted = counted.length > 0 && counted.every(({ command }) => /\d|not named/.test(command?.title ?? ''));
+  console.log(
+    `  ${counted.length} lenses in ${seconds.toFixed(1)} s (${processor.toFixed(1)} s of processor time), ${isCounted ? '' : 'not '}all counted; a key meanwhile p95 ${usualKey.toFixed(0)} ms (${keys.length}); at most ${peakMemory(client.server).toFixed(0)} MB in all`,
+  );
+  client.stop();
+  return usualKey < BUDGET.keyMilliseconds && isCounted;
+}
+
+/** The table with the most fields. */
+function tableIn(folder: string): string {
+  const fieldsOf = (name: string) => {
+    const source = readFileSync(join(folder, name), 'latin1');
+    return source.startsWith('OBJECT Table ') ? source.split(/^ {4}\{ \d+ /m).length : 0;
+  };
+  const [first] = readdirSync(folder)
+    .slice(0, 500)
+    .map((name) => ({ name, fields: fieldsOf(name) }))
+    .sort((a, b) => b.fields - a.fields);
+  return first.name;
+}
+
 async function cacheWritten(cache: string) {
   const start = performance.now();
   while (!existsSync(cache) && performance.now() - start < 30_000) {
@@ -142,6 +208,7 @@ async function measure(what: string, folder: string): Promise<boolean> {
   const first = new Session();
   await first.open(folder, cache);
   const results = [await measureReading(first, what, false)];
+  await untilProblemsShown(first);
   await cacheWritten(cache);
   for (const word of SEARCHED) {
     results.push(await measureUses(first, word));
@@ -161,9 +228,18 @@ function joinFiles(folder: string, into: string) {
   }
 }
 
+function copyFiles(folder: string, into: string, count: number) {
+  mkdirSync(into, { recursive: true });
+  for (const name of readdirSync(folder).slice(0, count)) {
+    copyFileSync(join(folder, name), join(into, name));
+  }
+}
+
 console.log(`${(makeExport(FOLDER) / 1e6).toFixed(0)} MB`);
+copyFiles(FOLDER, FOLDER_WITH_LENSES, FILES_WITH_LENSES);
+const areLensesFast = await measureLenses(FOLDER_WITH_LENSES);
 const areFilesFast = await measure('10,000 files', FOLDER);
 joinFiles(FOLDER, FOLDER_WITH_ONE_FILE);
 rmSync(FOLDER, { recursive: true });
 const isOneFileFast = await measure('one file', FOLDER_WITH_ONE_FILE);
-process.exit(areFilesFast && isOneFileFast ? 0 : 1);
+process.exit(areLensesFast && areFilesFast && isOneFileFast ? 0 : 1);

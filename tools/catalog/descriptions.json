@@ -309,6 +309,7 @@
     "REPORT.RUNMODAL": "Runs a report and waits until it has finished.",
     "Page.RUN": "Opens the page and goes on at once.",
     "Report.RUN": "Runs the report.",
+    "XMLPORT.RUN": "Runs an XMLport.",
     "XMLport.RUN": "Runs the XMLport.",
     "Page.RUNMODAL": "Opens the page and waits until it is closed. The result says how it was closed.",
     "Report.RUNMODAL": "Runs the report and waits until it has finished.",

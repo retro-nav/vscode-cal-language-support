@@ -1,0 +1,24 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Start@1000 : Time;
+
+    PROCEDURE Time@1(Value@1000 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE Calls@2();
+    BEGIN
+      Time := 5;
+      Start := TIME;
+    END;
+
+    BEGIN
+    END.
+  }
+}

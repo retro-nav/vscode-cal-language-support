@@ -111,7 +111,8 @@ async function findRecordCalls(session: Session, place: TextPlace, token: Cancel
   };
 }
 
-function describeCall({ index }: Session, { location, file, word = '', row = '', isTemporary }: WorkspaceUse) {
+function describeCall({ index }: Session, call: WorkspaceUse) {
+  const { location, file, word = '', row = '', isTemporary, isInEventHandler } = call;
   const { object, function: inside } = index.around(file, location.range.start.line);
   const name = word.replaceAll('"', '').toUpperCase();
   return {
@@ -121,6 +122,6 @@ function describeCall({ index }: Session, { location, file, word = '', row = '',
     row,
     temporary: isTemporary,
     object: object ? titleOf(object) : '',
-    function: inside?.name,
+    function: isInEventHandler ? undefined : inside?.name,
   };
 }

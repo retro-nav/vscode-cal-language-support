@@ -1,0 +1,64 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Rounds@1();
+    BEGIN
+      IF FINDFIRST THEN
+        REPEAT
+          CALCFIELDS(Total);
+          COMMIT;
+        UNTIL NEXT = 0;
+    END;
+
+    PROCEDURE ReadAgain@2();
+    BEGIN
+      FIND;
+      LOCKTABLE;
+      IF ISEMPTY THEN
+        EXIT
+      ELSE
+        FIND;
+    END;
+
+    PROCEDURE Found@3() : Boolean;
+    VAR
+      Ok@1000 : Boolean;
+    BEGIN
+      Ok := FINDFIRST;
+      REPEAT
+      UNTIL NEXT = 0;
+      EXIT(Ok);
+    END;
+
+    PROCEDURE Name@4();
+    BEGIN
+      ERROR('%1',TABLENAME);
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "names": {
+    "Title := CurrPage.CAPTION;": [
+      "global Title",
+      "system CurrPage",
+      "platform CAPTION, hides function Boat Card.Caption"
+    ],
+    "CurrPage.CAPTION := Title;": [
+      "system CurrPage",
+      "platform CAPTION, hides function Boat Card.Caption",
+      "global Title"
+    ],
+    "Title := Caption;": [
+      "global Title",
+      "function Boat Card.Caption"
+    ]
+  },
+  "writes": {
+    "CurrPage.CAPTION := Title;": [
+      "CAPTION"
+    ]
+  },
+  "semantic": []
+}

@@ -54,6 +54,8 @@ export class Index implements Workspace {
   private readSinceSaved = 0;
   /** Grows with every change of what is known; answers made before it may be old. */
   generation = 0;
+  /** Grows only when a file with C/AL on the disk is read or gone, or a file cannot be read. */
+  fileGeneration = 0;
   /** Which start this is: what an older one still finds is dropped. */
   private run = 0;
   /** How many looks through folders are under way. */
@@ -81,6 +83,10 @@ export class Index implements Workspace {
     this.refresh();
     return this.sorted(this.lookup.named(type, name))[0]?.object;
   }
+  isDoubled({ type, id }: ObjectDeclaration): boolean {
+    this.refresh();
+    return this.lookup.numbered(type, id).length > 1;
+  }
   /** All objects with this number: two files may have the same one (OBJ-080). Open documents come first, then the order of the paths. */
   objects(type: string, id: number): Found[] {
     this.refresh();
@@ -102,6 +108,10 @@ export class Index implements Workspace {
     this.refresh();
     return this.lookup.around(file, line);
   }
+  /** What the file itself declares, whatever a document says; undefined when there is no such file with C/AL. */
+  declaredOnDisk(file: string): readonly ObjectDeclaration[] | undefined {
+    return this.files.get(file);
+  }
   /** The files that hold C/AL. */
   paths() {
     return [...this.files.keys()];
@@ -109,6 +119,10 @@ export class Index implements Workspace {
   /** The size of a file when it was read. */
   size(file: string) {
     return this.stamps.get(file)?.size ?? 0;
+  }
+  /** The size of all files that hold C/AL. */
+  get bytes() {
+    return this.paths().reduce((sum, file) => sum + this.size(file), 0);
   }
   get codePage() {
     return this.encoding;
@@ -370,14 +384,19 @@ export class Index implements Workspace {
   }
   private forget(file: string) {
     this.reader.forget(file);
-    this.unreadable.delete(file);
+    const wasUnreadable = this.unreadable.delete(file);
     this.stamps.delete(file);
-    if (this.files.delete(file)) {
+    const wasCal = this.files.delete(file);
+    if (wasCal) {
       this.stale.add(file);
+    }
+    if (wasCal || wasUnreadable) {
+      this.fileGeneration++;
     }
   }
   private fileRead({ path, state, objects, stamp }: ReadFile) {
     if (state === 'read') {
+      this.fileGeneration++;
       this.unreadable.delete(path);
       if (stamp) {
         this.stamps.set(path, stamp);
@@ -392,6 +411,7 @@ export class Index implements Workspace {
       this.stamps.set(path, stamp);
     }
     if (state === 'failed') {
+      this.fileGeneration++;
       this.unreadable.add(path);
     }
   }

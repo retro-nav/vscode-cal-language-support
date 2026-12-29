@@ -1,6 +1,7 @@
 // The objects of CRONUS as the check on names needs them: declarations from the metadata, and the listings of their code.
 import { readFileSync, readdirSync } from 'node:fs';
-import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
+import type { ObjectDeclaration, ParameterDeclaration } from '../../src/declarations/declarations.ts';
+import { compiledName, localFunctionsOf } from './compiled-code.ts';
 import { PRODUCT, attributesOf, unescapeXml } from './product-xml.ts';
 
 /** A function or trigger in a listing: its first line and what follows. */
@@ -64,18 +65,19 @@ function readMetadata(xml: string, declaration: ObjectDeclaration) {
   switch (declaration.type) {
     case 'Table':
       for (const [field] of xml.matchAll(/<Field [^>]*>/g)) {
-        const { ID, Name = '', Datatype = '', OptionString = '' } = attributesOf(field);
+        const { ID, Name = '', Datatype = '', FieldClass = '', OptionString = '' } = attributesOf(field);
         const id = Number(ID ?? '');
         declaration.fields.push({
           id,
           name: Name,
           at: 0,
           type: Datatype,
-          class: '',
+          class: FieldClass,
           options: OptionString,
           caption: '',
         });
       }
+      declaration.keyLength = /<Key [^>]*?\bKey="([^"]*)"/.exec(xml)?.[1].split(',').length;
       break;
     case 'Query':
       for (const [, name] of xml.matchAll(/<Query(?:Column|Filter)>\s*<ID>\d+<\/ID>\s*<Name>([^<]*)</g)) {
@@ -100,10 +102,36 @@ function routinesIn(listing: string): ListedRoutine[] {
 }
 
 function readFunctions(routines: ListedRoutine[], declaration: ObjectDeclaration) {
+  const locals = localFunctionsOf(declaration);
   for (const { name, head } of routines) {
-    if (!TRIGGER.test(name)) {
-      const returns = /\) ?\S* ?: (.*?)\s*$/.exec(head)?.[1] ?? '';
-      declaration.functions.push({ name, at: 0, local: false, parameters: [], returns });
+    const parameters = parametersIn(head);
+    const isTableTrigger = /^On(?:Insert|Modify|Delete|Rename)$/.test(name) && !parameters.length;
+    if (!TRIGGER.test(name) && !isTableTrigger) {
+      declaration.functions.push({
+        name,
+        at: 0,
+        local: locals.has(compiledName(name)),
+        parameters,
+        returns: returnTypeIn(head),
+      });
     }
   }
+}
+
+/** `Post(VAR Header : Record "Sales Header";Kind : 'A,B')`. A listing does not double the quotes inside an option, so only one before `;` or `)` ends it. */
+const OPTION = "'.*?'(?=[;)])";
+const PARAMETERS = new RegExp(String.raw`\((?<list>(?:"[^"]*"|${OPTION}|[^"')])*)\)`);
+
+/** `(…) Quantity : Decimal`, where a parameter may hold brackets as well. */
+const returnTypeIn = (head: string): string =>
+  /^[^:]*: (.*?)\s*$/.exec(head.slice(head.search(PARAMETERS)).replace(PARAMETERS, ''))?.[1] ?? '';
+
+function parametersIn(head: string): ParameterDeclaration[] {
+  const list = PARAMETERS.exec(head)?.groups?.list;
+  const parameters = (list ?? '').matchAll(/(?:"[^"]*"|'.*?'(?=;|$)|[^;"'])+/g);
+  return [...parameters].map(([parameter]) => ({
+    name: '',
+    type: /^[^:]*: (.*)$/s.exec(parameter)?.[1].trim() ?? '',
+    byReference: /^\s*VAR\s/.test(parameter),
+  }));
 }

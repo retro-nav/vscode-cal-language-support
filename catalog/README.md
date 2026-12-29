@@ -4,7 +4,7 @@ Machine-readable facts about the C/AL platform, for completion, hover, signature
 
 | File | Items | Contents |
 | --- | ---: | --- |
-| `functions.json` | 602 | name, form, owner types, signatures, documentation link |
+| `functions.json` | 604 | name, form, owner types, signatures, documentation link |
 | `properties.json` | 265 | name, meaning in our own words, where it applies, allowed values where known |
 | `elements.json` | 47 | properties and triggers that exports write on each kind of object and entry |
 | `property-matrix.json` | 57 | properties allowed on each object, control, field type and key |

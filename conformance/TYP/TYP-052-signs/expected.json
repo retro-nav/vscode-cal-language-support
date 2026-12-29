@@ -1,0 +1,9 @@
+{
+  "types": {
+    "-Whole": "Integer",
+    "-Amount": "Decimal",
+    "-Kind": "Integer",
+    "-Letter": "",
+    "+Kind": "Integer"
+  }
+}

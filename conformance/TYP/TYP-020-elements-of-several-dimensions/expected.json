@@ -1,0 +1,11 @@
+{
+  "types": {
+    "Grid[1,2]": "Text",
+    "Grid[2][3]": "Text",
+    "Grid[2][3][1]": "Char",
+    "Row[2]": "Decimal"
+  },
+  "impossible": [
+    "35 impossible-assignment Row[3] := Name"
+  ]
+}

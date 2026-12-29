@@ -1,0 +1,17 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Piers@1000 : ARRAY [1000,1000] OF Integer;
+      Boats@1001 : ARRAY [1000,1001] OF Integer;
+      Ropes@1002 : ARRAY [1,1,1,1,1,1,1,1,1,1] OF Integer;
+      Sails@1003 : ARRAY [1,1,1,1,1,1,1,1,1,1,1] OF TEMPORARY Record 50000;
+
+    BEGIN
+    END.
+  }
+}

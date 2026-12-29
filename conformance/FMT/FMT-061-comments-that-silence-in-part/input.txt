@@ -1,0 +1,35 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Partly@1();
+    BEGIN
+      // cal-off unknown-name, unclosed-text: made by an add-in
+      Total1 := 1;
+    END;
+
+    PROCEDURE NoReason@2();
+    BEGIN
+      // cal-off unknown-name:
+      Total2 := 1;
+    END;
+
+    PROCEDURE OtherComment@3();
+    BEGIN
+      // cal-off-line: a note about something else
+      Total3 := 1;
+    END;
+
+    PROCEDURE NoCode@4();
+    BEGIN
+      // cal-off
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -13,7 +13,7 @@ export interface Kept extends Stamp {
 }
 
 /** Grows when the records below change. */
-const FORMAT = 2;
+const FORMAT = 3;
 /** Each record has its length and its checksum in front of it. */
 const RECORD_HEAD = 8;
 const MAX_RECORD = 1 << 28;

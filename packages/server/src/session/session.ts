@@ -3,6 +3,9 @@ import type { CancellationToken, Connection, Position } from 'vscode-languageser
 import { SLICE_MS } from '../workspace/time-slice.ts';
 import { Index, fileOf } from '../workspace/index.ts';
 import type { OpenDocument } from './open-document.ts';
+import { UseCounts } from '../search/use-counts.ts';
+import { DeletedObjects } from './deleted-objects.ts';
+import { ProblemSearch } from './problem-search.ts';
 import { showProgress } from './progress.ts';
 import { Refresher } from './refresher.ts';
 import { type ClientSupport, type Settings, readClientSupport, readSettings } from './settings.ts';
@@ -34,12 +37,20 @@ export class Session {
   readonly patience: number;
   readonly documents = new Map<string, OpenDocument>();
   readonly refresher: Refresher;
+  readonly problemSearch: ProblemSearch;
+  readonly deletedObjects: DeletedObjects;
+  readonly useCounts = new UseCounts(this);
   settings: Settings = readSettings();
   support: ClientSupport = readClientSupport();
   folders: string[] = [];
   index: Index;
 
-  constructor(connection: Connection, programs: ThreadPrograms, patience: number) {
+  constructor(
+    connection: Connection,
+    programs: ThreadPrograms,
+    patience: number,
+    publish: (session: Session, document: OpenDocument) => void,
+  ) {
     this.connection = connection;
     this.programs = programs;
     this.patience = patience;
@@ -48,6 +59,13 @@ export class Session {
       connection,
       () => this.support,
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
+    );
+    this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
+    this.problemSearch = new ProblemSearch(
+      this,
+      (document) => publish(this, document),
+      (error) =>
+        connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
     );
   }
 
@@ -60,6 +78,8 @@ export class Session {
         reportProgress();
         if (!index.busy) {
           this.refresher.schedule();
+          this.problemSearch.schedule();
+          this.deletedObjects.schedule();
         }
       },
       folder,

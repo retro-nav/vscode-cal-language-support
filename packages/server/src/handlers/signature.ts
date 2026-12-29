@@ -1,5 +1,5 @@
-import { type Signature, signatureAt } from '@cal/core';
-import type { ParameterInformation, SignatureHelp } from 'vscode-languageserver/node';
+import { type Signature, signaturesAt } from '@cal/core';
+import type { ParameterInformation, SignatureHelp, SignatureInformation } from 'vscode-languageserver/node';
 import { titleOf } from '../search/find.ts';
 import { MAX_WAIT_MS, type Session, type TextPlace } from '../session/session.ts';
 
@@ -7,23 +7,29 @@ import { MAX_WAIT_MS, type Session, type TextPlace } from '../session/session.ts
 export function registerSignature(session: Session) {
   session.connection.onSignatureHelp(async (place, token) => {
     let found = findSignature(session, place);
-    if (!found && !(await session.index.ready(0))) {
+    if (!found.length && !(await session.index.ready(0))) {
       await session.index.ready(MAX_WAIT_MS);
       if (token.isCancellationRequested) {
         return null;
       }
       found = findSignature(session, place);
     }
-    return found ? toSignatureHelp(found) : null;
+    return found.length ? toSignatureHelp(found) : null;
   });
 }
 
-function findSignature({ documents, index }: Session, { textDocument, position }: TextPlace): Signature | undefined {
+function findSignature({ documents, index }: Session, { textDocument, position }: TextPlace): Signature[] {
   const document = documents.get(textDocument.uri);
-  return document && signatureAt(document.doc, document.meanings(index), index, document.offset(position));
+  return document ? signaturesAt(document.doc, document.meanings(index), index, document.offset(position)) : [];
 }
 
-function toSignatureHelp(call: Signature): SignatureHelp {
+const toSignatureHelp = (calls: Signature[]): SignatureHelp => ({
+  signatures: calls.map(toSignature),
+  activeSignature: 0,
+  activeParameter: calls[0].active,
+});
+
+function toSignature(call: Signature): SignatureInformation {
   let label = `${call.name}(`;
   const parameters: ParameterInformation[] = [];
   for (const { text, note } of call.parameters) {
@@ -35,11 +41,7 @@ function toSignatureHelp(call: Signature): SignatureHelp {
     parameters.push({ label: [start, label.length], documentation: note });
   }
   label += call.returns ? `) : ${call.returns}` : ')';
-  return {
-    signatures: [{ label, parameters, documentation: describeOwner(call) }],
-    activeSignature: 0,
-    activeParameter: call.active,
-  };
+  return { label, parameters, documentation: describeOwner(call) };
 }
 
 function describeOwner({ of: { meaning } }: Signature): string | undefined {

@@ -1,0 +1,116 @@
+OBJECT Report 50000 Harbour List
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+      Length@1001 : Integer;
+
+    PROCEDURE Behind@1();
+    BEGIN
+      Moor;
+      ERROR('Sunk');
+      Moor;
+      Leave;
+    END;
+
+    PROCEDURE Nested@2();
+    BEGIN
+      IF Full THEN BEGIN
+        EXIT;
+        Paint;
+      END;
+      Moor;
+    END;
+
+    PROCEDURE Branches@3();
+    BEGIN
+      IF Full THEN
+        EXIT
+      ELSE
+        CurrReport.SKIP;
+      Wash;
+    END;
+
+    PROCEDURE Lines@4();
+    BEGIN
+      CASE Length OF
+        1: EXIT;
+        2: ERROR('x');
+        ELSE
+          CurrReport.QUIT;
+      END;
+      Dry;
+    END;
+
+    PROCEDURE Rounds@5();
+    BEGIN
+      REPEAT
+        IF Full THEN
+          BREAK;
+        EXIT;
+      UNTIL Full;
+      Moor;
+      WHILE Full DO BEGIN
+        BREAK;
+        Sail;
+      END;
+      Moor;
+      REPEAT
+        EXIT;
+      UNTIL Full;
+      Row;
+    END;
+
+    PROCEDURE Reached@6();
+    BEGIN
+      CASE Length OF
+        1: EXIT;
+      END;
+      Moor;
+      ASSERTERROR ERROR('x');
+      Moor;
+      WHILE Full DO
+        EXIT;
+      Moor;
+      IF Full THEN
+        EXIT;
+      Moor;
+      EXIT;
+    END;
+
+    PROCEDURE Moor@7();
+    BEGIN
+    END;
+
+    PROCEDURE Leave@8();
+    BEGIN
+    END;
+
+    PROCEDURE Paint@9();
+    BEGIN
+    END;
+
+    PROCEDURE Wash@10();
+    BEGIN
+    END;
+
+    PROCEDURE Dry@11();
+    BEGIN
+    END;
+
+    PROCEDURE Sail@12();
+    BEGIN
+    END;
+
+    PROCEDURE Row@13();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

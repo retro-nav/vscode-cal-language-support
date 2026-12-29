@@ -1,0 +1,58 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      List@1001 : DotNet "'mscorlib'.System.Collections.ArrayList";
+
+    PROCEDURE Counts@1();
+    BEGIN
+      IF Boat.COUNT = 0 THEN;
+      IF 0 <> Boat.COUNT THEN;
+      IF Boat.COUNT > 0 THEN;
+      IF Boat.COUNT = 1 THEN;
+      IF Boat.COUNT > Boat.COUNTAPPROX THEN;
+      WITH Boat DO
+        IF COUNT = 0 THEN;
+      IF List.COUNT = 0 THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

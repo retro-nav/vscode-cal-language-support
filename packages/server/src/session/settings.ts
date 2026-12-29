@@ -1,4 +1,4 @@
-import { type HintKinds, type NumberRanges, numberRanges } from '@cal/core';
+import { type HintKinds, type NumberRanges, type TestCodeSigns, numberRanges, testCodeSigns } from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
 /** The settings `cal.*` as the user wrote them: anything may be missing. */
@@ -6,35 +6,45 @@ export interface WrittenSettings {
   encoding?: unknown;
   completeWorkspace?: unknown;
   hints?: Partial<HintKinds>;
-  lenses?: { events?: unknown };
+  lenses?: { events?: unknown; uses?: unknown };
   numberRanges?: unknown;
-  problems?: { off?: string[] };
+  tests?: { numberRanges?: unknown; versionTags?: unknown };
+  problems?: { off?: string[]; on?: string[] };
 }
 /** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
 export interface InitializationOptions extends Omit<WrittenSettings, 'problems'> {
   problemsOff?: string[];
+  problemsOn?: string[];
   cache?: unknown;
 }
 
 export interface Settings {
   problemsOff: ReadonlySet<string>;
+  /** Those that are off at first. */
+  problemsOn: ReadonlySet<string>;
   /** Undefined: found out for each file. */
   encoding: string | undefined;
   /** The user says that every object is in the workspace (F-WSP-8). */
   isWorkspaceComplete: boolean;
   hints: HintKinds;
   showsEventLenses: boolean;
+  showsUseLenses: boolean;
   ownNumbers: NumberRanges;
+  /** What tells test code from the rest (F-TST-2). */
+  testCode: TestCodeSigns;
 }
 
 export function readSettings(written: WrittenSettings = {}): Settings {
   return {
     problemsOff: new Set(written.problems?.off ?? []),
+    problemsOn: new Set(written.problems?.on ?? []),
     encoding: typeof written.encoding === 'string' && written.encoding !== 'auto' ? written.encoding : undefined,
     isWorkspaceComplete: written.completeWorkspace === true,
     hints: readHints(written.hints),
     showsEventLenses: written.lenses?.events !== false,
+    showsUseLenses: written.lenses?.uses !== false,
     ownNumbers: numberRanges(written.numberRanges),
+    testCode: testCodeSigns(written.tests),
   };
 }
 
@@ -59,6 +69,8 @@ export interface ClientSupport {
   refreshColours: boolean;
   refreshHints: boolean;
   refreshLenses: boolean;
+  /** Changes can wait for the user's consent. */
+  confirmsChanges: boolean;
 }
 
 export function readClientSupport({ window, workspace, textDocument }: ClientCapabilities = {}): ClientSupport {
@@ -70,5 +82,6 @@ export function readClientSupport({ window, workspace, textDocument }: ClientCap
     refreshColours: workspace?.semanticTokens?.refreshSupport === true,
     refreshHints: workspace?.inlayHint?.refreshSupport === true,
     refreshLenses: workspace?.codeLens?.refreshSupport === true,
+    confirmsChanges: workspace?.workspaceEdit?.changeAnnotationSupport !== undefined,
   };
 }

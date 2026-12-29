@@ -115,7 +115,7 @@ const declarationOf = ({ id, name, fields }: CatalogTable): ObjectDeclaration =>
     name: field.name,
     at: -1,
     type: `${field.type}${field.length ?? ''}`,
-    class: 'Normal',
+    class: '', // the help does not name it
     options: field.options?.join(',') ?? '',
     caption: '',
   })),
@@ -148,8 +148,15 @@ export interface PlatformTrigger {
   appliesTo: string[];
   params?: PlatformParameter[];
   docs?: string;
+  returns?: { type: string };
 }
 const triggersByName = Map.groupBy(triggerCatalog.items as PlatformTrigger[], (trigger) => foldCase(trigger.name));
+
+/** Whether a trigger returns a value; undefined when nobody knows it, or when only some of the triggers of this name do. */
+export function returnsValue(trigger: string): boolean | undefined {
+  const [first, ...others] = (triggersByName.get(foldCase(trigger)) ?? []).map(({ returns }) => returns !== undefined);
+  return others.every((other) => other === first) ? first : undefined;
+}
 
 /** A trigger with its parameters, which the text of an object never shows. */
 export function platformTrigger(name: string, inTable: boolean): PlatformTrigger | undefined {

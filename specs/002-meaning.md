@@ -11,7 +11,7 @@ Milestone 2. Built on 2026-12-28 and audited: ready. Details in the [status](../
 2. **One answer per question.** Hover, definition, colours and hints call the same function: *what is at this position?*
 3. **Three results, never two:** found, *unknown* and *not a member*. Where the table is missing, everything that depends on it is unknown (RES-004). Nothing is reported as an error in this milestone.
 4. **Every binding says why:** local, `WITH`, implicit record, global, platform. Hover shows the reason, and what the name hides.
-5. **Where the evidence is open, both are shown:** [OQ-14, OQ-18 and OQ-20](../docs/language/open-questions.md) stay open until somebody has C/SIDE.
+5. **Where the evidence is open, both are shown:** [OQ-14, OQ-18, OQ-20 and OQ-23](../docs/language/open-questions.md) stay open until somebody has C/SIDE.
 6. **Objects are found by type and id, and by type and name** (OBJ-080). Two files with the same object: both are offered, and unsaved text wins over the file.
 7. **The index never delays a key.** It runs apart from the server's answers, shows its progress, and can be stopped. Until it is ready, answers say that they are incomplete.
 8. **System tables come from the catalog** (OBJ-015), marked as belonging to the platform.

@@ -1,0 +1,26 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    [TryFunction]
+    PROCEDURE TryMoor@1() : Boolean;
+    BEGIN
+    END;
+
+    [TryFunction]
+    PROCEDURE TryLeave@2();
+    BEGIN
+    END;
+
+    PROCEDURE Moor@3() : Boolean;
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

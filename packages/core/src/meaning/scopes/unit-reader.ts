@@ -7,7 +7,8 @@ import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
 import type { ObjectContext, SidesOfProperty } from './object-context.ts';
 import { entriesOf, readEntry, referencedPage, saysPage, sectionName } from './object-sections.ts';
 import { type Pieces, type Routine, type Units, routineReadOnce } from './pieces.ts';
-import { platformTrigger } from '../../platform/platform.ts';
+import { declaredNamesOf } from '../binding/object-lookup.ts';
+import { foldCase, platformTrigger } from '../../platform/platform.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { namesField } from '../binding/values.ts';
 
@@ -16,6 +17,7 @@ interface Surroundings {
   implicit?: Type;
   around?: Type[];
   isRequestPage: boolean;
+  hasDamagedLocals?: boolean;
   sides?: SidesOfProperty;
 }
 
@@ -210,10 +212,14 @@ class UnitReader {
 
   private readCode(routine: Placed, locals: Map<string, Variable>, surroundings: Surroundings) {
     const { doc, declared, workspace } = this.context;
+    let hasDamagedLocals = false;
     for (const part of childrenOf(routine)) {
       switch (part.node.kind) {
         case SyntaxKind.Block:
-          this.addCode(part, locals, surroundings);
+          this.addCode(part, locals, { ...surroundings, hasDamagedLocals });
+          break;
+        case SyntaxKind.VarSection:
+          hasDamagedLocals = part.node.hasProblem;
           break;
         case SyntaxKind.Attribute:
           this.pieces.declared.push(...attributeBindings(doc, part, declared, workspace));
@@ -226,7 +232,8 @@ class UnitReader {
     }
   }
 
-  private addCode(place: Placed, locals: Map<string, Variable>, { implicit, around, isRequestPage }: Surroundings) {
+  private addCode(place: Placed, locals: Map<string, Variable>, surroundings: Surroundings) {
+    const { implicit, around, isRequestPage, hasDamagedLocals } = surroundings;
     if (isRequestPage) {
       addVariable(locals, systemVariable('CurrPage', { kind: 'CurrPage' }));
     }
@@ -235,7 +242,7 @@ class UnitReader {
     const nameless = namelessRecords.length && declared.type !== 'Query' ? namelessRecords : undefined;
     this.pieces.units.push({
       place,
-      scope: { object: declared, globals, controls, nameless, locals, implicit, around },
+      scope: { object: declared, globals, controls, nameless, locals, hasDamagedLocals, implicit, around },
     });
   }
 
@@ -272,6 +279,10 @@ class UnitReader {
     if (declaration) {
       const meaning = { is: 'function', object: this.context.declared, function: declaration } as const;
       this.declarer.declare(name, meaning, typeOf(declaration.returns));
+      const first = declaredNamesOf(this.context.declared).functions.get(foldCase(declaration.name));
+      if (declaration.name && first !== declaration) {
+        this.declarer.markRepeated(name.start);
+      }
     }
   }
 

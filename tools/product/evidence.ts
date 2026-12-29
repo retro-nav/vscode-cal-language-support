@@ -1,11 +1,13 @@
 // Proves language rules from CRONUS: compares C/AL with the C# that NAV's own compiler made of it.
 import { countCompiled } from './compiled-code.ts';
 import { compiledBody, compiledOf, listingOf, metadataOf, sourceOf } from './cronus.ts';
+import { countExits } from './exits.ts';
 import { countLinks } from './links.ts';
 import { countColumnsNamedByField, countCountingColumns, hasNumberedColumnFilter } from './query-columns.ts';
 
 const compiled = countCompiled();
 const links = countLinks();
+const exits = countExits();
 const columnNames = countColumnsNamedByField();
 const countingColumns = countCountingColumns();
 
@@ -53,6 +55,62 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
     /IF GetURL <> ''/.test(listingOf('table-130')) &&
       /Parent\.Rec\.Invoke\(1, new Object\[\]\{\}\)\)!=@""/.test(compiledOf('table-130')) &&
       !/ALGetUrl/i.test(compiledOf('table-130')),
+  ],
+  [
+    'RES-002',
+    'the platform function is meant where the number of arguments fits only that one: EVALUATE with two, although codeunit 10 has an Evaluate with four',
+    /^Evaluate\((?:[^;)]*;){3}[^;)]*\)/m.test(listingOf('codeunit-10')) &&
+      /EVALUATE\(Decimal,Text\)/.test(sourceOf('codeunit-10', 'IsNumeric')) &&
+      /\.ALEvaluate\(/.test(compiledBody('codeunit-10', 'IsNumeric')),
+  ],
+  [
+    'RES-002',
+    'the same behind CurrPage: SETSELECTIONFILTER with one argument, although page 5905 has a SetSelectionFilter without',
+    /^SetSelectionFilter\(\)/m.test(listingOf('page-5905')) &&
+      /CurrPage\.SetSelectionFilter\(servLine\.Target\)/.test(compiledOf('page-5905')),
+  ],
+  [
+    'RES-002',
+    'CurrPage reaches the platform function where that of the page is LOCAL: CAPTION on page 5911, read and assigned',
+    /^Caption\(\) : Text/m.test(listingOf('page-5911')) &&
+      /private NavText Caption\(\)/.test(compiledOf('page-5911')) &&
+      /captionString = [^;]*CurrPage\.PageCaption/.test(compiledOf('page-5911')) &&
+      /CurrPage\.PageCaption = [^;]*Parent\.Caption\(\)/.test(compiledOf('page-5911')),
+  ],
+  [
+    'RES-002',
+    'where both fit, the function of a table wins over that of the record: Init of table 9500',
+    /^Init\(\)/m.test(listingOf('table-9500')) &&
+      /EmailItem\.Init;/.test(listingOf('codeunit-431')) &&
+      /emailItem\.Target\.Invoke\(1, new Object\[\]\{\}\)/.test(compiledOf('codeunit-431')) &&
+      !/emailItem\.Target\.ALInit/.test(compiledOf('codeunit-431')),
+  ],
+  [
+    'TYP-034',
+    'a text is assigned to a GUID: the empty one in codeunit 1511',
+    /NullGuid := '00000000-0000-0000-0000-000000000000';/.test(listingOf('codeunit-1511')) &&
+      /StringToGuid\(/.test(compiledOf('codeunit-1511')),
+  ],
+  [
+    'TYP-034',
+    'a GUID is assigned to a text: CREATEGUID in table 5455',
+    /GraphSubscription\.Id := CREATEGUID;/.test(listingOf('table-5455')),
+  ],
+  [
+    'TYP-035',
+    'a text of one character is assigned to a Char and compared with it: codeunit 424, table 85',
+    /FormatString\[1\] := '#';/.test(listingOf('codeunit-424')) && /Formula\[i\] = '\('/.test(listingOf('table-85')),
+  ],
+  [
+    'EXP-026',
+    'assigning to a function with one parameter calls it',
+    /SetHideWarrantyWarning := TRUE;/.test(listingOf('table-5902')) &&
+      /Rec\.Invoke\(16, new Object\[\]\{true\}\)/.test(compiledBody('table-5902', 'Fault_Reason_Code_a45_OnValidate')),
+  ],
+  [
+    'STM-041',
+    `EXIT(value) stands only where a value is returned: ${exits.exitsWhereSomethingIsReturned} times, and ${exits.exitsWhereNothingIsReturned} times in ${exits.returningNothing} functions and triggers that return nothing`,
+    exits.exitsWhereSomethingIsReturned > 10_000 && exits.exitsWhereNothingIsReturned === 0,
   ],
   [
     'OBJ-003',

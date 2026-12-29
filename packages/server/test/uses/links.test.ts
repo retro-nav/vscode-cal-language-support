@@ -30,6 +30,7 @@ test('F-LNS-2, C12: how many subscribe, and to whose event; off when switched of
         { textDocument: { uri: uriOf(name) } },
       )
     ).map((lens) => lens.command);
+  await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { lenses: { uses: false } } } });
   const [publisher] = await lenses('boat.txt');
   expect(publisher.title).toBe('2 subscribers');
   expect(placesOf(publisher.arguments[2])).toEqual(SUBSCRIBERS);
@@ -39,7 +40,7 @@ test('F-LNS-2, C12: how many subscribe, and to whose event; off when switched of
     'OnSink of Table 50000 Boat',
   ]);
   await editor.sendNotification('workspace/didChangeConfiguration', {
-    settings: { cal: { lenses: { events: false } } },
+    settings: { cal: { lenses: { events: false, uses: false } } },
   });
   expect(await lenses('boat.txt')).toEqual([]);
 });

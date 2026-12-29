@@ -1,0 +1,17 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Calls@1();
+    BEGIN
+      XMLPORT.RUN(50030,TRUE,FALSE);
+    END;
+
+    BEGIN
+    END.
+  }
+}

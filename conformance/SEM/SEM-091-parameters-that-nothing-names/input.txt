@@ -1,0 +1,22 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Moor@1(Rope@1000 : Integer;VAR Pier@1001 : Integer) Done : Boolean;
+    BEGIN
+      Pier := 1;
+    END;
+
+    [External]
+    PROCEDURE Leave@2(Reason@1000 : Text);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

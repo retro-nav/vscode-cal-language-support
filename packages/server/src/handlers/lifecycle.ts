@@ -1,5 +1,6 @@
 import { COLOURS, SHADES } from '@cal/core';
 import {
+  CodeActionKind,
   DidChangeWatchedFilesNotification,
   FileChangeType,
   type InitializeParams,
@@ -16,8 +17,9 @@ import {
 } from '../session/settings.ts';
 import { publishProblems } from './problems.ts';
 
+const ALL_FILES = { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] };
 const CAPABILITIES: ServerCapabilities = {
-  textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
+  textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: true },
   documentSymbolProvider: true,
   foldingRangeProvider: true,
   selectionRangeProvider: true,
@@ -27,8 +29,11 @@ const CAPABILITIES: ServerCapabilities = {
   definitionProvider: true,
   typeDefinitionProvider: true,
   referencesProvider: true,
+  renameProvider: { prepareProvider: true },
   implementationProvider: true,
-  codeLensProvider: {},
+  callHierarchyProvider: true,
+  codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
+  codeLensProvider: { resolveProvider: true },
   workspaceSymbolProvider: true,
   documentHighlightProvider: true,
   inlayHintProvider: true,
@@ -38,7 +43,10 @@ const CAPABILITIES: ServerCapabilities = {
     range: true,
     full: false,
   },
-  workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
+  workspace: {
+    workspaceFolders: { supported: true, changeNotifications: true },
+    fileOperations: { willDelete: ALL_FILES, didDelete: ALL_FILES },
+  },
 };
 
 /** Start, settings, folders and files of the workspace, and the end. */
@@ -67,13 +75,16 @@ export function registerLifecycle(session: Session) {
   connection.onRequest('cal/index/start', () => session.readWorkspace({ again: true }));
   connection.onShutdown(() => {
     session.refresher.stop();
+    session.problemSearch.stop();
+    session.useCounts.stop();
+    session.deletedObjects.stop();
     session.index.stop();
   });
 }
 
 function initialize(session: Session, { initializationOptions, workspaceFolders, capabilities }: InitializeParams) {
-  const { problemsOff, cache, ...written }: InitializationOptions = initializationOptions ?? {};
-  session.settings = readSettings({ ...written, problems: { off: problemsOff } });
+  const { problemsOff, problemsOn, cache, ...written }: InitializationOptions = initializationOptions ?? {};
+  session.settings = readSettings({ ...written, problems: { off: problemsOff, on: problemsOn } });
   session.support = readClientSupport(capabilities);
   session.folders = (workspaceFolders ?? []).map((folder) => folder.uri);
   session.useCache(typeof cache === 'string' ? cache : undefined);
@@ -104,6 +115,8 @@ function changeSettings(session: Session, written: WrittenSettings | undefined) 
   for (const document of session.documents.values()) {
     publishProblems(session, document);
   }
+  session.problemSearch.settingsChanged();
+  session.deletedObjects.publishClosedFiles();
   session.refresher.refresh();
   if (session.settings.encoding !== previousEncoding) {
     session.readWorkspace();

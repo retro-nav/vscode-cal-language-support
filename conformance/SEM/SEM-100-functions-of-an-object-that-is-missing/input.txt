@@ -1,0 +1,53 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+
+    PROCEDURE Calls@1();
+    VAR
+      Missing@1000 : Record 60000;
+      Worker@1001 : Codeunit 60000;
+      Boat@1002 : Record 50000;
+    BEGIN
+      Missing.INIT(5);
+      Worker.RUN(1,2,3);
+      Missing.FIELDERROR(Colour);
+      Full := TRUE;
+      WITH Missing DO
+        INIT(5);
+      Boat.INIT(5);
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

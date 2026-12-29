@@ -1,0 +1,37 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+    OnRun=VAR
+            Boat@1000 : Integer;
+          BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Integer;
+      Pier@1001 : Integer;
+      BOAT@1002 : Text[30];
+
+    PROCEDURE Moor@1(Rope@1000 : Integer;Pier@1001 : Integer) Done@1002 : Boolean;
+    VAR
+      Boat@1003 : Integer;
+      Rope@1004 : Integer;
+      "done"@1005 : Integer;
+    BEGIN
+    END;
+
+    PROCEDURE Leave@2(Rope@1000 : Integer);
+    BEGIN
+    END;
+
+    PROCEDURE moor@3();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

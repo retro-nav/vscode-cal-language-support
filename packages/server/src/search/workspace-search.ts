@@ -5,7 +5,7 @@ import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
 import type { Uses } from './seeker.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
-import { DECLARED, TEMPORARY } from './use-flags.ts';
+import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, TEMPORARY } from './use-flags.ts';
 import { type Search, findUsesInFiles } from './uses.ts';
 
 export interface WorkspaceUse {
@@ -14,6 +14,9 @@ export interface WorkspaceUse {
   declares: boolean;
   /** The record is temporary, so the database stays as it is. */
   isTemporary: boolean;
+  /** Only said where rows are wanted, like the next. */
+  isInAttribute: boolean;
+  isInEventHandler: boolean;
   word?: string;
   row?: string;
 }
@@ -27,7 +30,7 @@ interface Task {
 /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
 export async function findInWorkspace(
   session: Session,
-  asked: OpenDocument,
+  asked: OpenDocument | undefined,
   { search, title, token }: Task,
 ): Promise<WorkspaceUse[]> {
   const { connection, index, programs } = session;
@@ -57,12 +60,12 @@ export async function findInWorkspace(
 }
 
 /** The open files, the one that was asked in first. */
-function filesInOrder({ documents }: Session, asked: OpenDocument): Map<string, OpenDocument> {
-  const askedFile = fileOf(asked.uri);
+export function filesInOrder({ documents }: Session, asked?: OpenDocument): Map<string, OpenDocument> {
+  const askedFile = asked && fileOf(asked.uri);
   const others = [...documents.values()]
     .filter(({ uri }) => uri.startsWith('file:') && fileOf(uri) !== askedFile)
     .sort((a, b) => (a.uri < b.uri ? -1 : 1));
-  return new Map([asked, ...others].map((document) => [fileOf(document.uri), document]));
+  return new Map([...(asked ? [asked] : []), ...others].map((document) => [fileOf(document.uri), document]));
 }
 
 function sortUses(uses: Uses[], filesFirst: string[]): Uses[] {
@@ -80,6 +83,8 @@ function toWorkspaceUse(file: string, uri: string, place: Uses['places'][number]
     file,
     declares: (flags & DECLARED) !== 0,
     isTemporary: (flags & TEMPORARY) !== 0,
+    isInAttribute: (flags & IN_ATTRIBUTE) !== 0,
+    isInEventHandler: (flags & IN_EVENT_HANDLER) !== 0,
     word,
     row,
   };

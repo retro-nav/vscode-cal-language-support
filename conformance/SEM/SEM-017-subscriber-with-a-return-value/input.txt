@@ -1,0 +1,22 @@
+OBJECT Codeunit 50001 Worker
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    [EventSubscriber(Codeunit,50000,OnMoored)]
+    PROCEDURE Paint@1() : Boolean;
+    BEGIN
+    END;
+
+    [EventSubscriber(Codeunit,50000,OnMoored)]
+    PROCEDURE Wash@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

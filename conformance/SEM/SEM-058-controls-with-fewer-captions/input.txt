@@ -1,0 +1,38 @@
+OBJECT Page 50000 Boat Card
+{
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+
+    { 2   ;1   ;Field     ;
+                Name=Limited;
+                OptionCaptionML=ENU=Open,Closed;
+                OptionString=Open,Closed,Internal;
+                SourceExpr=State }
+
+    { 3   ;1   ;Field     ;
+                Name=OneLanguage;
+                OptionCaptionML=[ENU=Open,Closed;DEU=Offen];
+                OptionString=Open,Closed,Internal;
+                SourceExpr=State }
+
+    { 4   ;1   ;Field     ;
+                Name=TooMany;
+                OptionCaptionML=ENU=Open,Closed,Sold;
+                OptionString=Open,Closed;
+                SourceExpr=State }
+
+  }
+  CODE
+  {
+    VAR
+      State@1000 : Integer;
+
+    BEGIN
+    END.
+  }
+}

@@ -1,6 +1,7 @@
 // The signature of the call that is being written, through the protocol (specs/003-writing.md: C10; F-SIG-1, F-SIG-2).
 import { expect, test } from 'vitest';
-import { signatureInCode } from './completion-editor.ts';
+import { signatureInCode, signaturesAt } from './completion-editor.ts';
+import { yardWith } from './completion-fixtures.ts';
 
 test('C10, F-SIG-1: the parameters of a function of another object, in an empty call too', async () => {
   expect(await signatureInCode('Post.Sample(│);')).toBe(
@@ -46,4 +47,21 @@ test('C10, F-SIG-2, DCL-012, DCL-016: one parameter for each placeholder, named 
   );
   expect(await signatureInCode("MESSAGE('a%20b',│")).toContain('‹%1›; %2)');
   expect(await signatureInCode('IF CONFIRM(Text001,TRUE,│')).toMatch(/Default : Boolean\]; ‹%1 = customer name›/);
+});
+
+test('F-SIG-1, RES-002: a function of the user and one of the platform with the same name are both shown', async () => {
+  const signaturesOf = (line: string) =>
+    signaturesAt(yardWith(line).replace('Ghost@1002 : Record 50099;', 'Quay@1002 : Record 50301;'));
+  const own = 'FindFirst(‹Name : Text›)';
+  expect(await signaturesOf('Quay.FindFirst(│)')).toEqual([own]); // FINDFIRST takes nothing
+  expect(await signaturesOf("Quay.FindFirst('x'│)")).toEqual([own]);
+  const [first, second, ...others] = await signaturesOf('Quay.SetRange(│)');
+  expect(first).toBe('SetRange(‹From : Integer›; Till : Integer; Step : Integer; Last : Integer)');
+  expect(second).toMatch(/^SETRANGE\(‹/);
+  expect(others).toEqual([]);
+  // The whole call has two arguments, so hover says SETRANGE.
+  expect((await signaturesOf('Quay.SetRange(Code,1│)'))[0]).toMatch(/^SETRANGE\(/);
+  expect(await signaturesOf('Quay.SetRange(1,2,3,│)')).toEqual([
+    'SetRange(From : Integer; Till : Integer; Step : Integer; ‹Last : Integer›)',
+  ]);
 });

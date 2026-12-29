@@ -115,6 +115,29 @@
  ],
  "notTriggers": [],
  "signatures": {
+  "run-function--xmlport-": [
+   {
+    "name": "RUN",
+    "params": []
+   }
+  ],
+  "run-function--codeunit-": [
+   {
+    "name": "RUN",
+    "params": [
+     {
+      "name": "Record",
+      "type": "Record",
+      "byRef": true,
+      "optional": true
+     }
+    ],
+    "returns": {
+     "type": "Boolean",
+     "optional": true
+    }
+   }
+  ],
   "cancreatetask-function": [
    {
     "name": "CANCREATETASK",
@@ -528,6 +551,8 @@
   ]
  },
  "forms": {
+  "run-function--xmlport-": "method",
+  "run-function--codeunit-": "method",
   "activate-function--debugger-": "static",
   "attach-function--debugger-": "static",
   "break-function--debugger-": "static",
@@ -744,6 +769,10 @@
    "ClientType": "ClientType",
    "Object Type": "ObjectType",
    "Object Id": "Integer"
+  },
+  "selectstr-function--code--text-": {
+   "CommaString": "Text",
+   "return": "Text"
   },
   "run-function--xmlport-": {
    "Number": "Integer",
@@ -1119,7 +1148,7 @@
  "shapeExceptions": {
   "RUN": [
    "1..2",
-   "1..1"
+   "0..1"
   ]
  },
   "stops": ["System.EVALUATE", "Record.FIND", "System.CREATE", "FilterPageBuilder.ADDRECORD", "FilterPageBuilder.ADDRECORDREF", "FilterPageBuilder.ADDTABLE", "InStream.READ", "InStream.READTEXT", "OutStream.WRITE"],

@@ -1,0 +1,39 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Total@1000 : Integer;
+      List@1001 : Report 50001;
+
+    PROCEDURE Break@1();
+    BEGIN
+    END;
+
+    PROCEDURE Calls@2();
+    BEGIN
+      Break;
+      Total := 1;
+    END;
+
+    PROCEDURE InLoop@3();
+    BEGIN
+      WHILE TRUE DO BEGIN
+        BREAK;
+        Total := 2;
+      END;
+    END;
+
+    PROCEDURE OtherReport@4();
+    BEGIN
+      List.BREAK;
+      Total := 3;
+    END;
+
+    BEGIN
+    END.
+  }
+}

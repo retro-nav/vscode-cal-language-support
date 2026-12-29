@@ -1,0 +1,8 @@
+{
+  "shown": [
+    "45 count-compared-with-zero Boat.COUNT = 0",
+    "46 count-compared-with-zero 0 <> Boat.COUNT",
+    "47 count-compared-with-zero Boat.COUNT > 0",
+    "51 count-compared-with-zero COUNT = 0"
+  ]
+}

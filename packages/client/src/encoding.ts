@@ -38,8 +38,8 @@ async function checkEncoding(document: vscode.TextDocument, isRequested: boolean
   if (document.uri.scheme === 'untitled' || document.uri.scheme === 'git' || asked.has(key)) {
     return;
   }
-  const configured = configuredEncoding(document);
-  const detected = detectEncoding(await vscode.workspace.fs.readFile(document.uri), configured);
+  const configured = configuredEncoding(document.uri);
+  const detected = await encodingOf(document.uri);
   if (detected.ascii || detected.encoding === document.encoding) {
     if (isRequested) {
       void vscode.window.showInformationMessage(fittingText(document, detected));
@@ -58,8 +58,12 @@ async function checkEncoding(document: vscode.TextDocument, isRequested: boolean
   await askToReopen(document, detected);
 }
 
-function configuredEncoding(document: vscode.TextDocument): string | undefined {
-  const configured = vscode.workspace.getConfiguration('cal', document).get<string>('encoding');
+/** How a file is written, by its bytes and the user's setting. */
+export const encodingOf = async (uri: vscode.Uri): Promise<Detected> =>
+  detectEncoding(await vscode.workspace.fs.readFile(uri), configuredEncoding(uri));
+
+function configuredEncoding(uri: vscode.Uri): string | undefined {
+  const configured = vscode.workspace.getConfiguration('cal', uri).get<string>('encoding');
   return configured && configured !== 'auto' ? configured : undefined;
 }
 

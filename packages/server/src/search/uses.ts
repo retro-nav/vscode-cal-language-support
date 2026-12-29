@@ -1,5 +1,5 @@
 import type { Worker } from 'node:worker_threads';
-import type { ObjectDeclaration, Section } from '@cal/core';
+import type { ObjectDeclaration, Section, Workspace } from '@cal/core';
 import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
 import type { Index } from '../workspace/index.ts';
 import type { FromSeeker, Key, Seek, ToSeeker, Uses } from './seeker.ts';
@@ -12,17 +12,25 @@ const SECTIONS_PER_THREAD = 2;
 /** How often a thread that is busy is asked whether somebody still waits for it, in milliseconds. */
 const STOP_CHECK = 100;
 
-export interface Search extends Pick<Seek, 'identity' | 'words' | 'number' | 'rows'> {
+export interface Search extends Pick<Seek, 'identity' | 'counts' | 'words' | 'number' | 'rows'> {
   /** The text of open documents, as it is at the beginning. */
   open: Map<string, string>;
+  /** Only these files, and not the whole workspace. */
+  only?: ReadonlySet<string>;
 }
+/** What a search asks the index. */
+export type SearchedIndex = Pick<Index, 'paths' | 'size' | 'codePage'> & Pick<Workspace, 'object' | 'named'>;
 export interface SearchControl {
   /** The search ends early when this says so. */
   stopped(): boolean;
   progress(done: number, all: number): void;
 }
+/** How often each identity is used, by file. */
+export type CountsByFile = Map<string, Map<string, number>>;
 export interface SearchResult {
   uses: Uses[];
+  /** Only of what the search was to count. */
+  counts: CountsByFile;
   /** So many files could not be read. */
   failed: number;
 }
@@ -44,7 +52,7 @@ const filesOf = (task: Task) => (task.is === 'files' ? task.files : [task.file])
 
 /** Uses of one thing in all files of the workspace (RES-020). */
 export function findUsesInFiles(
-  index: Index,
+  index: SearchedIndex,
   program: string,
   search: Search,
   control: SearchControl,
@@ -53,20 +61,21 @@ export function findUsesInFiles(
 }
 
 class UseSearch {
-  private readonly index: Index;
+  private readonly index: SearchedIndex;
   private readonly program: string;
   private readonly search: Search;
   private readonly control: SearchControl;
   private readonly tasks: Task[];
   private readonly fileCount: number;
   private readonly uses: Uses[] = [];
+  private readonly counts: CountsByFile = new Map();
   /** A large file is one file, however many of its sections were lost. */
   private readonly lostLargeFiles = new Set<string>();
   private lostFiles = 0;
   private nextTask = 0;
   private finishedFiles = 0;
 
-  constructor(index: Index, program: string, search: Search, control: SearchControl) {
+  constructor(index: SearchedIndex, program: string, search: Search, control: SearchControl) {
     this.index = index;
     this.program = program;
     this.search = search;
@@ -86,7 +95,7 @@ class UseSearch {
     for (const found of this.usesInLargeFiles()) {
       this.uses.push(found);
     }
-    return { uses: this.uses, failed: this.lostFiles + this.lostLargeFiles.size };
+    return { uses: this.uses, counts: this.counts, failed: this.lostFiles + this.lostLargeFiles.size };
   }
 
   // ---- for its threads
@@ -101,7 +110,7 @@ class UseSearch {
     return this.isStopped ? undefined : this.tasks[this.nextTask++];
   }
   seekOf(task: Task): Seek {
-    const { open, ...wanted } = this.search;
+    const { open, only: _, ...wanted } = this.search;
     const files = filesOf(task);
     const texts: Record<string, string> = {};
     for (const file of files) {
@@ -121,7 +130,17 @@ class UseSearch {
     const isNumber = key[at] === ' ' && /^\d+$/.test(name);
     return (isNumber ? this.index.object(type, Number(name)) : this.index.named(type, name)) ?? null;
   }
+  private addCounts({ file, counts = {} }: Uses) {
+    for (const [identity, count] of Object.entries(counts)) {
+      const byFile = this.counts.get(identity) ?? new Map<string, number>();
+      byFile.set(file, (byFile.get(file) ?? 0) + count);
+      this.counts.set(identity, byFile);
+    }
+  }
   finish(task: Task, result: SeekerResult) {
+    for (const found of result.uses ?? []) {
+      this.addCounts(found);
+    }
     if (task.is === 'section') {
       task.result = result;
     } else {
@@ -146,11 +165,12 @@ class UseSearch {
   // ---- before and after
 
   private plan(): Task[] {
-    const { open } = this.search;
+    const { open, only } = this.search;
+    const isLeftOut = (file: string) => only !== undefined && !only.has(file);
     const tasks: Task[] = [];
-    const small = [...open.keys()];
+    const small = [...open.keys()].filter((file) => !isLeftOut(file));
     for (const file of this.index.paths()) {
-      if (open.has(file)) {
+      if (open.has(file) || isLeftOut(file)) {
         continue;
       }
       const size = this.index.size(file);
@@ -175,8 +195,12 @@ class UseSearch {
   private usesInLargeFiles(): Uses[] {
     const sections = this.tasks.filter((task) => task.is === 'section');
     return [...Map.groupBy(sections, ({ file }) => file)]
-      .map(([file, tasks]) => ({ file, places: placesInSections(tasks) }))
-      .filter(({ places }) => places.length);
+      .map(([file, tasks]) => ({
+        file,
+        places: placesInSections(tasks),
+        isDamaged: tasks.some(({ result }) => result?.uses?.some(({ isDamaged }) => isDamaged)),
+      }))
+      .filter(({ places, isDamaged }) => places.length || isDamaged);
   }
 }
 

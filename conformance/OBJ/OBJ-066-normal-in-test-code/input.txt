@@ -1,0 +1,78 @@
+OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Loops@1();
+    BEGIN
+      MESSAGE(Boat.TABLENAME);
+      REPEAT
+        COMMIT;
+        IF Boat.COUNT = 0 THEN;
+      UNTIL Boat.NEXT = 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Harbour Checks
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    Subtype=Test;
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Loops@1();
+    BEGIN
+      MESSAGE(Boat.TABLENAME);
+      REPEAT
+        COMMIT;
+        IF Boat.COUNT = 0 THEN;
+      UNTIL Boat.NEXT = 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}

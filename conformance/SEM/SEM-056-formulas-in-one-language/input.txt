@@ -1,0 +1,27 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Day@1000 : Date;
+      Period@1001 : Text;
+
+    PROCEDURE Calls@1();
+    VAR
+      Formula@1000 : DateFormula;
+    BEGIN
+      Day := CALCDATE('-1M',Day);
+      Day := CALCDATE('<-1M>',Day);
+      Day := CALCDATE('',Day);
+      Day := CALCDATE(Formula,Day);
+      Day := CALCDATE('<' + Period + '>',Day);
+      Day := CALCDATE('CM');
+    END;
+
+    BEGIN
+    END.
+  }
+}

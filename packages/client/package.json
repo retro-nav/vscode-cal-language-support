@@ -59,6 +59,16 @@
           "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
           "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; everything else works on them as before. Leave it empty if all objects are yours."
         },
+        "cal.tests.numberRanges": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
+          "markdownDescription": "The numbers of your own test code, such as `90000..90999`: test libraries are ordinary codeunits. Test codeunits, test runners and Microsoft's test toolkit (130000 to 139999) are recognised anyway. Hints about what is normal in tests, such as a `COMMIT` in a loop, are not shown there."
+        },
+        "cal.tests.versionTags": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
+          "markdownDescription": "Tags in `Version List` that mark your own test code. The whole tag has to be the same; upper and lower case do not matter. The tag `Test` is recognised anyway."
+        },
         "cal.hints.objectNames": {
           "type": "boolean", "default": true,
           "markdownDescription": "Show the name of an object behind its number: `Record 18` ‹Customer›."
@@ -88,10 +98,19 @@
           "type": "boolean", "default": true,
           "description": "Show above a publisher how many functions subscribe to its event, and above a subscriber whose event it is."
         },
+        "cal.lenses.uses": {
+          "type": "boolean", "default": true,
+          "description": "Show above objects, functions and fields how often they are used. The numbers are counted in the background, and again when files change on the disk. In more than 50 MB of C/AL there are no numbers, only a link to the list."
+        },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep"] },
+          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "field-not-calculated", "too-many-key-values", "filter-as-value", "formula-in-one-language", "placeholder-without-value", "placeholders-differ", "option-captions-differ", "untranslated-name", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
           "description": "Problems that are not shown, by the code that stands beside each one."
+        },
+        "cal.problems.on": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "enum": ["locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop"] },
+          "description": "Hints that are shown only if you name them here, because nearly all of them also find something in Microsoft's own code."
         }
       }
     }

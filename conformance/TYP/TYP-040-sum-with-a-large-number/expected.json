@@ -1,0 +1,8 @@
+{
+  "types": {
+    "2147483647": "Integer",
+    "2147483648": "BigInteger",
+    "Whole + 2147483648": "BigInteger",
+    "ABS(Whole)": ""
+  }
+}

@@ -1,0 +1,59 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Line                ;Integer        }
+    { 3   ;   ;Name                ;Text30         }
+    { 4   ;   ;Total               ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Pier Entry".Amount) }
+    { 5   ;   ;Picture             ;BLOB           }
+    { 6   ;   ;Date Filter         ;Date          ;FieldClass=FlowFilter }
+  }
+  KEYS
+  {
+    {    ;No.,Line                                }
+    {    ;Name                                    }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Other@1001 : Record 50000;
+
+    PROCEDURE Rounds@1();
+    BEGIN
+      IF Boat.FINDSET THEN
+        REPEAT
+          Boat.CALCFIELDS(Total);
+          Other.CALCFIELDS(Total);
+          Boat.CALCFIELDS(Picture);
+          IF Boat.Line = 1 THEN
+            Boat.CALCFIELDS(Total,Total);
+        UNTIL Boat.NEXT = 0;
+      Boat.CALCFIELDS(Total);
+    END;
+
+    BEGIN
+    END.
+  }
+}

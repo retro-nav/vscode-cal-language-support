@@ -1,0 +1,18 @@
+{
+  "types": {
+    "Whole = 1": "Boolean",
+    "NOT Ok": "Boolean",
+    "Ok AND Ok": "Boolean",
+    "Whole IN [1..5]": "Boolean"
+  },
+  "impossible": [
+    "35 impossible-operands Name",
+    "36 impossible-operands Amount",
+    "37 impossible-operands Name",
+    "38 impossible-operands Day",
+    "39 impossible-operands Whole",
+    "40 condition-not-boolean Whole",
+    "41 condition-not-boolean Name",
+    "42 condition-not-boolean Amount"
+  ]
+}

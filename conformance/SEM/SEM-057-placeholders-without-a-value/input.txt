@@ -1,0 +1,29 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Moored@1000 : TextConst '@@@=%1 and %2;ENU=Boat %1 is moored';
+      Title@1001 : Text;
+
+    PROCEDURE Calls@1();
+    BEGIN
+      MESSAGE('Discount is 50% today');
+      MESSAGE('%1 of %2',1);
+      MESSAGE('%1 of %1',1);
+      ERROR(Moored);
+      ERROR(Moored,1);
+      MESSAGE(Moored,1,2);
+      IF CONFIRM('Paint %1?',TRUE) THEN;
+      IF CONFIRM('Paint %1?',TRUE,1) THEN;
+      Title := STRSUBSTNO(Title);
+      Title := STRSUBSTNO('%1 %2',1) + 'x';
+    END;
+
+    BEGIN
+    END.
+  }
+}

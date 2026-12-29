@@ -1,9 +1,12 @@
 import {
   CalDocument,
+  type CodeProblem,
   type Edit,
   Lines,
   Meanings,
   type ObjectDeclaration,
+  type ReportedProblemCode,
+  type TextRange,
   type Workspace,
   applyEdits,
   declarations,
@@ -19,6 +22,16 @@ interface Derived<T> {
   doc: CalDocument;
   edits: number;
   generation: number;
+}
+type FoundProblem = CodeProblem<ReportedProblemCode>;
+export interface DeletedObject {
+  type: string;
+  id: number;
+  name: string;
+}
+/** A place that names an object that was deleted. */
+interface DeletedName extends TextRange {
+  object: DeletedObject;
 }
 type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
@@ -37,6 +50,11 @@ export class OpenDocument {
   edits = 0;
   /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
   private text: string;
+  /** Found by the last search, and moved with the text since. */
+  private foundProblems: FoundProblem[] = [];
+  /** Moved with the text too. */
+  deletedNames: DeletedName[] = [];
+  private searchedState?: Derived<true>;
   private derivedMeanings?: Derived<Meanings>;
   private derivedObjects?: Derived<ObjectDeclaration[]>;
 
@@ -77,6 +95,30 @@ export class OpenDocument {
     return this.derivedMeanings.value;
   }
 
+  /** Problems that depend on what names mean. A search takes time, so these may be as old as the last pause in typing. */
+  get problemsOfMeaning(): readonly FoundProblem[] {
+    return this.foundProblems;
+  }
+
+  isSearched(generation: number): boolean {
+    return this.isFresh(this.searchedState, generation);
+  }
+
+  keepProblems(found: FoundProblem[], generation: number) {
+    this.foundProblems = found;
+    this.searchedState = this.derive(true, generation);
+  }
+
+  /** What was found stays until the next search is over. */
+  searchAgain() {
+    this.searchedState = undefined;
+  }
+
+  forgetProblems() {
+    this.foundProblems = [];
+    this.searchedState = undefined;
+  }
+
   /** Replace All and several cursors send many changes, from the last in the text to the first. Those are read together. */
   apply(changes: readonly TextDocumentContentChangeEvent[], version: number) {
     let batch: Edit[] = [];
@@ -84,6 +126,8 @@ export class OpenDocument {
     for (const change of changes) {
       if (!('range' in change)) {
         batch = [];
+        this.foundProblems = [];
+        this.deletedNames = [];
         this.show(change.text);
         mustReadAll = true;
         continue;
@@ -97,6 +141,8 @@ export class OpenDocument {
         edit = this.toEdit(change);
       }
       batch.push(edit);
+      this.foundProblems = this.foundProblems.flatMap((problem) => movedBy(edit, problem));
+      this.deletedNames = this.deletedNames.flatMap((name) => movedBy(edit, name));
     }
     if (mustReadAll) {
       if (batch.length) {
@@ -138,4 +184,13 @@ export class OpenDocument {
   private isFresh<T>(derived: Derived<T> | undefined, generation: number): derived is Derived<T> {
     return derived?.doc === this.doc && derived.edits === this.edits && derived.generation === generation;
   }
+}
+
+/** Where something stands after an edit; none where the edit touches it. */
+function movedBy<T extends TextRange>({ start, end, text }: Edit, place: T): T[] {
+  if (place.end < start) {
+    return [place];
+  }
+  const shift = text.length - (end - start);
+  return place.start > end ? [{ ...place, start: place.start + shift, end: place.end + shift }] : [];
 }

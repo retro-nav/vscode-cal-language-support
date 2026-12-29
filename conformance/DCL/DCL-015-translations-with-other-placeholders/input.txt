@@ -1,0 +1,25 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Same@1000 : TextConst 'ENU=%1 in %2;DEU=In %2 liegt %1;DAN=%1 i %2, %1';
+      Lost@1001 : TextConst 'ENU=%1 in %2;DEU=%1 im Hafen;DAN=%1 i %2 og %3';
+      Window@1002 : TextConst 'ENU=Boat #1##### @2@@@@;DEU=Boot #1### @2@@;DAN=B#d @2@@';
+      Number@1003 : TextConst 'ENU=Pier #1;DEU=Pier Nr. 1;DAN=';
+      Percent@1004 : TextConst '@@@=%1 = share;ENU=50% off;DEU=50 % billiger';
+      Pieces@1005 : TextConst 'ENU=It''s %1',
+                                 'DEU=Es ist';
+
+    PROCEDURE Calls@1();
+    BEGIN
+      MESSAGE(Same,1,2);
+    END;
+
+    BEGIN
+    END.
+  }
+}

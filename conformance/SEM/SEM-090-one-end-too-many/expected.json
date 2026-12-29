@@ -1,0 +1,9 @@
+{
+  "problems": [
+    "19 unexpected"
+  ],
+  "gaps": 1,
+  "faded": [
+    "25 unused-variable Unused"
+  ]
+}

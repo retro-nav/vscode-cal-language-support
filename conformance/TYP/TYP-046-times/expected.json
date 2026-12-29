@@ -1,0 +1,6 @@
+{
+  "types": {
+    "Hour + 1000": "Time",
+    "Hour - Hour": "Integer"
+  }
+}

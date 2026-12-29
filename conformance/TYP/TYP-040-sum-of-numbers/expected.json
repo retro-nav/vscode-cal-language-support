@@ -1,0 +1,10 @@
+{
+  "types": {
+    "Whole + 1": "Integer",
+    "Kind + Letter": "Integer",
+    "Whole + 1.5": "Decimal",
+    "Big + 2": "BigInteger",
+    "Whole + Big + Amount": "Decimal",
+    "Span + 3": ""
+  }
+}

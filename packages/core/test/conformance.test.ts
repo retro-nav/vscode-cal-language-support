@@ -8,8 +8,11 @@ import {
   SyntaxKind,
   type Binding,
   type Meaning,
+  type ObjectDeclaration,
   type Placed,
   type Workspace,
+  ExpressionTypes,
+  Meanings,
   bindings,
   childrenOf,
   declarations,
@@ -19,9 +22,14 @@ import {
   foldCase,
   folds,
   kindName,
+  lookOf,
   outline,
+  problemsToReport,
+  semanticProblems,
   textConstant,
+  typeProblems,
 } from '../src/index.ts';
+import { endOf } from '../src/document/place-queries.ts';
 import { outlineLines, shape, walk } from './shape.ts';
 
 interface Expected {
@@ -39,6 +47,11 @@ interface Expected {
   names?: Record<string, string[]>;
   writes?: Record<string, string[]>;
   uses?: Record<string, number[]>;
+  semantic?: string[];
+  shown?: string[];
+  faded?: string[];
+  types?: Record<string, string>;
+  impossible?: string[];
 }
 const KEYS = new Set([
   'assumes',
@@ -55,6 +68,11 @@ const KEYS = new Set([
   'writes',
   'uses',
   'rename',
+  'semantic',
+  'shown',
+  'faded',
+  'types',
+  'impossible',
 ]);
 
 /** What a name means, in the words of conformance/README.md. */
@@ -97,6 +115,12 @@ function bindingInWords({ meaning, hides, unsure, declares }: Binding): string {
   }
   return words.join(', ');
 }
+
+const workspaceOf = (objects: ObjectDeclaration[]): Workspace => ({
+  object: (type, id) => objects.find((object) => object.type === type && object.id === id),
+  named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
+  isDoubled: ({ type, id }) => objects.filter((object) => object.type === type && object.id === id).length > 1,
+});
 
 /** One case, read by the parser. */
 class Case {
@@ -228,13 +252,61 @@ class Case {
       }
     }
   }
+  checkSemanticProblems() {
+    const { doc, text, expected } = this;
+    if (!expected.semantic) {
+      return;
+    }
+    const found = [...semanticProblems(new Meanings(doc, workspaceOf(declarations(doc))))]
+      .sort((a, b) => a.start - b.start)
+      .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+    expect(found).toEqual(expected.semantic);
+  }
+  /** What the user sees beside the errors of syntax. */
+  checkShownProblems() {
+    const { doc, text, expected } = this;
+    if (!expected.shown && !expected.faded) {
+      return;
+    }
+    const all = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))].flat();
+    const inWords = (problems: typeof all) =>
+      problems
+        .sort((a, b) => a.start - b.start)
+        .map(({ code, start, end }) => `${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+    expect(inWords(all.filter(({ code }) => lookOf(code) !== 'faded'))).toEqual(expected.shown ?? []);
+    if (expected.faded) {
+      expect(inWords(all.filter(({ code }) => lookOf(code) === 'faded'))).toEqual(expected.faded);
+    }
+  }
+  /** The types of expressions, and what does not go together. */
+  checkTypes() {
+    const { doc, text, expected } = this;
+    if (!expected.types && !expected.impossible) {
+      return;
+    }
+    const found: string[] = [];
+    const typesOf = new Map<string, Set<string>>();
+    for (const { place, names } of new Meanings(doc, workspaceOf(declarations(doc))).code()) {
+      const types = new ExpressionTypes(text, names);
+      for (const { code, start, end } of typeProblems(place, types)) {
+        found.push(`${this.lineOf(start)} ${code} ${text.slice(start, end)}`);
+      }
+      for (const part of this.places.filter(
+        ({ start, node }) => start >= place.start && start + node.width <= endOf(place),
+      )) {
+        const source = doc.slice(part);
+        typesOf.set(source, (typesOf.get(source) ?? new Set()).add(types.of(part).kind));
+      }
+    }
+    for (const [source, wanted] of Object.entries(expected.types ?? {})) {
+      expect([...(typesOf.get(source) ?? [])], source).toEqual([wanted]);
+    }
+    expect(found).toEqual(expected.impossible ?? []);
+  }
   private bindings(): Binding[] {
     const { doc } = this;
     const objects = declarations(doc);
-    const workspace: Workspace = {
-      object: (type, id) => objects.find((object) => object.type === type && object.id === id),
-      named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
-    };
+    const workspace = workspaceOf(objects);
     return [...childrenOf({ node: doc.root, start: 0 })]
       .filter(({ node }) => node.kind === SyntaxKind.ObjectDecl)
       .flatMap((place, i) => bindings(doc, place, objects[i], workspace));
@@ -277,6 +349,9 @@ describe('conformance', () => {
     example.checkFolds();
     example.checkConstants();
     example.checkBindings();
+    example.checkSemanticProblems();
+    example.checkShownProblems();
+    example.checkTypes();
     example.checkRename();
   });
 });

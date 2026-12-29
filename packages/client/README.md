@@ -16,6 +16,21 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     Found := FALSE;
   ```
 
+- **Errors that C/SIDE would report**: a name that does not exist, too many or too few arguments, a variable declared twice, `EXIT(value)` where nothing is returned, code in an event publisher. Only what is certain: when a table or object is not in your folder, nothing is said about it. Each kind can be switched off in `cal.problems.off`, or, inside a function or trigger, with a comment and a reason behind its `BEGIN`:
+
+  ```
+  BEGIN
+    // cal-off unknown-name: comes with the add-in
+  ```
+
+- **Call hierarchy**: who calls a function and what it calls, step by step across the workspace, and through events to their subscribers.
+- **How often it is used**, above objects, functions and fields; a click shows the list. In more than 50 MB of C/AL it says *show uses* instead of a number. Above a table also the pages that show it. In files with more than 5,000 fields the fields have none. Switch it off with `cal.lenses.uses`.
+- **Deleted objects**: when you delete the file of an object in the editor, or cut out an object that the file had when you opened it, and save, every place that still names it is marked until you repair it or bring the object back. Switching branches marks nothing, nor does saving while the workspace is still being read.
+- **Rename** (preview) for variables, parameters, functions and fields, across the workspace: with quotes where they are needed, in properties, keys and event subscribers too. You see every change first. A name that would mean something else anywhere is refused. Names inside texts, as in `SETVIEW`, are not found. The result has not been tried in C/SIDE yet, so keep a backup.
+- **Quick fixes** (the light bulb): remove the semicolon before `ELSE`, put comparisons in parentheses, correct a misspelt name, declare a missing variable, give an event subscriber the parameters of its event.
+- **Warnings** about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options. Hints can be switched on in `cal.problems.on`, such as `COMMIT` in a loop or `COUNT` where `ISEMPTY` is faster; they are off because Microsoft's own code has nearly all of them.
+- **Struck through**: tables and fields that are obsolete.
+- **Faded**: local variables and parameters that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links. *Go to Type Definition* leads from a variable to its table, page or codeunit, and `Fields!` in a report layout to its column.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.
@@ -35,6 +50,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
 - **Your own objects**: write their numbers in `cal.numberRanges`, such as `50000..99999`, and names from all other objects are shown in italics.
+- **Test code** is judged differently: a `COMMIT` in a loop or an untranslated name is normal there. Test codeunits, test runners, Microsoft's test toolkit and the tag `Test` in `Version List` are recognised; add your own with `cal.tests.numberRanges` and `cal.tests.versionTags`.
 - **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
 

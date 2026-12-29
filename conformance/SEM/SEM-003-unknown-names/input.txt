@@ -1,0 +1,63 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Length              ;Integer        }
+  }
+  KEYS
+  {
+    {    ;No.                                      }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Ghost@1001 : Record 50099;
+      Total@1002 : Integer;
+
+    PROCEDURE Known@1();
+    BEGIN
+      Total := Boat.Length;
+      Boat.FINDFIRST;
+      Known;
+    END;
+
+    PROCEDURE Unknown@2();
+    BEGIN
+      Totl := 1;
+      Total := Boat.Lenght;
+      Boat.Sail;
+    END;
+
+    PROCEDURE CannotBeSeen@3();
+    BEGIN
+      Ghost.Sail;
+      Total := Ghost.Lenght;
+      WITH Ghost DO
+        Totl := 1;
+    END;
+
+    BEGIN
+    END.
+  }
+}

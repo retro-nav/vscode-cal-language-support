@@ -41,6 +41,8 @@ TypeName    = SimpleType [ "[" Int "]" ] | ObjectType Int | OptionString
 - **TYP-031** `[MS]` In an expression the less general operand is converted: `Char` → `Integer` → `Decimal`; `Code` → `Text`.
 - **TYP-032** `[MS]` There is no implicit conversion between groups. `FORMAT` makes text; `EVALUATE` parses it.
 - **TYP-033** `[MS]` `Variant` accepts any value. Test with `ISTEXT`, `ISRECORD` and so on.
+- **TYP-034** `[PRODUCT]` A text and a `GUID` are converted into each other: `NullGuid := '00000000-0000-0000-0000-000000000000'` and `GraphSubscription.Id := CREATEGUID`. A text that is no GUID fails when it runs.
+- **TYP-035** `[PRODUCT]` A text of one character can be assigned to a `Char` and compared with it: `FormatString[1] := '#'`, `Formula[i] = '('`. For `Byte` `[CORPUS]`. CRONUS does this only with texts in quotes; whether a text variable is accepted is not known.
 
 ### Arithmetic results
 
@@ -55,9 +57,10 @@ The help tabulates results for `+` only, and `Time - Time` as an example ([rules
 | **TYP-044** | `Date + n` | `Date` | `[MS]` |
 | **TYP-045** | `Date - n`; `Date - Date` | `Date`; `Integer` (days): CRONUS takes `MOD 99` of it | `[PRODUCT]` |
 | **TYP-046** | `Time + n`; `Time - Time` | `Time`; `Integer` (milliseconds) | `[MS]` |
-| **TYP-047** | `DateTime - DateTime` | `Duration` | `[MS]` |
+| **TYP-047** | `DateTime - DateTime`; `DateTime + n`, `DateTime - n` | `Duration`; `DateTime` | `[MS]` for a `Duration` ([Duration](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/duration-data-type)), `[PRODUCT]` for an integer: `NewDateTime += 60000 * 1000` |
 | **TYP-048** | `Text + Text`, `Text + Code`; `Code + Code` | `Text`; `Code` | `[MS]` |
 
+- **TYP-052** `[MS]` `-x` and `+x`: `Integer` for an `Option` or `Integer`, `Decimal` for a `Decimal` ([rules](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/type-conversion-rules-for-arithmetic-operators)). The table does not name `Char`, `Byte` and `BigInteger`, so their result is not known.
 - **TYP-049** `[MS]` Arithmetic on `0D` or `0T` is a run-time error.
 - **TYP-050** `[MS]` Comparisons, `IN`, `NOT`, `AND`, `OR` and `XOR` give `Boolean`. The logical operators take only `Boolean` operands.
 - **TYP-051** `[MS]` Comparable pairs: numeric with numeric, string with string, and otherwise only the same type. String comparison is case-sensitive.

@@ -1,0 +1,55 @@
+OBJECT Codeunit 50000 Test Report-Print
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+
+    PROCEDURE Loops@1();
+    BEGIN
+      REPEAT
+        COMMIT;
+      UNTIL Full;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Harbour Test Library
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=Testing,HARTEST1.00,Test2;
+  }
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+
+    PROCEDURE Loops@1();
+    BEGIN
+      REPEAT
+        COMMIT;
+      UNTIL Full;
+    END;
+
+    BEGIN
+    END.
+  }
+}

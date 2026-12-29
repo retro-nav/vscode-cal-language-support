@@ -1,0 +1,71 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Old Name            ;Text30        ;ObsoleteState=Pending }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50001 Old Pier
+{
+  PROPERTIES
+  {
+    ObsoleteState=Removed;
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Pier@1001 : Record 50001;
+
+    PROCEDURE Calls@1();
+    BEGIN
+      Boat."Old Name" := '';
+      Boat."No." := '';
+    END;
+
+    BEGIN
+    END.
+  }
+}

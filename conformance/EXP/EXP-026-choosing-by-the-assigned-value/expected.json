@@ -1,0 +1,12 @@
+{
+  "names": {
+    "Time := 5;": [
+      "function Harbour.Time, hides platform TIME"
+    ],
+    "Start := TIME;": [
+      "global Start",
+      "platform TIME"
+    ]
+  },
+  "semantic": []
+}

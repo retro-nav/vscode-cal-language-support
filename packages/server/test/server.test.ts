@@ -1,11 +1,12 @@
 // The server through its protocol: what an editor sends, and what it gets back.
+import { DELETED_OBJECT } from '../src/session/deleted-objects.ts';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import type { FoldingRange, PublishDiagnosticsParams } from 'vscode-languageserver/node';
-import { problems } from '@cal/core';
+import { isOnAtFirst, problems, reportedProblems } from '@cal/core';
 import { connectEditor, initialize, makeTemporaryFolder, openDocument } from './editor.ts';
 
 const editor = connectEditor('');
@@ -40,7 +41,7 @@ const codeunitWith = (...lines: string[]) =>
     '{',
     '  CODE',
     '  {',
-    '    PROCEDURE Run@1();',
+    '    PROCEDURE Run@1(a@1000 : Text;b@1001 : Boolean;c@1002 : Text;d@1003 : Text);',
     '    BEGIN',
     ...lines.map((line) => `      ${line}`),
     '    END;',
@@ -75,15 +76,21 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   const root = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/';
   expect(link.startsWith(root)).toBe(true);
   expect(readFileSync(link.slice(root.length), 'utf8')).toContain(`**${problems['semicolon-before-else'].rule}**`);
+  const known = { ...problems, ...reportedProblems };
   const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
-  for (const [code, { rule }] of Object.entries(problems)) {
+  for (const [code, { rule }] of Object.entries(known)) {
     const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
     expect(readFileSync(`docs/language/${file}.md`, 'utf8'), code).toContain(`**${rule}**`);
   }
-  const offered = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration.properties[
-    'cal.problems.off'
-  ].items.enum;
-  expect([...offered].sort()).toEqual(Object.keys(problems).sort());
+  const settings = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration
+    .properties;
+  const offered = (setting: string) => settings[setting].items.enum.toSorted();
+  expect(offered('cal.problems.off')).toEqual([...Object.keys(known), DELETED_OBJECT].sort());
+  expect(offered('cal.problems.on')).toEqual(
+    Object.keys(known)
+      .filter((code) => !isOnAtFirst(code))
+      .sort(),
+  );
 });
 
 test.each([

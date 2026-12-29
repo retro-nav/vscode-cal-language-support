@@ -64,7 +64,7 @@ OBJECT <Type> <ID> <Name>
 
 ## Entries
 
-- **FMT-040** `[CORPUS]` An entry is `{ col ;col ;… ;properties }`. Columns are positional and space-padded; padding is not significant, and trimmed values are the data. A long column pushes the next one to the right.
+- **FMT-040** `[CORPUS]` An entry is `{ col ;col ;… ;properties }`. Columns are positional and space-padded; padding is not significant, and trimmed values are the data. A long column pushes the next one to the right. `[OBS]` The name in `FIELDS` is filled up to 20 characters, the list of fields in `KEYS` and `FIELDGROUPS` to 40, and one blank more stands before the `}` that ends an entry.
 - **FMT-041** `[CORPUS]` Names in columns are **unquoted**, even when code must quote them: column `Data Exch. No.`, code `"Data Exch. No."`.
 
 | Section | Columns |
@@ -111,5 +111,5 @@ CODE
 ## What an edit must preserve
 
 - **FMT-060** Encoding, line endings, `@` numbers, column layout and untouched text stay byte-identical. Any feature that edits (rename, quick fix, formatting) is tested by round trip: parse, print, compare bytes.
-- **FMT-061** `[OBS]` Comments survive an import only inside a body. One written above a `PROCEDURE` line is lost. The first place that survives is the line after `BEGIN`.
+- **FMT-061** `[OBS]` Comments survive an import only inside a body. One written above a `PROCEDURE` line is lost. The first place that survives is the line after `BEGIN`. So that is where a comment of ours stands that silences problems: `// cal-off unknown-name: comes with an add-in`, for the function or trigger around it.
 - **FMT-062** `[CORPUS]` `//` is a comment only inside code. Among fields, properties or menu nodes it would become part of the data, so nothing may insert one there.

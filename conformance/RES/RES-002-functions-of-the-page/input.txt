@@ -1,0 +1,25 @@
+OBJECT Page 50000 Boat Card
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Title@1000 : Text;
+
+    LOCAL PROCEDURE Caption@1();
+    BEGIN
+    END;
+
+    PROCEDURE Calls@2();
+    BEGIN
+      Title := CurrPage.CAPTION;
+      CurrPage.CAPTION := Title;
+      Title := Caption;
+    END;
+
+    BEGIN
+    END.
+  }
+}

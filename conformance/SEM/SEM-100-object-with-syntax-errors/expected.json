@@ -1,0 +1,10 @@
+{
+  "problems": [
+    "20 missing-token",
+    "65 missing-token",
+    "72 missing-expression"
+  ],
+  "semantic": [
+    "73 unknown-name Totl"
+  ]
+}

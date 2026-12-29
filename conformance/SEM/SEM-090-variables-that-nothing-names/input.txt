@@ -1,0 +1,72 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Length@1000 : Integer;
+
+    PROCEDURE Moor@1();
+    VAR
+      Unused@1000 : Integer;
+      Length@1001 : Integer;
+      "Old Name"@1002 : Text;
+      Boat@1003 : Record 50000;
+      Colour@1004 : Integer;
+      Note@1005 : TextConst 'ENU=Moored';
+    BEGIN
+      length := 1;
+      Boat.Colour := 1;
+    END;
+
+    PROCEDURE InWith@2();
+    VAR
+      Boat@1000 : Record 50000;
+      Missing@1001 : Record 60000;
+      Colour@1002 : Integer;
+      Rope@1003 : Integer;
+    BEGIN
+      WITH Boat DO
+        Colour := 1;
+      WITH Missing DO
+        Rope := 1;
+    END;
+
+    PROCEDURE Broken@3();
+    VAR
+      Unread@1000 : Integer;
+    BEGIN
+      Length := ;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Colour              ;Integer        }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

@@ -34,6 +34,26 @@ OBJECT Table 50001 Harbour Master
 OBJECT Table 50300 Länder Region
 {
 }
+OBJECT Table 50301 Quay
+{
+  FIELDS
+  {
+    { 1   ;   ;Code                ;Code10         }
+  }
+  CODE
+  {
+    PROCEDURE FindFirst@1(Name@1000 : Text);
+    BEGIN
+    END;
+
+    PROCEDURE SetRange@2(From@1000 : Integer;Till@1001 : Integer;Step@1002 : Integer;Last@1003 : Integer);
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
 OBJECT Codeunit 50002 Boat-Post
 {
   CODE

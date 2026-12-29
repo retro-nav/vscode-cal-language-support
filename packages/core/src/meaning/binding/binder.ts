@@ -7,6 +7,7 @@ import {
   visibleCandidates,
   withoutOwner,
 } from './candidate-names.ts';
+import { chosenByArguments } from './call-forms.ts';
 import { type Call, callOf, openedObjectType, takesFieldAt } from './platform-call.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { type Placed, childrenOf } from '../../document/document.ts';
@@ -14,11 +15,12 @@ import { OBJECT_WORDS, isFunctionPrefix, isIntroducing } from './introducing-wor
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { NameLookup } from './name-lookup.ts';
 import { kindOfObject } from './object-lookup.ts';
-import { endOf, isName } from '../../document/place-queries.ts';
+import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
 import { foldCase, hasStatics, platformOption } from '../../platform/platform.ts';
-import { type Type, UNKNOWN } from '../../platform/types.ts';
+import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
 
 export * from './binding.ts';
+export { hiddenBy, isFunction, unproven } from './call-forms.ts';
 export { findObject, declaredNamesOf } from './object-lookup.ts';
 
 /** `Rec.Lines[1].Amount`, as far as it has been read. */
@@ -43,6 +45,16 @@ const CAN_BE_FIELD = new Set<Meaning['is']>(['field', 'column', 'unknown']);
 const isAssignmentWithOperator = (kind: number) => kind >= SyntaxKind.PlusAssign && kind <= SyntaxKind.SlashAssign;
 const holdsNames = (place: Placed) => place.node.children !== null || isName(place);
 
+/** How many arguments follow a name: `F` and `F()` have none, and every comma adds one. */
+function argumentsIn(place: Placed | undefined): number {
+  if (place?.node.kind !== SyntaxKind.Arguments) {
+    return 0;
+  }
+  const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
+  const isEmpty = parts.every(({ node }) => node.kind === SyntaxKind.LParen || node.kind === SyntaxKind.RParen);
+  return isEmpty ? 0 : parts.filter(({ node }) => node.kind === SyntaxKind.Comma).length + 1;
+}
+
 /** Gives every name in a piece of code its meaning. The text may be a whole object or a listing. */
 export class Binder {
   readonly found: Binding[] = [];
@@ -55,8 +67,13 @@ export class Binder {
   private readonly lookup: NameLookup;
   /** The name that says what was read last. */
   private last?: Binding;
+  /** Where the target of the assignment that is being read ends. */
+  private targetEnd = -1;
+  /** A call that is still being written: any number of arguments may follow, so none decides which function is meant. */
+  private readonly unfinished: number;
 
-  constructor(workspace: Workspace, text: string, scope: Scope) {
+  constructor(workspace: Workspace, text: string, scope: Scope, unfinished = -1) {
+    this.unfinished = unfinished;
     this.text = text;
     this.lookup = new NameLookup(workspace, scope);
   }
@@ -103,10 +120,7 @@ export class Binder {
         holdsOptionNumber = false; // an amount
       } else if (holdsNames(part)) {
         this.last = undefined;
-        type = this.code(part);
-        if (isTarget) {
-          this.markLastAsWritten();
-        }
+        type = isTarget ? this.target(part) : this.code(part);
         isTarget = false;
       } else if (holdsOptionNumber && part.node.kind === SyntaxKind.Integer) {
         this.optionNumber(part, type);
@@ -115,10 +129,14 @@ export class Binder {
     return type;
   }
 
-  private markLastAsWritten() {
+  /** What gets a new value. */
+  private target(place: Placed): Type {
+    this.targetEnd = endOf(place);
+    const type = this.code(place);
     if (this.last) {
       this.last.writes = true;
     }
+    return type;
   }
 
   /** `Kind = 1`: the member behind the number (F-HOV-5). */
@@ -147,19 +165,28 @@ export class Binder {
 
   // ---- names
 
-  private name(place: Placed): Binding {
+  private name(place: Placed, next?: Placed): Binding {
     this.offerAt(place, 'nothing', () => visibleCandidates(this.lookup), this.offeredAlone);
     const written = this.slice(place);
     const meant = this.lookup.alone(unquoted(written));
     if (meant) {
-      this.last = this.put(place, meant);
+      this.last = this.put(place, this.called(meant, place, next));
       return this.last;
     }
     const isBreak = foldCase(written) === 'break'; // STM-040
     if (place.node.kind === SyntaxKind.Ident && (isBreak || isIntroducing(written))) {
       return this.put(place, bound({ is: 'word' }, 'platform'));
     }
-    return this.put(place, bound({ is: 'no member', of: '' }, 'global'));
+    return this.put(place, this.lookup.missing());
+  }
+
+  /** The function that this call or assignment reaches (RES-002, EXP-026). */
+  private called(meant: Bound, place: Placed, next: Placed | undefined): Bound {
+    if (place.start === this.unfinished) {
+      return meant;
+    }
+    const isAssigned = !next && endOf(place) === this.targetEnd;
+    return chosenByArguments(meant, isAssigned ? 1 : argumentsIn(next));
   }
 
   private readonly offeredAlone = (name: string): Bound | undefined => {
@@ -174,19 +201,19 @@ export class Binder {
     const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
     const [first, second] = parts;
     const introduces = second !== undefined && this.introduces(first, second);
-    const chain = introduces ? this.introducedChain(first, second) : this.startChain(first);
-    for (const part of parts.slice(introduces ? 2 : 1)) {
-      this.extendChain(chain, part);
+    const chain = introduces ? this.introducedChain(first, second) : this.startChain(first, second);
+    for (let i = introduces ? 2 : 1; i < parts.length; i++) {
+      this.extendChain(chain, parts[i], parts[i + 1]);
     }
     this.last = chain.last;
     return chain.type;
   }
 
-  private startChain(first: Placed): Chain {
+  private startChain(first: Placed, next: Placed | undefined): Chain {
     if (!isName(first)) {
       return { type: this.code(first) };
     }
-    const last = this.name(first);
+    const last = this.name(first, next);
     return { type: last.type, last, receiver: this.recordAround(last, unquoted(this.slice(first))) };
   }
 
@@ -199,13 +226,13 @@ export class Binder {
     return reason === 'implicit record' ? scope.implicit : undefined;
   }
 
-  private extendChain(chain: Chain, part: Placed) {
+  private extendChain(chain: Chain, part: Placed, next: Placed | undefined) {
     switch (part.node.kind) {
       case SyntaxKind.Member:
         chain.receiver = chain.type;
         for (const name of childrenOf(part)) {
           if (isName(name)) {
-            chain.last = this.member(chain.type, name);
+            chain.last = this.member(chain.type, name, next);
             chain.type = chain.last.type;
           }
         }
@@ -215,7 +242,7 @@ export class Binder {
         break;
       case SyntaxKind.Index:
         this.code(part);
-        chain.type = chain.type.array ? { ...chain.type, array: false } : { kind: 'Char' };
+        chain.type = elementOf(chain.type, indexesIn(part));
         break;
       case SyntaxKind.Arguments:
         this.arguments(part, callOf(chain.last, chain.receiver, this.text));
@@ -225,10 +252,10 @@ export class Binder {
     }
   }
 
-  private member(type: Type, place: Placed): Binding {
+  private member(type: Type, place: Placed, next: Placed | undefined): Binding {
     const find = (name: string) => this.lookup.behindDot(type, name);
     this.offerAt(place, 'dot', () => memberCandidates(this.lookup, type), find);
-    return this.put(place, find(unquoted(this.slice(place))));
+    return this.put(place, this.called(find(unquoted(this.slice(place))), place, next));
   }
 
   // ---- names behind a word
@@ -325,6 +352,9 @@ export class Binder {
     let index = 0;
     let type: Type = UNKNOWN;
     let typeBefore: Type = UNKNOWN;
+    if (call.called) {
+      call.called.arguments = argumentsIn(place);
+    }
     for (const part of childrenOf(place)) {
       if (part.node.kind === SyntaxKind.Comma) {
         index++;

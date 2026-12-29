@@ -1,0 +1,23 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE Error@1(Text@1000 : Text);
+    BEGIN
+      MESSAGE(Text);
+    END;
+
+    PROCEDURE Moor@2();
+    BEGIN
+      Error('x');
+      Moor;
+    END;
+
+    BEGIN
+    END.
+  }
+}

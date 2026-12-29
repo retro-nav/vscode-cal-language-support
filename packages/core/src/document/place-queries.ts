@@ -59,3 +59,7 @@ function childBefore(place: Placed, offset: number): Placed | undefined {
   }
   return undefined;
 }
+
+/** How many indexes stand in the brackets of `A[1,2]`. */
+export const indexesIn = ({ node }: Placed): number =>
+  1 + (node.children ?? []).filter(({ kind }) => kind === SyntaxKind.Comma).length;

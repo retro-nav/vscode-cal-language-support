@@ -1,0 +1,31 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+      Length@1001 : Integer;
+      Name@1002 : Text;
+
+    PROCEDURE Moor@1();
+    VAR
+      Any@1000 : Variant;
+      Missing@1001 : Record 60000;
+    BEGIN
+      IF Length THEN;
+      WHILE Name DO;
+      REPEAT
+      UNTIL Length + 1;
+      IF Full OR (Length > 1) THEN;
+      IF Any THEN;
+      IF Missing.Full THEN;
+      IF Missing.FIND THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

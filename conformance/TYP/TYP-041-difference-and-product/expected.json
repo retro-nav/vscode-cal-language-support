@@ -1,0 +1,7 @@
+{
+  "types": {
+    "Whole - 1": "Integer",
+    "Whole * Whole": "Integer",
+    "Whole * Amount": "Decimal"
+  }
+}

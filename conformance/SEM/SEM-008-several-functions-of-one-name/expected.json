@@ -1,0 +1,11 @@
+{
+  "names": {
+    "Length := STRLEN('x');": [
+      "global Length",
+      "platform STRLEN"
+    ]
+  },
+  "semantic": [
+    "58 too-many-arguments FINDLAST"
+  ]
+}

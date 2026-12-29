@@ -1,0 +1,22 @@
+OBJECT Page 50000 Boat List
+{
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                ContainerType=ContentArea }
+    { 2   ;1   ;Group     ;
+                IndentationColumnName=Depth * 2;
+                GroupType=Repeater }
+  }
+  CODE
+  {
+    VAR
+      Depth@1000 : Integer;
+
+    BEGIN
+    END.
+  }
+}

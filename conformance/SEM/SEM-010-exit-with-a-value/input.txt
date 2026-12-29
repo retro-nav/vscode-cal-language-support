@@ -1,0 +1,42 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Full@1000 : Boolean;
+
+    PROCEDURE Moor@1();
+    BEGIN
+      IF Full THEN
+        EXIT(FALSE);
+      EXIT;
+    END;
+
+    PROCEDURE Length@2() : Integer;
+    BEGIN
+      EXIT(5);
+    END;
+
+    PROCEDURE Named@3() Result : Integer;
+    BEGIN
+      EXIT(6);
+    END;
+
+    PROCEDURE NumberOnly@4() @1000 : Integer;
+    BEGIN
+      EXIT(7);
+    END;
+
+    [TryFunction]
+    PROCEDURE TryMoor@5();
+    BEGIN
+      EXIT(TRUE);
+    END;
+
+    BEGIN
+    END.
+  }
+}

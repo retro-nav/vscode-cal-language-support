@@ -10,9 +10,23 @@ export interface Type {
   object?: string;
   options?: string[];
   array?: boolean;
+  /** Of an array with several. */
+  dimensions?: number;
   temporary?: boolean;
 }
 export const UNKNOWN: Type = { kind: '' };
+
+/** What so many indexes reach: `A[1,2]` is `A[1][2]` (TYP-020), and in a text it is a `Char` (TYP-021). */
+export function elementOf({ dimensions = 1, ...type }: Type, indexes: number): Type {
+  if (!type.array) {
+    return /^(?:text|code)$/i.test(type.kind) && indexes === 1 ? { kind: 'Char' } : UNKNOWN;
+  }
+  const left = dimensions - indexes;
+  if (left < 0) {
+    return UNKNOWN;
+  }
+  return left > 0 ? { ...type, ...(left > 1 && { dimensions: left }) } : { ...type, array: false };
+}
 
 /** Types that name an object. Numbers behind other types are lengths (OBJ-082). */
 export const OBJECT_KINDS = wordTable({
@@ -45,6 +59,12 @@ const CATALOG_SPELLING = wordTable({
   blob: 'BLOB',
 });
 
+const ARRAY = /^ARRAY\s*\[(?<sizes>[^\]]*)\]\s*OF\s+/i;
+
+/** `[2, 3]` for `ARRAY [2,3] OF Text`; none when it is no array (TYP-014). */
+export const sizesOfArray = (written: string): number[] =>
+  ARRAY.exec(written)?.groups?.sizes.split(',').map(Number) ?? [];
+
 const MOST_TYPES = 50_000;
 const typesAsWritten = new Map<string, Type>();
 
@@ -66,9 +86,13 @@ export function typeOf(written: string, options = ''): Type {
 function readType(written: string, options: string): Type {
   let rest = written.trim();
   const type: Type = { kind: '' };
-  const array = /^ARRAY\s*\[[^\]]*\]\s*OF\s+/i.exec(rest);
+  const array = ARRAY.exec(rest);
   if (array) {
     type.array = true;
+    const dimensions = sizesOfArray(rest).length;
+    if (dimensions > 1) {
+      type.dimensions = dimensions;
+    }
     rest = rest.slice(array[0].length);
   }
   const temporary = /^TEMPORARY\s+/i.exec(rest);

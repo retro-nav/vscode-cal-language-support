@@ -1,0 +1,8 @@
+{
+  "shown": [
+    "37 untranslated-name Boat.TABLENAME",
+    "39 commit-in-loop COMMIT",
+    "40 count-compared-with-zero Boat.COUNT = 0",
+    "71 count-compared-with-zero Boat.COUNT = 0"
+  ]
+}

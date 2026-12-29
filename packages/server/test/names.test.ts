@@ -1,5 +1,5 @@
 // Hover, definition and search through the protocol, on a folder of files (specs/002-meaning.md, B1 to B10).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -13,6 +13,7 @@ import {
   positionOf,
   waitUntilRead,
   withCrLf,
+  removeFolder,
 } from './editor.ts';
 
 const BOAT = `OBJECT Table 50000 Boat
@@ -140,7 +141,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 test('B1: a type names its table: on the word and on the number', async () => {

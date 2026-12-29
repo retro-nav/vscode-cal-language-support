@@ -9,3 +9,4 @@ out/
 !/corpus/cal-open-library/
 /samples/
 packages/client/LICENSE
+.vscode-test/

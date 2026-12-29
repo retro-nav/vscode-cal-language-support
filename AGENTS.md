@@ -6,7 +6,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 
 ## Rules
 
-1. **Docker only.** Never install or run project tools on the host. Entry point: `docker compose --profile tools run --rm <service>`.
+1. **Docker only.** Never install or run project tools on the host. Entry point: `docker compose --profile tools run --rm <service>`. Only the pipeline runs tests outside of it, on Windows and Mac (ADR 0003).
 2. **Evidence before code.** Language behaviour comes from `docs/language`. If it is not there, add a rule with its evidence tag first. Never promote `[OPEN]` or `[OBS]` to fact without proof.
 3. **Do not copy** code, text or tests from other C/AL tools. See `docs/decisions/0004-provenance.md`.
 4. **No customer data** in fixtures or examples, and nothing from `.cache/`: NAV and CRONUS may not be published.

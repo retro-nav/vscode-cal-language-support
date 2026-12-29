@@ -1,5 +1,5 @@
 // What the tests that speak the protocol share: an editor connected to a server in this process.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -14,11 +14,16 @@ import {
   createProtocolConnection,
 } from 'vscode-languageserver/node';
 import { serve } from '../src/main.ts';
+import { normalized } from '../src/workspace/paths.ts';
 
 export const WORKER = resolve('packages/server/src/workspace/worker.ts');
 export const SEEKER = resolve('packages/server/src/search/seeker.ts');
 
-export const makeTemporaryFolder = () => mkdtempSync(join(tmpdir(), 'cal-'));
+/** Its path is written as the server writes paths. */
+export const makeTemporaryFolder = () => normalized(realpathSync.native(mkdtempSync(join(tmpdir(), 'cal-'))));
+/** Windows deletes no file that a thread still reads. */
+export const removeFolder = (folder: string) =>
+  rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
 export const withCrLf = (text: string) => text.replaceAll('\n', '\r\n');
 
 /** The caller registers its handlers first, and then calls `listen`. */

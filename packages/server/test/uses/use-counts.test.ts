@@ -1,10 +1,18 @@
 // Lens counts where the text and the files differ, and the reasons beside a zero (specs/004-checking.md: D11; F-LNS-1, RES-031, RES-032).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { CodeLens } from 'vscode-languageserver/node';
-import { connectEditor, initialize, makeTemporaryFolder, openDocument, waitUntilRead, withCrLf } from '../editor.ts';
+import {
+  connectEditor,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+  withCrLf,
+  removeFolder,
+} from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo, codeSection } from './uses-fixtures.ts';
 
 const DOUBLED = withCrLf(`OBJECT Codeunit 50002 Doubled
@@ -87,7 +95,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 const close = (name: string) =>
   editor.sendNotification('textDocument/didClose', { textDocument: { uri: uriOf(name) } });
@@ -158,7 +166,7 @@ test('D11: a document outside of the workspace counts while it is open, and one 
   await close('caller.txt');
   expect(await goes()).toBe('1 use');
   await closeUri();
-  rmSync(other, { recursive: true, force: true });
+  removeFolder(other);
 });
 
 test('D11: a file that is no C/AL takes no number away', async () => {

@@ -1,5 +1,5 @@
 // What the tests of completion share: an editor with one document, which each question replaces.
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect } from 'vitest';
@@ -21,6 +21,7 @@ import {
   readCursor,
   waitUntilRead,
   withCrLf,
+  removeFolder,
 } from '../editor.ts';
 
 const folder = makeTemporaryFolder();
@@ -43,7 +44,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 /** Puts this text into the document, and gives back where its cursor stands. */

@@ -126,6 +126,20 @@ const tests = {
     await vscode.workspace.openTextDocument(uri);
     assert.ok(names(await symbols(uri)).includes('Code'));
   },
+  async 'Q-COR-4: a file that is opened with a large drive letter is the same file'() {
+    const small = file('names.cal');
+    const large = vscode.Uri.file(small.fsPath.replace(/^[a-z]:/, (drive) => drive.toUpperCase()));
+    const text = (await vscode.workspace.openTextDocument(large)).getText();
+    assert.ok(text.includes('OBJECT Table 50003 Owner'));
+    const found = await until('the table', async () => {
+      const symbols = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
+      return symbols.length && symbols;
+    });
+    assert.deepEqual(
+      found.map(({ location }) => location.uri.fsPath),
+      [small.fsPath],
+    );
+  },
   async 'F-DIA-1: one error at the semicolon, gone when it is removed'() {
     const uri = file('else.cal');
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
@@ -367,21 +381,25 @@ const tests = {
     const text = vscode.window.activeTextEditor.document.getText();
     const report = JSON.parse(text);
     assert.equal(report.server, 'running');
+    assert.equal(report.platform, `${process.platform} ${process.arch}`);
     assert.equal(report.file.encoding, 'cp850');
     assert.ok(report.state.open.length > 0);
     assert.ok(!text.includes('Größe') && !text.includes('Case') && !text.includes('cp850.cal'));
   },
 };
 
+/** On Windows, what VS Code prints does not always arrive. */
+const report = (line) => fs.appendFileSync(process.env.CAL_TEST_REPORT, `${line}\n`);
+
 exports.run = async () => {
   let failed = 0;
   for (const [name, test] of Object.entries(tests)) {
     try {
       await test();
-      console.log(`ok   ${name}`);
+      report(`ok   ${name}`);
     } catch (error) {
       failed++;
-      console.log(
+      report(
         `FAIL ${name}\n${String(error.stack)
           .split('\n')
           .slice(0, 8)

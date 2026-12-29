@@ -1,5 +1,5 @@
 // The search for uses as a whole: its progress, how it stops, and files that are large or cannot be read (C16; RES-020).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
@@ -16,6 +16,7 @@ import {
   makeTemporaryFolder,
   openDocument,
   waitUntilRead,
+  removeFolder,
 } from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo, contentOf, marksIn, positionOfPlace } from './uses-fixtures.ts';
 
@@ -73,7 +74,7 @@ test('C16: a search shows its progress, and can be stopped', async () => {
     expect(messages).toEqual([expect.stringContaining('the search was stopped')]);
   } finally {
     editor.dispose();
-    rmSync(folder, { recursive: true, force: true, maxRetries: 20 });
+    removeFolder(folder);
   }
 });
 
@@ -102,7 +103,7 @@ test('RES-020: a list says that something could not be read', async () => {
     expect(messages).toEqual([expect.stringContaining('1 file could not be read')]);
   } finally {
     editor.dispose();
-    rmSync(folder, { recursive: true, force: true, maxRetries: 20 });
+    removeFolder(folder);
   }
 });
 
@@ -134,6 +135,6 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
     );
   } finally {
     index.stop();
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 });

@@ -244,6 +244,7 @@ Traps we fell into:
 
 ## Practical notes
 
+- One `.vsix` serves Windows, Linux and Mac. The pipeline builds and tests it on Linux, then runs the server's tests and the same VS Code tests with it on Windows and Mac (`systems` in `ci.yml`). `spellings.test.ts` has the addresses of each system: large drive letters, network shares, letters and marks apart (Q-COR-4). Not handled: a file opened under a name that differs from the disk in upper and lower case counts as a second file.
 - `test-vscode` failed once in twelve runs (2026-12-29), while the full tests ran beside it: A10 waited a minute for a `.txt` to be reopened in the code page that was set. The cause is not known: either the test or `encoding.ts` has a race. If it happens again, log what `checkEncoding` decides before changing anything.
 - Images come from a public mirror, so no Docker login is needed.
 - The SQL Server container for CRONUS needs a normal container network. With `network_mode: none` logins hang.

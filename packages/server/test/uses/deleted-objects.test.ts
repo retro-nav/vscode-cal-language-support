@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { Diagnostic, PublishDiagnosticsParams } from 'vscode-languageserver/node';
-import { connectEditor, fileNameOf, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from '../editor.ts';
+import {
+  connectEditor,
+  fileNameOf,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+  removeFolder,
+} from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo } from './uses-fixtures.ts';
 
 const folder = makeTemporaryFolder();
@@ -32,7 +40,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 const LINE = CALLER.split('\r\n').findIndex((line) => line.includes('Record 50000'));

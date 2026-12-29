@@ -18,7 +18,7 @@ import { CalDocument, declarations, unpack } from '@cal/core';
 import { loadCache, saveCache } from '../src/workspace/cache.ts';
 import { LARGE_FILE_BYTES } from '../src/workspace/disk.ts';
 import { Index, fileOf } from '../src/workspace/index.ts';
-import { WORKER, makeTemporaryFolder } from './editor.ts';
+import { WORKER, makeTemporaryFolder, removeFolder } from './editor.ts';
 
 /** A test can hold back the loading of the cache, which takes a second or two in a large workspace. */
 const gate = vi.hoisted(() => ({ open: Promise.resolve() }));
@@ -37,7 +37,7 @@ const indexes: { index: Index; folder: string }[] = [];
 afterEach(() => {
   for (const { index, folder } of indexes.splice(0)) {
     index.stop();
-    rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+    removeFolder(folder);
   }
 });
 const tableText = (id: number, name: string, ...fields: string[]) =>
@@ -220,9 +220,12 @@ test('Q-COR-3: a file that ends its thread is given up, and the others are read'
 
 test('Q-COR-4: one file has one name, however its address is written', () => {
   if (process.platform === 'win32') {
-    expect(fileOf('file:///C:/NAV/a.txt')).toBe(fileOf('file:///c%3A/NAV/a.txt'));
+    expect(fileOf('file:///C:/NAV/a.txt')).toBe('c:\\NAV\\a.txt');
+    expect(fileOf('file:///c%3A/NAV/Gr%C3%B6%C3%9Fe%20100%25.txt')).toBe('c:\\NAV\\Größe 100%.txt');
+    expect(fileOf('file://server/share/a.txt')).toBe('\\\\server\\share\\a.txt');
+  } else {
+    expect(fileOf('file:///nav/Gr%C3%B6%C3%9Fe%20100%25.txt')).toBe('/nav/Größe 100%.txt');
   }
-  expect(fileOf('file:///nav/Gr%C3%B6%C3%9Fe%20100%25.txt')).toBe('/nav/Größe 100%.txt');
   expect(fileOf('vscode-vfs://github/a/b.txt')).toBe('vscode-vfs://github/a/b.txt');
 });
 

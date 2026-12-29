@@ -1,5 +1,5 @@
 // Problems that depend on what names mean: when they are shown, and when they are not.
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,15 @@ import {
   DiagnosticTag,
   type PublishDiagnosticsParams,
 } from 'vscode-languageserver/node';
-import { connectEditor, initialize, lineWith, makeTemporaryFolder, openDocument, waitUntilRead } from './editor.ts';
+import {
+  connectEditor,
+  initialize,
+  lineWith,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+  removeFolder,
+} from './editor.ts';
 
 const folder = makeTemporaryFolder();
 const editor = connectEditor();
@@ -71,7 +79,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true });
+  removeFolder(folder);
 });
 
 test('F-DIA-2, SEM-003, SEM-008: an error says what is wrong, on the right words, and leads to its rule', async () => {

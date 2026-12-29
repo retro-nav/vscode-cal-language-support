@@ -1,10 +1,17 @@
 // Lenses in a workspace too large to count unasked (specs/004-checking.md: D11; F-LNS-1, Q-PER-4).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { CodeLens, Location } from 'vscode-languageserver/node';
-import { connectEditor, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from '../editor.ts';
+import {
+  connectEditor,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+  removeFolder,
+} from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo } from './uses-fixtures.ts';
 
 const BLANK_LINES = '\r\n'.repeat(26_000_000);
@@ -22,7 +29,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 test('F-LNS-1, Q-PER-4: above 50 MB nothing is counted unasked, and what a click needs is there', async () => {

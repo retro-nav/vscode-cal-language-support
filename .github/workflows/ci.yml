@@ -38,3 +38,25 @@ jobs:
         with:
           name: cal-language
           path: dist/cal-language.vsix
+
+  # Containers are Linux, so here the tests and VS Code run on the machine itself (ADR 0003). The package is the one from above.
+  systems:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node node_modules/vitest/vitest.mjs run packages/server/test
+      - uses: actions/download-artifact@v4
+        with:
+          name: cal-language
+          path: dist
+      - run: node tools/vscode-test/run.ts

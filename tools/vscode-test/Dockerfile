@@ -6,4 +6,3 @@ ARG VSCODE_VERSION
 RUN case "$(dpkg --print-architecture)" in arm64) a=arm64;; *) a=x64;; esac \
   && mkdir /vscode && curl -fsSL "https://update.code.visualstudio.com/${VSCODE_VERSION}/linux-${a}/stable" | tar -xz -C /vscode --strip-components=1
 USER node
-CMD ["sh", "/work/tools/vscode-test/run.sh"]

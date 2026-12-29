@@ -1,5 +1,5 @@
 // Colours, hints and occurrences through the protocol (specs/002-meaning.md: B1, B6, B8, B15; F-HL-2, F-INL-1, F-INL-4, F-NAV-5).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -18,6 +18,7 @@ import {
   openDocument,
   positionOf,
   withCrLf,
+  removeFolder,
 } from './editor.ts';
 
 const TABLE = `OBJECT Table 50000 Boat Of Mine
@@ -194,7 +195,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 test('Q-PER-5: colours are asked for again when the index is ready', async () => {

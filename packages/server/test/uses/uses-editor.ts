@@ -1,10 +1,18 @@
 // What the tests of uses and links share: an editor on the folder of uses-fixtures.ts. A place is written as `file line:character`.
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect } from 'vitest';
 import type { Location } from 'vscode-languageserver/node';
-import { connectEditor, fileNameOf, initialize, makeTemporaryFolder, openDocument, waitUntilRead } from '../editor.ts';
+import {
+  connectEditor,
+  fileNameOf,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  waitUntilRead,
+  removeFolder,
+} from '../editor.ts';
 import { FILES, contentOf, positionOfPlace } from './uses-fixtures.ts';
 
 const folder = makeTemporaryFolder();
@@ -26,7 +34,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 export const uriOf = (name: string) => pathToFileURL(join(folder, name)).href;

@@ -1,5 +1,5 @@
 // Call hierarchy (specs/004-checking.md: D10; F-NAV-8, DCL-041, DCL-046).
-import { rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
@@ -17,6 +17,7 @@ import {
   positionOf,
   waitUntilRead,
   withCrLf,
+  removeFolder,
 } from '../editor.ts';
 import { codeSection } from './uses-fixtures.ts';
 
@@ -133,7 +134,7 @@ beforeAll(async () => {
 });
 afterAll(() => {
   editor.dispose();
-  rmSync(folder, { recursive: true, force: true });
+  removeFolder(folder);
 });
 
 const itemsAt = (line: string, word: string, file = 'pier.txt') =>

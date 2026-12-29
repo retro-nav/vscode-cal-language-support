@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import type { FoldingRange, PublishDiagnosticsParams } from 'vscode-languageserver/node';
 import { isOnAtFirst, problems, reportedProblems } from '@cal/core';
-import { connectEditor, initialize, makeTemporaryFolder, openDocument } from './editor.ts';
+import { connectEditor, initialize, makeTemporaryFolder, openDocument, removeFolder } from './editor.ts';
 
 const editor = connectEditor('');
 const published = new Map<string, PublishDiagnosticsParams>();
@@ -280,6 +280,6 @@ test('F-WSP-4: the workspace is read in the background with progress, watched, a
   } finally {
     await editor.sendRequest('shutdown');
     editor.dispose();
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }, 120_000);

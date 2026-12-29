@@ -37,30 +37,44 @@ jobs:
       - run: docker compose --profile tools run --rm samples-fetch
       - run: docker compose --profile tools run --rm corpus-samples
       - run: docker compose --profile tools run --rm package
-      - run: docker compose --profile tools run --rm test-vscode
       - uses: actions/upload-artifact@v4
         with:
           name: cal-language
           path: dist/cal-language.vsix
 
-  # Containers are Linux, so here the tests and VS Code run on the machine itself (ADR 0003). The package is the one from above.
-  systems:
+  # Installs the package from above in VS Code on each system. Containers are Linux, so on Windows and Mac
+  # this and the server's tests run on the machine itself (ADR 0003); on Linux `check` has run the server's tests.
+  vscode:
+    name: VS Code on ${{ matrix.system }}
     needs: check
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15]
+        include:
+          - { system: Linux, os: ubuntu-24.04 }
+          - { system: Windows, os: windows-2025 }
+          - { system: Mac, os: macos-15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node node_modules/vitest/vitest.mjs run packages/server/test
       - uses: actions/download-artifact@v4
         with:
           name: cal-language
           path: dist
-      - run: node tools/vscode-test/run.ts
+
+      - if: matrix.system == 'Linux'
+        run: docker compose --profile tools run --rm install
+      - if: matrix.system == 'Linux'
+        run: docker compose --profile tools run --rm test-vscode
+
+      - if: matrix.system != 'Linux'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: matrix.system != 'Linux'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.system != 'Linux'
+        run: node node_modules/vitest/vitest.mjs run packages/server/test
+      - if: matrix.system != 'Linux'
+        run: node tools/vscode-test/run.ts

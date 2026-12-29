@@ -188,6 +188,16 @@ test('F-DIA-5, SEM-053: a call that fails when it runs is a warning, known from 
   });
 });
 
+test('F-DIA-5, SEM-057: a placeholder without a value is a warning that nobody has to ask for', async () => {
+  const uri = uriOf('placeholder.txt');
+  await openDocument(editor, uri, harbour("MESSAGE('%1 of %2',Total);"));
+  await waitFor(uri, ['placeholder-without-value']);
+  expect(errorsOf(uri)[0]).toMatchObject({
+    severity: DiagnosticSeverity.Warning,
+    message: 'There is no value for %2, so it stays in the text.',
+  });
+});
+
 test('F-DIA-6, SEM-101: what Microsoft does as well is shown only to those who ask for it', async () => {
   const showAlso = (on: string[]) =>
     editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { problems: { on } } } });

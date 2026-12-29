@@ -80,7 +80,6 @@ export const reportedProblems = {
     rule: 'SEM-057',
     message: 'There is no value for {0}, so it stays in the text.',
     look: 'warning',
-    isOffAtFirst: true,
   },
   'placeholders-differ': {
     rule: 'SEM-057',

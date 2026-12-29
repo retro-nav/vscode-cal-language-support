@@ -92,7 +92,7 @@ Rows with a code were counted by the checks themselves in 55,587 functions of CR
 | `too-many-key-values` (SEM-053) | 0 of 12,505; *fewer*: about 1,900 | on; fewer is normal |
 | `filter-as-value` (SEM-055) | 0 of 24,563 | on |
 | `formula-in-one-language` (SEM-056) | 0 of 639 | on |
-| `placeholder-without-value` (SEM-057) | 25 of 11,525, as far as looked at real mistakes | off; worth switching on |
+| `placeholder-without-value` (SEM-057) | 25 of 11,525, as far as looked at real mistakes | on |
 | a value without a placeholder (SEM-057) | 93 | not built: it does no harm |
 | `placeholders-differ` (DCL-015) | CRONUS has one language; in 220 other files 1, a real mistake | on |
 | `option-captions-differ` (SEM-058) | 2 of 1,921, both real mistakes (tables 274 and 5505) | on |

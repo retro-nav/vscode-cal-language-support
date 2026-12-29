@@ -41,13 +41,13 @@ Milestone 4. In progress since 2026-12-28, after [003](003-writing.md). Says wha
 
 ## Not in this milestone
 
-Lists of unused objects, missing translations, menu problems, test coverage by name (milestone 5); with the lists also objects that are *named only* (RES-030), which a lens calls used until then. Checks of other extensions (F-CHK-1). Style.
+Lists of unused objects and missing translations (milestone 6); menu problems and tests by name (later); with the lists also objects that are *named only* (RES-030), which a lens calls used until then. Checks of other extensions (F-CHK-1). Style.
 
 ## Rules without a case
 
 | Rule | Why |
 | --- | --- |
-| RES-030 | *used* and *unnamed* are about links between files: `use-lenses.test.ts`. *Named only* comes with the lists of milestone 5 |
+| RES-030 | *used* and *unnamed* are about links between files: `use-lenses.test.ts`. *Named only* comes with the lists of milestone 6 |
 | RES-031 | the reason is a text of the lens: `use-counts.test.ts` |
 | RES-032 | the same: `use-lenses.test.ts` |
 | RES-033 | says what to do in doubt; the cases of SEM-090 and SEM-091 show it |

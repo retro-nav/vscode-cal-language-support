@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-maintaining.md) has a draft that waits for the owner's decisions. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md) has a draft that waits for the owner's decisions. The owner decided on 2026-12-29 that code rules follow as milestones 6 and 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,7 +12,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 604 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), and [005](../specs/005-maintaining.md) as a draft |
+| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), and [005](../specs/005-project-checks.md) as a draft |
 | Extension | `packages/core` (parser), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
@@ -36,7 +36,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
 | Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
 | Formatter and strict lint limits for our own code | functions of at most 60 lines, 4 parameters and a complexity of 15; no nested conditional expressions, no unchecked `!` | `biome.json`; `format` applies what can be applied |
-| Code rules are an optional layer, off without the project's rule file; milestones 6 and 7 | taste mixed with errors costs trust | [ADR 0006](decisions/0006-code-rules.md) |
+| Code rules are an optional layer, off without the project's rule file; milestones 5 to 7 | taste mixed with errors costs trust | [ADR 0006](decisions/0006-code-rules.md) |
 
 ## Open
 
@@ -45,7 +45,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Rights to everything learned from practical experience (rules tagged `[OBS]`, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| A developer licence for NAV 2018. Windows is not needed: `finsql` runs in a container of the owner's project `nav18-linux-container-builder`, where Microsoft's demo licence compiles, but refuses to import and export text (measured there, 2026-12-29) | milestone 4 | settles most of the 16 [open questions](language/open-questions.md) and tests edited files |
+| A developer licence for NAV 2018; the owner has none. Windows is not needed: `finsql` runs in a container of the owner's project `nav18-linux-container-builder`, where Microsoft's demo licence compiles, but refuses to import and export text (measured there, 2026-12-29) | milestone 4 | settles most of the 16 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
 
@@ -187,7 +187,7 @@ On 2026-12-29: **ready, but for D16**, the import into C/SIDE, which nobody can 
 
 Open, and accepted unless the owner says otherwise:
 
-- The limit of 50 MB for lenses, and that *named only* (RES-030) is not told apart before milestone 5.
+- The limit of 50 MB for lenses, and that *named only* (RES-030) is not told apart before milestone 6.
 - SEM-005, 006, 009, 012 and 016 are not shown: nobody has proven that C/SIDE rejects such code.
 - One key may wait up to 0.15 s at the start, when the whole export is one file.
 - The corrections after the last review are tested, not reviewed again.
@@ -196,8 +196,12 @@ Open, and accepted unless the owner says otherwise:
 ## Next steps
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
-2. Milestone 5: the owner decides the questions of its [draft](../specs/005-maintaining.md#for-the-owner-to-decide), then step 1.
-3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
+2. Milestone 5: the owner decides the questions of its [draft](../specs/005-project-checks.md#for-the-owner-to-decide), then step 1.
+3. Then milestone 6, unused code and missing translations, and milestone 7, selected rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after milestone 7.
+
+The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
+
+For the spec of milestone 6: what only names itself is not used; a name in a file with syntax errors is *unknown*; what a menu names is used; fields of a table with `TRANSFERFIELDS` get that as a reason, because it copies by number. Two proofs are possible: every word that is called unnamed is searched in 220 real files, and no field that CRONUS's compiled C# uses may be called unnamed.
 
 ## Local data
 

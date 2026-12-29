@@ -1,0 +1,91 @@
+# 005 Checking a project
+
+Milestone 5. **Draft of 2026-12-30: nothing is built until the owner has decided the [questions](#for-the-owner-to-decide).** Follows [004](004-checking.md). Rules for code that compiles and may still be wrong, in the editor and on the build server, without drowning anybody in old findings.
+
+**Requirements:** F-RUL-1 to F-RUL-6, F-RUL-8.
+**Rules:** `SEM-051`, `SEM-053`, `SEM-055` to `058`, `SEM-066`, `SEM-072`, `SEM-073`, `SEM-080` to `082`, `SEM-100`, `SEM-101`, `FMT-061`, `OBJ-064`, `OBJ-066`, `OBJ-080`.
+**Decided before:** [ADR 0006](../docs/decisions/0006-code-rules.md).
+
+## Behaviour
+
+1. **Without a rule file no rule runs** (F-RUL-1). Errors, and code that is never used or reached, belong to the language and stay as they are.
+2. **The 14 warnings and hints of milestone 4 become the first rules.** They are then shown only where a rule file exists. `cal.problems.on` goes away; `cal.problems.off` stays for errors and faded code. Hover still shows a placeholder that a translation lost.
+3. **One file, `cal-rules.json`, in the root of the project** (F-RUL-2). Where it exists, every rule is on unless the file says otherwise. For each rule it can say: off, how serious (`error`, `warning`, `hint`), its options, and for which object types and numbers.
+4. **The file also holds what the build server has to know:** which numbers are ours, what is test code, the code page, and whether the workspace is complete. What stands there counts before the settings of VS Code, so that both sides judge alike.
+5. **A mistake in the file is an error, never a guess:** a rule, option or type that does not exist, or a range that cannot be read. The editor marks the place and completes names; the command line ends with *not able to check*.
+6. **An action writes the file** (F-RUL-3) with every rule, what it finds, and what is set now. It never overwrites one.
+7. **Rules judge only what is ours.** A field with a number of ours in somebody else's table is ours; so is the code in its triggers.
+8. **The baseline, `cal-baseline.json`, accepts what is found today** (F-RUL-4). A finding is known by object type and number, function or trigger, rule, and its code without blanks, comments and case; and by how often it occurs there. File and line do not matter. If there are more of one kind than were accepted, the surplus is new.
+9. **It never grows by itself.** *Update* removes what was repaired; *accept* adds what is new, and is asked for separately. A build server changes nothing: it says how many entries are no longer needed.
+10. **It can come from other files,** such as Microsoft's original objects: then changed standard objects show only what the changes brought.
+11. **The command line** (F-RUL-5), `cal-check`, ends with 0 when nothing new was found, 1 when something was, 2 when it could not check: a mistake in the file, or C/AL that could not be read. It never says *clean* about something it has not read. An option says from which seriousness on it ends with 1; at first from `warning`.
+12. **Errors are reported as well,** and can be accepted in the baseline like everything else.
+13. **Editor and command line use the same code** (Q-COR-5) and find the same.
+14. **The whole project in the editor** (F-RUL-8): a command checks all files, shows what is new among the *Problems*, and offers *update* and *accept*. It shows progress and can be stopped.
+15. **The index no longer belongs to the server.** It moves, with the search, into a package of its own that knows neither the editor nor its protocol.
+
+## Reports
+
+| For | Form | To know |
+| --- | --- | --- |
+| people | text, one line each: file, line, rule, message | the default |
+| GitHub | annotations in the log | works in every repository, but GitHub shows only a limited number; the full list is in the log |
+| GitHub | [SARIF](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) | private repositories need *GitHub Code Security*. 10 MB packed, 25,000 results, of which 5,000 are shown. `partialFingerprints` tells findings apart |
+| GitLab | [Code Quality](https://docs.gitlab.com/ci/testing/code_quality/) | findings with the same fingerprint become one, so repeated ones need different fingerprints; no byte order mark |
+| Azure DevOps | [log commands](https://learn.microsoft.com/en-us/azure/devops/pipelines/scripts/logging-commands), and JUnit for the tab *Tests* | log commands know only `error` and `warning`; a hint goes to the log as text |
+
+Paths are relative to the project, with `/`, on every system. A report holds messages and places, no source code beyond the names that a message quotes.
+
+## Acceptance
+
+| # | Given | Then |
+| --- | --- | --- |
+| E1 | a project without a rule file; the same with `{}` | no rule fires, and everything else works; every rule fires |
+| E2 | a rule switched off, made an error, limited to codeunits, limited to `50000..59999` | exactly that, in the editor and on the command line |
+| E3 | an unknown rule, an unknown option, `5000..`, broken JSON | marked at its place in the editor; exit code 2, with file and line |
+| E4 | the action, in a project without and with the file | a file with every rule that changes nothing about what is found; the old one stays |
+| E5 | a baseline; then lines moved, files renamed and split, blanks and case changed | nothing new |
+| E6 | a baseline; then the same mistake once more in the same function | one new finding |
+| E7 | one accepted finding repaired | the build stays green and says so; *update* removes one entry and adds none |
+| E8 | a baseline from original objects, a project with changed ones | only what the changes brought |
+| E9 | each of clean, new findings, a mistake in the file, a file that cannot be read | 0, 1, 2, 2 |
+| E10 | each report, with letters outside a–z, `%`, line ends and quotes in messages, and two equal findings in one function | valid by the published schema or description; two entries |
+| E11 | the pipeline of this repository | runs `cal-check` over `cal-open-library`, and GitHub shows a finding made on purpose |
+| E12 | 220 real files | the editor's server and the command line find the same, and as much as `corpus-problems` counts |
+| E13 | Linux, Windows, Mac | the same report, byte for byte |
+| E14 | 290 MB in 10,000 files, and in one file | checked in under 60 s and 2 GB; in the editor, one key meanwhile 100 ms at p95, and stopped within a second |
+| E15 | the new package | depends on neither `vscode` nor `vscode-languageserver`; every test and measurement of milestones 2 to 4 gives what it gave before |
+
+E14 is a target. What we know: 3.5 MB are checked in one second, so 290 MB take about 85 s of processor time, on three threads some 30 s. Step 2 measures it. Build servers have fewer and slower cores; what the pipeline needs is published, not promised.
+
+## What is not proven
+
+| What | What we do |
+| --- | --- |
+| how GitLab and Azure DevOps show our reports: we have no project there | test the form against their descriptions; ask somebody who uses them before the release |
+| that SARIF arrives in GitHub: this repository is private | annotations are tested for real (E11); SARIF against its schema, and for real once the repository is public |
+| how many annotations GitHub shows | look it up in its documentation, then try it in E11 |
+
+## Not in this milestone
+
+New rules: only those that exist are moved, so that configuration and baseline are tested with known results. Unused code and missing translations (milestone 6), rule sets (milestone 7). Rules written by users. Checking only changed files: the baseline answers the same question. Cobertura and Clover: they carry test coverage, not findings.
+
+## Work order
+
+1. **Move the index and the search** out of the server (E15). Nothing changes for the user, and all checks and speed measurements run before and after.
+2. **Check a whole project in threads,** without configuration, and measure it (E14).
+3. **The rule file:** reading, mistakes, ranges, and the 14 rules on top of it (E1 to E3); then completion and marks in the editor, and the action (E4).
+4. **The baseline** (E5 to E8).
+5. **The command line and the reports** (E9 to E13), and `cal-check` in our own pipeline.
+6. **The whole project in the editor** (F-RUL-8).
+7. The audit.
+
+Each step is reviewed before the next begins.
+
+## For the owner to decide
+
+| # | Question | Suggestion |
+| :-: | --- | --- |
+| 1 | Is a rule that comes with an update on at once, where the file does not name it? | yes, as *every rule is on* says. The run lists such rules, and a build that must not change uses a fixed version of `cal-check` |
+| 2 | The names `cal-rules.json`, `cal-baseline.json`, `cal-check`? | yes: they sort together and say what they are |
+| 3 | How does a build server get `cal-check`? | as an npm package that needs only Node, from the first release on; until then as a file from our pipeline. No container of our own at first |

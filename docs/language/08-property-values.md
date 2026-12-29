@@ -13,7 +13,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 | Option list | `OptionString` | comma-separated members, blanks significant |
 | Enumeration | `PageType` `FieldClass` `Importance` | values in [`properties.json`](../../catalog/properties.json) |
 | Yes/No | `AutoIncrement` `Editable` | `Yes` `No`; some also take an expression |
-| Expression | `SourceExpr` `StyleExpr` `CaptionClass` `AutoFormatExpr` `DataCaptionExpr` `TableIDExpr`, dynamic `Visible` `Enabled` `Editable` | [chapter 04](04-expressions.md) |
+| Expression | `SourceExpr` `StyleExpr` `CaptionClass` `AutoFormatExpr` `DataCaptionExpr` `TableIDExpr` `IndentationColumnName`, dynamic `Visible` `Enabled` `Editable` | [chapter 04](04-expressions.md) |
 | Object reference | `SourceTable=Table18` `DataItemTable=Table18` `PagePartID=Page21` `RunObject=Page 21` `TableNo=18` `CardPageID` `LookupPageID` | three spellings of an id: joined, spaced, bare; sometimes a name `[OBS]` |
 | Field list | `SumIndexFields` `ReqFilterFields` `DataCaptionFields`, `KEYS` and `FIELDGROUPS` columns | unquoted names separated by `,` |
 | Formula | `CalcFormula` `TableRelation` | below |
@@ -108,6 +108,7 @@ The last two read the opposite way from the first. Getting this backwards resolv
 
 - **PRP-050** `[CORPUS]` `Permissions=TableData 17=rimd,TableData 21=r`: read, insert, modify, delete. `[OBS]` `AccessByPermission` has the same form with one object, and can also ask for execute `[MS]`.
 - **PRP-051** `[MS]` `DecimalPlaces=2:5` is minimum and maximum; either may be missing.
+- **PRP-056** `[PRODUCT]` `IndentationColumnName` is an expression, although its name says column: the metadata of CRONUS has the number of a field there, or a compiled expression of its own.
 - **PRP-052** `[MS]` `CaptionClass` is an expression producing `'area,…'`, resolved by application code, so its caption cannot be known statically.
 - **PRP-053** `[CORPUS]` `OptionString` and `OptionCaptionML` pair by position. Their counts should match.
 - **PRP-054** `[OBS]` Empty members count: in `[ ,Invoice,,Credit Memo]` the ordinals are 0 to 3, and member 2 has no name. A list that starts with a blank is bracketed; the brackets are not part of the first member.

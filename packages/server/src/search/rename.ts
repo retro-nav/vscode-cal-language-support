@@ -23,6 +23,7 @@ import { MAX_WAIT_MS, type Session } from '../session/session.ts';
 import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
 import { fileOf } from '../workspace/index.ts';
 import { readSource } from '../workspace/source.ts';
+import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
 import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
 import { type SearchControl, type SearchedIndex, findUsesInFiles } from './uses.ts';
@@ -44,6 +45,8 @@ export interface Renamed extends NewName {
   unknown: number;
   /** So many places that change might have meant something else before (OQ-14). */
   doubtful: number;
+  /** Files with syntax errors that hold the old name, but no place that is known to mean this. */
+  damaged: string[];
 }
 interface Question {
   document: OpenDocument;
@@ -75,6 +78,7 @@ export async function rename(session: Session, question: Question): Promise<Rena
   await requireWholeWorkspace(session, name);
   refuseDoubled(session, name);
   refuseTaken(name, to);
+  refuseTakenByGlobal(session, question);
   return new Rename(session, question, { from, to }).run();
 }
 
@@ -125,6 +129,25 @@ function refuseTaken(name: Binding, to: string) {
   }
 }
 
+/** Data items and elements are names of the whole object too, although no `VAR` declares them (RES-015). */
+function refuseTakenByGlobal({ index }: Session, { document, name, to }: Question) {
+  const { meaning } = name;
+  if (meaning.is !== 'variable' || meaning.variable.scope !== 'global') {
+    return;
+  }
+  const other = document.meanings(index).globalNamed(to, name.start);
+  if (other && other.at !== meaning.variable.at) {
+    throw new RenameRefused(`'${to}' is already declared in this object.`);
+  }
+}
+
+const nameOfFile = (file: string) => file.slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1);
+
+interface Spelled {
+  names: SpelledName[];
+  isDamaged: boolean;
+}
+
 class Rename {
   private readonly session: Session;
   private readonly question: Question;
@@ -151,9 +174,12 @@ class Rename {
     const files: FileEdits[] = [];
     const texts = new Map(this.open);
     const changedTexts = new Map<string, string>();
-    for (const [file, names] of before) {
+    for (const [file, { names, isDamaged }] of before) {
       const uses = names.filter(({ means }) => means === this.wanted);
       if (uses.length) {
+        if (isDamaged && !this.isInSoundFunction()) {
+          throw new RenameRefused(`${nameOfFile(file)} uses this name and has syntax errors. Correct them first.`);
+        }
         const { edits, text, lines } = this.edit(file, uses);
         files.push({ file, document: this.documents.get(file), lines, edits });
         texts.set(file, text);
@@ -162,12 +188,38 @@ class Rename {
     }
     const after = await this.search(new RenamedIndex(index, changedTexts), texts, new Set(before.keys()));
     this.requireSameMeanings(before, after, files);
-    const names = [...before.values()].flat();
-    return { ...this.newName, files, unknown: this.countUnknown(names), doubtful: this.countDoubtful(names) };
+    const names = [...before.values()].flatMap((spelled) => spelled.names);
+    return {
+      ...this.newName,
+      files,
+      unknown: this.countUnknown(names),
+      doubtful: this.countDoubtful(names),
+      damaged: [...before]
+        .filter(([file, { isDamaged }]) => isDamaged && !changedTexts.has(file))
+        .map(([file]) => nameOfFile(file)),
+    };
+  }
+
+  /** What only one function knows is not touched by errors in others. */
+  private isInSoundFunction(): boolean {
+    const { document, name } = this.question;
+    const { meaning } = name;
+    if (meaning.is !== 'variable' || meaning.variable.scope === 'global') {
+      return false;
+    }
+    const [part] = document.meanings(this.session.index).parts(name.start, name.end);
+    const routine = part?.units.routines.find(
+      ({ place }) => place.start <= name.start && name.end <= place.start + place.node.width,
+    );
+    return routine !== undefined && !routine.place.node.hasProblem;
   }
 
   /** Every place that spells the old name or the new one, by file. */
-  private async search(index: SearchedIndex, open: Map<string, string>, only: ReadonlySet<string> | undefined) {
+  private async search(
+    index: SearchedIndex,
+    open: Map<string, string>,
+    only: ReadonlySet<string> | undefined,
+  ): Promise<Map<string, Spelled>> {
     const { from, to } = this.newName;
     // A column of a query takes its name from the field (OBJ-053).
     const words = new Set([from, to, identifier(from), identifier(to)].filter(Boolean).map(foldCase));
@@ -184,7 +236,9 @@ class Rename {
     if (failed) {
       throw new RenameRefused(`${countFiles(failed)} could not be read, and may use this name.`);
     }
-    return new Map(uses.map((found) => [found.file, spelledNamesIn(found)]));
+    return new Map(
+      uses.map((found) => [found.file, { names: spelledNamesIn(found), isDamaged: found.isDamaged === true }]),
+    );
   }
 
   private startProgress(): { control: SearchControl; done: () => void } {
@@ -201,8 +255,16 @@ class Rename {
     const text = this.open.get(file) ?? this.readClosed(file);
     const lines = new Lines(text);
     const places = uses.map((use) => rangeOf(use, lines));
-    const edits = renameEdits(new CalDocument(text), places, this.newName);
-    return { edits, lines, text: applyEdits(text, edits.toReversed()) };
+    const doc = new CalDocument(text);
+    const edits = renameEdits(doc, places, this.newName);
+    const changed = applyEdits(text, edits.toReversed());
+    const column = firstRenamedColumn(doc, new CalDocument(changed));
+    if (column) {
+      throw new RenameRefused(
+        `Query ${column.query} calls its column '${column.from}' after this field, and would call it '${column.to}'. Give the column a name of its own first.`,
+      );
+    }
+    return { edits, lines, text: changed };
   }
 
   private readClosed(file: string): string {
@@ -219,15 +281,11 @@ class Rename {
     return text;
   }
 
-  private requireSameMeanings(
-    before: Map<string, SpelledName[]>,
-    after: Map<string, SpelledName[]>,
-    files: FileEdits[],
-  ) {
+  private requireSameMeanings(before: Map<string, Spelled>, after: Map<string, Spelled>, files: FileEdits[]) {
     const editsOf = new Map(files.map(({ file, edits }) => [file, edits]));
-    for (const [file, names] of before) {
+    for (const [file, { names }] of before) {
       const renamed = (means: string) => movedMeaning(this.inNewWords(means), editsOf.get(file) ?? []);
-      const different = firstDifference(names, after.get(file) ?? [], renamed);
+      const different = firstDifference(names, after.get(file)?.names ?? [], renamed);
       if (different) {
         throw new RenameRefused(this.describeDifference(file, different));
       }
@@ -244,7 +302,7 @@ class Rename {
 
   private describeDifference(file: string, { line, written, isRepeated }: SpelledName): string {
     const { to } = this.newName;
-    const place = `${file.slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1)}, line ${line + 1}`;
+    const place = `${nameOfFile(file)}, line ${line + 1}`;
     return isRepeated
       ? `'${to}' is already declared in the same place (${place}).`
       : `With the name '${to}', ${written} in ${place} could mean something else.`;
@@ -252,7 +310,8 @@ class Rename {
 
   private countUnknown(names: SpelledName[]): number {
     const old = foldCase(this.newName.from);
-    return names.filter(({ means, written }) => means === 'unknown' && foldCase(unquoted(written)) === old).length;
+    const isUnknown = (means: string) => means === 'unknown' || means === 'no member';
+    return names.filter(({ means, written }) => isUnknown(means) && foldCase(unquoted(written)) === old).length;
   }
   private countDoubtful(names: SpelledName[]): number {
     return names.filter(({ means, isUnproven }) => means === this.wanted && isUnproven).length;

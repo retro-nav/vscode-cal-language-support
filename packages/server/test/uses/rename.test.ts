@@ -219,3 +219,119 @@ ${codeSection('    PROCEDURE Go@1(Speed@1000 : Integer);\n    BEGIN\n      Speed
   expect(edits.map((change) => 'annotationId' in change && change.annotationId)).toEqual(['rename', 'rename']);
   other.dispose();
 });
+
+/** Two objects of one test, open beside the files on the disk. */
+async function withObjects(objects: Record<string, string>, work: () => Promise<void>) {
+  for (const [name, text] of Object.entries(objects)) {
+    await openDocument(editor, uriOf(name), withCrLf(text));
+  }
+  try {
+    await work();
+  } finally {
+    for (const name of Object.keys(objects)) {
+      await closeFile(name);
+    }
+  }
+}
+const CARGO = `OBJECT Table 50060 Cargo
+{
+  FIELDS
+  {
+    { 1   ;   ;Amount              ;Decimal        }
+  }
+${codeSection()}`;
+const AMOUNT = 'cargo.txt 4:15';
+const loader = (...statements: string[]) => `OBJECT Codeunit 50061 Loader
+{
+${codeSection(`    PROCEDURE Load@1();
+    VAR
+      C@1000 : Record 50060;
+    BEGIN
+${statements.map((statement) => `      ${statement}\n`).join('')}    END;
+
+`)}`;
+
+test('RES-020, PRP-001: the field that indents a list is renamed too', async () => {
+  const page = `OBJECT Page 50062 Cargo List
+{
+  PROPERTIES
+  {
+    SourceTable=Table50060;
+  }
+  CONTROLS
+  {
+    { 1   ;1   ;Group     ;
+                IndentationColumnName=Amount;
+                GroupType=Repeater }
+  }
+${codeSection()}`;
+  await withObjects({ 'cargo.txt': CARGO, 'list.txt': page }, async () => {
+    const files = await renamed(AMOUNT, 'Net Amount', (name) => withCrLf(name === 'list.txt' ? page : CARGO));
+    expect(files.get('list.txt')).toBe(withCrLf(page.replace('=Amount', '="Net Amount"')));
+  });
+});
+
+test('OBJ-053: a field after which a query calls a column is not renamed, because its readers would lose the column', async () => {
+  const query = (name: string) => `OBJECT Query 50063 Cargo Sum
+{
+  ELEMENTS
+  {
+    { 1   ;    ;DataItem;                    ;
+               DataItemTable=Table50060 }
+    { 2   ;1   ;Column  ;${name.padEnd(20)};
+               DataSource=Amount;
+               MethodType=Totals;
+               Method=Sum }
+  }
+${codeSection()}`;
+  await withObjects({ 'cargo.txt': CARGO, 'sum.txt': query('') }, async () => {
+    expect(await refusal(AMOUNT, 'Total')).toBe(
+      "Query 50063 calls its column 'Sum_Amount' after this field, and would call it 'Sum_Total'. Give the column a name of its own first.",
+    );
+  });
+  await withObjects({ 'cargo.txt': CARGO, 'sum.txt': query('Amounts') }, async () => {
+    expect(await refusal(AMOUNT, 'Total')).toBe('renamed');
+  });
+});
+
+test('Q-COR-6: a use that a syntax error may hide is not left behind silently', async () => {
+  const broken = loader('IF TRUE THEN', '  C.Amount := 1;', 'END;', 'C.Amount := 2;');
+  await withObjects({ 'cargo.txt': CARGO, 'broken.txt': broken }, async () => {
+    expect(await refusal(AMOUNT, 'Total')).toBe('broken.txt uses this name and has syntax errors. Correct them first.');
+    expect(await refusal('broken.txt 6:6', 'Freight')).toContain('has syntax errors');
+  });
+  const elsewhere = loader('C.Amount := 1;').replace(
+    '    BEGIN\n    END.',
+    '    PROCEDURE Bad@2();\n    BEGIN\n      x := ;\n    END;\n\n    BEGIN\n    END.',
+  );
+  await withObjects({ 'cargo.txt': CARGO, 'broken.txt': elsewhere }, async () => {
+    expect(await refusal('broken.txt 6:6', 'Freight')).toBe('renamed');
+    expect(await refusal(AMOUNT, 'Total')).toContain('has syntax errors');
+  });
+});
+
+test('RES-015, SEM-004: a global variable does not get the name of a data item or an element', async () => {
+  const variable =
+    '    VAR\n      Total@1000 : Integer;\n\n    PROCEDURE Go@1();\n    BEGIN\n      Total := 1;\n    END;\n\n';
+  const report = `OBJECT Report 50064 Cargo
+{
+  DATASET
+  {
+    { 1   ;    ;DataItem;Freight             ;
+               DataItemTable=Table50060 }
+  }
+${codeSection(variable)}`;
+  const port = `OBJECT XMLport 50065 Cargo
+{
+  ELEMENTS
+  {
+    { [{00000000-0000-0000-0000-000000000001}];  ;Root                ;Element ;Text    ;
+                                                  VariableName=Freight }
+  }
+${codeSection(variable)}`;
+  await withObjects({ 'cargo.txt': CARGO, 'report.txt': report, 'port.txt': port }, async () => {
+    expect(await refusal('report.txt 10:6', 'freight')).toBe("'freight' is already declared in this object.");
+    expect(await refusal('port.txt 10:6', 'Freight')).toBe("'Freight' is already declared in this object.");
+    expect(await refusal('port.txt 10:6', 'Sum')).toBe('renamed');
+  });
+});

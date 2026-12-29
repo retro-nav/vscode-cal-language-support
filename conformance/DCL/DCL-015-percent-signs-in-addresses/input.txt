@@ -7,12 +7,15 @@ OBJECT Codeunit 50000 Harbour
   {
     VAR
       Link@1000 : TextConst 'ENU=See http://x/a%20b;DEU=Siehe http://x/ab';
+      Speed@1001 : TextConst 'ENU=%1 knots;DEU=%1Einheiten';
 
     PROCEDURE Calls@1();
     BEGIN
       MESSAGE('See http://x/a%20b');
       MESSAGE('%1%2',1,2);
       MESSAGE('%10 %1',1);
+      MESSAGE('http://x/?u=a%2Fb&c=%3a&t=%1',1);
+      MESSAGE('100%100');
     END;
 
     BEGIN

@@ -180,8 +180,12 @@ class UseSearch {
   private usesInLargeFiles(): Uses[] {
     const sections = this.tasks.filter((task) => task.is === 'section');
     return [...Map.groupBy(sections, ({ file }) => file)]
-      .map(([file, tasks]) => ({ file, places: placesInSections(tasks) }))
-      .filter(({ places }) => places.length);
+      .map(([file, tasks]) => ({
+        file,
+        places: placesInSections(tasks),
+        isDamaged: tasks.some(({ result }) => result?.uses?.some(({ isDamaged }) => isDamaged)),
+      }))
+      .filter(({ places, isDamaged }) => places.length || isDamaged);
   }
 }
 

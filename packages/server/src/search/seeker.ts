@@ -40,6 +40,8 @@ export type Key = string;
 export interface Uses {
   file: string;
   places: [line: number, column: number, length: number, how: number, word?: string, row?: string, means?: string][];
+  /** The text has syntax errors, and the first of the words; so there may be more places. Only said where every place is asked for. */
+  isDamaged?: boolean;
 }
 export type FromSeeker =
   | { need: Key[] }
@@ -148,13 +150,14 @@ function rowAt(text: string, lines: Lines, line: number): string {
   return text.slice(lines.start(line), end).trim().slice(0, MAX_ROW);
 }
 
-async function placesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promise<Place[]> {
+async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promise<Omit<Uses, 'file'>> {
   if (!mayHoldUses(text, job)) {
-    return [];
+    return { places: [] };
   }
-  const bindings = await bindingsIn(new CalDocument(text), job);
+  const doc = new CalDocument(text);
+  const bindings = await bindingsIn(doc, job);
   const lines = new Lines(text);
-  return bindings.map((binding) => {
+  const places = bindings.map((binding) => {
     const { start, end } = binding;
     const { line, character } = lines.position(start);
     const place: Place = [firstLine + line, character, end - start, howUsed(binding)];
@@ -165,6 +168,8 @@ async function placesIn({ text, line: firstLine }: TextToSearch, job: Seek): Pro
     }
     return place;
   });
+  const isDamaged = job.identity === undefined && doc.root.hasProblem && foldCase(text).includes(job.words[0]);
+  return { places, isDamaged };
 }
 
 function textsOf(file: string, { texts, section, encoding }: Seek): Iterable<TextToSearch> {
@@ -187,9 +192,12 @@ async function seek(job: Seek) {
   let failed = 0;
   for (const file of job.files) {
     const places: Place[] = [];
+    let isDamaged = false;
     try {
       for (const text of textsOf(file, job)) {
-        for (const place of await placesIn(text, job)) {
+        const found = await usesIn(text, job);
+        isDamaged ||= found.isDamaged === true;
+        for (const place of found.places) {
           places.push(place);
         }
       }
@@ -198,8 +206,8 @@ async function seek(job: Seek) {
         failed++;
       }
     }
-    if (places.length) {
-      all.push({ file, places });
+    if (places.length || isDamaged) {
+      all.push({ file, places, isDamaged });
     }
   }
   port.postMessage({ uses: all, failed, lines: job.section?.lines, done: true } satisfies FromSeeker);

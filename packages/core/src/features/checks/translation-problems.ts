@@ -1,5 +1,5 @@
 import { textConstant } from '../../declarations/constant.ts';
-import { placeholdersIn } from '../../declarations/placeholders.ts';
+import { certainPlaceholdersIn, possiblePlaceholdersIn } from '../../declarations/placeholders.ts';
 import { NOTE, shownText } from '../../declarations/text-constants.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, eachOfKind, endOf, firstOfKind, propertyParts } from '../../document/place-queries.ts';
@@ -23,18 +23,21 @@ export interface PlaceholderDifference {
 export function placeholderDifferences(doc: CalDocument, constant: Placed): PlaceholderDifference[] {
   const texts = textConstant(doc, constant).filter(({ language, text }) => language !== NOTE && text.trim());
   const original = shownText(texts);
-  const wanted = placeholdersIn(original?.text ?? '');
+  const originalText = original?.text ?? '';
   return texts
     .filter((text) => text !== original)
-    .map(({ language, text }) => {
-      const found = placeholdersIn(text);
-      return {
-        language,
-        missing: [...wanted].filter((placeholder) => !found.has(placeholder)),
-        surplus: [...found].filter((placeholder) => !wanted.has(placeholder)),
-      };
-    })
+    .map(({ language, text }) => ({
+      language,
+      missing: certainlyOnlyIn(originalText, text),
+      surplus: certainlyOnlyIn(text, originalText),
+    }))
     .filter(({ missing, surplus }) => missing.length || surplus.length);
+}
+
+/** What is in doubt in the other text may be there. */
+function certainlyOnlyIn(text: string, other: string): string[] {
+  const possible = possiblePlaceholdersIn(other);
+  return [...certainPlaceholdersIn(text)].filter((placeholder) => !possible.has(placeholder));
 }
 
 /** SEM-057, at the code of each language that differs. */
@@ -84,9 +87,10 @@ export function* entriesIn(doc: CalDocument, outer: Placed): Generator<{ entry: 
 
 /** Does this text have as many captions as there are options? A comma between inch marks can be read in two ways, and then it does. */
 export function fitsOptions(options: string, caption: string): boolean {
-  const count = numberOfCaptions(caption);
-  return count === numberOfCaptions(options) || count === optionMembers(options).length;
+  const members = possibleNumbers(options);
+  return possibleNumbers(caption).some((count) => members.includes(count));
 }
+const possibleNumbers = (list: string) => [numberOfCaptions(list), optionMembers(list).length];
 const numberOfCaptions = (caption: string) => caption.split(',').length;
 export const isOnlyNote = (caption: string) => ONLY_A_NOTE.test(caption);
 

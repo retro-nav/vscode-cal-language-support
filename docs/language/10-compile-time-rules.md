@@ -32,7 +32,7 @@ The NAV Server compiler has its own messages, which confirm what is checked `[PR
 
 Valid to compile, certain or likely to fail. Show as warnings at most: constant overflow into `Text[n]` or `Code[n]`; `Code` compared with a lower-case literal; `0D` arithmetic; a literal array index out of bounds; database writes inside a `TryFunction` (rejected by default server settings).
 
-Rules tagged `[OBS]` must be confirmed before they become a warning. None applies when a type or table involved is unknown (SEM-100).
+Rules tagged `[OBS]` must be confirmed before they become a warning, unless the owner decides otherwise, as for SEM-057 on 2026-12-29. None applies when a type or table involved is unknown (SEM-100).
 
 ### Wrong result or error
 
@@ -46,7 +46,7 @@ Rules tagged `[OBS]` must be confirmed before they become a warning. None applie
 | **SEM-055** | `SETRANGE` takes the limits of a range, as values of the field's type: `*` or `..` in one belongs in `SETFILTER` | `[MS]`: `SETRANGE(F,'100','200')` is the filter `>=100&<=200` |
 | **SEM-056** | a `CALCDATE` formula without `<…>` is read in the user's language | `[MS]` |
 | **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015): without `%1` the value is not shown | `[MS]` `%1` is replaced by the value that is given. What becomes of a `%1` or a value without a partner is `[OBS]`: the help does not say it |
-| **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption A control may show fewer options on purpose, so there only a language that has fewer than the others counts | `[MS]` more captions than options fail when chosen, and fewer limit the choice; `[PRODUCT]` 1,919 of 1,921 captions in CRONUS's tables fit |
+| **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption. A control may show fewer options on purpose, so there only a language that has fewer than the others counts | `[MS]` more captions than options fail when chosen, and fewer limit the choice; `[PRODUCT]` 1,919 of 1,921 captions in CRONUS's tables fit |
 | **SEM-059** | a field shorter than the key it relates to; each branch of a conditional relation is judged alone | `[OBS]` |
 | **SEM-060** | inserting several temporary records without setting their `AutoIncrement` field (OBJ-017). One insert alone proves nothing | `[MS]` |
 | **SEM-061** | `SETRECORD` with a temporary record is not allowed | `[MS]` |

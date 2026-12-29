@@ -10,6 +10,8 @@ OBJECT Table 50000 Boat
                                                    OptionString=1",2",3" }
     { 3   ;   ;Side                ;Option        ;OptionCaptionML=ENU="1"",2"",3""";
                                                    OptionString=1",2",3" }
+    { 9   ;   ;Crew                ;Option        ;OptionCaptionML=ENU="Mate, first",Cook;
+                                                   OptionString=Mate,Cook }
   }
   KEYS
   {

@@ -14,6 +14,8 @@ import { type FileEdits, RenameRefused, type Renamed, rename, targetOf } from '.
 import type { Session, TextPlace } from '../session/session.ts';
 
 const ANNOTATION = 'rename';
+/** So many names of files fit into the preview. */
+const SHOWN_FILES = 5;
 
 /** F-REF-1. The user sees every change before it is made. */
 export function registerRename(session: Session) {
@@ -85,13 +87,18 @@ function toDocumentEdit({ file, document, lines, edits }: FileEdits, isAnnotated
 }
 
 /** RES-021: nobody can find names in texts. */
-function annotation({ from, to, unknown, doubtful }: Renamed): ChangeAnnotation {
+function annotation({ from, to, unknown, doubtful, damaged }: Renamed): ChangeAnnotation {
   const warnings = ['Names inside texts, as in SETVIEW or a RecordRef, are not found.'];
   if (unknown) {
     warnings.push(`Places with '${from}' whose meaning is not known, and that stay as they are: ${unknown}.`);
   }
   if (doubtful) {
     warnings.push(`Places that change, and might mean another '${from}': ${doubtful}.`);
+  }
+  if (damaged.length) {
+    const others = damaged.length > SHOWN_FILES ? ` and ${damaged.length - SHOWN_FILES} more` : '';
+    const names = damaged.slice(0, SHOWN_FILES).join(', ');
+    warnings.push(`Files with syntax errors, which may use this name and stay as they are: ${names}${others}.`);
   }
   return { label: `Rename '${from}' to '${to}'`, description: warnings.join(' '), needsConfirmation: true };
 }

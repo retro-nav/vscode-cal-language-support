@@ -121,6 +121,19 @@ export class Meanings {
     };
   }
 
+  /** What has this name in the whole object around a place: a variable, or a data item or element (RES-015). */
+  globalNamed(name: string, offset: number): Variable | undefined {
+    for (const { units } of this.parts(offset, offset)) {
+      for (const pieces of [units, ...units.routines.map((routine) => routine.read())]) {
+        const code = pieces.units.find((unit) => 'scope' in unit);
+        if (code) {
+          return code.scope.globals.get(foldCase(name));
+        }
+      }
+    }
+    return undefined;
+  }
+
   /** The smallest piece of code around a place, with what it can see. */
   codeAt(offset: number): { place: Placed; scope: Scope } | undefined {
     let smallest: { place: Placed; scope: Scope } | undefined;

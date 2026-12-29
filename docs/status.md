@@ -173,7 +173,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour; this last round was not reviewed. Test code is recognised (F-TST-2). Next is step 8, which also has to measure the lenses on 300 MB.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Next is step 8, which also has to measure the lenses on 300 MB.
 2. Then milestone 5 with a detailed spec first.
 3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
 
@@ -222,6 +222,7 @@ Traps we fell into:
 
 ## Practical notes
 
+- `test-vscode` failed once in twelve runs (2026-12-29), while the full tests ran beside it: A10 waited a minute for a `.txt` to be reopened in the code page that was set. The cause is not known: either the test or `encoding.ts` has a race. If it happens again, log what `checkEncoding` decides before changing anything.
 - Images come from a public mirror, so no Docker login is needed.
 - The SQL Server container for CRONUS needs a normal container network. With `network_mode: none` logins hang.
 - Microsoft's help site limits the rate. The fetch tool is slow on purpose.

@@ -1,4 +1,4 @@
-import { foldCase } from '@cal/core';
+import { foldCase, hasSoundHeaders } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
 import type { Uses } from '../search/seeker.ts';
@@ -73,9 +73,8 @@ export class DeletedObjects {
       this.leaving.set(fileOf(uri), []);
     }
     for (const file of index.paths()) {
-      const path = [file, ...foldersAround(file)].find((candidate) => this.leaving.has(candidate));
-      if (path !== undefined) {
-        const objects = index.declaredOnDisk(file) ?? [];
+      const objects = index.declaredOnDisk(file) ?? [];
+      for (const path of [file, ...foldersAround(file)]) {
         this.leaving.get(path)?.push(...objects.map((object) => ({ file, object })));
       }
     }
@@ -95,9 +94,11 @@ export class DeletedObjects {
     const { index } = this.session;
     const known = this.atOpening.get(document.uri);
     // While files are read, what is known of this one may be from before a branch switch.
-    const before = index.busy ? [] : (index.declaredOnDisk(fileOf(document.uri)) ?? []);
+    const isCertain = !index.busy && hasSoundHeaders(document.doc);
+    const before = isCertain ? (index.declaredOnDisk(fileOf(document.uri)) ?? []) : [];
+    const saved = new Set(document.objects().map(keyOf));
     for (const object of before) {
-      if (known?.has(keyOf(object)) && !index.object(object.type, object.id)) {
+      if (known?.has(keyOf(object)) && !saved.has(keyOf(object))) {
         this.deleted.set(keyOf(object), withoutParts(object));
       }
     }

@@ -151,9 +151,10 @@ test('D11: a document outside of the workspace counts while it is open, and one 
   expect(await goes()).toBe('2 uses');
   await closeUri();
   expect(await goes()).toBe('1 use');
-  await openDocument(editor, uriOf('caller.txt'), callerOfGo(50001, '      T.Go;\r\n      T.Go;\r\n'));
+  // As long as the file, and with another use.
+  await openDocument(editor, uriOf('caller.txt'), FILES['caller.txt'].replace('T.Go;', 'T.Xx;'));
   await openDocument(editor, uri, callerOfGo(50011, '')); // so that all are counted anew
-  expect(await goes()).toBe('2 uses');
+  expect(await goes()).toMatch(/^not named/);
   await close('caller.txt');
   expect(await goes()).toBe('1 use');
   await closeUri();

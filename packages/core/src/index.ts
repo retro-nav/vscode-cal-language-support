@@ -9,6 +9,7 @@ export type { TextRange } from './text/text-range.ts';
 export { type OutlineItem, type OutlineKind, outline } from './features/structure/outline.ts';
 export { covers, pathTo } from './document/place-queries.ts';
 export { functionRange } from './features/structure/function-range.ts';
+export { hasSoundHeaders } from './features/structure/headers.ts';
 export { type Fold, folds, selections } from './features/structure/ranges.ts';
 export { Parser } from './parser/structure.ts';
 export * from './meaning/binding/binder.ts';

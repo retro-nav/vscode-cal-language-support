@@ -1,5 +1,5 @@
 // Objects that were deleted in the editor are marked wherever they are named (specs/004-checking.md: D12; F-WSP-11).
-import { rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -246,4 +246,57 @@ test('D12: a document without a file has no marks once it is closed', async () =
   await vi.waitFor(() => expect(marks.get(uri)).toEqual([]), within);
   await settled();
   expect(marks.get(uri)).toEqual([]);
+});
+
+test('D12: an object that is pasted elsewhere before the save, and never saved there, is marked', async () => {
+  await write();
+  await untilKnown(1);
+  await untilMarked([]);
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
+  await openDocument(editor, 'untitled:Untitled-2', '');
+  await settled();
+  await setText('');
+  await editor.sendNotification('textDocument/didChange', {
+    textDocument: { uri: 'untitled:Untitled-2', version: ++version },
+    contentChanges: [{ text: TABLE_WITH_GO }],
+  });
+  await save('');
+  await expectNoMarks();
+  await editor.sendNotification('textDocument/didClose', { textDocument: { uri: 'untitled:Untitled-2' } });
+  await untilMarked(MARKED);
+  await setText(TABLE_WITH_GO);
+  await save(TABLE_WITH_GO);
+  await close();
+  await untilMarked([]);
+  await untilKnown(1);
+});
+
+test.each([
+  ['OBJECT Table 50000 T', 'OBJECT Table  T'],
+  ['OBJECT Table', 'OBJEC Table'],
+])('D12, SEM-100: a saved header that is damaged is no deletion: %s, %s', async (header, damaged) => {
+  await openDocument(editor, uriOf('table.txt'), TABLE_WITH_GO);
+  await settled();
+  const text = TABLE_WITH_GO.replace(header, damaged);
+  await setText(text);
+  await save(text);
+  await expectNoMarks();
+  await setText(TABLE_WITH_GO);
+  await save(TABLE_WITH_GO);
+  await close();
+  await untilKnown(1);
+});
+
+test('D12: a folder is deleted after the deletion of one in it was announced and did not happen', async () => {
+  await deleteOutside();
+  await untilKnown(0);
+  mkdirSync(pathOf('outer/inner'), { recursive: true });
+  await write(TABLE_WITH_GO, 'outer/inner/table.txt');
+  await untilKnown(1);
+  await willDelete('outer/inner');
+  await willDelete('outer');
+  rmSync(pathOf('outer'), { recursive: true });
+  await editor.sendNotification('workspace/didDeleteFiles', files('outer'));
+  await onDisk(3, 'outer');
+  await untilMarked(MARKED);
 });

@@ -2,6 +2,7 @@ import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 import { fileOf } from '../workspace/index.ts';
+import { readSource } from '../workspace/source.ts';
 import { type CountsByFile, findUsesInFiles } from './uses.ts';
 
 /** The editor asks for each visible lens by itself; those that come within this time are counted together, in milliseconds. */
@@ -62,17 +63,28 @@ export class UseCounts {
 
   /** A text that no search has read, because it is in no file of the workspace. */
   documentOpened({ uri }: OpenDocument) {
-    if (!this.session.index.declaredOnDisk(fileOf(uri))) {
+    if (this.session.isCurrentSource(uri) && !this.session.index.declaredOnDisk(fileOf(uri))) {
       this.forgotten++;
     }
   }
 
   /** What was counted in the document may not be in its file. A document can differ from it without an edit: the editor restores unsaved text. */
-  documentClosed({ uri, doc, edits }: OpenDocument) {
+  documentClosed(document: OpenDocument) {
+    if (this.session.isCurrentSource(document.uri) && (document.edits || !this.isAsOnDisk(document))) {
+      this.forgotten++;
+    }
+  }
+
+  private isAsOnDisk({ uri, doc }: OpenDocument): boolean {
     const { index } = this.session;
     const file = fileOf(uri);
-    if (edits || !index.declaredOnDisk(file) || index.size(file) !== doc.text.length) {
-      this.forgotten++;
+    if (!index.declaredOnDisk(file)) {
+      return false;
+    }
+    try {
+      return readSource(file, index.codePage).text === doc.text;
+    } catch {
+      return false; // no longer there, or not to be read
     }
   }
 

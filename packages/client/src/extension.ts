@@ -63,6 +63,7 @@ function createClient(
         hints: settings.get('hints'),
         lenses: settings.get('lenses'),
         numberRanges: settings.get('numberRanges'),
+        tests: settings.get('tests'),
       },
       synchronize: { configurationSection: 'cal' },
       middleware: {

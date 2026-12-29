@@ -59,6 +59,16 @@
           "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
           "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; everything else works on them as before. Leave it empty if all objects are yours."
         },
+        "cal.tests.numberRanges": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
+          "markdownDescription": "The numbers of your own test code, such as `90000..90999`: test libraries are ordinary codeunits. Test codeunits, test runners and Microsoft's test toolkit (130000 to 139999) are recognised anyway. Hints about what is normal in tests, such as a `COMMIT` in a loop, are not shown there."
+        },
+        "cal.tests.versionTags": {
+          "type": "array", "default": [], "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
+          "markdownDescription": "Tags in `Version List` that mark your own test code. The whole tag has to be the same; upper and lower case do not matter. The tag `Test` is recognised anyway."
+        },
         "cal.hints.objectNames": {
           "type": "boolean", "default": true,
           "markdownDescription": "Show the name of an object behind its number: `Record 18` ‹Customer›."

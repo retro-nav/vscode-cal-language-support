@@ -109,6 +109,11 @@ export class OpenDocument {
     this.searchedState = this.derive(true, generation);
   }
 
+  /** What was found stays until the next search is over. */
+  searchAgain() {
+    this.searchedState = undefined;
+  }
+
   forgetProblems() {
     this.foundProblems = [];
     this.searchedState = undefined;

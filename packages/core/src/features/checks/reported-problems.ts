@@ -11,6 +11,7 @@ import { Routines } from './routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from './semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
+import { TestCode, type TestCodeSigns, testCodeSigns } from './test-code.ts';
 import { entriesIn, optionCaptionProblems, placeholderProblems } from './translation-problems.ts';
 import { typeProblems } from './type-problems.ts';
 import { unreachableCode } from './unreachable-code.ts';
@@ -26,6 +27,8 @@ interface ReportedProblem {
   look?: Look;
   /** Shown only to those who ask for it: CRONUS has it, or nobody has shown yet that it is a mistake (SEM-101). */
   isOffAtFirst?: true;
+  /** Not shown in test code (OBJ-066). */
+  isNormalInTests?: true;
 }
 
 /** What is shown to users beside the errors of syntax. What other checks find is only measured, until it is proven that C/SIDE rejects it (OQ-15). */
@@ -95,6 +98,7 @@ export const reportedProblems = {
     rule: 'SEM-072',
     message: '{0} gives a name that is never translated. Users should see {1}.',
     look: 'warning',
+    isNormalInTests: true,
   },
   'locked-after-reading': {
     rule: 'SEM-066',
@@ -106,6 +110,7 @@ export const reportedProblems = {
     rule: 'SEM-073',
     message: 'If a later round fails, what was committed here stays.',
     look: 'hint',
+    isNormalInTests: true,
     isOffAtFirst: true,
   },
   'count-compared-with-zero': {
@@ -147,12 +152,19 @@ export type ReportedProblemCode = keyof typeof reportedProblems;
 const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProblemCode> => isKnownCode(problem.code);
 
 /** Everything to show beside the errors of syntax, piece by piece: between two pieces the caller may do something else, or stop. */
-export function* problemsToReport(doc: CalDocument, meanings: Meanings): Generator<CodeProblem<ReportedProblemCode>[]> {
+export function* problemsToReport(
+  doc: CalDocument,
+  meanings: Meanings,
+  signs: TestCodeSigns = testCodeSigns(),
+): Generator<CodeProblem<ReportedProblemCode>[]> {
   const routines = new Routines(doc);
   const filter = new ReportFilter(doc, routines);
+  const testCode = new TestCode(doc, routines, signs);
+  const isNormalThere = ({ code, start }: CodeProblem<ReportedProblemCode>) =>
+    isNormalInTests(code) && testCode.has(start);
   /** Without those that are only measured. */
   const reported = (problems: Iterable<CodeProblem>) =>
-    [...problems].filter(isReported).filter((problem) => filter.accepts(problem));
+    [...problems].filter(isReported).filter((problem) => filter.accepts(problem) && !isNormalThere(problem));
   for (const routine of routines.all) {
     yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
@@ -214,6 +226,11 @@ function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodePr
 export const isOnAtFirst = (code: string): boolean => {
   const problem: ReportedProblem | undefined = isKnownCode(code) ? reportedProblems[code] : undefined;
   return !problem?.isOffAtFirst;
+};
+
+const isNormalInTests = (code: ReportedProblemCode): boolean => {
+  const problem: ReportedProblem = reportedProblems[code];
+  return problem.isNormalInTests === true;
 };
 
 /** How it is shown; undefined for an error. */

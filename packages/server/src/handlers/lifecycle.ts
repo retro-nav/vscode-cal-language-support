@@ -115,6 +115,7 @@ function changeSettings(session: Session, written: WrittenSettings | undefined) 
   for (const document of session.documents.values()) {
     publishProblems(session, document);
   }
+  session.problemSearch.settingsChanged();
   session.deletedObjects.publishClosedFiles();
   session.refresher.refresh();
   if (session.settings.encoding !== previousEncoding) {

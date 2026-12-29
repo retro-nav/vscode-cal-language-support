@@ -1,6 +1,7 @@
 import { declarations, pack } from '@cal/core';
 import { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
+import { fileOf } from '../workspace/index.ts';
 import { publishProblems } from './problems.ts';
 
 /** What the user opens, types and closes. */
@@ -13,7 +14,9 @@ export function registerDocuments(session: Session) {
       session.index.opened(uri, () => pack(declarations(document.doc), document.lines));
     }
     session.useCounts.documentOpened(document);
-    session.refresher.schedule();
+    if (documents.size > 1 && !session.index.declaredOnDisk(fileOf(uri))) {
+      session.refresher.schedule(); // the others may name what it declares
+    }
     session.deletedObjects.documentOpened(document);
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);

@@ -236,3 +236,25 @@ test('D13, DCL-015: a translation that lost a placeholder is marked, and hover s
   });
   expect(JSON.stringify(hover)).toContain('`DEU` lacks %1');
 });
+
+test('F-TST-2, OBJ-064, OBJ-066: a project says which numbers and tags are its test code', async () => {
+  const uri = uriOf('checks.txt');
+  const text = harbour('REPEAT', '  COMMIT;', 'UNTIL Total = 0;').replace(
+    '{\n  CODE',
+    '{\n  OBJECT-PROPERTIES\n  {\n    Version List=HAR1.00,HARCHECK;\n  }\n  CODE',
+  );
+  await openDocument(editor, uri, text);
+  const configure = (tests: object) =>
+    editor.sendNotification('workspace/didChangeConfiguration', {
+      settings: { cal: { problems: { on: ['commit-in-loop'] }, tests } },
+    });
+  await configure({});
+  await waitFor(uri, ['commit-in-loop']);
+  await configure({ versionTags: [' harcheck '] });
+  await waitFor(uri, []);
+  await configure({ versionTags: ['check', 7], numberRanges: ['x'] });
+  await waitFor(uri, ['commit-in-loop']);
+  await configure({ numberRanges: ['49990..50000'] });
+  await waitFor(uri, []);
+  await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: {} } });
+});

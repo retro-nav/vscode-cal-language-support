@@ -1,4 +1,4 @@
-import { type HintKinds, type NumberRanges, numberRanges } from '@cal/core';
+import { type HintKinds, type NumberRanges, type TestCodeSigns, numberRanges, testCodeSigns } from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
 /** The settings `cal.*` as the user wrote them: anything may be missing. */
@@ -8,6 +8,7 @@ export interface WrittenSettings {
   hints?: Partial<HintKinds>;
   lenses?: { events?: unknown; uses?: unknown };
   numberRanges?: unknown;
+  tests?: { numberRanges?: unknown; versionTags?: unknown };
   problems?: { off?: string[]; on?: string[] };
 }
 /** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
@@ -29,6 +30,8 @@ export interface Settings {
   showsEventLenses: boolean;
   showsUseLenses: boolean;
   ownNumbers: NumberRanges;
+  /** What tells test code from the rest (F-TST-2). */
+  testCode: TestCodeSigns;
 }
 
 export function readSettings(written: WrittenSettings = {}): Settings {
@@ -41,6 +44,7 @@ export function readSettings(written: WrittenSettings = {}): Settings {
     showsEventLenses: written.lenses?.events !== false,
     showsUseLenses: written.lenses?.uses !== false,
     ownNumbers: numberRanges(written.numberRanges),
+    testCode: testCodeSigns(written.tests),
   };
 }
 

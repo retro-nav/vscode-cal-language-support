@@ -17,7 +17,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/server/src/workspace/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
-| Test cases | [`conformance/`](../conformance/README.md) | 317 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 320 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 3 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
@@ -173,7 +173,7 @@ All descriptions of properties were compared with Microsoft's help in a review o
 
 ## Next steps
 
-1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour; this last round was not reviewed. Then F-TST-2 (recognise test code), and step 8, which also has to measure the lenses on 300 MB.
+1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour; this last round was not reviewed. Test code is recognised (F-TST-2). Next is step 8, which also has to measure the lenses on 300 MB.
 2. Then milestone 5 with a detailed spec first.
 3. Then milestones 6 and 7, the code rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after them.
 

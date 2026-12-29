@@ -1,7 +1,8 @@
-import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
-import { firstOfKind, propertyParts } from '../../document/place-queries.ts';
+import type { CalDocument, Placed } from '../../document/document.ts';
+import { firstOfKind } from '../../document/place-queries.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
+import { objectProperty } from './object-properties.ts';
 import { attributesOf } from './routine-problems.ts';
 import type { Routine } from './routines.ts';
 
@@ -25,14 +26,6 @@ export function isRunByPlatform(doc: CalDocument, { place, object }: Pick<Routin
 
 /** A codeunit for tests, upgrades or the like. */
 function hasSubtype(doc: CalDocument, object: Placed): boolean {
-  return [...childrenOf(object)]
-    .filter(({ node }) => node.kind === SyntaxKind.Section)
-    .flatMap((section) => [...childrenOf(section)])
-    .filter(({ node }) => node.kind === SyntaxKind.Property)
-    .some((property) => {
-      const { name, content } = propertyParts(property);
-      return (
-        foldCase(doc.slice(name)) === 'subtype' && content !== undefined && foldCase(doc.slice(content)) !== 'normal'
-      );
-    });
+  const subtype = objectProperty(doc, object, 'Subtype');
+  return subtype !== undefined && foldCase(subtype) !== 'normal';
 }

@@ -1,6 +1,7 @@
 import { problemsToReport } from '@cal/core';
 import { SLICE_MS } from '../workspace/time-slice.ts';
 import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
+import type { Settings } from './settings.ts';
 
 const SETTLE_MS = 300;
 /** How long to wait at a time while files are read. */
@@ -10,6 +11,7 @@ const READING_MS = 1000;
 export interface SearchedSession {
   readonly documents: ReadonlyMap<string, OpenDocument>;
   readonly index: VersionedWorkspace & { readonly busy: boolean; ready(wait?: number): Promise<boolean> };
+  readonly settings: Pick<Settings, 'testCode'>;
   isCurrentSource(uri: string): boolean;
 }
 
@@ -47,6 +49,14 @@ export class ProblemSearch {
       this.latest = uri;
     }
     this.schedule();
+  }
+
+  /** What was found before may be judged differently now. */
+  settingsChanged() {
+    for (const document of this.session.documents.values()) {
+      document.searchAgain();
+    }
+    this.documentChanged();
   }
 
   /** Something happened to files. A search that runs goes on unless it was important, or a large document would never be ready. */
@@ -114,8 +124,9 @@ export class ProblemSearch {
   /** False when something has changed meanwhile, so that the search is over. */
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
     const found = [];
+    const { index, settings } = this.session;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(this.session.index))) {
+      for (const problems of problemsToReport(document.doc, document.meanings(index), settings.testCode)) {
         found.push(...problems);
         if (!(await this.mayGoOn(run, generation))) {
           return false;

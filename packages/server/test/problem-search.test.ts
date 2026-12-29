@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { expect, test, vi } from 'vitest';
 import { OpenDocument } from '../src/session/open-document.ts';
 import { ProblemSearch } from '../src/session/problem-search.ts';
+import { readSettings } from '../src/session/settings.ts';
 
 const codeunit = (id: number, functions: number) => {
   const bodies = Array.from(
@@ -25,7 +26,12 @@ function sessionWith(...documents: OpenDocument[]) {
     object: () => undefined,
     named: () => undefined,
   };
-  const session = { index, documents: new Map(documents.map((open) => [open.uri, open])), isCurrentSource: () => true };
+  const session = {
+    index,
+    documents: new Map(documents.map((open) => [open.uri, open])),
+    settings: readSettings(),
+    isCurrentSource: () => true,
+  };
   const published: string[] = [];
   const failures: unknown[] = [];
   const search = new ProblemSearch(

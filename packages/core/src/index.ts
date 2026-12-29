@@ -15,6 +15,7 @@ export * from './meaning/binding/binder.ts';
 export * from './features/looks/colours.ts';
 export * from './features/checks/call-problems.ts';
 export * from './features/checks/code-problem.ts';
+export { type TestCodeSigns, testCodeSigns } from './features/checks/test-code.ts';
 export * from './features/checks/translation-problems.ts';
 export * from './features/checks/record-hints.ts';
 export * from './features/checks/reported-problems.ts';

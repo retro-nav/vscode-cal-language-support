@@ -233,7 +233,7 @@ Open, and accepted unless the owner says otherwise:
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-For the spec of milestone 6: what only names itself is not used; a name in a file with syntax errors is *unknown*; what a menu names is used; fields of a table with `TRANSFERFIELDS` get that as a reason, because it copies by number. Two proofs are possible: every word that is called unnamed is searched in 220 real files, and no field that CRONUS's compiled C# uses may be called unnamed.
+The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is a draft; four questions in it wait for the owner. Its first step is to settle what NAV does with a missing language, `[External]` functions and menus.
 
 ## Local data
 

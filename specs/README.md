@@ -3,7 +3,7 @@
 How requirements become tested behaviour.
 
 - [`product.md`](product.md): every requirement with an ID, priority and milestone.
-- `NNN-name.md`: a detailed spec, written only for the milestone that is next. Built: [`001-syntax.md`](001-syntax.md), [`002-meaning.md`](002-meaning.md), [`003-writing.md`](003-writing.md), [`004-checking.md`](004-checking.md). Now: [`005-project-checks.md`](005-project-checks.md).
+- `NNN-name.md`: a detailed spec, written only for the milestone that is next. Built: [`001-syntax.md`](001-syntax.md), [`002-meaning.md`](002-meaning.md), [`003-writing.md`](003-writing.md), [`004-checking.md`](004-checking.md), [`005-project-checks.md`](005-project-checks.md). Next, a draft: [`006-unused-and-untranslated.md`](006-unused-and-untranslated.md).
 
 ## IDs
 

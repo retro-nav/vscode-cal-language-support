@@ -1,7 +1,8 @@
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
+import { searchFiles } from './uses-in-files.ts';
 import type { Session } from '../session/session.ts';
-import { type CountsByFile, fileOf, findUsesInFiles, readSource } from '@cal/workspace';
+import { type CountsByFile, fileOf, readSource } from '@cal/workspace';
 
 /** The editor asks for each visible lens by itself; those that come within this time are counted together, in milliseconds. */
 const COLLECT_MS = 100;
@@ -148,7 +149,7 @@ export class UseCounts {
 
   /** What changes meanwhile makes the numbers old, not worthless: they are given, but not kept. */
   private async countAll(asked: Waiting[]): Promise<CountsByFile | undefined> {
-    const { index, documents, programs } = this.session;
+    const { index, documents } = this.session;
     const isUnwanted = () => this.isStopped || asked.every(({ token }) => token.isCancellationRequested);
     while (index.busy && !isUnwanted()) {
       await index.ready(READING_MS);
@@ -160,9 +161,9 @@ export class UseCounts {
     const { state } = this;
     const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const identities = new Set(asked.map(({ wanted }) => wanted.identity));
-    const { counts, failed } = await findUsesInFiles(
+    const { counts, failed } = await searchFiles(
+      this.session,
       index,
-      programs.seeker,
       {
         identity: [...identities],
         counts: true,

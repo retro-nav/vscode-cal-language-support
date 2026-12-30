@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { type Stats, promises as fs, statSync } from 'node:fs';
 import { sep } from 'node:path';
 import { type FileFindings, checkFiles } from '../checking/check-files.ts';
 import { everyFile } from '../files/project-files.ts';
@@ -25,6 +25,8 @@ export interface FoundInProject {
 type Searched = Pick<Project, 'folder' | 'settings' | 'encoding'> & Partial<Pick<Project, 'files' | 'patterns'>>;
 
 const PATIENCE_MS = 200;
+/** So many files are asked for their size and time at once. */
+const STAT_BATCH = 100;
 
 /** Of equal findings the last are new, so their order may not depend on the system. */
 const withSlashes = (path: string) => path.replaceAll(sep, '/');
@@ -46,21 +48,28 @@ export async function searchProject(
       }
     }
     await started;
-    const areIdle = files?.areIdle(index.paths(), index.unread()) ?? [];
+    const unknown = [...index.unread(), ...index.notFound()];
+    const areIdle = files?.areIdle(index.paths(), unknown) ?? [];
     const idle = patterns.filter((_, i) => areIdle[i]);
     if (idle.length) {
       throw new NotAbleToCheck(idle.map((pattern) => `No C/AL file fits "${pattern}" in "files".`));
     }
-    if (!index.paths().length && !index.unread().length) {
+    if (!index.paths().length && !unknown.length) {
       throw new NotAbleToCheck([`There is no C/AL file in ${folder}.`]);
     }
     const found = await checkFiles(index, programs.checker, { settings }, control);
+    const stamps = index.stampsOfFiles();
+    const failed = new Map([
+      ...index.notFound().map((path): [string, string] => [path, 'it was listed, but cannot be found']),
+      ...(await changedSince(stamps)).map((path): [string, string] => [path, 'it changed during the check']),
+      ...found.failed,
+    ]);
     return {
-      ...found,
+      failed,
       files: found.files.sort((a, b) => compareTexts(withSlashes(a.file), withSlashes(b.file))),
-      stamps: index.stampsOfFiles(),
+      stamps,
       fileCount: index.paths().length,
-      leftOut: [...index.linksLeftOut(), ...index.others().filter((path) => !found.failed.has(path))],
+      leftOut: [...index.linksLeftOut(), ...index.others().filter((path) => !failed.has(path))],
     };
   } finally {
     index.stop();
@@ -69,7 +78,24 @@ export async function searchProject(
 
 /** Whether a file is still what a check has read. News about it may come late. */
 export function isAsRead({ stamps }: Pick<FoundInProject, 'stamps'>, file: string): boolean {
-  const stamp = stamps.get(file);
-  const now = statSync(file, { throwIfNoEntry: false });
-  return stamp ? now?.size === stamp.size && now.mtimeMs === stamp.time : !now?.isFile();
+  try {
+    return fits(stamps.get(file), statSync(file, { throwIfNoEntry: false }));
+  } catch {
+    return false; // it is there, and nobody can say what it is
+  }
+}
+
+const fits = (stamp: Stamp | undefined, now: Stats | undefined) =>
+  stamp ? now?.size === stamp.size && now.mtimeMs === stamp.time : !now?.isFile();
+
+/** Files that are not as they were read. The editor may ask, so nothing waits for the disk (Q-PER-4). */
+async function changedSince(stamps: FoundInProject['stamps']): Promise<string[]> {
+  const all = [...stamps];
+  const changed: string[] = [];
+  for (let i = 0; i < all.length; i += STAT_BATCH) {
+    const batch = all.slice(i, i + STAT_BATCH);
+    const stats = await Promise.all(batch.map(([file]) => fs.stat(file).catch(() => undefined)));
+    changed.push(...batch.filter(([, stamp], n) => !fits(stamp, stats[n])).map(([file]) => file));
+  }
+  return changed;
 }

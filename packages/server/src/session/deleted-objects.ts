@@ -1,9 +1,10 @@
 import { foldCase, hasSoundHeaders } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import { DECLARED, fileOf, findUsesInFiles, foldersAround, type Found, type Uses } from '@cal/workspace';
+import { DECLARED, fileOf, foldersAround, type Found, type Uses } from '@cal/workspace';
 import { titleOf } from '../search/symbol-search.ts';
 import type { DeletedObject, OpenDocument } from './open-document.ts';
+import { searchFiles } from '../search/uses-in-files.ts';
 import type { Session } from './session.ts';
 
 const SETTLE_MS = 300;
@@ -243,13 +244,13 @@ export class DeletedObjects {
   }
 
   private async search(missing: DeletedObject[], run: number, only: Set<string> | undefined) {
-    const { index, documents, programs } = this.session;
+    const { index, documents } = this.session;
     const objects = byIdentity(missing);
     const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const words = [...objects.values()].flatMap(({ id, name }) => [`${id}`, foldCase(name)]).filter(Boolean);
-    const { uses, failed } = await findUsesInFiles(
+    const { uses, failed } = await searchFiles(
+      this.session,
       index,
-      programs.seeker,
       {
         identity: [...objects.keys()],
         words: [...new Set(words)],

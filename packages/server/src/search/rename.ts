@@ -19,15 +19,9 @@ import {
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
+import { searchFiles } from './uses-in-files.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
-import {
-  fileOf,
-  findUsesInFiles,
-  LARGE_FILE_BYTES,
-  readSource,
-  type SearchedIndex,
-  type WorkControl,
-} from '@cal/workspace';
+import { fileOf, LARGE_FILE_BYTES, readSource, type SearchedIndex, type WorkControl } from '@cal/workspace';
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
@@ -251,12 +245,9 @@ class Rename {
     // A column of a query takes its name from the field (OBJ-053).
     const words = new Set([from, to, identifier(from), identifier(to)].filter(Boolean).map(foldCase));
     const { control, done } = this.startProgress();
-    const { uses, failed } = await findUsesInFiles(
-      index,
-      this.session.programs.seeker,
-      { words: [...words], open, only },
-      control,
-    ).finally(done);
+    const { uses, failed } = await searchFiles(this.session, index, { words: [...words], open, only }, control).finally(
+      done,
+    );
     if (control.stopped()) {
       throw new RenameRefused('The search was stopped, so nothing is renamed.');
     }

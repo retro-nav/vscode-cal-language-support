@@ -18,8 +18,8 @@ export interface SearchResult {
   uses: Uses[];
   /** Only of what the search was to count. */
   counts: CountsByFile;
-  /** So many files could not be read. */
-  failed: number;
+  /** Files that could not be searched, and why. */
+  failed: ReadonlyMap<string, string>;
 }
 
 /** Uses of one thing in all files of the workspace (RES-020). */
@@ -44,7 +44,7 @@ export async function findUsesInFiles(
     addCounts(counts, item);
     addUses(uses, item, firstLine);
   }
-  return { uses: [...uses.values()], counts, failed: failed.size };
+  return { uses: [...uses.values()], counts, failed };
 }
 
 /** A large file comes in several parts. */

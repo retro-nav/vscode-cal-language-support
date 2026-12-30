@@ -58,6 +58,8 @@ export class Index implements Workspace {
   fileGeneration = 0;
   /** Which start this is: what an older one still finds is dropped. */
   private run = 0;
+  /** What a folder has listed, and nobody could find. */
+  private readonly missing = new Set<string>();
   /** How many looks through folders are under way. */
   private walks = 0;
   private waiters: (() => void)[] = [];
@@ -119,6 +121,10 @@ export class Index implements Workspace {
   /** Files and folders that could not be read, so that nobody knows what is in them. */
   unread() {
     return [...this.unreadable];
+  }
+  /** Files and folders that were listed since the start and could not be found: deleted meanwhile, or their name cannot be written in Unicode. */
+  notFound() {
+    return [...this.missing];
   }
   /** Files that a name such as `.txt` would allow, and that do not begin like C/AL (FMT-002). */
   others() {
@@ -241,6 +247,7 @@ export class Index implements Workspace {
     this.unseen = new Set(this.files.keys());
     this.unreadable.clear();
     this.links.clear();
+    this.missing.clear();
     this.walks++;
     try {
       const kept = this.cache && !this.isCacheUsed && !anew ? loadCache(this.cache, this.program, encoding) : undefined;
@@ -306,6 +313,10 @@ export class Index implements Workspace {
   /** Would this file be read if it were C/AL? */
   includes(file: string): boolean {
     return this.covers(file) && mayBeCal(file) && this.choice.accepts(file);
+  }
+  /** May this folder hold files that are read? */
+  mayHold(folder: string): boolean {
+    return this.covers(folder) && this.choice.mayHold(folder);
   }
   /** Is this file or folder in the workspace, and not hidden? */
   private covers(file: string) {
@@ -383,6 +394,8 @@ export class Index implements Workspace {
   private folderFailed(folder: string, error: unknown) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || this.folders.includes(folder)) {
       this.unreadable.add(folder);
+    } else {
+      this.missing.add(folder);
     }
   }
   private wantIfNew(file: string, stats: Stats | undefined, kept: Kept | undefined) {
@@ -406,11 +419,13 @@ export class Index implements Workspace {
   }
   private want(file: string, size?: number) {
     this.unseen.delete(file);
+    this.missing.delete(file);
     this.stamps.delete(file);
     this.reader.want(file, size);
   }
   private forget(file: string) {
     this.reader.forget(file);
+    this.missing.delete(file);
     const wasUnreadable = this.unreadable.delete(file);
     this.stamps.delete(file);
     const wasCal = this.files.delete(file);
@@ -434,6 +449,9 @@ export class Index implements Workspace {
       return;
     }
     this.forget(path);
+    if (state === 'gone') {
+      this.missing.add(path);
+    }
     if (state === 'other' && stamp) {
       this.stamps.set(path, stamp);
     }

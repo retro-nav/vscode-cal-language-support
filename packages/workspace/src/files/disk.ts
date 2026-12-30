@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { decode, detectEncoding, hasLaterObject, looksLikeCal } from '@cal/core';
 
 /** From this size on, a file is read in parts. */
@@ -33,6 +33,15 @@ export function withFile<T>(
     }
   }
   return closingAfter(file, later);
+}
+
+/** False also for what nobody can look at. */
+export function isFolder(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** So far a header is looked for in a file that does not begin with one. */

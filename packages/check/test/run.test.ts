@@ -1,5 +1,5 @@
 // cal-check as a build server runs it (specs/005: E2, E3, E3a, E5 to E9, E12).
-import { chmodSync, readFileSync, symlinkSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import extension from '../../client/package.json' with { type: 'json' };
@@ -235,6 +235,19 @@ test('F-RUL-5: a file that was meant to be C/AL and does not begin like it was n
   }
 });
 
+// Only Linux has names that are no UTF-8, as after unpacking an archive from Windows. Nobody can open them by the name that is listed.
+test.skipIf(process.platform !== 'linux')('F-RUL-5: what is listed and cannot be found was not checked', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, '') });
+  const latin = (name: string) => Buffer.from(`${opened.folder}/${name}`, 'latin1');
+  writeFileSync(latin('K\xe4se.cal'), codeunit(50001, '      Nowhere := 1;\n'));
+  mkdirSync(latin('Verk\xe4ufe'));
+  const { code, said } = await opened.check('--accept');
+  expect(code).toBe(2);
+  expect(said).toContain('Not checked: K\ufffdse.cal: ');
+  expect(said).toContain('Not checked: Verk\ufffdufe: ');
+  expect(opened.has(BASELINE)).toBe(false);
+});
+
 // Windows lets only some users make links.
 test.skipIf(process.platform === 'win32')('F-RUL-5: links are not followed, and that is said', async () => {
   const opened = projectWith({ 'mine/a.txt': codeunit(50000, ''), 'b.txt': codeunit(50001, '') });
@@ -276,6 +289,12 @@ test('F-RUL-6: a report of the run before does not stay when the project cannot 
   opened.write('cal-rules.json', '{');
   expect((await opened.check('--format', 'junit=r.xml')).code).toBe(2);
   expect(opened.read('r.xml')).toContain('some files could not be checked');
+});
+
+test('F-RUL-6: the first report is written as well when the project cannot be checked', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'cal-rules.json': '{' });
+  expect((await opened.check('--format', 'junit=out/r.xml')).code).toBe(2);
+  expect(opened.read('out/r.xml')).toContain('some files could not be checked');
 });
 
 test('FMT-002: a note that speaks of objects is no C/AL', async () => {

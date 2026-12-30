@@ -66,7 +66,7 @@ class Check {
   }
 
   async run(): Promise<ExitCode> {
-    this.emptyOldReports();
+    this.beginReports();
     const { order, surroundings } = this;
     const project = readProject(folderAt(this.pathOf(order.folder)));
     const search = new FindingSearch(surroundings.programs, surroundings.currentFolder);
@@ -88,12 +88,18 @@ class Check {
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
   private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
 
-  /** Whatever ends this program, a build server that keeps its folder may not show the report of the run before. */
-  private emptyOldReports() {
+  /** Whatever ends this program, every report says that it is incomplete, and none is left from the run before. */
+  private beginReports() {
     for (const { format, file } of this.order.reports) {
       const path = file === undefined ? undefined : this.pathOf(file);
-      if (path !== undefined && statSync(path, { throwIfNoEntry: false })?.isFile()) {
+      const old = path === undefined ? undefined : statSync(path, { throwIfNoEntry: false });
+      if (path === undefined || (old && !old.isFile())) {
+        continue;
+      }
+      try {
         this.write(path, formats[format](this.contentOf([], false)));
+      } catch (error) {
+        this.surroundings.say(`${(error as Error).message}\n`); // the others are written all the same
       }
     }
   }

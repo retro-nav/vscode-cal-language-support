@@ -1,5 +1,5 @@
 // The objects of a folder, and the search in them, for whoever needs them: the server of the editor, or a program on the command line.
-export { LARGE_FILE_BYTES, withFile } from './files/disk.ts';
+export { LARGE_FILE_BYTES, isFolder, withFile } from './files/disk.ts';
 export { type NamedFile, fileNamed } from './files/named-file.ts';
 export { fileOf, foldersAround, isInside, normalized } from './files/paths.ts';
 export { type FileChoice, ProjectFiles, everyFile } from './files/project-files.ts';

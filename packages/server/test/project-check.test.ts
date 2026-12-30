@@ -1,5 +1,5 @@
 // The check of the whole project in the editor (specs/005: F-RUL-8, F-RUL-4).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -312,3 +312,48 @@ test('F-RUL-8: a file that changed still counts for which of two equal findings 
   await waitUntilRead(editor);
   expect(codes('y.cal')).toEqual(['unknown-name']);
 });
+
+test('F-RUL-8: a file or folder that arrives during a check makes it old, or is checked', async () => {
+  for (const [name, arrives] of [
+    ['c.cal', 'c.cal'],
+    ['new/d.cal', 'new'],
+  ]) {
+    await start(TWO);
+    const running = summary();
+    await pause(100);
+    write(name, codeunit(50002, '      Nowhere := 1;\n'));
+    await changed(arrives, 1);
+    const { isOutdated, isNew } = await running;
+    expect(isOutdated || isNew.error === 2, name).toBe(true);
+    editor.dispose();
+    rmSync(path(name));
+  }
+});
+
+test('F-RUL-8: a file of another folder of the workspace does not make the check old', async () => {
+  for (const [name, text] of Object.entries(TWO)) {
+    write(`one/${name}`, text);
+  }
+  write('two/x.cal', codeunit(50005, ''));
+  await start({}, [path('one'), path('two')]);
+  const running = summary();
+  write('two/new.cal', codeunit(50006, ''));
+  await changed('two/new.cal', 1);
+  expect(await running).toMatchObject({ files: 2, isOutdated: false });
+});
+
+// Windows lets only some users make links.
+test.skipIf(process.platform === 'win32')(
+  'F-RUL-8, F-WSP-5: a file that nobody can look at does not keep the news about others away',
+  async () => {
+    await start(TWO);
+    await summary();
+    await expect.poll(() => codes('b.cal')).toEqual(['unknown-name']);
+    rmSync(path('a.cal'));
+    symlinkSync(path('a.cal'), path('a.cal')); // a link to itself: asking for its size fails
+    write('b.cal', codeunit(50001, ''));
+    const changes = ['a.cal', 'b.cal'].map((name) => ({ uri: uri(name), type: 2 }));
+    await editor.sendNotification('workspace/didChangeWatchedFiles', { changes });
+    await expect.poll(() => codes('b.cal')).toEqual([]);
+  },
+);

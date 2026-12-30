@@ -98,7 +98,42 @@ test('RES-020: a list says that something could not be read', async () => {
       context: { includeDeclaration: false },
     });
     expect(list.length).toBeGreaterThan(0);
-    expect(messages).toEqual([expect.stringContaining('1 file could not be read')]);
+    expect(messages).toEqual([expect.stringContaining('1 file could not be searched')]);
+  } finally {
+    editor.dispose();
+    removeFolder(folder);
+  }
+});
+
+test('RES-020: when a search cannot run at all, the log says why', async () => {
+  const folder = makeTemporaryFolder();
+  const messages: string[] = [];
+  const log: string[] = [];
+  const boatUri = pathToFileURL(join(folder, 'boat.txt')).href;
+  const program = join(folder, 'broken.mjs');
+  writeFileSync(program, "throw new Error('of another version');");
+  const editor = connectEditor(program);
+  editor.onRequest('window/showMessageRequest', ({ message }: { message: string }) => {
+    messages.push(message);
+    return null;
+  });
+  editor.onNotification('window/logMessage', ({ message }: { message: string }) => {
+    log.push(message);
+  });
+  editor.listen();
+  try {
+    writeFileSync(join(folder, 'boat.txt'), contentOf('boat.txt'));
+    await initialize(editor, [folder]);
+    await editor.sendNotification('initialized', {});
+    await waitUntilRead(editor);
+    await openDocument(editor, boatUri, contentOf('boat.txt'));
+    await editor.sendRequest<Location[]>('textDocument/references', {
+      textDocument: { uri: boatUri },
+      position: positionOfPlace(marksIn('boat.txt', '»')[0]),
+      context: { includeDeclaration: false },
+    });
+    expect(messages).toEqual([expect.stringContaining('1 file could not be searched; the output C/AL says why')]);
+    expect(log).toContainEqual(expect.stringContaining('of another version'));
   } finally {
     editor.dispose();
     removeFolder(folder);
@@ -125,7 +160,7 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
       open: new Map<string, string>(),
     };
     const { uses, failed } = await findUsesInFiles(index, SEEKER, search, { stopped: () => false, progress: () => {} });
-    expect(failed).toBe(0);
+    expect(failed.size).toBe(0);
     expect(uses.map(({ file }) => file)).toEqual([path]);
     const callingLines = uses[0].places.filter(([, , , howUsed]) => howUsed !== DECLARED).map(([line]) => line);
     expect(callingLines).toEqual(

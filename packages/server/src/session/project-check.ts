@@ -11,6 +11,8 @@ import {
   fileOf,
   foldersAround,
   isAsRead,
+  isFolder,
+  isInside,
   readProject,
   searchProject,
   writeBaseline,
@@ -128,7 +130,7 @@ export class ProjectCheck {
     if (found.failed.size) {
       return notAble('Not every file could be checked, so nobody knows what is in the others.');
     }
-    if (judged.signature !== signature || this.isOutdated(found)) {
+    if (judged.signature !== signature || this.isOutdated(judged)) {
       return notAble('Something has changed since the check. Check the project again first.');
     }
     const before = project.baseline.size;
@@ -241,16 +243,21 @@ export class ProjectCheck {
     }
   }
 
-  /** Something that the check has read is not the same any more, or there is a new file. */
-  private isOutdated(found: FoundInProject): boolean {
+  /** Something that the check has read is not the same any more, or something is new. */
+  private isOutdated({ project, found }: Pick<Judged, 'project' | 'found'>): boolean {
     const { index } = this.session;
-    const isNewFile = (path: string) => index.includes(path) && !found.stamps.has(path) && !isAsRead(found, path);
-    return this.hasBaselineChanged || changedFiles(found, this.changed).length > 0 || [...this.changed].some(isNewFile);
+    const known = new Set([...found.stamps.keys()].flatMap((file) => [file, ...foldersAround(file)]));
+    const isNew = (path: string) =>
+      isInside(path, project.folder) &&
+      !known.has(path) &&
+      (index.includes(path) ? !isAsRead(found, path) : index.mayHold(path) && isFolder(path));
+    return this.hasBaselineChanged || changedFiles(found, this.changed).length > 0 || [...this.changed].some(isNew);
   }
 
   private isHidden = (code: string) => !isRuleCode(code) && this.session.settings.problemsOff.has(code);
 
-  private summary({ project, found }: Judged): CheckSummary {
+  private summary(judged: Judged): CheckSummary {
+    const { project, found } = judged;
     const fresh = [...this.isNew.values()].flat();
     const count = (severity: Severity) => fresh.filter((finding) => severityInReport(finding) === severity).length;
     return {
@@ -262,7 +269,7 @@ export class ProjectCheck {
       accepted: [...this.found.values()].reduce((sum, { length }) => sum + length, -fresh.length),
       unneeded: this.unneeded,
       failed: found.failed.size,
-      isOutdated: this.isOutdated(found),
+      isOutdated: this.isOutdated(judged),
       hasRules: project.settings.rules !== undefined,
     };
   }

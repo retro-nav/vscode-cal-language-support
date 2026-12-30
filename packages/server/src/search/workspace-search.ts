@@ -1,15 +1,7 @@
 import type { CancellationToken, Location } from 'vscode-languageserver/node';
 import { uriOf } from './find.ts';
-import {
-  DECLARED,
-  fileOf,
-  findUsesInFiles,
-  IN_ATTRIBUTE,
-  IN_EVENT_HANDLER,
-  type Search,
-  TEMPORARY,
-  type Uses,
-} from '@cal/workspace';
+import { DECLARED, fileOf, IN_ATTRIBUTE, IN_EVENT_HANDLER, type Search, TEMPORARY, type Uses } from '@cal/workspace';
+import { searchFiles } from './uses-in-files.ts';
 import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
@@ -33,21 +25,24 @@ interface Task {
   token: CancellationToken;
 }
 
+/** Of what could not be read, in the log. */
+const MOST_NAMED = 20;
+
 /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
 export async function findInWorkspace(
   session: Session,
   asked: OpenDocument | undefined,
   { search, title, token }: Task,
 ): Promise<WorkspaceUse[]> {
-  const { connection, index, programs } = session;
+  const { connection, index } = session;
   // Texts that are open go along as they are now: somebody may go on typing (Q-PER-4).
   const openFiles = filesInOrder(session, asked);
   const open = new Map([...openFiles].map(([file, document]) => [file, document.doc.text]));
   const isIndexReady = await index.ready(MAX_WAIT_MS);
   const progress = longWork(connection, title, session.support.progress, session.patience);
-  const { uses, failed } = await findUsesInFiles(
+  const { uses, failed } = await searchFiles(
+    session,
     index,
-    programs.seeker,
     { ...search, open },
     { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
   );
@@ -57,6 +52,9 @@ export async function findInWorkspace(
     isStopped: progress.stopped(),
     isIndexMissing: !isIndexReady && session.localFolders().length > 0,
   });
+  for (const path of index.unread().slice(0, MOST_NAMED)) {
+    connection.console.warn(`Not searched: ${path}: it could not be read`);
+  }
   if (gap) {
     connection.window.showInformationMessage(`C/AL: This list is not complete: ${gap}.`);
   }
@@ -98,7 +96,7 @@ function toWorkspaceUse(file: string, uri: string, place: Uses['places'][number]
 
 function describeGap(gap: { unread: number; isStopped: boolean; isIndexMissing: boolean }): string | undefined {
   if (gap.unread) {
-    return `${gap.unread} ${gap.unread === 1 ? 'file' : 'files'} could not be read`;
+    return `${gap.unread} ${gap.unread === 1 ? 'file' : 'files'} could not be searched; the output C/AL says why`;
   }
   if (gap.isStopped) {
     return 'the search was stopped';

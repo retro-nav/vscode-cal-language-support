@@ -3,7 +3,15 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Baseline, type FindingKey, everyRule, numberRanges } from '@cal/core';
 import { expect, test, vi } from 'vitest';
-import { type CheckOptions, Index, LARGE_FILE_BYTES, type WorkControl, checkFiles } from '../src/index.ts';
+import {
+  type CheckOptions,
+  Index,
+  LARGE_FILE_BYTES,
+  type WorkControl,
+  checkFiles,
+  readProject,
+  searchProject,
+} from '../src/index.ts';
 import { findingsIn } from '../src/checking/findings.ts';
 import { makeTemporaryFolder, removeFolder } from './folder.ts';
 import { CHECKER, WORKER } from './programs.ts';
@@ -168,6 +176,25 @@ test('E9: a file that cannot be read is named, with the reason, and the others a
     { file: 'notes.txt', reason: expect.stringContaining('it is not a file') },
   ]);
   expect(found).not.toEqual([]);
+});
+
+test('F-RUL-5: a file that vanishes or changes during the check was not checked', async () => {
+  const folder = makeTemporaryFolder();
+  const path = (name: string) => join(folder, name);
+  try {
+    for (const [i, name] of ['a.cal', 'b.cal', 'c.cal'].entries()) {
+      writeFileSync(path(name), caller(50001 + i, ''));
+    }
+    const progress = () => {
+      rmSync(path('a.cal'), { force: true });
+      writeFileSync(path('b.cal'), caller(50002, '      Nowhere := 1;\n'));
+    };
+    const programs = { worker: WORKER, checker: CHECKER };
+    const { failed } = await searchProject(programs, readProject(folder), { ...NOT_STOPPED, progress });
+    expect([...failed.keys()].sort()).toEqual([path('a.cal'), path('b.cal')]);
+  } finally {
+    removeFolder(folder);
+  }
 });
 
 test('E9: what the index could not read is named too, unless its text is open', async () => {

@@ -1,7 +1,8 @@
 import { knownCodePages } from '../../files/encoding.ts';
 import { foldCase } from '../../platform/platform.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { type RuleCode, type Severity, isRuleCode } from './code-rules.ts';
+import { type RuleCode, type Severity, familyOf, isRuleCode, ruleCodes, usualLimit } from './code-rules.ts';
+import { type RuleFamily, familyNames, isRuleFamily } from './rule-families.ts';
 import { testCodeSigns } from '../checks/test-code.ts';
 import { numberRange, numberRanges } from '../looks/ours.ts';
 import { patternMistake } from './file-pattern.ts';
@@ -163,17 +164,22 @@ class RuleFileReader extends JsonChecker {
 
   private readRules(node: JsonNode): RuleFile['rules'] {
     const rules: { [code in RuleCode]?: RuleSetting } = {};
+    const families: { [family in RuleFamily]?: RuleSetting } = {};
     this.eachMember(node, (name, value, key) => {
       if (isRuleCode(name)) {
-        rules[name] = this.readRule(value);
+        rules[name] = this.readRule(value, usualLimit(name) !== undefined);
+      } else if (isRuleFamily(name)) {
+        families[name] = this.readRule(value, false);
+      } else if (name.includes(':')) {
+        this.mistake(key, `There is no family '${name}'. There are: ${familyNames.join(', ')}.`);
       } else {
         this.mistake(key, `There is no rule '${name}'.`);
       }
     });
-    return rules;
+    return withFamilies(rules, families);
   }
 
-  private readRule(node: JsonNode): RuleSetting | undefined {
+  private readRule(node: JsonNode, hasLimit: boolean): RuleSetting | undefined {
     if (node.is !== 'object') {
       const chosen = this.readChoice(node, ['off', ...SEVERITIES]);
       return chosen === 'off' ? 'off' : { severity: chosen };
@@ -189,6 +195,11 @@ class RuleFileReader extends JsonChecker {
       numberRanges: (value) => {
         setting.numbers = numberRanges(this.readLimit(value, RANGE));
       },
+      ...(hasLimit && {
+        limit: (value: JsonNode) => {
+          setting.limit = this.readNumber(value);
+        },
+      }),
     });
     return setting;
   }
@@ -200,6 +211,14 @@ class RuleFileReader extends JsonChecker {
       return node.value;
     }
     this.mistake(node, 'Write true or false.');
+    return undefined;
+  }
+
+  private readNumber(node: JsonNode): number | undefined {
+    if (node.is === 'other' && typeof node.value === 'number' && Number.isInteger(node.value) && node.value > 0) {
+      return node.value;
+    }
+    this.mistake(node, 'Write a whole number from 1 on, without quotes.');
     return undefined;
   }
 
@@ -232,6 +251,26 @@ class RuleFileReader extends JsonChecker {
     }
     return this.readList(node, listed);
   }
+}
+
+/** What a rule says for itself counts before what its family says, wherever they stand. */
+function withFamilies(
+  rules: { [code in RuleCode]?: RuleSetting },
+  families: { [family in RuleFamily]?: RuleSetting },
+): RuleFile['rules'] {
+  const all = { ...rules };
+  for (const code of ruleCodes) {
+    const own = rules[code];
+    const ofFamily = families[familyOf(code)];
+    if (own === undefined) {
+      if (ofFamily !== undefined) {
+        all[code] = ofFamily;
+      }
+    } else if (own !== 'off' && ofFamily !== undefined && ofFamily !== 'off') {
+      all[code] = { ...ofFamily, ...own };
+    }
+  }
+  return all;
 }
 
 /** The one way from what is written to what the checks take, for the editor and the build server (Q-COR-5). */

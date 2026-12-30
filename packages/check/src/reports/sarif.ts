@@ -1,4 +1,4 @@
-import { type Severity, generalMessageOf, isRuleCode, codeRules, pageOf } from '@cal/core';
+import { type Severity, generalMessageOf, codeRules, familyOf, isRuleCode, pageOf } from '@cal/core';
 import type { ReportedFinding } from '../find.ts';
 import type { WriteReport } from './report.ts';
 
@@ -31,6 +31,7 @@ function toRule(code: string) {
     fullDescription: { text: generalMessageOf(code) },
     help: { text: `See ${pageOf(code)}` },
     helpUri: pageOf(code),
+    ...(isRuleCode(code) && { properties: { tags: [familyOf(code)] } }),
   };
 }
 

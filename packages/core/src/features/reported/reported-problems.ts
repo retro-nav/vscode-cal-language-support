@@ -1,11 +1,13 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
 import type { Binding } from '../../meaning/binding/binding.ts';
-import type { Meanings, Piece } from '../../meaning/meanings.ts';
+import type { CodeWithNames, Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
+import { SyntaxKind } from '../../syntax/kinds.ts';
 import { callProblems } from '../rules/checks/call-problems.ts';
+import { complexFunctions } from '../rules/checks/complexity.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
-import { type CheckSettings, RuleJudge } from '../rules/rule-judge.ts';
+import { type CheckSettings, RuleJudge, limitFor } from '../rules/rule-judge.ts';
 import { obsoleteNames } from '../checks/obsolete-names.ts';
 import { entriesIn } from '../../document/entries.ts';
 import { type Severity, isNormalInTests, isRuleCode } from '../rules/code-rules.ts';
@@ -42,6 +44,7 @@ export function* problemsToReport(
   const testCode = new TestCode(doc, signs);
   const members = new UnusedMembers(doc, routines);
   const judge = rules && new RuleJudge(doc, rules);
+  const surroundings = { doc, meanings, routines, mostPoints: rules && limitFor(rules, 'complex-function') };
   const isNormalThere = ({ code, start }: CodeProblem) => isNormalInTests(code) && testCode.has(start);
   const judged = (problem: CodeProblem<ReportedProblemCode>): ReportedProblem[] => {
     const { code, start } = problem;
@@ -64,7 +67,7 @@ export function* problemsToReport(
     yield reported(problems);
   }
   for (const piece of meanings.pieces()) {
-    yield reported(meaningProblems(piece, { doc, meanings, routines }));
+    yield reported(meaningProblems(piece, surroundings));
     for (const offset of unsettledIn(piece, meanings)) {
       filter.doubt(offset);
     }
@@ -124,9 +127,12 @@ interface Surroundings {
   doc: CalDocument;
   meanings: Meanings;
   routines: Routines;
+  /** Of a function that is still easy to follow; undefined when nobody asks. */
+  mostPoints?: number;
 }
 
-function* meaningProblems(piece: Piece, { doc, meanings, routines }: Surroundings): Generator<CodeProblem> {
+function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<CodeProblem> {
+  const { doc, meanings, routines } = surroundings;
   for (const { start, end, code, details = [] } of nameProblems(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
@@ -147,9 +153,22 @@ function* meaningProblems(piece: Piece, { doc, meanings, routines }: Surrounding
     yield* unreachableCode(place, known);
     yield* callProblems(place, known, meanings);
     yield* recordHints(code, known);
+    yield* complexityProblems(code, known, surroundings);
     for (const { start, end, code: problem, types } of typeProblems(place, known)) {
       yield { code: problem, start, end, details: [doc.text.slice(start, end), ...types.map(({ kind }) => kind)] };
     }
+  }
+}
+
+function* complexityProblems(
+  code: CodeWithNames,
+  types: ExpressionTypes,
+  { doc, routines, mostPoints }: Surroundings,
+): Generator<CodeProblem> {
+  const routine =
+    mostPoints && code.place.node.kind === SyntaxKind.Block ? routines.around(code.place.start) : undefined;
+  if (routine && mostPoints) {
+    yield* complexFunctions(doc, { routine, code, types, limit: mostPoints });
   }
 }
 

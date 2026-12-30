@@ -1,11 +1,15 @@
 // Chapter 10, "How often Microsoft does it": what the warnings and hints find in CRONUS. All of it has worked for years, so a check that
 // fires often is a matter of style (SEM-101). Prints numbers; with NAMES=1 also the places.
+import { complexity } from '../src/features/rules/checks/complexity.ts';
 import { ExpressionTypes, callProblems, fitsOptions, isOnlyNote, recordHints } from '../src/index.ts';
 import { count, workspaceOf } from './corpus.ts';
 import { compiledName } from './product/compiled-code.ts';
 import { type CompiledRoutine, bindRoutine, compiledRoutines } from './product/compiled-routines.ts';
 import { tableCaptions } from './product/option-captions.ts';
 import { readProductObjects } from './product/product-objects.ts';
+
+/** Of SEM-110: how many functions have more points than this. */
+const LIMITS = [10, 15, 20, 25, 30, 50];
 
 const objects = readProductObjects();
 const workspace = workspaceOf(objects.map(({ declaration }) => declaration));
@@ -56,6 +60,10 @@ function checkRoutine(routine: CompiledRoutine) {
     if (meaning.is === 'platform function' && !unsure && !mayDiffer && CHECKED.has(meaning.function.name)) {
       count(judged, meaning.function.name);
     }
+  }
+  const points = complexity(whole, types);
+  for (const limit of LIMITS.filter((most) => points > most)) {
+    count(found, `complex-function over ${limit}`);
   }
   const known = {
     table: (id: number) => workspace.object('Table', id),

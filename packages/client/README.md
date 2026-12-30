@@ -36,6 +36,8 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
     "numberRanges": ["50000..99999"],          // rules judge only these objects and fields
     "languages": ["ENU", "DEU"],               // every text and caption should have them
     "rules": {
+      "ms:localizability": "warning",          // a whole family of rules; a single rule counts before it
+      "complex-function": { "limit": 25 },     // how hard a function may be to follow; usually 15
       "commit-in-loop": "off",                 // our import does it on purpose
       "filter-as-value": "error",
       "untranslated-name": { "objectTypes": ["Page"] }

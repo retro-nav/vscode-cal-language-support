@@ -40,14 +40,16 @@ export { isRunByPlatform } from './features/checks/run-by-platform.ts';
 export * from './features/checks/semantic-problems.ts';
 export { syntaxProblems } from './features/checks/syntax-problems.ts';
 export * from './features/checks/type-problems.ts';
-export * from './features/checks/unreachable-code.ts';
+export { unreachableCode } from './features/checks/unreachable-code.ts';
 export * from './meaning/typing/expression-types.ts';
 export * from './features/completion/completion.ts';
 export * from './features/completion/declaring.ts';
 export * from './features/fixes/quick-fixes.ts';
 export * from './features/rename/rename-edits.ts';
 export * from './features/rename/rename-target.ts';
+export { familyOf, modelOf, usualLimit } from './features/rules/code-rules.ts';
 export { FilePattern, pathParts } from './features/rules/file-pattern.ts';
+export { type RuleFamily, familyNames, ruleFamilies } from './features/rules/rule-families.ts';
 export { newRuleFile } from './features/rules/new-rule-file.ts';
 export {
   type ProjectFacts,

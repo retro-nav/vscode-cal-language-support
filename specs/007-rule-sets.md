@@ -3,7 +3,7 @@
 Milestone 7. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [006](006-unused-and-untranslated.md) and [ADR 0006](../docs/decisions/0006-code-rules.md). New rules for code that compiles: first what fails while the program runs, then locking, then what CodeCop and Microsoft's C/AL guidelines ask for. Rules can be switched in families.
 
 **Requirements:** F-RUL-7, and what it changes in F-RUL-2.
-**Rules:** `SEM-061`, `SEM-062`, `SEM-100`, `SEM-101`, `OBJ-066`, and new ones for what is [to be settled first](#to-be-settled-first).
+**Rules:** `SEM-061`, `SEM-062`, `SEM-100`, `SEM-101`, `SEM-110`, `OBJ-066`, and new ones for what is [to be settled first](#to-be-settled-first).
 
 ## How the rules were chosen
 
@@ -51,7 +51,7 @@ About 280 rules were read: all 93 of [CodeCop](https://learn.microsoft.com/en-us
 | `compared-with-true` | `= TRUE` and `= FALSE` | `ms:readability`; guideline *Unnecessary TRUE/FALSE* | 79 | hint |
 | `temporary-without-temp` | a temporary record whose name does not begin with *Temp* | `ms:readability`, AA0073 | to be counted | hint |
 | `needless-begin` | `BEGIN` and `END` around a single statement, unless they decide to which `IF` an `ELSE` belongs | `ms:readability`, AA0005 | to be counted | hint |
-| `complex-function` | a function or trigger that is hard to follow, by [cognitive complexity](#how-hard-a-function-is-to-follow) | `alcops:linter`, LC0090; guideline *Cyclomatic Complexity* | to be counted | hint |
+| `complex-function` | a function or trigger that is hard to follow, by [cognitive complexity](#how-hard-a-function-is-to-follow) | `alcops:linter`, LC0090; guideline *Cyclomatic Complexity* | 1,610 functions | hint |
 
 A rule that is *to be counted* is counted before its message is written. If it fires so often that nobody would read it, it is not built, and the table says so.
 
@@ -97,7 +97,7 @@ Where the C/AL guidelines and CodeCop disagree, C/AL wins: AA0008 wants empty pa
 }
 ```
 
-1. **A family stands in `rules` like a rule,** and takes the same values. What a rule says for itself counts before what its family says, wherever the two stand in the file.
+1. **A family stands in `rules` like a rule,** and takes the same values. What a rule says for itself counts before what its family says, wherever the two stand in the file; what it leaves open, its family decides. A rule that says anything but `off` is on, also when its family is off.
 2. **A name with a colon that is no family is a mistake,** marked like an unknown rule.
 3. **A family says nothing about how serious a rule is** unless the file does. An empty file means what it meant before.
 4. **The action that writes the file** groups the rules by family, with a comment on where each comes from.
@@ -175,7 +175,7 @@ Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pag
 ## Work order
 
 1. **Settle** the questions above, and write the rules of the language with their evidence.
-2. **Families:** the file, the action, the schema, the reports (H4 to H7), with the 19 rules that exist; and `complex-function` with its option (H12).
+2. *Built:* **Families:** the file, the action, the schema, the reports (H4 to H7), with the 19 rules that exist; and `complex-function` with its option (H12). `rules.test.ts` and `complexity.test.ts` prove them; `rule-families.ts` has their names. In 125 files of `cal-open-library` six functions are over the limit.
 3. **Fails while the program runs:** the lengths of texts first, which nothing in the core knows yet; then transactions; then the others (H1 to H3).
 4. **Locks others, or finds the wrong records.**
 5. **CodeCop and the guidelines:** count first, then build.

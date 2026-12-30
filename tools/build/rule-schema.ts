@@ -2,7 +2,15 @@
 // language server marks, with the same code as the build server. Broken JSON and doubled names VS Code marks by itself, with or without a schema.
 import { writeFileSync } from 'node:fs';
 import { ENCODINGS, OBJECT_TYPES, SEVERITIES } from '../../packages/core/src/features/rules/rule-file.ts';
-import { reportedProblems, ruleCodes, usualSeverity } from '../../packages/core/src/index.ts';
+import {
+  familyNames,
+  familyOf,
+  reportedProblems,
+  ruleCodes,
+  ruleFamilies,
+  usualLimit,
+  usualSeverity,
+} from '../../packages/core/src/index.ts';
 
 const offered = (values: readonly string[], description?: string) => ({
   ...(description && { markdownDescription: description }),
@@ -21,6 +29,12 @@ const limits = {
     'The rule counts only in objects and fields with these numbers, such as `"50000..59999"`.',
   ),
 };
+
+const limit = { markdownDescription: 'More than this is found: a whole number from 1 on.' };
+const settingOf = (markdownDescription: string, properties: object = limits) => ({
+  markdownDescription,
+  anyOf: [{ enum: ['off', ...SEVERITIES] }, { type: 'object', properties }, {}],
+});
 
 const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -54,15 +68,19 @@ const schema = {
     ),
     rules: {
       description: 'What is different from the usual, rule by rule.',
-      properties: Object.fromEntries(
-        ruleCodes.map((code) => [
-          code,
-          {
-            markdownDescription: `Finds ${reportedProblems[code].finds} (${reportedProblems[code].rule}). Usually: \`${usualSeverity(code)}\`.`,
-            anyOf: [{ enum: ['off', ...SEVERITIES] }, { type: 'object', properties: limits }, {}],
-          },
+      properties: Object.fromEntries([
+        ...familyNames.map((family) => [
+          family,
+          settingOf(`${ruleFamilies[family]}. What a rule says for itself counts before this.`),
         ]),
-      ),
+        ...ruleCodes.map((code) => [
+          code,
+          settingOf(
+            `Finds ${reportedProblems[code].finds} (${familyOf(code)}, ${reportedProblems[code].rule}). Usually: \`${usualSeverity(code)}\`.`,
+            usualLimit(code) === undefined ? limits : { ...limits, limit },
+          ),
+        ]),
+      ]),
     },
   },
 };

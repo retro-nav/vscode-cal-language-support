@@ -97,8 +97,449 @@
     "rules": {
       "description": "What is different from the usual, rule by rule.",
       "properties": {
+        "ms:design": {
+          "markdownDescription": "After CodeCop, the rules of Microsoft for AL, and its guidelines for C/AL: design. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "ms:localizability": {
+          "markdownDescription": "After CodeCop and the guidelines: texts for users in several languages. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "alcops:platform": {
+          "markdownDescription": "After ALCops, a collection of the community for AL: what the platform does with the code. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "alcops:linter": {
+          "markdownDescription": "After ALCops: speed, translations, and code that is hard to follow. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "cal:transactions": {
+          "markdownDescription": "Our own: what is written, locked and undone together. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "cal:translations": {
+          "markdownDescription": "Our own: texts that differ between languages. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "cal:unused": {
+          "markdownDescription": "Our own: what nothing in the project uses. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
         "field-not-calculated": {
-          "markdownDescription": "Finds CALCFIELDS or SETAUTOCALCFIELDS on a field that is neither a FlowField nor a BLOB (SEM-051). Usually: `warning`.",
+          "markdownDescription": "Finds CALCFIELDS or SETAUTOCALCFIELDS on a field that is neither a FlowField nor a BLOB (ms:design, SEM-051). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -161,7 +602,7 @@
           ]
         },
         "too-many-key-values": {
-          "markdownDescription": "Finds GET with more values than the primary key has fields (SEM-053). Usually: `warning`.",
+          "markdownDescription": "Finds GET with more values than the primary key has fields (alcops:platform, SEM-053). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -224,7 +665,7 @@
           ]
         },
         "filter-as-value": {
-          "markdownDescription": "Finds SETRANGE with a filter, which it takes as a value (SEM-055). Usually: `warning`.",
+          "markdownDescription": "Finds SETRANGE with a filter, which it takes as a value (alcops:platform, SEM-055). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -287,7 +728,7 @@
           ]
         },
         "formula-in-one-language": {
-          "markdownDescription": "Finds date formulas without <…>, which are read in the language of the user (SEM-056). Usually: `warning`.",
+          "markdownDescription": "Finds date formulas without <…>, which are read in the language of the user (ms:localizability, SEM-056). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -350,7 +791,7 @@
           ]
         },
         "placeholder-without-value": {
-          "markdownDescription": "Finds texts with a placeholder, such as %2, that gets no value (SEM-057). Usually: `warning`.",
+          "markdownDescription": "Finds texts with a placeholder, such as %2, that gets no value (ms:design, SEM-057). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -413,7 +854,7 @@
           ]
         },
         "placeholders-differ": {
-          "markdownDescription": "Finds translations with other placeholders than the original (SEM-057). Usually: `warning`.",
+          "markdownDescription": "Finds translations with other placeholders than the original (cal:translations, SEM-057). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -476,7 +917,7 @@
           ]
         },
         "option-captions-differ": {
-          "markdownDescription": "Finds more or fewer option captions than options (SEM-058). Usually: `warning`.",
+          "markdownDescription": "Finds more or fewer option captions than options (ms:localizability, SEM-058). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -539,7 +980,7 @@
           ]
         },
         "missing-translation": {
-          "markdownDescription": "Finds texts and captions that lack one of the \"languages\" of the project, but not controls and fields without any caption (DCL-017). Usually: `warning`.",
+          "markdownDescription": "Finds texts and captions that lack one of the \"languages\" of the project, but not controls and fields without any caption (alcops:linter, DCL-017). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -602,7 +1043,7 @@
           ]
         },
         "untranslated-name": {
-          "markdownDescription": "Finds names that are never translated, as from FIELDNAME, in texts for users (SEM-072). Usually: `warning`.",
+          "markdownDescription": "Finds names that are never translated, as from FIELDNAME, in texts for users (ms:localizability, SEM-072). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [
@@ -665,7 +1106,7 @@
           ]
         },
         "locked-after-reading": {
-          "markdownDescription": "Finds LOCKTABLE after the table was read (SEM-066). Usually: `hint`.",
+          "markdownDescription": "Finds LOCKTABLE after the table was read (cal:transactions, SEM-066). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -728,7 +1169,7 @@
           ]
         },
         "commit-in-loop": {
-          "markdownDescription": "Finds COMMIT in a loop (SEM-073). Usually: `hint`.",
+          "markdownDescription": "Finds COMMIT in a loop (cal:transactions, SEM-073). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -791,7 +1232,7 @@
           ]
         },
         "count-compared-with-zero": {
-          "markdownDescription": "Finds COUNT compared with 0, where ISEMPTY is faster (SEM-080). Usually: `hint`.",
+          "markdownDescription": "Finds COUNT compared with 0, where ISEMPTY is faster (alcops:linter, SEM-080). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -854,7 +1295,7 @@
           ]
         },
         "calculated-in-loop": {
-          "markdownDescription": "Finds CALCFIELDS in every round of a loop, where SETAUTOCALCFIELDS before it is faster (SEM-081). Usually: `hint`.",
+          "markdownDescription": "Finds CALCFIELDS in every round of a loop, where SETAUTOCALCFIELDS before it is faster (alcops:platform, SEM-081). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -917,7 +1358,7 @@
           ]
         },
         "findfirst-before-loop": {
-          "markdownDescription": "Finds FINDFIRST before a loop, where FINDSET belongs (SEM-082). Usually: `hint`.",
+          "markdownDescription": "Finds FINDFIRST before a loop, where FINDSET belongs (ms:design, SEM-082). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -980,7 +1421,7 @@
           ]
         },
         "findset-without-loop": {
-          "markdownDescription": "Finds FINDSET without a loop behind it (SEM-082). Usually: `hint`.",
+          "markdownDescription": "Finds FINDSET without a loop behind it (ms:design, SEM-082). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -1042,8 +1483,74 @@
             {}
           ]
         },
+        "complex-function": {
+          "markdownDescription": "Finds functions and triggers with many conditions and loops in one another (alcops:linter, SEM-110). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                },
+                "limit": {
+                  "markdownDescription": "More than this is found: a whole number from 1 on."
+                }
+              }
+            },
+            {}
+          ]
+        },
         "unused-object": {
-          "markdownDescription": "Finds objects that nothing in the project uses. Web services, job queues, layouts in the database and extensions are not seen (RES-030). Usually: `hint`.",
+          "markdownDescription": "Finds objects that nothing in the project uses. Web services, job queues, layouts in the database and extensions are not seen (cal:unused, RES-030). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -1106,7 +1613,7 @@
           ]
         },
         "unused-field": {
-          "markdownDescription": "Finds fields that nothing in the project uses. Web services, layouts in the database and extensions are not seen (RES-030). Usually: `hint`.",
+          "markdownDescription": "Finds fields that nothing in the project uses. Web services, layouts in the database and extensions are not seen (cal:unused, RES-030). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -1169,7 +1676,7 @@
           ]
         },
         "unused-function": {
-          "markdownDescription": "Finds functions that others may call, but nothing in the project does. Web services, job queues and extensions are not seen (RES-030). Usually: `hint`.",
+          "markdownDescription": "Finds functions that others may call, but nothing in the project does. Web services, job queues and extensions are not seen (cal:unused, RES-030). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -1232,7 +1739,7 @@
           ]
         },
         "useless-silencing": {
-          "markdownDescription": "Finds comments // cal-off that silence nothing any more (FMT-061). Usually: `hint`.",
+          "markdownDescription": "Finds comments // cal-off that silence nothing any more (cal:unused, FMT-061). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [

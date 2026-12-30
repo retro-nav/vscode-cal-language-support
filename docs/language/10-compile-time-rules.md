@@ -84,6 +84,14 @@ These are no mistakes, and no source says that C/SIDE minds. The editor only fad
 | **SEM-094** | a `LOCAL` function that nothing in its object names, itself aside, and that the platform does not call (DCL-032). A text that is only its name counts as a use: a button of a notification names its function so | follows from DCL-020, DCL-032 |
 | **SEM-092** | code behind a statement that always ends the function, the trigger or the round of the loop (STM-043) | follows from STM-043 |
 
+### A matter of taste
+
+What a project may want to know about its code, by our own definition and not by one of C/AL. Each of these is a rule that a project switches on.
+
+| Rule | What | Evidence |
+| --- | --- | --- |
+| **SEM-110** | how hard a function or trigger is to follow: every condition and loop counts 1, and 1 more for each that it stands in; a run of the same logical operator 1; a call of itself 1; an `IF` that only leaves nothing. [The table](../../specs/007-rule-sets.md#how-hard-a-function-is-to-follow) | our definition, after [ALCops](https://alcops.dev/docs/analyzers/lintercop/lc0090/) |
+
 ### How often Microsoft does it
 
 Rows with a code were counted by the checks themselves in 55,587 functions of CRONUS (`product-warnings`), the others by text search, so approximately. A check that fires often on code that has worked for years is a matter of style, whatever its reasoning. If this column is large, it is at most a **hint**. Since milestone 5 all of these are code rules, and none counts without the project's rule file ([ADR 0006](../decisions/0006-code-rules.md)).
@@ -106,6 +114,7 @@ Rows with a code were counted by the checks themselves in 55,587 functions of CR
 | `useless-silencing` (FMT-061) | none: our own comment | hint. Only where the check it names counts and could look: not behind a syntax error, nor where the rule is off or normal |
 | `unused-object`, `unused-field`, `unused-function` (RES-030) | not measured: nobody uses all of the standard application | hint. No source can prove that something is unused (RES-032) |
 | `calculated-in-loop` (SEM-081) | 140 of 1,904 | hint |
+| `complex-function` (SEM-110) | 1,610 functions of 55,587 have more than 15 points, 798 more than 25, 243 more than 50 | hint, limit 15 |
 | `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | not built: style |
 | `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | not built: style; most are temporary records or filtered by the caller |
 | `GET` without using its result | 6,728 | not a mistake: it stops with an error when nothing is found (EXP-023) |

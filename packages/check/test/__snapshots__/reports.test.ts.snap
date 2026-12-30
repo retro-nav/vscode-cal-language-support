@@ -1,0 +1,226 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`E13: reports are the same on every system, byte for byte 1`] = `
+"B/c.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
+a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
+a/z.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
+b/a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
+::error file=B/c.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
+::error file=a.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
+::error file=a/z.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
+::error file=b/a.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "x",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "cal-check",
+          "version": "x",
+          "informationUri": "https://github.com/retro-nav/vscode-cal-language-support",
+          "rules": [
+            {
+              "id": "unknown-name",
+              "shortDescription": {
+                "text": "There is no '…' that can be used here."
+              },
+              "fullDescription": {
+                "text": "There is no '…' that can be used here."
+              },
+              "help": {
+                "text": "See https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/10-compile-time-rules.md"
+              },
+              "helpUri": "https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/10-compile-time-rules.md"
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "unknown-name",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "There is no 'Nowhere' that can be used here."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "B/c.txt"
+                },
+                "region": {
+                  "startLine": 7,
+                  "startColumn": 7,
+                  "endLine": 7,
+                  "endColumn": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "967a0c6b6577c0044d0874055d5fb2a7:1"
+          }
+        },
+        {
+          "ruleId": "unknown-name",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "There is no 'Nowhere' that can be used here."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "a.txt"
+                },
+                "region": {
+                  "startLine": 7,
+                  "startColumn": 7,
+                  "endLine": 7,
+                  "endColumn": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d325a6f7378664a5463c0427c60de8ca:1"
+          }
+        },
+        {
+          "ruleId": "unknown-name",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "There is no 'Nowhere' that can be used here."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "a/z.txt"
+                },
+                "region": {
+                  "startLine": 7,
+                  "startColumn": 7,
+                  "endLine": 7,
+                  "endColumn": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "525bcab2c962ec3f5abd7c5ef7ce1afe:1"
+          }
+        },
+        {
+          "ruleId": "unknown-name",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "There is no 'Nowhere' that can be used here."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "b/a.txt"
+                },
+                "region": {
+                  "startLine": 7,
+                  "startColumn": 7,
+                  "endLine": 7,
+                  "endColumn": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "344d2f5b9ae3522078f8f7fe8842cdcd:1"
+          }
+        }
+      ]
+    }
+  ]
+}
+[
+  {
+    "description": "There is no 'Nowhere' that can be used here.",
+    "check_name": "unknown-name",
+    "fingerprint": "967a0c6b6577c0044d0874055d5fb2a7",
+    "severity": "major",
+    "location": {
+      "path": "B/c.txt",
+      "lines": {
+        "begin": 7
+      }
+    }
+  },
+  {
+    "description": "There is no 'Nowhere' that can be used here.",
+    "check_name": "unknown-name",
+    "fingerprint": "d325a6f7378664a5463c0427c60de8ca",
+    "severity": "major",
+    "location": {
+      "path": "a.txt",
+      "lines": {
+        "begin": 7
+      }
+    }
+  },
+  {
+    "description": "There is no 'Nowhere' that can be used here.",
+    "check_name": "unknown-name",
+    "fingerprint": "525bcab2c962ec3f5abd7c5ef7ce1afe",
+    "severity": "major",
+    "location": {
+      "path": "a/z.txt",
+      "lines": {
+        "begin": 7
+      }
+    }
+  },
+  {
+    "description": "There is no 'Nowhere' that can be used here.",
+    "check_name": "unknown-name",
+    "fingerprint": "344d2f5b9ae3522078f8f7fe8842cdcd",
+    "severity": "major",
+    "location": {
+      "path": "b/a.txt",
+      "lines": {
+        "begin": 7
+      }
+    }
+  }
+]
+##vso[task.logissue type=error;sourcepath=B/c.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
+##vso[task.logissue type=error;sourcepath=a.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
+##vso[task.logissue type=error;sourcepath=a/z.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
+##vso[task.logissue type=error;sourcepath=b/a.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="4" failures="4" skipped="0">
+  <testsuite name="cal-check" tests="4" failures="4" skipped="0">
+    <testcase classname="B/c.txt" name="unknown-name (7:7)">
+      <failure message="There is no 'Nowhere' that can be used here.">B/c.txt:7:7: error unknown-name</failure>
+    </testcase>
+    <testcase classname="a.txt" name="unknown-name (7:7)">
+      <failure message="There is no 'Nowhere' that can be used here.">a.txt:7:7: error unknown-name</failure>
+    </testcase>
+    <testcase classname="a/z.txt" name="unknown-name (7:7)">
+      <failure message="There is no 'Nowhere' that can be used here.">a/z.txt:7:7: error unknown-name</failure>
+    </testcase>
+    <testcase classname="b/a.txt" name="unknown-name (7:7)">
+      <failure message="There is no 'Nowhere' that can be used here.">b/a.txt:7:7: error unknown-name</failure>
+    </testcase>
+  </testsuite>
+</testsuites>
+"
+`;

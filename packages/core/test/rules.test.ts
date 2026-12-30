@@ -343,3 +343,21 @@ test('FMT-061, SEM-100: nothing is said where nobody can know whether the commen
   expect(saidAbout(silenced(comment, 'EXIT;', 130001), all)).toEqual([]);
   expect(saidAbout(silenced('// cal-off commit-in-loop', 'EXIT;'), all)).toEqual([]);
 });
+
+test('FMT-061, SEM-100: a comment is not called useless where another object is missing or a syntax error hides something', () => {
+  const all: RuleSettings = { ownNumbers: [], rules: {} };
+  const withVariable = (variable: string, comment: string, code: string) =>
+    silenced(comment, code).replace('Go@1();', `Go@1();\n    VAR\n      ${variable};`);
+  for (const text of [
+    withVariable('R@1000 : Record 18', '// cal-off too-many-key-values: a', 'R.GET(1,2,3);'),
+    withVariable('R@1000 : Record 18', '// cal-off unknown-name: a', 'R.VALIDATE(Foo);'),
+    withVariable('C@1000 : Codeunit 90', '// cal-off too-few-arguments: a', 'C.Run2(1);'),
+    silenced('// cal-off unknown-name: a', 'Foo := 1;').replace(
+      '  {\n    PROC',
+      '  {\n    VAR\n      X@1 : ;;; Integer;\n\n    PROC',
+    ),
+  ]) {
+    expect(saidAbout(text, all), text).toEqual([]);
+  }
+  expect(saidAbout(withVariable('I@1000 : Integer', '// cal-off unknown-name: a', 'I := 1;'), all)).toHaveLength(1);
+});

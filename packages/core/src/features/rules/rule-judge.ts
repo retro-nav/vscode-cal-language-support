@@ -69,6 +69,12 @@ export class RuleJudge {
     return isMeant ? severity : undefined;
   }
 
+  /** By the numbers of the project; without any, everything is. */
+  isOurs(offset: number): boolean {
+    const object = this.objects.find(({ place }) => covers(place, offset));
+    return !object || this.isInside(this.settings.ownNumbers, object, offset);
+  }
+
   /** A field of ours in a table of somebody else is ours, with all that stands in it. */
   private isInside(ranges: NumberRanges, object: JudgedObject, offset: number): boolean {
     if (isOwnNumber(ranges, object.id)) {

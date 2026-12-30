@@ -1,16 +1,17 @@
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASELINE_FILE, Baseline, type JsonMistake, Lines, readBaseline } from '@cal/core';
 import { fileOf, isInside } from '@cal/workspace';
 import type { Connection } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import { type FileContent, contentOf, toDiagnostic } from './project-file.ts';
+import { type FileContent, contentOf, projectFileIn, toDiagnostic } from './project-file.ts';
+
+const MISSPELT = `This file does not count: its name has to be ${BASELINE_FILE}, in small letters.`;
 
 /** The findings that the project accepts, as they are saved, so that the editor leaves out what the build server leaves out (F-RUL-4). */
 export class BaselineFile {
   private readonly connection: Connection;
   private readonly folders: () => string[];
-  /** The file that counts, whether it exists or not. */
+  /** The first one that exists. */
   private path: string | undefined;
   private content: FileContent | undefined;
   private marked: string | undefined;
@@ -25,15 +26,17 @@ export class BaselineFile {
 
   /** The file, or a folder that may have held it. */
   mayConcern(uri: string): boolean {
-    const file = fileOf(uri);
-    return this.folders().some((folder) => join(folder, BASELINE_FILE) === file || isInside(folder, file));
+    const file = fileOf(uri).toLowerCase();
+    return this.folders()
+      .map((folder) => join(folder, BASELINE_FILE).toLowerCase())
+      .some((path) => path === file || isInside(path, file));
   }
 
   /** False when all is as it was. */
   read(): boolean {
-    const paths = this.folders().map((folder) => join(folder, BASELINE_FILE));
-    const path = paths.find((candidate) => existsSync(candidate));
-    const content = path === undefined ? undefined : contentOf(path);
+    const [file] = this.folders().flatMap((folder) => projectFileIn(folder, BASELINE_FILE) ?? []);
+    const path = file?.path;
+    const content = file && (file.isMisspelt ? { failure: MISSPELT } : contentOf(file.path));
     if (path === this.path && JSON.stringify(content) === JSON.stringify(this.content)) {
       return false;
     }

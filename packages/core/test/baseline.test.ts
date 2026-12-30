@@ -4,9 +4,9 @@ import {
   Baseline,
   CalDocument,
   type FindingKey,
+  FindingKeys,
   Meanings,
   everyRule,
-  findingKey,
   problemsToReport,
   readBaseline,
   syntaxProblems,
@@ -21,7 +21,8 @@ function keysOf(text: string, code = 'commit-in-loop'): FindingKey[] {
     ...syntaxProblems(doc),
     ...[...problemsToReport(doc, new Meanings(doc, NOTHING_ELSE), { rules: everyRule })].flat(),
   ];
-  return found.filter((problem) => problem.code === code).map((problem) => findingKey(doc, problem));
+  const keys = new FindingKeys(doc);
+  return found.filter((problem) => problem.code === code).map((problem) => keys.of(problem));
 }
 function read(text: string): Baseline {
   const result = readBaseline(text);
@@ -176,4 +177,28 @@ test('a mistake in the file, as after a merge, is marked at its place, and then 
   expect(mistakesIn('{ "accepted": {} }')).toHaveLength(1);
   expect(mistakesIn('{ "version": 2, "accepted": {} }').map(([place]) => place)).toEqual(['2']);
   expect(mistakesIn('<<<<<<< HEAD')).toHaveLength(1);
+});
+
+test('F-RUL-4: of findings about a comment the comment tells one from another', () => {
+  const [first] = keysOf(codeunit(go('// cal-off commit-in-loop: a\n      EXIT;')), 'useless-silencing');
+  const [second] = keysOf(codeunit(go('// cal-off  filter-as-value:  A\n      EXIT;')), 'useless-silencing');
+  expect([first.text, second.text]).toEqual(['// cal-off commit-in-loop: a', '// cal-off filter-as-value: a']);
+});
+
+test('F-RUL-4: a translation that loses one more placeholder is new', () => {
+  const constant = (danish: string) =>
+    codeunit(`    VAR
+      Text001@1000 : TextConst 'DAN=${danish};ENU=%1 of %2';
+`);
+  const [accepted] = keysOf(constant('%1'), 'placeholders-differ');
+  expect(accepted).toMatchObject({ place: 'text001', text: 'dan lacks %2' });
+  expect(Baseline.of([accepted]).compare(keysOf(constant('ingen'), 'placeholders-differ')).isNew).toEqual([true]);
+});
+
+test('Q-PER-1: a baseline is asked quickly whether it accepts anything of a kind in an object', () => {
+  const [key] = keysOf(codeunit(go(LOOP)));
+  const accepted = Baseline.of([key]);
+  expect(accepted.mayAccept('Codeunit 50000', 'commit-in-loop')).toBe(true);
+  expect(accepted.mayAccept('Codeunit 50001', 'commit-in-loop')).toBe(false);
+  expect(accepted.mayAccept('Codeunit 50000', 'unknown-name')).toBe(false);
 });

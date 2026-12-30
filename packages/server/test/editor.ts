@@ -10,7 +10,7 @@ import {
   createConnection,
   createProtocolConnection,
 } from 'vscode-languageserver/node';
-import { serve } from '../src/main.ts';
+import { serve } from '../src/serve.ts';
 import { SEEKER, WORKER } from '../../workspace/test/programs.ts';
 
 export { makeTemporaryFolder, removeFolder } from '../../workspace/test/folder.ts';

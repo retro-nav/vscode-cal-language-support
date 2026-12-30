@@ -1,5 +1,6 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
+import type { Binding } from '../../meaning/binding/binding.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
 import { callProblems } from '../rules/checks/call-problems.ts';
@@ -8,7 +9,7 @@ import { type CheckSettings, RuleJudge } from '../rules/rule-judge.ts';
 import { obsoleteNames } from '../checks/obsolete-names.ts';
 import { entriesIn } from '../../document/entries.ts';
 import { type Severity, isNormalInTests, isRuleCode } from '../rules/code-rules.ts';
-import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
+import { type ReportedProblemCode, isReportedCode, lookOf } from './problem-list.ts';
 import { recordHints } from '../rules/checks/record-hints.ts';
 import { routineProblems } from '../checks/routine-problems.ts';
 import { Routines } from '../checks/routines.ts';
@@ -61,9 +62,35 @@ export function* problemsToReport(
   }
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
+    for (const { place, names } of piece.code) {
+      if (!names.every((name) => isSettled(name, meanings))) {
+        filter.doubt(place.start);
+      }
+    }
   }
   const counts = (code: ReportedProblemCode, start: number) => judged({ code, start, end: start }).length > 0;
-  yield [...unneededSilencings(filter, counts)].flatMap(judged);
+  for (const routine of routines.all) {
+    yield [...unneededSilencings(filter.unneededIn(routine), counts)].flatMap(judged);
+  }
+}
+
+/** Nothing about it depends on an object that is missing, exists twice, or has errors. */
+function isSettled({ meaning, unsure, mayDiffer }: Binding, meanings: Meanings): boolean {
+  if (unsure || mayDiffer || meaning.is === 'unknown') {
+    return false;
+  }
+  if (meaning.is === 'object' || meaning.is === 'trigger event') {
+    return meaning.object !== undefined;
+  }
+  return meaning.is !== 'platform function' || !meaning.table || meanings.table(meaning.table) !== undefined;
+}
+
+/** For a report on a whole project, which leaves out what is only unused or old in objects of others (F-WSP-12). An error there may come from a change of ours. */
+export function problemsOfProject(doc: CalDocument, meanings: Meanings, settings: CheckSettings): ReportedProblem[] {
+  const judge = settings.rules && new RuleJudge(doc, settings.rules);
+  return [...problemsToReport(doc, meanings, settings)]
+    .flat()
+    .filter(({ code, start }) => lookOf(code) === undefined || !judge || judge.isOurs(start));
 }
 
 interface Surroundings {
@@ -113,8 +140,11 @@ function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodePr
 }
 
 /** Of a check that does not count there nobody knows whether it would find something. */
-function* unneededSilencings(filter: ReportFilter, counts: (code: ReportedProblemCode, start: number) => boolean) {
-  for (const { place, codes } of filter.unneeded()) {
+function* unneededSilencings(
+  unneeded: Iterable<{ place: Placed; codes: string[] }>,
+  counts: (code: ReportedProblemCode, start: number) => boolean,
+) {
+  for (const { place, codes } of unneeded) {
     const { start } = place;
     const useless = codes.filter((code) => canBeSilenced(code) && counts(code, start));
     if (useless.length) {

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   Lines,
@@ -13,7 +13,7 @@ import {
 import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside } from '@cal/workspace';
 import { type Connection, type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import { type FileContent, contentOf, toDiagnostic } from './project-file.ts';
+import { type FileContent, contentOf, projectFileIn, toDiagnostic } from './project-file.ts';
 
 /** What stands in a rule file, or why it cannot count. */
 type Content = FileContent | { misspelt: true };
@@ -168,19 +168,11 @@ function toWarning(content: Content, counting: string | undefined): Diagnostic {
   return toDiagnostic(place, new Lines(''), DiagnosticSeverity.Warning);
 }
 
-/** At most one that counts. On Windows and Mac a file is found under any spelling, on a Linux build server only under its own. */
+/** At most one that counts. */
 function ruleFilesIn(folder: string): [string, Content][] {
-  const names = namesIn(folder).filter((name) => name.toLowerCase() === RULE_FILE);
-  if (names.length && !names.includes(RULE_FILE)) {
-    return [[join(folder, names[0]), { misspelt: true }]];
+  const file = projectFileIn(folder, RULE_FILE);
+  if (!file) {
+    return [];
   }
-  return names.length ? [[join(folder, RULE_FILE), contentOf(join(folder, RULE_FILE))]] : [];
-}
-
-function namesIn(folder: string): string[] {
-  try {
-    return readdirSync(folder);
-  } catch {
-    return []; // the index says that this folder cannot be read
-  }
+  return [[file.path, file.isMisspelt ? { misspelt: true } : contentOf(file.path)]];
 }

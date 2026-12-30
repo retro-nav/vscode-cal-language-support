@@ -36,3 +36,11 @@ test('ADR 0006: what belongs to the language knows nothing of the rules, which o
 test('ADR 0006: the workspace needs only the core and Node, so that a program without an editor can use it', () => {
   expect(importsOf('workspace').filter((module) => !module.startsWith('node:'))).toEqual(['@cal/core']);
 });
+
+test('ADR 0006: cal-check knows neither the editor nor its server', () => {
+  expect(importsOf('check').filter((module) => !module.startsWith('node:'))).toEqual([
+    '../package.json',
+    '@cal/core',
+    '@cal/workspace',
+  ]);
+});

@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import type { FoldingRange, PublishDiagnosticsParams } from 'vscode-languageserver/node';
-import { isRuleCode, problems, reportedProblems } from '@cal/core';
+import { isRuleCode, pageOf, problems, reportedProblems } from '@cal/core';
 import { connectEditor, initialize, makeTemporaryFolder, openDocument, removeFolder } from './editor.ts';
 
 const editor = connectEditor('');
@@ -77,10 +77,8 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
   expect(link.startsWith(root)).toBe(true);
   expect(readFileSync(link.slice(root.length), 'utf8')).toContain(`**${problems['semicolon-before-else'].rule}**`);
   const known = { ...problems, ...reportedProblems };
-  const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
   for (const [code, { rule }] of Object.entries(known)) {
-    const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
-    expect(readFileSync(`docs/language/${file}.md`, 'utf8'), code).toContain(`**${rule}**`);
+    expect(readFileSync(pageOf(code).slice(root.length), 'utf8'), code).toContain(`**${rule}**`);
   }
   const settings = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration
     .properties;

@@ -19,7 +19,7 @@ export interface CheckResult {
   failed: ReadonlyMap<string, string>;
 }
 
-/** Everything that the editor would show in the files of the workspace. Every file has to be read before. */
+/** Everything that the editor would show in the files of the workspace, but for what is only unused or old in objects of others. Every file has to be read before. */
 export async function checkFiles(
   index: Index,
   program: string,

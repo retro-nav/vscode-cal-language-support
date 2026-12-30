@@ -28,6 +28,7 @@ jobs:
       - run: docker compose --profile tools run --rm corpus-completion
       - run: docker compose --profile tools run --rm corpus-problems
       - run: docker compose --profile tools run --rm corpus-check
+      - run: docker compose --profile tools run --rm corpus-editor
       - run: docker compose --profile tools run --rm corpus-rename
       - run: docker compose --profile tools run --rm corpus-fixes
       # The files are at fixed commits, so they are downloaded again only when the list changes.
@@ -38,13 +39,15 @@ jobs:
       - run: docker compose --profile tools run --rm samples-fetch
       - run: docker compose --profile tools run --rm corpus-samples
       - run: docker compose --profile tools run --rm package
+      # The one known finding in Microsoft's code has to appear in GitHub as an annotation (E11).
+      - run: docker compose --profile tools run --rm check-image
       - uses: actions/upload-artifact@v4
         with:
           name: cal-language
           path: dist/cal-language.vsix
 
   # Installs the package from above in VS Code on each system. Containers are Linux, so on Windows and Mac
-  # this and the tests of workspace and server run on the machine itself (ADR 0003); on Linux `check` has run them.
+  # this and the tests of workspace, server and cal-check run on the machine itself (ADR 0003); on Linux `check` has run them.
   vscode:
     name: VS Code on ${{ matrix.system }}
     needs: check
@@ -76,6 +79,6 @@ jobs:
       - if: matrix.system != 'Linux'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - if: matrix.system != 'Linux'
-        run: node node_modules/vitest/vitest.mjs run packages/workspace/test packages/server/test
+        run: node node_modules/vitest/vitest.mjs run packages/workspace/test packages/server/test packages/check/test
       - if: matrix.system != 'Linux'
         run: node tools/vscode-test/run.ts

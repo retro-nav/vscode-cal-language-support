@@ -187,6 +187,13 @@ services:
     network_mode: none
     command: node packages/workspace/checks/compare-check.ts corpus/cal-open-library
 
+  # The editor shows in real files what cal-check reports (E12)
+  corpus-editor:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/check/checks/compare-editor.ts corpus/cal-open-library
+
   # Mistakes are made in real files, and the quick fixes must repair them (D9)
   corpus-fixes:
     <<: *node
@@ -245,6 +252,17 @@ services:
     profiles: [tools]
     network_mode: none
     command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --out ../../dist/cal-language.vsix"
+
+  # cal-check in its container, as a build server runs it: without network, and the project cannot be written (E13a). Run `package` first.
+  check-image:
+    build:
+      context: dist/cal-check
+    image: cal-check
+    profiles: [tools]
+    network_mode: none
+    volumes:
+      - .:/project:ro
+    command: cal-check corpus/cal-open-library --format github --fail-on never
 
   # Installs dist/cal-language.vsix in a real VS Code, without network (A14). Run `package` first.
   test-vscode:

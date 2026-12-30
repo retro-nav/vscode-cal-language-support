@@ -1,11 +1,14 @@
 import {
   type CodeProblem,
   type FindingKey,
+  FindingKeys,
   type Look,
   type Severity,
   isRuleCode,
-  problems,
-  reportedProblems,
+  lookOf,
+  messageOf,
+  pageOf,
+  shownAs,
   syntaxProblems,
 } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
@@ -13,19 +16,6 @@ import type { OpenDocument } from '../session/open-document.ts';
 import { withKeys, withoutAccepted } from '../session/accepted-problems.ts';
 import type { Session } from '../session/session.ts';
 import type { Settings } from '../session/settings.ts';
-
-const RULES_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
-/** The chapter that has the rules of each prefix. */
-const CHAPTERS: Record<string, string> = {
-  FMT: '01-source-format',
-  LEX: '02-lexical',
-  TYP: '03-types',
-  EXP: '04-expressions',
-  STM: '05-statements',
-  DCL: '06-declarations',
-  OBJ: '07-objects',
-  SEM: '10-compile-time-rules',
-};
 
 const SEVERITY: Record<Look | Severity, DiagnosticSeverity> = {
   error: DiagnosticSeverity.Error,
@@ -42,8 +32,6 @@ const TAGS: { [look in Look]?: DiagnosticTag[] } = {
 /** A code rule brings its own severity. */
 type ShownProblem = CodeProblem & { severity?: Severity; key?: FindingKey };
 
-const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
-
 /** VS Code shows no more in one file either. Sending thousands with every key would delay it (Q-PER-1). */
 const MAX_SHOWN = 1000;
 
@@ -51,7 +39,7 @@ const MAX_SHOWN = 1000;
 export function publishProblems(session: Session, document: OpenDocument) {
   const { connection, settings, deletedObjects } = session;
   const { accepted } = session.baselineFile;
-  const ofSyntax = withKeys(document.doc, syntaxProblems(document.doc), accepted);
+  const ofSyntax = withKeys(syntaxProblems(document.doc), new FindingKeys(document.doc), accepted);
   const found: ShownProblem[] = [...ofSyntax, ...document.problemsOfMeaning];
   const problems = withoutAccepted(found, accepted)
     .filter(({ code }) => isShown(code, settings))
@@ -89,12 +77,11 @@ function limited(found: Candidate[]): Diagnostic[] {
   return [...shown, rest];
 }
 
-const severityOf = ({ code, severity }: ShownProblem): DiagnosticSeverity =>
-  SEVERITY[severity ?? RULES[code].look ?? 'error'];
+const severityOf = (problem: ShownProblem): DiagnosticSeverity => SEVERITY[shownAs(problem)];
 
 function toDiagnostic(document: OpenDocument, problem: ShownProblem): Diagnostic {
-  const { code, start, end, details = [] } = problem;
-  const { rule, message, look } = RULES[code];
+  const { code, start, end } = problem;
+  const look = lookOf(code);
   const tags = look && TAGS[look];
   return {
     range: document.range(start, end),
@@ -102,7 +89,7 @@ function toDiagnostic(document: OpenDocument, problem: ShownProblem): Diagnostic
     ...(tags && { tags }),
     source: 'C/AL',
     code,
-    codeDescription: { href: `${RULES_URL}${CHAPTERS[rule.slice(0, 3)]}.md` },
-    message: message.replace(/\{(\d)\}/g, (_, index) => details[Number(index)] ?? ''),
+    codeDescription: { href: pageOf(code) },
+    message: messageOf(problem),
   };
 }

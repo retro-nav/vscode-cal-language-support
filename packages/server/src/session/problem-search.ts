@@ -1,7 +1,7 @@
-import { type Baseline, problemsToReport } from '@cal/core';
+import { type Baseline, FindingKeys, problemsToReport } from '@cal/core';
 import { withKeys } from './accepted-problems.ts';
 import { SLICE_MS, fileOf } from '@cal/workspace';
-import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
+import type { FoundProblem, OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
 
 const SETTLE_MS = 300;
@@ -129,13 +129,15 @@ export class ProblemSearch {
 
   /** False when something has changed meanwhile, so that the search is over. */
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
-    const found = [];
+    const found: FoundProblem[] = [];
     const { index, settings } = this.session;
     const { testCode } = settings;
+    const { accepted } = this.session.baselineFile;
+    const keys = new FindingKeys(document.doc);
     const rules = this.isChecked(document.uri) ? settings.rules : undefined;
     try {
       for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules })) {
-        found.push(...problems);
+        found.push(...withKeys(problems, keys, accepted));
         if (!(await this.mayGoOn(run, generation))) {
           return false;
         }
@@ -143,7 +145,7 @@ export class ProblemSearch {
     } catch (error) {
       this.reportFailure(error); // the other documents still get theirs
     }
-    document.keepProblems(withKeys(document.doc, found, this.session.baselineFile.accepted), generation);
+    document.keepProblems(found, generation);
     this.publish(document);
     return true;
   }

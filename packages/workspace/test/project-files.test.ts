@@ -1,5 +1,5 @@
 // Which files belong to a project, and what is said about patterns that find none (specs/005: E3a).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { type FileChoice, Index, ProjectFiles, everyFile } from '../src/index.ts';
@@ -41,8 +41,11 @@ test('F-RUL-2, F-WSP-5: files from the cache count only if the project names the
   const cache = join(folder, 'cache.bin');
   const first = new Index(WORKER, () => {}, cache);
   await read(first, everyFile);
-  await expect.poll(() => read(new Index(WORKER, () => {}, cache), filesOf(['Old']))).toEqual(['Old/a.cal']);
+  await expect.poll(() => existsSync(cache), { timeout: 20_000 }).toBe(true);
   first.stop();
+  const second = new Index(WORKER, () => {}, cache);
+  expect(await read(second, filesOf(['Old']))).toEqual(['Old/a.cal']);
+  second.stop();
 });
 
 test('F-RUL-2: another folder of the workspace is read whole, also inside of the project', async () => {

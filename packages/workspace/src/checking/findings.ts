@@ -2,9 +2,9 @@ import {
   CalDocument,
   type CodeProblem,
   type FindingKey,
+  FindingKeys,
   Lines,
   type Severity,
-  findingKey,
   syntaxProblems,
 } from '@cal/core';
 import type { TextOfFile } from '../jobs/thread-jobs.ts';
@@ -31,12 +31,12 @@ export interface FileFindings {
 }
 
 interface ReadText {
-  doc: CalDocument;
+  keys: FindingKeys;
   lines: Lines;
   firstLine: number;
 }
 
-function toFinding(problem: FoundProblem, { doc, lines, firstLine }: ReadText): Finding {
+function toFinding(problem: FoundProblem, { keys, lines, firstLine }: ReadText): Finding {
   const { code, start, end, details = [], severity } = problem;
   const from = lines.position(start);
   const to = lines.position(end);
@@ -48,7 +48,7 @@ function toFinding(problem: FoundProblem, { doc, lines, firstLine }: ReadText): 
     endCharacter: to.character,
     details,
     ...(severity && { severity }),
-    key: findingKey(doc, problem),
+    key: keys.of(problem),
   };
 }
 
@@ -61,7 +61,7 @@ export async function findingsIn(
   const result: FileFindings = { file, findings: [] };
   for (const { text, line } of texts) {
     const doc = new CalDocument(text);
-    const read = { doc, lines: new Lines(text), firstLine: line };
+    const read = { keys: new FindingKeys(doc), lines: new Lines(text), firstLine: line };
     const add = (problems: FoundProblem[]) => {
       for (const problem of problems) {
         result.findings.push(toFinding(problem, read));

@@ -20,6 +20,7 @@ Everything runs in Docker. The checks do not depend on each other: run the ones 
 | `features/checks/` | also `corpus-problems` (also on `samples` and `.cache/nav2018-product/exports`), `product-binding`, `product-types` and `product-warnings` |
 | `features/completion/`, `features/properties/`, `candidate-names.ts`, or the server's `completion/` | also `corpus-completion`; with `-e NAMES=1` it names what is missing |
 | `meaning/typing/`, `type-rules.ts` | also `product-types` and `corpus-problems`; with `-e NAMES=1` they show the places |
+| `packages/check`, or how the server finds and shows problems | also `corpus-editor`, and after `package` also `check-image` |
 | `jobs/`, `checking/` or `search/` in `packages/workspace` | also `corpus-check`, and after `package` also `speed-check`, alone |
 | the index, or how files are read | after `package` also `speed-index`, alone: it measures the packaged server |
 | the parser, folding, outline or server | also `speed`, and after `package` also `speed-server`, each **alone**: other work spoils the numbers. A budget counts through the server (Q-PER-1) |

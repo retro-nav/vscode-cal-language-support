@@ -22,40 +22,47 @@ export interface Comparison {
   unneeded: number;
 }
 
+const kindOf = (object: string, code: string) => `${object} ${code}`;
 const idOf = ({ object, place, code, text }: FindingKey) => JSON.stringify([object, place, code, text]);
 
 /** The findings that a project accepts. It never changes: `updated` and `extended` give another one. */
 export class Baseline {
   private readonly accepted: ReadonlyMap<string, Accepted>;
-  private readonly codes: ReadonlySet<string>;
+  private readonly kinds: ReadonlySet<string>;
+  /** How many findings are accepted. */
+  readonly size: number;
 
   constructor(accepted: Iterable<Accepted> = []) {
     this.accepted = new Map([...accepted].map((entry) => [idOf(entry.key), entry]));
-    this.codes = new Set([...this.accepted.values()].map(({ key }) => key.code));
+    const entries = [...this.accepted.values()];
+    this.kinds = new Set(entries.map(({ key }) => kindOf(key.object, key.code)));
+    this.size = entries.reduce((sum, { count }) => sum + count, 0);
   }
 
   static of(found: Iterable<FindingKey>): Baseline {
     return new Baseline(countsOf(found).values());
   }
 
-  get size(): number {
-    return [...this.accepted.values()].reduce((sum, { count }) => sum + count, 0);
+  /** Whether it accepts anything of this kind in this object: finding the whole key takes longer. */
+  mayAccept(object: string, code: string): boolean {
+    return this.kinds.has(kindOf(object, code));
   }
 
-  /** Whether it accepts anything of this kind at all. */
-  knowsCode(code: string): boolean {
-    return this.codes.has(code);
-  }
-
+  /** Takes as long as there are findings, however much is accepted: an editor asks with every key (Q-PER-1). */
   compare(found: readonly FindingKey[]): Comparison {
-    const left = new Map([...this.accepted].map(([id, { count }]) => [id, count]));
+    const used = new Map<string, number>();
+    let matched = 0;
     const isNew = found.map((key) => {
       const id = idOf(key);
-      const count = left.get(id) ?? 0;
-      left.set(id, Math.max(0, count - 1));
-      return count === 0;
+      const count = used.get(id) ?? 0;
+      if (count >= (this.accepted.get(id)?.count ?? 0)) {
+        return true;
+      }
+      used.set(id, count + 1);
+      matched++;
+      return false;
     });
-    return { isNew, unneeded: [...left.values()].reduce((sum, count) => sum + count, 0) };
+    return { isNew, unneeded: this.size - matched };
   }
 
   /** Without what is not found any more. Nothing is added. */

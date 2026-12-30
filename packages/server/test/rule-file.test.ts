@@ -474,3 +474,14 @@ test('F-RUL-4: with several folders the baseline beside the rule file counts', a
   await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }), 1);
   await opened.shows([ALWAYS]);
 });
+
+test('F-RUL-4: a baseline with capital letters in its name counts on no system, because Linux would not find it', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{}');
+  await opened.start();
+  await opened.open();
+  const name = 'Cal-Baseline.json';
+  await opened.saveOther(name, accepting({ [RULE]: { commit: 1 } }));
+  await expect.poll(() => opened.diagnostics(opened.uriOf(name)), { timeout: 5000 }).toHaveLength(1);
+  await opened.shows([ALWAYS, RULE]);
+});

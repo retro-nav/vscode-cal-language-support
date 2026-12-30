@@ -3,14 +3,13 @@ import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type Routine, type Routines, withNext } from '../checks/routines.ts';
-import { type Silencing, silencingsIn } from './silencing.ts';
+import { silencingsIn } from './silencing.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 
 /** What is true for every problem of one function or trigger. */
 interface RoutineFacts {
-  /** Those that say why. */
-  silencings: Silencing[];
+  /** By a comment that says why. */
   silenced: ReadonlySet<string>;
   /** What was really found and left out. */
   needed: Set<string>;
@@ -26,6 +25,7 @@ export class ReportFilter {
   private readonly routines: Routines;
   private readonly syntaxErrors: number[];
   private readonly facts = new Map<Routine, RoutineFacts>();
+  private readonly doubtful = new Set<Routine>();
   private readonly children = new Map<Placed, PlaceWithNext[]>();
 
   constructor(doc: CalDocument, routines: Routines) {
@@ -47,12 +47,23 @@ export class ReportFilter {
     return !(syntaxErrors.length && this.isDoubtful(problem, routine, syntaxErrors));
   }
 
-  /** What was silenced and never found, once every problem was asked for. A syntax error may be why it was not found. */
-  *unneeded(): Generator<{ place: Placed; codes: string[] }> {
-    for (const routine of this.routines.all) {
-      const { silencings, needed, syntaxErrors } = this.factsOf(routine);
-      for (const { place, codes } of syntaxErrors.length ? [] : silencings) {
-        yield { place, codes: codes.filter((code) => !needed.has(code)) };
+  /** Something in the routine around this place is not known, so a check may have been silent for that reason. */
+  doubt(offset: number) {
+    const routine = this.routines.around(offset);
+    if (routine) {
+      this.doubtful.add(routine);
+    }
+  }
+
+  /** What was silenced and never found, once every problem was asked for; nothing where that proves nothing (SEM-100). */
+  *unneededIn(routine: Routine): Generator<{ place: Placed; codes: string[] }> {
+    if (routine.object.node.hasProblem || this.doubtful.has(routine)) {
+      return;
+    }
+    const needed = this.facts.get(routine)?.needed;
+    for (const { place, codes, hasReason } of silencingsIn(this.doc, routine.place)) {
+      if (hasReason) {
+        yield { place, codes: codes.filter((code) => !needed?.has(code)) };
       }
     }
   }
@@ -64,7 +75,6 @@ export class ReportFilter {
     }
     const silencings = [...silencingsIn(this.doc, routine.place)].filter(({ hasReason }) => hasReason);
     const facts: RoutineFacts = {
-      silencings,
       needed: new Set(),
       silenced: new Set(silencings.flatMap(({ codes }) => codes)),
       syntaxErrors: this.syntaxErrors.filter((at) => at >= routine.place.start && at <= routine.next),

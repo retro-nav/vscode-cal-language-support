@@ -28,6 +28,7 @@ export { type TestCodeSigns, testCodeSigns } from './features/checks/test-code.t
 export * from './features/rules/checks/translation-problems.ts';
 export * from './features/rules/checks/record-hints.ts';
 export * from './features/reported/problem-list.ts';
+export * from './features/reported/problem-words.ts';
 export * from './features/rules/code-rules.ts';
 export * from './features/reported/reported-problems.ts';
 export { Routines } from './features/checks/routines.ts';
@@ -84,5 +85,5 @@ export {
   type Comparison,
   readBaseline,
 } from './features/baseline/baseline.ts';
-export { type FindingKey, findingKey } from './features/baseline/finding-key.ts';
+export { type FindingKey, FindingKeys } from './features/baseline/finding-key.ts';
 export type { JsonMistake } from './features/json/json-checker.ts';

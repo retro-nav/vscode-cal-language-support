@@ -113,6 +113,10 @@ export class Index implements Workspace {
   paths() {
     return [...this.files.keys()];
   }
+  /** Files and folders that could not be read, so that nobody knows what is in them. */
+  unread() {
+    return [...this.unreadable];
+  }
   /** The size of a file when it was read. */
   size(file: string) {
     return this.stamps.get(file)?.size ?? 0;

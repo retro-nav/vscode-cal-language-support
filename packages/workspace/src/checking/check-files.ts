@@ -1,9 +1,10 @@
 import { type TestCodeSigns, testCodeSigns } from '@cal/core';
 import type { Index } from '../index/workspace-index.ts';
 import { type WorkControl, workOnFiles } from '../jobs/file-work.ts';
-import type { Check, FileFindings, Finding } from './checker.ts';
+import type { Check } from './checker.ts';
+import type { FileFindings, Finding } from './findings.ts';
 
-export type { FileFindings, Finding } from './checker.ts';
+export type { FileFindings, Finding } from './findings.ts';
 
 export interface CheckOptions {
   /** The text of open documents, as it is at the beginning. */
@@ -13,17 +14,20 @@ export interface CheckOptions {
 export interface CheckResult {
   /** In the order of the paths, and in each file from top to bottom. */
   files: FileFindings[];
-  /** Files that could not be checked, and why. */
+  /** Files and folders that could not be checked, or not all of them, and why. */
   failed: ReadonlyMap<string, string>;
 }
 
-/** Everything that the editor would show in the files of the workspace, whether it is on or off at first. */
+/** Everything that the editor would show in the files of the workspace, whether it is on or off at first. Every file has to be read before. */
 export async function checkFiles(
   index: Index,
   program: string,
   { open = new Map(), testCode = testCodeSigns() }: CheckOptions,
   control: WorkControl,
 ): Promise<CheckResult> {
+  if (!(await index.ready())) {
+    throw new Error('not every file is read, so an object may exist twice without anybody knowing (SEM-100)');
+  }
   const { found, failed } = await workOnFiles<Check, FileFindings>({
     program,
     files: index,
@@ -32,6 +36,11 @@ export async function checkFiles(
     order: { testCode },
     control,
   });
+  for (const path of index.unread()) {
+    if (!open.has(path)) {
+      failed.set(path, 'it could not be read');
+    }
+  }
   const byFile = new Map<string, Finding[]>();
   for (const { item, firstLine } of found) {
     const findings = byFile.get(item.file) ?? [];
@@ -39,8 +48,13 @@ export async function checkFiles(
       findings.push({ ...rest, line: firstLine + line, endLine: firstLine + endLine });
     }
     byFile.set(item.file, findings);
+    if (item.failure) {
+      failed.set(item.file, item.failure);
+    }
   }
-  const files = [...byFile].map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
+  const files = [...byFile]
+    .filter(([, findings]) => findings.length)
+    .map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
   return { files: files.sort((a, b) => (a.file < b.file ? -1 : 1)), failed };
 }
 

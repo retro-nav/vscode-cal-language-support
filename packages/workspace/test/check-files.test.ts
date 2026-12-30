@@ -1,8 +1,9 @@
 // A whole project is checked in threads, with the same result as in the editor (specs/005: E12, E14).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { type CheckOptions, Index, LARGE_FILE_BYTES, type WorkControl, checkFiles } from '../src/index.ts';
+import { findingsIn } from '../src/checking/findings.ts';
 import { makeTemporaryFolder, removeFolder } from './folder.ts';
 import { CHECKER, WORKER } from './programs.ts';
 
@@ -139,6 +140,54 @@ test('E9: a file that cannot be read is named, with the reason, and the others a
   );
   expect(failed).toEqual([{ file: 'a.cal', reason: expect.stringMatching(/EISDIR|EPERM|EACCES/) }]);
   expect(found).not.toEqual([]);
+});
+
+test('E9: what the index could not read is named too, unless its text is open', async () => {
+  const folder = makeTemporaryFolder();
+  const gone = join(folder, 'gone');
+  const index = new Index(WORKER);
+  try {
+    writeFileSync(join(folder, 'boat.txt'), table('Sail'));
+    await index.start([folder, gone]);
+    expect(await index.ready(20_000)).toBe(true);
+    const { failed } = await checkFiles(index, CHECKER, {}, NOT_STOPPED);
+    expect([...failed.keys()]).toEqual([gone]);
+    const open = new Map([[gone, table('Go')]]);
+    expect((await checkFiles(index, CHECKER, { open }, NOT_STOPPED)).failed.size).toBe(0);
+  } finally {
+    index.stop();
+    removeFolder(folder);
+  }
+});
+
+test('SEM-100: nothing is checked before every file is read, nor after the reading was stopped', async () => {
+  const folder = makeTemporaryFolder();
+  const index = new Index(WORKER);
+  try {
+    writeFileSync(join(folder, 'boat.txt'), table('Sail'));
+    await index.start([folder]);
+    await expect(checkFiles(index, CHECKER, {}, NOT_STOPPED)).rejects.toThrow('not every file is read');
+    index.stop();
+    await expect(checkFiles(index, CHECKER, {}, NOT_STOPPED)).rejects.toThrow('not every file is read');
+  } finally {
+    index.stop();
+    removeFolder(folder);
+  }
+});
+
+test('E9, E12: a check that fails on one object loses nothing else, and says so', async () => {
+  const broken = caller(50001, '      IF TRUE EXIT;\n');
+  const ofMeaning = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('a mistake of ours'))
+    .mockResolvedValueOnce([{ code: 'unknown-name', start: 0, end: 6 }]);
+  const texts = [
+    { text: broken, line: 0 },
+    { text: table('Sail'), line: 100 },
+  ];
+  const { findings, failure } = await findingsIn('all.txt', texts, ofMeaning);
+  expect(findings.map(({ line }) => line)).toEqual([8, 100]);
+  expect(failure).toContain('a mistake of ours');
 });
 
 test('E14: a check that is stopped ends, and calls no file unreadable', async () => {

@@ -37,8 +37,8 @@ export const languageProblems = {
   'obsolete-name': { rule: 'OBJ-014', message: "'{0}' is obsolete: {1}.", look: 'struck' },
   'incomplete-silencing': {
     rule: 'FMT-061',
-    message: 'To silence a problem here, write its code and the reason: // cal-off unknown-name: why',
+    message: 'To silence something here, write {0}',
     look: 'warning',
   },
-  'cannot-be-silenced': { rule: 'FMT-061', message: "A comment cannot silence '{0}'.", look: 'warning' },
+  'cannot-be-silenced': { rule: 'FMT-061', message: "This comment cannot silence '{0}'.", look: 'warning' },
 } satisfies Record<string, ProblemDescription>;

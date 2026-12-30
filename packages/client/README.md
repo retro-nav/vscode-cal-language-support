@@ -36,7 +36,7 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ## Agree on rules in your team
 
-39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.json`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb.
+39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.json`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb, or allow one exception with a comment above the line: `// cal-ignore-rule commit-in-loop`.
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](images/rules.gif)
 

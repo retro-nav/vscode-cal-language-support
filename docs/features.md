@@ -79,6 +79,17 @@ For daily use, with the limits of each feature. New here? The [short description
   }
   ```
 
+- **One exception**: a comment in the code switches rules off for the next line, and says why if you like. It counts in the editor and on the build server.
+
+  ```
+  REPEAT
+    PostOne(SalesHeader);
+    // cal-ignore-rule commit-in-loop: each order counts for itself
+    COMMIT;
+  UNTIL SalesHeader.NEXT = 0;
+  ```
+
+  Several rules stand with commas between them. Blank lines and other comments may follow; the next line with code counts, not the whole statement, and never the line on which the comment itself stands. A misspelt name is marked, and a comment that hides nothing any more is found by the rule `useless-silencing`. It works between `BEGIN` and `END`, because C/SIDE keeps comments only there; for `complex-function` and for a finding among the local variables use `// cal-off` behind `BEGIN`. Neither works for global variables, missing translations, option captions, and what the whole project does not use: accept those in the baseline.
 - **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is.
 - **The whole project at once**: **C/AL: Check the Whole Project** looks at every file, shows among the problems what is new, and offers to accept it or to remove from the baseline what was repaired.
 - **Your own objects**: write their numbers in `cal.numberRanges`, or in the rule file, such as `50000..99999`, and names from all other objects are shown in italics.

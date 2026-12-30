@@ -17,7 +17,7 @@ import { attributesOf, routineProblems } from '../checks/routine-problems.ts';
 import { Routines } from '../checks/routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from '../checks/semantic-problems.ts';
-import { canBeSilenced, silencingsIn } from './silencing.ts';
+import { type Silencing, silencingsIn } from './silencing.ts';
 import { TestCode, testCodeSigns } from '../checks/test-code.ts';
 import { missingTranslations } from '../rules/checks/missing-translations.ts';
 import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
@@ -220,26 +220,25 @@ function* writesInTryFunction(
 }
 
 function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodeProblem<ReportedProblemCode>> {
-  for (const { place, codes, hasReason } of silencingsIn(doc, routine)) {
+  for (const { place, refused, missing } of silencingsIn(doc, routine)) {
     const { start } = place;
     const end = endOf(place);
-    const unknown = codes.filter((code) => !canBeSilenced(code));
-    if (unknown.length) {
-      yield { code: 'cannot-be-silenced', start, end, details: [unknown.join(', ')] };
-    } else if (!hasReason || !codes.length) {
-      yield { code: 'incomplete-silencing', start, end };
+    if (refused.length) {
+      yield { code: 'cannot-be-silenced', start, end, details: [refused.join(', ')] };
+    } else if (missing) {
+      yield { code: 'incomplete-silencing', start, end, details: [missing] };
     }
   }
 }
 
 /** Of a check that does not count there nobody knows whether it would find something. */
 function* unneededSilencings(
-  unneeded: Iterable<{ place: Placed; codes: string[] }>,
+  unneeded: Iterable<Pick<Silencing, 'place' | 'codes'>>,
   counts: (code: ReportedProblemCode, start: number) => boolean,
 ) {
   for (const { place, codes } of unneeded) {
     const { start } = place;
-    const useless = codes.filter((code) => canBeSilenced(code) && counts(code, start));
+    const useless = codes.filter((code) => counts(code, start));
     if (useless.length) {
       yield { code: 'useless-silencing' as const, start, end: endOf(place), details: [useless.join(', ')] };
     }

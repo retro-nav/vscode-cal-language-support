@@ -2999,7 +2999,7 @@
           ]
         },
         "useless-silencing": {
-          "markdownDescription": "Finds comments // cal-off that silence nothing any more (cal:unused, FMT-061). Usually: `hint`.",
+          "markdownDescription": "Finds comments // cal-off and // cal-ignore-rule that silence nothing any more (cal:unused, FMT-061). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [

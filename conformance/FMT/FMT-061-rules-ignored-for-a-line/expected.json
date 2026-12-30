@@ -1,0 +1,14 @@
+{
+  "shown": [
+    "14 commit-in-loop COMMIT",
+    "38 cannot-be-silenced // cal-ignore-rule unknown-name",
+    "39 unknown-name Totl",
+    "45 cannot-be-silenced // cal-ignore-rule commit-in-lop",
+    "46 commit-in-loop COMMIT",
+    "52 incomplete-silencing // cal-ignore-rule",
+    "57 useless-silencing // cal-ignore-rule commit-in-loop",
+    "65 text-not-translatable '// cal-ignore-rule commit-in-loop'",
+    "65 commit-in-loop COMMIT",
+    "66 commit-in-loop COMMIT"
+  ]
+}

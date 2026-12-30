@@ -3,16 +3,16 @@ import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type Routine, type Routines, withNext } from '../checks/routines.ts';
-import { canBeSilenced, silencingsIn } from './silencing.ts';
+import { type Silencing, lineStart, silencingsIn } from './silencing.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 
 /** What is true for every problem of one function or trigger. */
 interface RoutineFacts {
-  /** By a comment that says why. */
-  silenced: ReadonlySet<string>;
+  /** By the line in which they count, or `undefined` for all of them. */
+  silencings: ReadonlyMap<number | undefined, readonly Silencing[]>;
   /** What was really found and left out. */
-  needed: Set<string>;
+  needed: Map<Silencing, Set<string>>;
   syntaxErrors: number[];
 }
 
@@ -44,12 +44,24 @@ export class ReportFilter {
     if (!routine) {
       return true;
     }
-    const { silenced, needed, syntaxErrors } = this.factsOf(routine);
-    if (silenced.has(problem.code)) {
-      needed.add(problem.code);
+    const facts = this.factsOf(routine);
+    if (this.isSilenced(problem, facts)) {
       return false;
     }
+    const { syntaxErrors } = facts;
     return !(syntaxErrors.length && this.isDoubtful(problem, routine, syntaxErrors));
+  }
+
+  private isSilenced({ code, start }: CodeProblem, { silencings, needed }: RoutineFacts): boolean {
+    if (!silencings.size) {
+      return false;
+    }
+    const near = [undefined, lineStart(this.doc.text, start)].flatMap((line) => silencings.get(line) ?? []);
+    const silencing = near.filter(({ codes }) => codes.some((one) => one === code));
+    for (const one of silencing) {
+      needed.set(one, (needed.get(one) ?? new Set()).add(code));
+    }
+    return silencing.length > 0;
   }
 
   /** Something in the routine around this place is not known, so a check may have been silent for that reason. */
@@ -65,16 +77,15 @@ export class ReportFilter {
   }
 
   /** What was silenced and never found, once every problem was asked for; nothing where that proves nothing (SEM-100). */
-  *unneededIn(routine: Routine): Generator<{ place: Placed; codes: string[] }> {
+  *unneededIn(routine: Routine): Generator<Pick<Silencing, 'place' | 'codes'>> {
     if (routine.object.node.hasProblem || this.doubtful.has(routine)) {
       return;
     }
-    const needed = this.facts.get(routine)?.needed;
+    const { silencings, needed } = this.factsOf(routine);
     const isOpen = (code: string) => OF_WHOLE_OBJECT.has(code) && this.doubtfulObjects.has(routine.object);
-    for (const { place, codes, hasReason } of silencingsIn(this.doc, routine.place)) {
-      if (hasReason) {
-        yield { place, codes: codes.filter((code) => !needed?.has(code) && !isOpen(code)) };
-      }
+    for (const silencing of [...silencings.values()].flat()) {
+      const { place, codes } = silencing;
+      yield { place, codes: codes.filter((code) => !needed.get(silencing)?.has(code) && !isOpen(code)) };
     }
   }
 
@@ -83,10 +94,9 @@ export class ReportFilter {
     if (known) {
       return known;
     }
-    const silencings = [...silencingsIn(this.doc, routine.place)].filter(({ hasReason }) => hasReason);
     const facts: RoutineFacts = {
-      needed: new Set(),
-      silenced: new Set(silencings.flatMap(({ codes }) => codes.filter(canBeSilenced))),
+      needed: new Map(),
+      silencings: Map.groupBy(silencingsIn(this.doc, routine.place), ({ line }) => line),
       syntaxErrors: this.syntaxErrors.filter((at) => at >= routine.place.start && at <= routine.next),
     };
     this.facts.set(routine, facts);

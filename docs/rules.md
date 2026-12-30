@@ -840,7 +840,7 @@ Better:
 
 ### useless-silencing
 
-Finds comments // cal-off that silence nothing any more.
+Finds comments // cal-off and // cal-ignore-rule that silence nothing any more.
 
 **hint** · [FMT-061](language/01-source-format.md) · in CRONUS: none: the comment is ours
 

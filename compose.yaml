@@ -279,6 +279,7 @@ services:
     build:
       context: dist/cal-check
     image: cal-check
+    pull_policy: build # else an old image would be checked
     profiles: [tools]
     network_mode: none
     volumes:

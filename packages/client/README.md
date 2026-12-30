@@ -65,6 +65,6 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 
 This is an early version. The extension never sends anything anywhere.
 
-[Everything it does, with the limits](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md) · [Source code](https://github.com/retro-nav/vscode-cal-language-support) · [Problems and ideas](https://github.com/retro-nav/vscode-cal-language-support/issues)
+[Everything it does, with the limits](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md) · [What is new](https://github.com/retro-nav/vscode-cal-language-support/releases) · [Source code](https://github.com/retro-nav/vscode-cal-language-support) · [Problems and ideas](https://github.com/retro-nav/vscode-cal-language-support/issues)
 
 Free and open source, [AGPL 3.0 or later](https://www.gnu.org/licenses/agpl-3.0.html); the C/AL you edit stays yours. Not affiliated with Microsoft.

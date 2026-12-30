@@ -42,7 +42,7 @@ More: [the extension](packages/client/README.md) and how to start, [all features
 `cal-check` is a container that checks every object in the repository, without an editor:
 
 ```
-$ docker run --rm -v "$PWD:/project" <image> cal-check
+$ docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check
 Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.
 Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that can be used here.
 5 files. New: 1 errors, 1 warnings, 0 hints.
@@ -56,10 +56,10 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 In GitHub Actions it is one step, and findings appear as annotations:
 
 ```yaml
-- run: docker run --rm -v "$PWD:/project:ro" <image> cal-check --format github
+- run: docker run --rm -v "$PWD:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
 ```
 
-`<image>` gets its name with the first release. [Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
+The image comes with the first release. [Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
 
 ## One rule file for both
 
@@ -94,6 +94,7 @@ docker compose --profile tools build check-image
 1. [AGENTS.md](AGENTS.md): the rules of this repository and all commands. Everything runs in Docker.
 2. [Status and handover](docs/status.md): where the project stands and what comes next.
 3. [Product requirements](specs/product.md): what is built, and in which order.
+4. [Making a release](docs/releasing.md).
 
 | Folder | Holds |
 | --- | --- |

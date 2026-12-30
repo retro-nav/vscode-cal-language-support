@@ -254,6 +254,20 @@ services:
     network_mode: none
     command: sh -c "node tools/build/grammar.ts && node tools/build/rule-schema.ts && node tools/build/rule-page.ts && node tools/encodings/build.ts"
 
+  # The version of a release, written into the manifests: only for the workflow (docs/releasing.md)
+  version:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/build/version.ts
+
+  # The notes of a release, from dist/pulls.json and dist/commits.txt that the workflow writes
+  release-notes:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/build/release-notes.ts
+
   package:
     <<: *node
     profiles: [tools]

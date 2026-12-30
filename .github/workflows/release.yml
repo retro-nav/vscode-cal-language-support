@@ -1,0 +1,54 @@
+# Called by ci.yml when everything has passed on main. Releases what the merged pull requests announce (docs/releasing.md).
+name: Release
+on: workflow_call
+jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      text: ${{ steps.notes.outputs.text }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: What the pull requests since the last release announce
+        id: notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          last=$(git describe --tags --abbrev=0 --match '2[0-9][0-9][0-9].*' 2>/dev/null || true)
+          git log --format=%H "${last:+$last..}HEAD" > dist/commits.txt
+          gh pr list --state merged --base main --limit 200 --json number,body,mergeCommit > dist/pulls.json
+          docker compose --profile tools run --rm -T release-notes > dist/notes.md
+          cat dist/notes.md
+          end=$(uuidgen)
+          { echo "text<<$end"; cat dist/notes.md; echo "$end"; } >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: notes
+    if: needs.notes.outputs.text != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      IMAGE: ghcr.io/retro-nav/cal-check
+      GH_TOKEN: ${{ github.token }}
+      NOTES: ${{ needs.notes.outputs.text }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose --profile tools run --rm install
+      - run: echo "VERSION=$(docker compose --profile tools run --rm -T version | tail -1)" >> "$GITHUB_ENV"
+      - run: docker compose --profile tools run --rm package
+      - run: docker compose --profile tools run --rm check-image
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      # GitHub's own token: the image belongs to the organisation, and no person has to keep a key.
+      - run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - run: |
+          docker buildx build dist/cal-check --platform linux/amd64,linux/arm64 --push \
+            --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest"
+      # Last, so that nobody reads of a version that is not there.
+      - run: |
+          mv dist/cal-language.vsix "cal-language-$VERSION.vsix"
+          printf '%s\n' "$NOTES" > notes.md
+          gh release create "$VERSION" "cal-language-$VERSION.vsix" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md

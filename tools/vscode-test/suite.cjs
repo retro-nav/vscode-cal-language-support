@@ -408,7 +408,7 @@ const tests = {
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
   },
-  async 'E3, E4, F-RUL-3: the command writes the rule file, names are completed in it, and a mistake is marked once'() {
+  async 'E3, F-RUL-10: a rule is changed from the list, names are completed in the rule file, and a mistake is marked once'() {
     const uri = file('cal-rules.json');
     const source = fs
       .readFileSync(file('else.cal').fsPath, 'latin1')
@@ -421,8 +421,15 @@ const tests = {
       await vscode.workspace.openTextDocument(ruled);
       await until('the errors', () => codes().length);
       assert.ok(!codes().includes('placeholder-without-value'));
-      await vscode.commands.executeCommand('cal.setUpRules');
-      const editor = vscode.window.activeTextEditor;
+      // The command asks before it writes the first file, and VS Code shows no such question in tests.
+      fs.writeFileSync(uri.fsPath, '{\n  // ours\n  "rules": { "commit-in-loop": "warning" }\n}\n');
+      void vscode.commands.executeCommand('cal.projectSettings', 'commit-in-loop');
+      await until('the rule in the file', async () => {
+        await vscode.commands.executeCommand('workbench.action.quickOpenSelectPrevious'); // from `warning` to `hint`
+        await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+        return fs.readFileSync(uri.fsPath, 'utf8') === '{\n  // ours\n  "rules": { "commit-in-loop": "hint" }\n}\n';
+      });
+      const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
       assert.equal(editor.document.uri.toString(), uri.toString());
       assert.equal(editor.document.languageId, 'jsonc');
       await until('the rule counts', () => codes().includes('placeholder-without-value'));

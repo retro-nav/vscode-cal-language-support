@@ -1,4 +1,4 @@
-import { type QuickFix, fixesAt, fixesOf } from '@cal/core';
+import { type QuickFix, fixesAt, fixesOf, isRuleCode } from '@cal/core';
 import {
   type CodeAction,
   CodeActionKind,
@@ -27,12 +27,21 @@ function findFixes({ documents, index }: Session, { textDocument, range, context
   const meanings = document.meanings(index);
   const ofProblems = context.diagnostics.slice(0, MOST_PROBLEMS).flatMap((diagnostic) => {
     const [start, end] = [document.offset(diagnostic.range.start), document.offset(diagnostic.range.end)];
-    return fixesOf(doc, meanings, index, { code: `${diagnostic.code}`, start, end }).map((fix) =>
-      toAction(document, fix, diagnostic),
-    );
+    const code = `${diagnostic.code}`;
+    return [
+      ...fixesOf(doc, meanings, index, { code, start, end }).map((fix) => toAction(document, fix, diagnostic)),
+      ...(isRuleCode(code) ? [toRule(code, diagnostic)] : []),
+    ];
   });
   const ofPlace = fixesAt(doc, meanings, index, document.offset(range.start)).map((fix) => toAction(document, fix));
   return [...ofProblems, ...ofPlace];
+}
+
+/** Whoever disagrees with a finding gets to the rule from there (F-RUL-10). */
+function toRule(code: string, diagnostic: Diagnostic): CodeAction {
+  const title = `Change the rule '${code}'…`;
+  const command = { title, command: 'cal.projectSettings', arguments: [code] };
+  return { title, kind: CodeActionKind.QuickFix, diagnostics: [diagnostic], command };
 }
 
 function toAction(

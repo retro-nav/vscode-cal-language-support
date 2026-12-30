@@ -327,7 +327,9 @@ test('RES-032, F-USE-3: nothing offers to delete what is unused', async () => {
     range: finding?.range,
     context: { diagnostics: [finding] },
   });
-  expect(actions ?? []).toEqual([]);
+  expect(actions).toEqual([
+    expect.objectContaining({ command: expect.objectContaining({ command: 'cal.projectSettings' }) }),
+  ]);
 });
 
 test('RES-030: the search goes on when accepting is refused', async () => {

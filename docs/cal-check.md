@@ -6,7 +6,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 ## Start
 
-1. Run **C/AL: Set Up Code Rules** in VS Code. It writes `cal-rules.json` into the root of the project: where the C/AL files are, which numbers are yours, and every rule. Without this file only errors are reported.
+1. Run **C/AL: Project Settings…** in VS Code. It writes `cal-rules.json` into the root of the project, and shows in a list what can be set: where the C/AL files are, which numbers are yours, the code page, and every rule. What you choose is saved in the file, and `cal-check` reads the same file, so commit it. Without this file only errors are reported.
 2. Accept what the project has today, so that only new findings count, and commit `cal-baseline.json`:
 
    ```

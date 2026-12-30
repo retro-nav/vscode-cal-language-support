@@ -98,17 +98,21 @@ export class RuleFiles {
 
   /** Writes a file into the first folder, unless there is one in any of them. Undefined without a folder on this computer. */
   create(written: WrittenProject): CreatedRuleFile | undefined {
-    const paths = this.paths();
-    const existing = paths.find((path) => existsSync(path));
+    const existing = this.paths().find((path) => existsSync(path));
     if (existing) {
       return { uri: uriOf(existing), isNew: false };
     }
-    const [path] = paths;
+    const [path] = this.paths();
     if (path === undefined) {
       return undefined;
     }
     writeFileSync(path, newRuleFile(written), { flag: 'wx' });
     return { uri: uriOf(path), isNew: true };
+  }
+
+  /** The address of the one that counts. */
+  get counting(): string | undefined {
+    return this.source && uriOf(this.source);
   }
 
   private paths(): string[] {

@@ -2,7 +2,7 @@
 
 Milestone 7. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [006](006-unused-and-untranslated.md) and [ADR 0006](../docs/decisions/0006-code-rules.md). New rules for code that compiles: first what fails while the program runs, then locking, then what CodeCop and Microsoft's C/AL guidelines ask for. Rules can be switched in families.
 
-**Requirements:** F-RUL-7, and what it changes in F-RUL-2.
+**Requirements:** F-RUL-7, F-RUL-10, and what it changes in F-RUL-2.
 **Rules:** `TYP-036`, `SEM-054`, `SEM-061`, `SEM-062`, `SEM-074` to `079`, `SEM-100`, `SEM-101`, `SEM-110` to `119`, `OBJ-066`.
 
 ## How the rules were chosen
@@ -125,6 +125,15 @@ The 19 rules that exist get their families too:
 4. **Test code:** `text-not-translatable`, `write-in-try-function` and `question-in-transaction` are silent there (OBJ-066).
 5. **Everything else is as before:** ranges, baseline, `// cal-off`, reports, and the same findings in the editor and on the command line.
 
+### Changing the file from a list
+
+The command *Project Settings* (F-RUL-10) lists what `cal-rules.json` holds and changes it. Lists of VS Code, no page of our own.
+
+1. The file is the only place where a value stands: nothing is copied to or from the settings of VS Code, whose pages say that the file counts first.
+2. Only the value changes; comments, order and the other lines stay. A change that would delete a comment, because one stands inside the value, is refused with a way to the file. The change can be undone, and is saved at once.
+3. What cannot stand in the file is refused while typing. A folder without C/AL can: it is marked in the file, as when somebody writes it there. What the file leaves out, and the settings of VS Code have, is shown as theirs, since `cal-check` does not see it. A file with a mistake is opened at the mistake, and not changed.
+4. A family changes the lines of its rules too, or its own line would do nothing. A new severity keeps the limits of a rule; `off` removes them.
+
 ### One page about all rules
 
 `docs/rules.md` is written by a tool from the table in the code, so that it cannot fall behind: for each rule its name, family, original ID with a link, what it finds and why, its count in CRONUS, and an example in C/AL before and after. The examples are cases of our own, and are checked. The editor links each finding to its rule there once the repository is public.
@@ -156,6 +165,7 @@ The 19 rules that exist get their families too:
 | H10 | 300 MB; one key in a large object | at most a tenth more processor time than before; the budgets of Q-PER hold |
 | H11 | `docs/rules.md` | is what the tool writes, and has an example for every rule |
 | H12 | each line of the table of `complex-function`; a limit of 1, of 0, of `"many"`, on another rule, on a family | the number that the table gives; found, mistake, mistake, mistake, mistake |
+| H13 | a setting, a rule, a family and a limit changed from the list; a value that cannot be; a file with a mistake | the file has the value and its comments, and is saved; refused while typing; nothing changes (`project-settings.test.ts`, `rule-file.test.ts`, `test-vscode`) |
 
 ## What is not proven
 
@@ -168,7 +178,7 @@ The 19 rules that exist get their families too:
 
 ## Not in this milestone
 
-Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pages (UICop). Other rules with a limit. Writes that another function makes. Rules of users. `rulesUpTo` (F-RUL-9).
+Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pages (UICop). Other rules with a limit. Writes that another function makes. Rules of users. `rulesUpTo` (F-RUL-9). Switching a rule off for one line by a comment (F-RUL-11).
 
 ## Rules without a case
 
@@ -185,7 +195,8 @@ Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pag
 4. *Built:* **Locks others, or finds the wrong records.**
 5. *Built:* **CodeCop and the guidelines:** counted first.
 6. *Built:* **`docs/rules.md`** (H11); `rule-page.test.ts` proves its examples. Speed and real files (H8 to H10) are measured.
-7. *Done:* The [audit](../docs/status.md#audit-of-milestone-7). After it comes the first release.
+7. *Built after the audit:* **The list that changes the file** (F-RUL-10, H13).
+8. *Done:* The [audit](../docs/status.md#audit-of-milestone-7). After it comes the first release.
 
 Each step is reviewed before the next begins.
 

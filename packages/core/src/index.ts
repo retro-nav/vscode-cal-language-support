@@ -52,6 +52,13 @@ export { FilePattern, pathParts } from './features/rules/file-pattern.ts';
 export { type RuleFamily, familyNames, ruleFamilies } from './features/rules/rule-families.ts';
 export { newRuleFile } from './features/rules/new-rule-file.ts';
 export {
+  type ProjectSetting,
+  type SettingChoice,
+  type SettingInput,
+  changeSetting,
+  projectSettings,
+} from './features/rules/project-settings.ts';
+export {
   type ProjectFacts,
   RULE_FILE,
   type RuleFile,

@@ -8,7 +8,7 @@ import { checkProject, tellAboutUnused } from './check-project.ts';
 import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
-import { setUpRules } from './set-up-rules.ts';
+import { projectSettings } from './project-settings.ts';
 import { UnusedView } from './unused-view.ts';
 
 let client: LanguageClient | undefined;
@@ -35,7 +35,7 @@ export async function activate(context: vscode.ExtensionContext) {
       useProjectEncoding(encoding ?? undefined, log),
     ),
     started.onNotification('cal/project/unusedSearched', (news) => tellAboutUnused(started, news)),
-    vscode.commands.registerCommand('cal.setUpRules', () => setUpRules(started)),
+    vscode.commands.registerCommand('cal.projectSettings', (rule?: unknown) => projectSettings(started, rule)),
     vscode.commands.registerCommand('cal.checkProject', () => checkProject(started)),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context, started)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => {

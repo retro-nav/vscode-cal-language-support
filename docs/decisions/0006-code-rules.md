@@ -14,9 +14,11 @@ The language support needs no rules and contains none. Rules about mistakes, sty
 - **Where the line is:** whether it compiles. So the warnings and hints of milestone 4, such as a placeholder without a value (SEM-057), become rules in milestone 5. Until then they stay as they are, and no more are added.
 - **Configuration:** one file in the repository, read by the editor and by the build server, so that both say the same. It says which rules are on, how serious they are, their options, and for which object types and number ranges they hold. Where the file exists, every rule is on unless it says otherwise. A name that it does not know is an error.
 - **Switching on:** an action in the extension, linked from its settings page, writes the file with every rule in it. There is no second switch in the settings of VS Code: the build server would not see it.
+- **One codebase, two products** (owner, 2026-12-30): the extension, and `cal-check` for build servers. No second extension: it would have to read every file again, or use the inner structure of the first.
+- **Families** (owner, 2026-12-30): from milestone 7 on, rules are switched by family as well as one by one; no levels. The families follow those of [ALCops](https://alcops.dev/docs/analyzers/): application, linter, platform, formatting, documentation, tests. A rule belongs to one family. Its code is ours and stays, because others renumber: [most IDs of LinterCop changed](https://alcops.dev/docs/lintercop-migration/) when it became ALCops. The original ID is named in its description.
 - **Certainty:** a rule may express taste, but the facts under it have to be certain (SEM-100).
 - **Baseline:** accepts what is found today. A finding is known by its object, function, rule and normalised code, and by how often it occurs there; never by file or line. An update only removes what was repaired; adding is a separate, deliberate step. It can be made from Microsoft's original objects, so that a changed standard object shows only the changes.
-- **Build server:** a program on the command line, with the same rules and index as the editor. First reports: text, SARIF and annotations for GitHub, Code Quality for GitLab, log commands and JUnit test results for Azure DevOps. Cobertura and Clover are formats for test coverage and cannot carry findings.
+- **Build server:** a program on the command line, with the same rules and index as the editor, delivered as a container image (owner, 2026-12-30; no npm package). First reports: text, SARIF and annotations for GitHub, Code Quality for GitLab, log commands and JUnit test results for Azure DevOps. Cobertura and Clover are formats for test coverage and cannot carry findings.
 - **Sources:** ideas from Microsoft's CodeCop and C/AL guidelines, ALCops and others are named with their original ID. Code, texts and tests are ours ([ADR 0004](0004-provenance.md)).
 - **Not now:** rules written by users. They would turn our internal structure into a public interface.
 
@@ -40,3 +42,4 @@ The first release comes after milestone 7.
 
 - Whether findings in own fields of Microsoft's tables count as inside a number range. They probably should.
 - The names of the rules.
+- How a family is written in the rule file: `platform` or `alcops:platform`. To be settled before milestone 7.

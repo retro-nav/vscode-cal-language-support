@@ -67,6 +67,21 @@ Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules
 
 Paths are relative to the project, with `/`, on every system. A report holds messages and places, no source code beyond the names that a message quotes.
 
+## The container
+
+`cal-check` is delivered as one Linux image and as nothing else (owner, 2026-12-30). It holds the program and Node, no source and no NAV data.
+
+| Platform | What it asks of an image |
+| --- | --- |
+| [Azure DevOps](https://learn.microsoft.com/en-us/azure/devops/pipelines/process/container-phases) | Bash, glibc (so not Alpine), no `ENTRYPOINT`, a user who may run `groupadd`; Node in the image where the host is Windows. Mac agents run no containers |
+| [GitLab](https://docs.gitlab.com/ci/docker/using_docker_images/) | `sh` or `bash`, and `grep`; no entrypoint, or one that can start a shell |
+| [GitHub](https://docs.github.com/en/actions/concepts/workflows-and-actions/custom-actions) | container actions run only on Linux |
+
+- So it is built on the Debian image with Node that we use already, without `ENTRYPOINT`: `docker run --rm -v "$PWD:/project" -w /project <image> cal-check`.
+- It has a version, and a build names it, so that an update never changes a build by itself.
+- The planned place is GitHub's registry, next to the repository. An image there is [private at first](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry); publishing it is a decision of the owner, with the first release.
+- A build server with Windows needs Docker that runs Linux containers. Where there is none, the check runs in the editor only.
+
 ## Acceptance
 
 | # | Given | Then |
@@ -84,7 +99,8 @@ Paths are relative to the project, with `/`, on every system. A report holds mes
 | E10 | each report, with letters outside a–z, `%`, line ends and quotes in messages, and two equal findings in one function | valid by the published schema or description; two entries |
 | E11 | the pipeline of this repository | runs `cal-check` over `cal-open-library`, and GitHub shows a finding made on purpose |
 | E12 | 220 real files | the editor's server and the command line find the same, and as much as `corpus-problems` counts |
-| E13 | Linux, Windows, Mac | the same report, byte for byte |
+| E13 | the container on Linux; the same code on Windows and Mac, as the editor uses it | the same report, byte for byte |
+| E13a | the image, without network and with the project mounted read-only | checks it and writes its report to the output; nothing in the project changes |
 | E14 | 290 MB in 10,000 files, and in one file | checked in under 60 s and 2 GB; in the editor, one key meanwhile 100 ms at p95, and stopped within a second |
 | E15 | the new package | depends on neither `vscode` nor `vscode-languageserver`; the server is the same program as before, or every test and measurement of milestones 2 to 4 gives what it gave before |
 
@@ -114,7 +130,7 @@ New rules: only those that exist are moved, so that configuration and baseline a
 2. **Check a whole project in threads,** without configuration, and measure it (E14): *built* (`checking/` and `jobs/` in `packages/workspace/src`; the search for uses shares the work among threads in the same way). In 220 real files the threads find the same as a check of each file alone (`corpus-check`, run a second time with the folders `corpus/public` and `corpus/nav-exports`); none of them is large enough to be shared by several threads, which only a test with a generated file covers. What cannot be read is named, and an object that exists twice raises no false error. A stop within a second and the keys meanwhile (E14) are not measured yet: that comes with step 6, where a check also has to notice that files change while it runs. The time of E14 is **not proven**: on a computer where other programs used five of eight cores it took 95 s in 10,000 files and 76 s in one file, 150 s of processor time, at most 1.8 GB (`speed-check`).
 3. **The rule file:** *built* (E1 to E4; `features/rules/` and `features/checks/problem-list.ts` in the core, `session/rule-files.ts` and `handlers/settings.ts` in the server, the schema from `tools/build/rule-schema.ts`). `rules.test.ts` proves what the file says and each mistake, `rule-file.test.ts` the editor through the protocol, `check-files.test.ts` the threads, and `test-vscode` completion, marks and the action in VS Code. E2, E3 and E3a on the command line follow with step 5. Two reviews found faults, corrected with tests: the worst were that a `.txt` could still be opened again in code page 850, and that with several folders the wrong files stayed in the index. Not testable in our containers, which run as an administrator: a folder that nobody may read and that `files` leaves out.
 4. **The baseline** (E5 to E8).
-5. **The command line and the reports** (E9 to E13), and `cal-check` in our own pipeline.
+5. **The command line, its container and the reports** (E9 to E13a), and `cal-check` in our own pipeline, started from the image.
 6. **The whole project in the editor** (F-RUL-8).
 7. The audit.
 
@@ -126,4 +142,4 @@ Each step is reviewed before the next begins.
 | --- | --- |
 | Is a rule that comes with an update on at once, where the file does not name it? | yes. The run lists such rules, and a build that must not change uses a fixed version of `cal-check` |
 | Names | `cal-rules.json`, `cal-baseline.json`, `cal-check` |
-| How does a build server get `cal-check`? | as an npm package that needs only Node, from the first release on; until then as a file from our pipeline. No container of our own at first |
+| How does a build server get `cal-check`? | as a container image, from the first release on; see [The container](#the-container). No npm package |

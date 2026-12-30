@@ -175,6 +175,7 @@ An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing ab
 | **F-RUL-6** | Reports that GitHub, GitLab and Azure DevOps show themselves | P1 | 5 |
 | **F-RUL-7** | Rule sets after CodeCop, Microsoft's C/AL guidelines and others, each rule with its source and its count in CRONUS | P1 | 7 |
 | **F-RUL-8** | A command checks the whole project in the editor, shows what is new among the problems, and offers to update the baseline or to accept what is new | P2 | 5 |
+| **F-RUL-9** | The rule file can name a version, `rulesUpTo`: rules that are newer are listed, but do not count. For a project where the editor is newer than the build server | P3 | later |
 
 ## Interfaces
 

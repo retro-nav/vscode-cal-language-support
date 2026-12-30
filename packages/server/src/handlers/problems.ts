@@ -12,7 +12,7 @@ export function publishProblems(session: Session, document: OpenDocument) {
   const { connection, settings, deletedObjects } = session;
   const { accepted } = session.baselineFile;
   const ofSyntax = withKeys(syntaxProblems(document.doc), new FindingKeys(document.doc), accepted);
-  const found: ShownProblem[] = [...ofSyntax, ...document.problemsOfMeaning];
+  const found: ShownProblem[] = [...ofSyntax, ...document.problemsOfMeaning, ...document.unused];
   const problems = withoutAccepted(found, accepted)
     .filter(({ code }) => isShown(code, settings))
     .map((problem) => candidateFor(problem, () => document.range(problem.start, problem.end)));

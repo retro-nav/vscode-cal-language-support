@@ -1,9 +1,10 @@
-import { type FindingKey, type Severity, messageOf, severityInReport } from '@cal/core';
+import { type FindingKey, type Severity, messageOf, severityInReport, wantsUnused } from '@cal/core';
 import {
   type CheckPrograms,
   type Finding,
   type FoundInProject,
   type Project,
+  type Wanted,
   isInside,
   normalized,
   searchProject,
@@ -39,6 +40,8 @@ export interface FoundInFiles {
 /** Threads end by themselves, so this does too. */
 const UNTIL_THE_END = { stopped: () => false, progress: () => {} };
 
+const wantedBy = ({ settings }: Project): Wanted => ({ problems: true, uses: wantsUnused(settings) });
+
 /** Everything that is wrong in the files of a folder. */
 export class FindingSearch {
   private readonly programs: CheckPrograms;
@@ -51,12 +54,14 @@ export class FindingSearch {
   }
 
   async ofProject(project: Project): Promise<FoundInFiles> {
-    return this.toReport(await searchProject(this.programs, project, UNTIL_THE_END), project.folder);
+    return this.toReport(await searchProject(this.programs, project, UNTIL_THE_END, wantedBy(project)), project.folder);
   }
 
   /** The files of another folder, all of them, by the rules of the project. */
-  async elsewhere(folder: string, { settings, encoding }: Project): Promise<FoundInFiles> {
-    const found = await searchProject(this.programs, { folder, settings, encoding }, UNTIL_THE_END);
+  async elsewhere(folder: string, project: Project): Promise<FoundInFiles> {
+    const { settings, encoding } = project;
+    const originals = { folder, settings, encoding };
+    const found = await searchProject(this.programs, originals, UNTIL_THE_END, wantedBy(project));
     const report = this.toReport(found, folder);
     return { ...report, findings: ofOneVersion(report.findings) };
   }

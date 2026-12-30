@@ -445,6 +445,22 @@ const tests = {
       }
     }
   },
+  async 'F-USE-1: Show Unused Code searches, and its filter and switch can be used'() {
+    const commands = await vscode.commands.getCommands(true);
+    for (const name of [
+      'showUnused',
+      'unused.filter',
+      'unused.clearFilter',
+      'unused.showOthers',
+      'unused.hideOthers',
+    ]) {
+      assert.ok(commands.includes(`cal.${name}`), name);
+    }
+    await vscode.commands.executeCommand('cal.showUnused'); // ends when the list has the focus
+    await vscode.commands.executeCommand('cal.unused.showOthers');
+    await vscode.commands.executeCommand('cal.unused.clearFilter');
+    await vscode.commands.executeCommand('workbench.action.closePanel');
+  },
   async 'F-WSP-6: Go to Object opens the object that was typed'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('page.txt')));
     await vscode.commands.executeCommand('cal.goToObject', 't50002');

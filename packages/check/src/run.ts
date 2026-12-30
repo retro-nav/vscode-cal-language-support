@@ -176,7 +176,7 @@ class Check {
     if (accepted) {
       say(`${accepted} more are accepted by the baseline.\n`);
     }
-    if (unneeded && this.order.from === undefined) {
+    if (unneeded && !failures.length && this.order.from === undefined) {
       say(`${unneeded} accepted ones are not found any more: --update removes them from the baseline.\n`);
     }
     if (project.unnamedRules.length) {

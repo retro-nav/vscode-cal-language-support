@@ -65,6 +65,11 @@ export class Baseline {
     return { isNew, unneeded: this.size - matched };
   }
 
+  /** How many accepted findings are of these kinds. */
+  countOf(isMeant: (code: string) => boolean): number {
+    return [...this.accepted.values()].reduce((sum, { key, count }) => sum + (isMeant(key.code) ? count : 0), 0);
+  }
+
   /** Without what is not found any more. Nothing is added. */
   updated(found: Iterable<FindingKey>): Baseline {
     const counts = countsOf(found);

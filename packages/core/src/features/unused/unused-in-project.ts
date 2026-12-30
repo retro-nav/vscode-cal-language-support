@@ -1,3 +1,4 @@
+import { foldCase } from '../../platform/platform.ts';
 import type { DeclaredReason, DeclaredThing, FileUses } from './file-uses.ts';
 
 /** Why something is kept although nothing names it: `copied` by `TRANSFERFIELDS`, or its number or name stands in the code. */
@@ -57,7 +58,8 @@ export class ProjectUses<Thing extends DeclaredThing = DeclaredThing> {
   }
 
   /** In doubt it is used (RES-033). */
-  private isDoubtful({ kind, name, id }: Thing): boolean {
+  private isDoubtful({ kind, name: written, id }: Thing): boolean {
+    const name = foldCase(written);
     const words = name.match(WORDS) ?? [];
     return (
       this.doubtful.has(name) ||
@@ -70,7 +72,7 @@ export class ProjectUses<Thing extends DeclaredThing = DeclaredThing> {
   private reasonToKeep({ kind, name, id = 0, object }: Thing): KeptReason | undefined {
     switch (kind) {
       case 'function':
-        return this.texts.has(name) ? 'text' : undefined;
+        return this.texts.has(foldCase(name)) ? 'text' : undefined;
       case 'object':
         return this.numbers.has(id) ? 'number' : undefined;
       case 'field':

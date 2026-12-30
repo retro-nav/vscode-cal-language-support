@@ -1,4 +1,4 @@
-// E12: in real files the editor shows what the command line reports, with every rule on. Folders are arguments.
+// E12: in real files the editor shows what the command line reports, with every rule on (specs/006: G16). Folders are arguments.
 import { cpSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,6 +55,9 @@ async function inEditor(folder: string): Promise<Set<string>> {
   for (const { file, text } of corpusTexts([folder])) {
     await openDocument(editor, pathToFileURL(file).href, text);
   }
+  // What nothing in the project uses comes from the check of the whole project, and the list joins the search for it.
+  await editor.sendRequest('cal/project/check');
+  await editor.sendRequest('cal/unused/find');
   while (performance.now() - last < QUIET_MS) {
     await new Promise((next) => setTimeout(next, 200));
   }

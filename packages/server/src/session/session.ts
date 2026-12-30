@@ -10,6 +10,7 @@ import { showProgress } from './progress.ts';
 import { ProjectCheck } from './project-check.ts';
 import { Refresher } from './refresher.ts';
 import { RuleFiles } from './rule-files.ts';
+import { UnusedSearch } from './unused-search.ts';
 import {
   type ClientSupport,
   type Settings,
@@ -49,6 +50,7 @@ export class Session {
   readonly problemSearch: ProblemSearch;
   readonly deletedObjects: DeletedObjects;
   readonly projectCheck = new ProjectCheck(this);
+  readonly unusedSearch = new UnusedSearch(this);
   readonly useCounts = new UseCounts(this);
   readonly ruleFiles: RuleFiles;
   readonly baselineFile: BaselineFile;
@@ -60,6 +62,7 @@ export class Session {
   folders: string[] = [];
   /** The settings with which the workspace was read last. */
   private readAs = '';
+  private readonly publish: (document: OpenDocument) => void;
   index: Index;
 
   constructor(
@@ -71,6 +74,7 @@ export class Session {
     this.connection = connection;
     this.programs = programs;
     this.patience = patience;
+    this.publish = (document) => publish(this, document);
     this.index = new Index(programs.worker);
     this.refresher = new Refresher(
       connection,
@@ -79,12 +83,9 @@ export class Session {
     );
     this.ruleFiles = new RuleFiles(connection, () => this.localFolders());
     this.baselineFile = new BaselineFile(connection, () => this.projectFolders());
-    this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
-    this.problemSearch = new ProblemSearch(
-      this,
-      (document) => publish(this, document),
-      (error) =>
-        connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
+    this.deletedObjects = new DeletedObjects(this, this.publish);
+    this.problemSearch = new ProblemSearch(this, this.publish, (error) =>
+      connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
     );
   }
 
@@ -144,11 +145,28 @@ export class Session {
 
   /** All that is known to be wrong in a file that is not open. An open document shows its problems itself. */
   publishClosedFile(uri: string) {
-    const isOpen = [...this.documents.keys()].some((open) => fileOf(open) === fileOf(uri));
-    if (!isOpen) {
+    if (!this.documentOf(uri)) {
       const diagnostics = [...this.deletedObjects.marksIn(uri), ...this.projectCheck.diagnosticsIn(uri)];
       void this.connection.sendDiagnostics({ uri, diagnostics });
     }
+  }
+
+  /** After a check of the project. An open document takes only what it cannot find itself. */
+  publishCheckedFile(uri: string) {
+    const document = this.documentOf(uri);
+    if (!document) {
+      this.publishClosedFile(uri);
+      return;
+    }
+    const unused = this.projectCheck.unusedIn(document);
+    if (unused.length || document.unused.length) {
+      document.unused = unused;
+      this.publish(document);
+    }
+  }
+
+  private documentOf(uri: string): OpenDocument | undefined {
+    return [...this.documents.values()].find((open) => fileOf(open.uri) === fileOf(uri));
   }
 
   /** The old side of a comparison is a document too, but nothing of it is true now. */

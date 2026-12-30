@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from '
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import extension from '../../client/package.json' with { type: 'json' };
-import { LOOP, TestProject, codeunit } from './project.ts';
+import { LOOP, NOT_UNUSED, TestProject, codeunit } from './project.ts';
 
 let project: TestProject | undefined;
 function projectWith(files: Record<string, string | Uint8Array>): TestProject {
@@ -17,7 +17,7 @@ const BASELINE = 'cal-baseline.json';
 test('E1, E9: without a rule file only errors count; with one the rules do as well', async () => {
   const opened = projectWith({ 'a.txt': codeunit(50000, LOOP) });
   expect(await opened.check()).toMatchObject({ code: 0, output: '' });
-  opened.write('cal-rules.json', '{ "rules": { "commit-in-loop": "warning" } }');
+  opened.write('cal-rules.json', `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`);
   const { code, output, said } = await opened.check();
   expect(code).toBe(1);
   expect(output).toBe('a.txt:8:9: warning commit-in-loop: If a later round fails, what was committed here stays.\n');
@@ -35,7 +35,7 @@ test('E9: an error fails also without a rule file', async () => {
 test('E2: a rule is off, is an error, or counts only for some objects', async () => {
   const opened = projectWith({ 'a.txt': codeunit(50000, LOOP), 'b.txt': codeunit(60000, LOOP) });
   const outputWith = async (rule: string) => {
-    opened.write('cal-rules.json', `{ "rules": { "commit-in-loop": ${rule} } }`);
+    opened.write('cal-rules.json', `{ "rules": { "commit-in-loop": ${rule}, ${NOT_UNUSED} } }`);
     return (await opened.check()).output.split('\n').map((line) => line.split(': ').slice(0, 2).join(' '));
   };
   expect(await outputWith('"off"')).toEqual(['']);
@@ -80,7 +80,7 @@ test('E3a: only the files that `files` names are checked, and a pattern that fin
   const opened = projectWith({
     'Objects/sub/a.cal': wrong,
     'copy/a.cal': wrong,
-    'cal-rules.json': '{ "files": ["Objects/**/*.cal"] }',
+    'cal-rules.json': `{ "files": ["Objects/**/*.cal"], "rules": { ${NOT_UNUSED} } }`,
   });
   expect((await opened.check()).output.match(/^\S+/gm)).toEqual(['Objects/sub/a.cal:7:7:']);
   opened.write('cal-rules.json', '{ "files": ["Objects", "Objcts/*.cal"] }');
@@ -120,7 +120,7 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 test('E5, E6, E7: accept, one more mistake, a repaired one, update', async () => {
   const opened = projectWith({
     'a.txt': codeunit(50000, LOOP),
-    'cal-rules.json': '{ "rules": { "commit-in-loop": "warning" } }',
+    'cal-rules.json': `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`,
   });
   expect((await opened.check()).code).toBe(1);
   expect(opened.has(BASELINE)).toBe(false);
@@ -171,7 +171,7 @@ test('F-WSP-12: of objects outside of the own numbers only errors are reported',
   const opened = projectWith({
     'a.txt': unused(80),
     'b.txt': unused(50000),
-    'cal-rules.json': '{ "numberRanges": ["50000..59999"] }',
+    'cal-rules.json': `{ "numberRanges": ["50000..59999"], "rules": { ${NOT_UNUSED} } }`,
   });
   const { output } = await opened.check();
   expect(output.match(/^\S+ \w+ [\w-]+/gm)).toEqual([
@@ -322,16 +322,16 @@ const TRANSLATED = codeunit(50000, '      MESSAGE(Sunk);\n').replace(
 );
 
 test('G12, F-TRN-1: a text lacks only the languages that the project names, and the baseline knows each by itself', async () => {
-  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': '{}' });
+  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': `{ "rules": { ${NOT_UNUSED} } }` });
   expect(await opened.check()).toMatchObject({ code: 0, output: '' });
-  opened.write('cal-rules.json', '{ "languages": ["ENU", "DEU"] }');
+  opened.write('cal-rules.json', `{ "languages": ["ENU", "DEU"], "rules": { ${NOT_UNUSED} } }`);
   expect(await opened.check()).toMatchObject({
     code: 1,
     output: 'a.txt:6:30: warning missing-translation: The DEU text is missing, so users read another language.\n',
   });
   await opened.check('--accept');
   expect((await opened.check()).code).toBe(0);
-  opened.write('cal-rules.json', '{ "languages": ["ENU", "DEU", "FRA"] }');
+  opened.write('cal-rules.json', `{ "languages": ["ENU", "DEU", "FRA"], "rules": { ${NOT_UNUSED} } }`);
   expect((await opened.check()).output).toMatch(/^a\.txt:6:30: .* The FRA text is missing[^\n]*\n$/);
 });
 

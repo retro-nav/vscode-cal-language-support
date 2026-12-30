@@ -12,10 +12,12 @@ interface CheckSummary {
   failed: number;
   isOutdated: boolean;
   hasRules: boolean;
+  isSearchingUnused: boolean;
 }
 type CheckAnswer =
   { outcome: 'checked'; summary: CheckSummary } | { outcome: 'stopped' } | { outcome: 'notAble'; reason: string };
-type ChangeAnswer = { outcome: 'changed'; before: number; after: number } | { outcome: 'notAble'; reason: string };
+type ChangeAnswer =
+  { outcome: 'changed'; before: number; after: number; unseen: number } | { outcome: 'notAble'; reason: string };
 
 const SHOW = 'Show Problems';
 const ACCEPT = 'Accept What Is New';
@@ -48,7 +50,7 @@ export async function checkProject(client: LanguageClient) {
 }
 
 function wordsFor(summary: CheckSummary): string {
-  const { folder, files, isNew, hidden, accepted, unneeded, failed, isOutdated, hasRules } = summary;
+  const { folder, files, isNew, hidden, accepted, unneeded, failed, isOutdated, hasRules, isSearchingUnused } = summary;
   const found = newOnes(summary)
     ? `${counted(isNew.error, 'error')}, ${counted(isNew.warning, 'warning')} and ${counted(isNew.hint, 'hint')} are new.`
     : 'Nothing new.';
@@ -60,6 +62,7 @@ function wordsFor(summary: CheckSummary): string {
     failed && `${counted(failed, 'file')} could not be checked; the output C/AL says why.`,
     isOutdated && 'Files changed meanwhile, so check again.',
     hasUnsaved() && 'Only saved files are checked, and some are not saved.',
+    isSearchingUnused && 'Code that nothing uses is still searched for, and appears later.',
     !hasRules && 'No code rule counts without cal-rules.json.',
   ]
     .filter(Boolean)
@@ -88,8 +91,9 @@ async function changeBaseline(client: LanguageClient, wanted: { change: 'accept'
     void vscode.window.showWarningMessage(`C/AL: The baseline was not changed. ${reason}`);
     return;
   }
-  const { before, after } = answer;
+  const { before, after, unseen } = answer;
+  const found = unseen ? ` Among them is code that nothing uses, which was found only now: ${unseen}.` : '';
   void vscode.window.showInformationMessage(
-    `C/AL: cal-baseline.json accepts ${counted(after, 'finding')} now, and ${before} before.`,
+    `C/AL: cal-baseline.json accepts ${counted(after, 'finding')} now, and ${before} before.${found}`,
   );
 }

@@ -32,7 +32,7 @@ function unusedIn(...files: string[]): string[] {
       state,
       kind,
       `${object.type} ${object.id}`,
-      ...(kind === 'object' ? [] : [name]),
+      ...(kind === 'object' ? [] : [foldCase(name)]),
       ...(kept ? [`(${kept})`] : []),
     ].join(' '),
   );

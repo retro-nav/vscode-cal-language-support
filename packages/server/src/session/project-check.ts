@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { type FindingKey, type Severity, isReportedCode, isRuleCode, severityInReport } from '@cal/core';
+import {
+  type FindingKey,
+  type Severity,
+  foldCase,
+  isAboutProject,
+  isReportedCode,
+  isRuleCode,
+  severityInReport,
+  wantsUnused,
+} from '@cal/core';
 import {
   type BaselineChange,
   type Finding,
@@ -15,6 +24,7 @@ import {
   isInside,
   readProject,
   searchProject,
+  withUnused,
   writeBaseline,
 } from '@cal/workspace';
 import type { Diagnostic } from 'vscode-languageserver/node';
@@ -42,6 +52,8 @@ export interface CheckSummary {
   /** Files changed while it ran, so this may not be true any more. */
   isOutdated: boolean;
   hasRules: boolean;
+  /** What nothing uses is still searched for, and comes later (specs/006). */
+  isSearchingUnused: boolean;
 }
 interface NotAble {
   outcome: 'notAble';
@@ -50,14 +62,27 @@ interface NotAble {
 interface Stopped {
   outcome: 'stopped';
 }
+interface ChangedBaseline {
+  outcome: 'changed';
+  before: number;
+  after: number;
+  /** So much code that nothing uses was found only now, and nobody has seen it before. */
+  unseen: number;
+}
 export type CheckAnswer = { outcome: 'checked'; summary: CheckSummary } | Stopped | NotAble;
-export type ChangeAnswer = { outcome: 'changed'; before: number; after: number } | Stopped | NotAble;
+export type ChangeAnswer = ChangedBaseline | Stopped | NotAble;
 
 interface Judged {
   project: Project;
   found: FoundInProject;
+}
+/** What somebody was told, to know it again. */
+interface Told {
+  check: number;
   /** Another one when anything else was found, or the baseline is another one. */
   signature: string;
+  /** The same for what nothing uses, as soon as that is known. */
+  unused?: string;
 }
 
 const STOPPED: Stopped = { outcome: 'stopped' };
@@ -82,10 +107,12 @@ export class ProjectCheck {
   /** Grows with each check and when nobody wants the result any more; an older one that still runs sees it and ends. */
   private run = 0;
   /** The last check that somebody was told about. */
-  private told: { check: number; signature: string } | undefined;
+  private told: Told | undefined;
   private found: Findings = new Map();
   private isNew: Findings = new Map();
   private unneeded = 0;
+  /** What nothing uses stands among what was found. */
+  private isUnusedKnown = false;
   private stamps: FoundInProject['stamps'] = new Map();
   /** Files that changed since they were checked. What was found there is not shown, but still counts for what is new elsewhere. */
   private readonly old = new Set<string>();
@@ -102,18 +129,20 @@ export class ProjectCheck {
     if ('outcome' in judged) {
       return judged;
     }
-    const { found, signature } = judged;
+    const { project, found } = judged;
     const { console } = this.session.connection;
-    this.told = { check: this.run, signature };
+    this.told = { check: this.run, signature: signatureOf(project, keysOf(found)) };
     for (const [file, reason] of found.failed) {
       console.warn(`Not checked: ${file}: ${reason}`);
     }
-    this.found = new Map(found.files.map(({ file, findings }) => [file, findings]));
-    this.stamps = found.stamps;
-    this.old.clear();
-    this.hide(changedFiles(found, this.changed));
-    this.compare();
-    return { outcome: 'checked', summary: this.summary(judged) };
+    this.take(found);
+    const isSearchingUnused = wantsUnused(project.settings) && !found.failed.size;
+    if (isSearchingUnused) {
+      this.addUnused(project, this.told).catch((error) =>
+        console.error(`The search for unused code failed: ${error instanceof Error ? error.stack : error}`),
+      );
+    }
+    return { outcome: 'checked', summary: { ...this.summary(judged), isSearchingUnused } };
   }
 
   /** Checks once more, because nobody announces every change of a file, and writes only if all is as somebody has seen it. */
@@ -121,8 +150,8 @@ export class ProjectCheck {
     if (this.told?.check !== check) {
       return notAble('This check is not the last one, or the rules have changed since. Check the project again first.');
     }
-    const { signature } = this.told;
-    const judged = await this.judge();
+    const { signature, unused } = this.told;
+    const judged = await this.judge({ uses: true });
     if ('outcome' in judged) {
       return judged;
     }
@@ -130,20 +159,31 @@ export class ProjectCheck {
     if (found.failed.size) {
       return notAble('Not every file could be checked, so nobody knows what is in the others.');
     }
-    if (judged.signature !== signature || this.isOutdated(judged)) {
+    const keys = keysOf(found);
+    const ofUnused = keys.filter(({ code }) => isAboutProject(code));
+    const isSame =
+      signatureOf(
+        project,
+        keys.filter(({ code }) => !isAboutProject(code)),
+      ) === signature &&
+      (unused === undefined || signatureOf(project, ofUnused) === unused);
+    if (!isSame || this.isOutdated(judged)) {
       return notAble('Something has changed since the check. Check the project again first.');
     }
     const before = project.baseline.size;
-    const changed = changedBaseline(project, change, keysOf(found));
+    const fresh = project.baseline.compare(ofUnused).isNew.filter(Boolean).length;
+    const unseen = unused === undefined && change === 'accept' ? fresh : 0;
+    const changed = changedBaseline(project, change, keys);
+    this.take(found);
     if (!changed) {
-      return { outcome: 'changed', before, after: before };
+      return { outcome: 'changed', before, after: before, unseen };
     }
     try {
       writeBaseline(project, changed);
     } catch (error) {
       return notAbleBy(error);
     }
-    return { outcome: 'changed', before, after: changed.size };
+    return { outcome: 'changed', before, after: changed.size, unseen };
   }
 
   /** The baseline is another one. */
@@ -160,6 +200,7 @@ export class ProjectCheck {
   /** The rules or the files of the project are others, so nothing that was found is certain any more. */
   forget() {
     this.stop();
+    this.session.unusedSearch.forget();
     this.told = undefined;
     const files = [...this.isNew.keys()];
     this.found = new Map();
@@ -192,10 +233,49 @@ export class ProjectCheck {
     return this.shownIn(this.found, document.uri).flatMap((finding) => {
       const { code, details, severity, key } = finding;
       const { start, end } = rangeOf(finding);
-      return isReportedCode(code)
+      return isReportedCode(code) && !isAboutProject(code)
         ? [{ code, details, severity, key, start: document.offset(start), end: document.offset(end) }]
         : []; // errors of syntax are found at once
     });
+  }
+
+  /** What nothing in the project uses. No document can say it about itself, so it stays while the document is open, until that is saved. */
+  unusedIn(document: OpenDocument): FoundProblem[] {
+    return this.shownIn(this.found, document.uri).flatMap((finding) => {
+      const { code, details, severity, key } = finding;
+      const range = rangeOf(finding);
+      const start = document.offset(range.start);
+      const end = document.offset(range.end);
+      // Text that is not saved may have moved it.
+      const isThere = foldCase(document.doc.text.slice(start, end)).includes(key.text);
+      return isReportedCode(code) && isAboutProject(code) && isThere
+        ? [{ code, details, severity, key, start, end }]
+        : [];
+    });
+  }
+
+  private take(found: FoundInProject) {
+    this.found = new Map(found.files.map(({ file, findings }) => [file, findings]));
+    this.isUnusedKnown = found.unused !== undefined;
+    this.stamps = found.stamps;
+    this.old.clear();
+    this.hide(changedFiles(found, this.changed));
+    this.compare();
+  }
+
+  /** In a pass of its own, because nobody should wait for it. */
+  private async addUnused(project: Project, told: Told) {
+    const { run } = this;
+    const { unusedSearch } = this.session;
+    const { unused } = await unusedSearch.find(project, { stopped: () => run !== this.run, progress: () => {} });
+    if (run !== this.run || !unused) {
+      return;
+    }
+    const files = [...this.found].map(([file, findings]) => ({ file, findings: [...findings] }));
+    this.found = new Map(withUnused(files, unused).map(({ file, findings }) => [file, findings]));
+    this.isUnusedKnown = true;
+    told.unused = signatureOf(project, keysOf({ files: withUnused([], unused) })); // in the order of every other search
+    this.compare();
   }
 
   private shownIn(findings: Findings, uri: string): readonly Finding[] {
@@ -203,7 +283,7 @@ export class ProjectCheck {
     return this.old.has(file) ? [] : (findings.get(file) ?? []);
   }
 
-  private async judge(): Promise<Judged | Stopped | NotAble> {
+  private async judge({ uses } = { uses: false }): Promise<Judged | Stopped | NotAble> {
     const run = ++this.run;
     this.changed.clear();
     this.hasBaselineChanged = false;
@@ -215,8 +295,9 @@ export class ProjectCheck {
     const stopped = () => run !== this.run || progress.stopped();
     try {
       const project = readProject(projectFolder);
-      const found = await searchProject(programs, project, { stopped, progress: progress.report });
-      return stopped() ? STOPPED : { project, found, signature: signatureOf(project, found) };
+      const wanted = { problems: true, uses: uses && wantsUnused(project.settings) };
+      const found = await searchProject(programs, project, { stopped, progress: progress.report }, wanted);
+      return stopped() ? STOPPED : { project, found };
     } catch (error) {
       return notAbleBy(error);
     } finally {
@@ -226,14 +307,15 @@ export class ProjectCheck {
 
   private compare() {
     const all = [...this.found].flatMap(([file, findings]) => findings.map((finding) => ({ file, finding })));
-    const { isNew, unneeded } = this.session.baselineFile.accepted.compare(all.map(({ finding }) => finding.key));
+    const { accepted } = this.session.baselineFile;
+    const { isNew, unneeded } = accepted.compare(all.map(({ finding }) => finding.key));
     const before = this.isNew;
     const fresh = Map.groupBy(
       all.filter((_, i) => isNew[i]),
       ({ file }) => file,
     );
     this.isNew = new Map([...fresh].map(([file, items]) => [file, items.map(({ finding }) => finding)]));
-    this.unneeded = unneeded;
+    this.unneeded = unneeded - (this.isUnusedKnown ? 0 : accepted.countOf(isAboutProject));
     this.publish(new Set([...before.keys(), ...this.isNew.keys()]));
   }
 
@@ -259,7 +341,7 @@ export class ProjectCheck {
 
   private isHidden = (code: string) => !isRuleCode(code) && this.session.settings.problemsOff.has(code);
 
-  private summary(judged: Judged): CheckSummary {
+  private summary(judged: Judged): Omit<CheckSummary, 'isSearchingUnused'> {
     const { project, found } = judged;
     const fresh = [...this.isNew.values()].flat();
     const count = (severity: Severity) => fresh.filter((finding) => severityInReport(finding) === severity).length;
@@ -283,7 +365,7 @@ export class ProjectCheck {
     const next = () => {
       const start = performance.now();
       for (let file = left.pop(); file !== undefined; file = left.pop()) {
-        this.session.publishClosedFile(uriOf(file));
+        this.session.publishCheckedFile(uriOf(file));
         if (performance.now() - start > SLICE_MS) {
           setImmediate(next);
           return;
@@ -294,7 +376,7 @@ export class ProjectCheck {
   }
 }
 
-const keysOf = ({ files }: FoundInProject): FindingKey[] =>
+const keysOf = ({ files }: Pick<FoundInProject, 'files'>): FindingKey[] =>
   files.flatMap(({ findings }) => findings.map(({ key }) => key));
 
 /** Those that are named, or lie in a folder that is, and are not as they were read. */
@@ -306,9 +388,9 @@ function changedFiles(found: Pick<FoundInProject, 'stamps'>, paths: ReadonlySet<
     : [];
 }
 
-function signatureOf({ folder, baseline }: Project, found: FoundInProject): string {
+function signatureOf({ folder, baseline }: Project, keys: readonly FindingKey[]): string {
   const hash = createHash('sha256').update(folder).update(baseline.toText());
-  for (const { object, place, code, text } of keysOf(found)) {
+  for (const { object, place, code, text } of keys) {
     hash.update(JSON.stringify([object, place, code, text]));
   }
   return hash.digest('hex');

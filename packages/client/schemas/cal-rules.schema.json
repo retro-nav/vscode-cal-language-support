@@ -1042,6 +1042,195 @@
             {}
           ]
         },
+        "unused-object": {
+          "markdownDescription": "Finds objects that nothing in the project uses. Web services, job queues, layouts in the database and extensions are not seen (RES-030). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "unused-field": {
+          "markdownDescription": "Finds fields that nothing in the project uses. Web services, layouts in the database and extensions are not seen (RES-030). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "unused-function": {
+          "markdownDescription": "Finds functions that others may call, but nothing in the project does. Web services, job queues and extensions are not seen (RES-030). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
         "useless-silencing": {
           "markdownDescription": "Finds comments // cal-off that silence nothing any more (FMT-061). Usually: `hint`.",
           "anyOf": [

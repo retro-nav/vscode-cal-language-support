@@ -5,17 +5,20 @@ import { type FileFindings, findingsIn } from './findings.ts';
 
 export interface Check extends FileJob {
   settings: CheckSettings;
+  problems: boolean;
   /** Also what each file declares and uses, for what nothing in the project uses. */
   uses?: boolean;
 }
 
-serveJobs<Check, FileFindings>(async (file, texts, { settings, uses }, workspace) => {
+serveJobs<Check, FileFindings>(async (file, texts, { settings, problems: wantsProblems, uses }, workspace) => {
   const result = await findingsIn(file, texts, async (doc) => {
     let meanings = new Meanings(doc, workspace);
-    const problems = await workspace.complete(() => {
-      meanings = new Meanings(doc, workspace);
-      return problemsOfProject(doc, meanings, settings);
-    });
+    const problems = !wantsProblems
+      ? []
+      : await workspace.complete(() => {
+          meanings = new Meanings(doc, workspace);
+          return problemsOfProject(doc, meanings, settings);
+        });
     if (!uses) {
       return { problems };
     }

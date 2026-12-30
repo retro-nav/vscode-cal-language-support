@@ -9,6 +9,7 @@ import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
 import { setUpRules } from './set-up-rules.ts';
+import { UnusedView } from './unused-view.ts';
 
 let client: LanguageClient | undefined;
 
@@ -21,6 +22,7 @@ export async function activate(context: vscode.ExtensionContext) {
     log,
     filesToRename,
     started,
+    new UnusedView(started),
     vscode.workspace.onDidOpenTextDocument((document) => void documentOpened(document, log)),
     vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', (query?: unknown) => goToObject(started, query)),

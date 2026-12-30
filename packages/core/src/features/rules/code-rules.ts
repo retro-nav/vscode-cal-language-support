@@ -7,6 +7,8 @@ interface RuleDescription extends ProblemDescription {
   look: 'warning' | 'hint';
   /** Not shown in test code (OBJ-066). */
   isNormalInTests?: true;
+  /** Only a check of the whole project can answer it, and what it finds is faded (RES-030). */
+  isAboutProject?: true;
   /** What it looks for. */
   finds: string;
 }
@@ -108,6 +110,29 @@ export const codeRules = {
     look: 'hint',
     finds: 'FINDSET without a loop behind it',
   },
+  'unused-object': {
+    rule: 'RES-030',
+    message: 'Nothing in this project uses {0}.',
+    look: 'hint',
+    isAboutProject: true,
+    finds:
+      'objects that nothing in the project uses. Web services, job queues, layouts in the database and extensions are not seen',
+  },
+  'unused-field': {
+    rule: 'RES-030',
+    message: "Nothing in this project uses field '{0}'.",
+    look: 'hint',
+    isAboutProject: true,
+    finds: 'fields that nothing in the project uses. Web services, layouts in the database and extensions are not seen',
+  },
+  'unused-function': {
+    rule: 'RES-030',
+    message: "Nothing in this project uses function '{0}'.",
+    look: 'hint',
+    isAboutProject: true,
+    finds:
+      'functions that others may call, but nothing in the project does. Web services, job queues and extensions are not seen',
+  },
   'useless-silencing': {
     rule: 'FMT-061',
     message: "Nothing is found here that this comment silences: '{0}'.",
@@ -126,5 +151,8 @@ export const ruleCodes: readonly RuleCode[] = Object.keys(codeRules).filter(isRu
 
 export const isNormalInTests = (code: string): boolean =>
   isRuleCode(code) && descriptions[code].isNormalInTests === true;
+
+/** Found only in a check of the whole project: an open document cannot say it about itself. */
+export const isAboutProject = (code: string): boolean => isRuleCode(code) && descriptions[code].isAboutProject === true;
 
 export const usualSeverity = (code: RuleCode): Severity => descriptions[code].look;

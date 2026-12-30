@@ -97,7 +97,9 @@ const onBuildServer = (project = '.') =>
   });
 
 const TWO = {
-  'cal-rules.json': '{ "rules": { "commit-in-loop": "warning" } }',
+  // Nothing calls anything here; what that means is tested in `unused.test.ts`.
+  'cal-rules.json':
+    '{ "rules": { "commit-in-loop": "warning", "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
   'a.cal': codeunit(50000, COMMIT),
   'b.cal': codeunit(50001, '      Nowhere := 1;\n'),
 };
@@ -115,6 +117,7 @@ test('F-RUL-8: what is new in files that nobody has opened stands among the prob
     failed: 0,
     isOutdated: false,
     hasRules: true,
+    isSearchingUnused: false,
   });
   await expect.poll(() => codes('a.cal')).toEqual(['commit-in-loop']);
   await expect.poll(() => codes('b.cal')).toEqual(['unknown-name']);
@@ -124,7 +127,7 @@ test('F-RUL-8, F-RUL-4, Q-COR-5: after accepting nothing is new, here and on the
   await start(TWO);
   await summary();
   expect(await onBuildServer()).toBe(1);
-  expect(await change('accept')).toEqual({ outcome: 'changed', before: 0, after: 2 });
+  expect(await change('accept')).toEqual({ outcome: 'changed', before: 0, after: 2, unseen: 0 });
   await expect.poll(() => [...codes('a.cal'), ...codes('b.cal')]).toEqual([]);
   expect(await onBuildServer()).toBe(0);
   expect(await summary()).toMatchObject({ isNew: { error: 0, warning: 0 }, accepted: 2, unneeded: 0 });
@@ -137,7 +140,7 @@ test('F-RUL-8, E7: updating removes what is repaired, and accepts nothing', asyn
   await save('a.cal', codeunit(50000, ''));
   await save('b.cal', codeunit(50001, '      Nowhere := 1;\n      Elsewhere := 1;\n'));
   expect(await summary()).toMatchObject({ isNew: { error: 1 }, accepted: 1, unneeded: 1 });
-  expect(await change('update')).toEqual({ outcome: 'changed', before: 2, after: 1 });
+  expect(await change('update')).toEqual({ outcome: 'changed', before: 2, after: 1, unseen: 0 });
   expect(await summary()).toMatchObject({ isNew: { error: 1 }, accepted: 1, unneeded: 0 });
 });
 

@@ -1,6 +1,7 @@
 import { type Stats, promises as fs, statSync } from 'node:fs';
 import { sep } from 'node:path';
-import { type FileFindings, checkFiles } from '../checking/check-files.ts';
+import { type CheckSettings, type Unused, unusedFinding } from '@cal/core';
+import { type FileFindings, type Finding, type PlacedThing, checkFiles, inText } from '../checking/check-files.ts';
 import { isCalNow } from '../files/disk.ts';
 import { everyFile } from '../files/project-files.ts';
 import { Index } from '../index/workspace-index.ts';
@@ -13,6 +14,14 @@ export interface CheckPrograms {
   worker: string;
   checker: string;
 }
+/** Something that nothing uses, and what the rules of the project say about it. */
+export type UnusedInProject = Unused<PlacedThing> & { finding?: Finding };
+/** What a search is about. */
+export interface Wanted {
+  problems: boolean;
+  /** What nothing in the project uses. */
+  uses: boolean;
+}
 export interface FoundInProject {
   files: FileFindings[];
   fileCount: number;
@@ -20,11 +29,14 @@ export interface FoundInProject {
   failed: ReadonlyMap<string, string>;
   /** Links, and files that are no C/AL although their name would allow it. */
   leftOut: string[];
+  /** Where it is asked for, and every file could be read (RES-033). Its findings stand in `files` too. */
+  unused?: UnusedInProject[];
   /** Every file as it was when it was read. */
   stamps: ReadonlyMap<string, Stamp>;
 }
 type Searched = Pick<Project, 'folder' | 'settings' | 'encoding'> & Partial<Pick<Project, 'files' | 'patterns'>>;
 
+export const CHANGED = 'it changed during the check';
 const PATIENCE_MS = 200;
 /** So many files are asked for their size and time at once. */
 const STAT_BATCH = 100;
@@ -38,6 +50,7 @@ export async function searchProject(
   programs: CheckPrograms,
   { folder, settings, encoding, files, patterns = [] }: Searched,
   control: WorkControl,
+  { problems, uses }: Wanted = { problems: true, uses: false },
 ): Promise<FoundInProject> {
   const index = new Index(programs.worker);
   try {
@@ -57,18 +70,22 @@ export async function searchProject(
     if (!index.paths().length && !index.unread().length) {
       throw new NotAbleToCheck([`There is no C/AL file in ${folder}.`]);
     }
-    const found = await checkFiles(index, programs.checker, { settings }, control);
+    const found = await checkFiles(index, programs.checker, { settings, problems, uses }, control);
     const stamps = index.stampsOfFiles();
     const cal = new Set(index.paths());
     const failed = new Map([
       ...(await changedSince(stamps))
         .filter((path) => cal.has(path) || isCalNow(path))
-        .map((path): [string, string] => [path, 'it changed during the check']),
+        .map((path): [string, string] => [path, CHANGED]),
       ...found.failed,
     ]);
+    const unused = failed.size
+      ? undefined
+      : found.unused?.map((thing): UnusedInProject => ({ ...thing, finding: findingFor(thing, settings) }));
     return {
       failed,
-      files: found.files.sort((a, b) => compareTexts(withSlashes(a.file), withSlashes(b.file))),
+      files: withUnused(problems ? found.files : [], unused),
+      unused,
       stamps,
       fileCount: index.paths().length,
       leftOut: [...index.linksLeftOut(), ...index.others().filter((path) => !failed.has(path))],
@@ -76,6 +93,27 @@ export async function searchProject(
   } finally {
     index.stop();
   }
+}
+
+function findingFor(thing: Unused<PlacedThing>, settings: CheckSettings): Finding | undefined {
+  const { line, character, start, end } = thing;
+  const found = unusedFinding(thing, settings);
+  return found && { ...found, line, character, endLine: line, endCharacter: character + end - start };
+}
+
+/** Adds what the rules say about unused things to the findings of their files. */
+export function withUnused(files: readonly FileFindings[], unused: readonly UnusedInProject[] = []): FileFindings[] {
+  const byFile = new Map(files.map(({ file, findings }) => [file, [...findings]]));
+  for (const { file, finding } of unused) {
+    if (finding) {
+      const findings = byFile.get(file) ?? [];
+      findings.push(finding);
+      byFile.set(file, findings);
+    }
+  }
+  return [...byFile]
+    .map(([file, findings]) => ({ file, findings: findings.sort(inText) }))
+    .sort((a, b) => compareTexts(withSlashes(a.file), withSlashes(b.file)));
 }
 
 /** Whether a file is still what a check has read. News about it may come late. */

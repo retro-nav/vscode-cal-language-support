@@ -12,6 +12,8 @@ export interface CheckOptions {
   open?: ReadonlyMap<string, string>;
   /** What the project says; without rules no code rule counts. */
   settings?: CheckSettings;
+  /** False: without what depends on the meaning of names, because only `uses` are wanted. */
+  problems?: boolean;
   /** Also find what nothing uses. */
   uses?: boolean;
 }
@@ -28,7 +30,7 @@ export interface CheckResult {
 export async function checkFiles(
   index: Index,
   program: string,
-  { open = new Map(), settings = {}, uses }: CheckOptions,
+  { open = new Map(), settings = {}, problems = true, uses }: CheckOptions,
   control: WorkControl,
 ): Promise<CheckResult> {
   if (!(await index.ready())) {
@@ -39,7 +41,7 @@ export async function checkFiles(
     files: index,
     objects: index,
     wanted: { open },
-    order: { settings, uses },
+    order: { settings, problems, uses },
     control,
   });
   for (const [path, reason] of notRead(index)) {
@@ -106,5 +108,6 @@ function whyNotCal(path: string): string | undefined {
   }
 }
 
-const inText = (a: Finding, b: Finding) =>
+/** From top to bottom. */
+export const inText = (a: Finding, b: Finding) =>
   a.line - b.line || a.character - b.character || Number(a.code > b.code) - Number(a.code < b.code);

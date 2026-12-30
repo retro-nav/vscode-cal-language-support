@@ -37,16 +37,18 @@ Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12
 | `unused-field` | a field that is unnamed | hint |
 | `unused-function` | a function that is unnamed | hint |
 
-- **They speak only in a check of the whole project:** in `cal-check`, and in the editor after *Check Project*. No key waits for them. In an open document they stay until that file changes, like everything that the project check found.
+- **They speak only in a check of the whole project:** in `cal-check`, and in the editor after *Check Project*. No key waits for them. In an open document they stay until that file is saved, and move with the text.
 - **In the editor what they find is faded** at its name, like an unused variable, also when the project makes a rule a warning.
 - **The place in the baseline** is the object, the field or the function itself. *Unnamed* and *named only* are one finding, so that a change between them is not new.
+- **A comment in the function cannot silence them,** because they are about the whole project, and `useless-silencing` could not judge such a comment in one file. The baseline accepts them.
+- **Accepting before the search is over** accepts what the build server would find, and the message says how much of it nobody has seen yet.
 - **Moving a use away makes a finding elsewhere:** whoever deletes the last call of a function gets the finding at the function, perhaps in a file that they did not touch. That is wanted.
 
 ### The list (F-USE-1, F-USE-2)
 
 A command, **C/AL: Show Unused Code**, opens a tree in the panel: state, then object, then field or function. What was kept has its reason behind it. What a reason keeps has a branch of its own, so that somebody can see why nothing was reported. A click opens the place.
 
-A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to number, name, type and state. The list shows our objects; a switch shows the others too. It is as old as the check that made it, and says when that was.
+A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to number, name, type and state; a blank joins several, and a name with blanks stands in quotes. The number is that of the object, and a name fits the thing or its object. The list shows our objects; a switch shows the others too. It is as old as the check that made it, and says when that was.
 
 ## Missing translations
 
@@ -67,6 +69,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 - **In the editor it comes later.** *Check Project* shows its problems as soon as it has them. What nothing uses is then searched in the background, in a pass of its own without a message, and appears when it is ready.
 - **Whoever asks sees progress.** *Show Unused Code* is such a question, like *Find All References*, rename and *Check Project*: it shows how many files are done, and it can be stopped. If the background is searching already, the command joins that search instead of beginning another one.
+- **If files change while it runs,** it begins again, three times at most: a use may have gone or come.
 - **In `cal-check` it is one pass,** because a build needs the whole answer. While a thread checks a file, it also notes what the file declares, which identities it uses and from where, and which names it could not understand. The main thread puts this together at the end.
 - **It is made only when wanted:** if all three rules are off and nobody asked for the list, a check costs what it costs today.
 - **The list and the rules use the same result,** and the reasons are those of the lenses.
@@ -136,8 +139,8 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real. The review found that adding one language made the accepted gaps of the others new again, and that the heading of a report's filter was never read as a list of languages (`ReqFilterHeadingML`); both are fixed.
 3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown. *Built*, and shown nowhere yet: `features/unused/` in the core, `uses` in `checkFiles`. `corpus-unused` searches as text what is called unused (G10): of 189 things in 220 real files, the names of 23 stand somewhere else, in a comment, a caption, or as a function of the same name in another object. The first run found one gap: nobody reads what the names in forms of NAV 2009 mean, so every word in a `Form` or `Dataport` now counts as a use. An independent review then proved 13 more faults, most of them uses that were missed; all are fixed with tests but the known limit in behaviour 6. G11 is not done.
 4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions, all of them in public files and exports of NAV, none in `cal-open-library`. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.
-5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
-6. **The list and its filter** (G9).
+5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16): *built* (`unused-finding.ts` in the core, `unused-search.ts` in the server; `unused-finding.test.ts`, and `unused.test.ts` in `check` and `server`).
+6. **The list and its filter** (G9): *built* (`unused-view.ts`, `unused-tree.ts` and `unused-filter.ts` in the client; `unused-filter.test.ts`).
 7. The audit.
 
 Each step is reviewed before the next begins.

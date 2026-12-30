@@ -7,6 +7,8 @@ import { run } from '../src/run.ts';
 
 export const withCrLf = (text: string) => text.replaceAll('\n', '\r\n');
 export const LOOP = '      REPEAT\n        COMMIT;\n      UNTIL FALSE;\n';
+/** Nothing calls what stands in a single object, and most tests are about something else. */
+export const NOT_UNUSED = '"unused-object": "off", "unused-function": "off"';
 export const codeunit = (id: number, code: string, functionName = 'Go') =>
   withCrLf(`OBJECT Codeunit ${id} Case ${id}
 {

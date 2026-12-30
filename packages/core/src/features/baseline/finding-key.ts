@@ -155,4 +155,5 @@ function nameOf(doc: CalDocument, place: Placed, section: string): string {
   }
 }
 
-const onOneLine = (text: string) => foldCase(text).trim().replace(/\s+/g, ' ');
+/** As a key writes names and code. */
+export const onOneLine = (text: string) => foldCase(text).trim().replace(/\s+/g, ' ');

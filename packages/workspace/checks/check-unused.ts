@@ -54,7 +54,7 @@ if (!unused) {
 const paths = [...index.paths()];
 index.stop();
 
-const places = placesOfNames(paths, new Set(unused.map(({ name }) => name)));
+const places = placesOfNames(paths, new Set(unused.map(({ name }) => foldCase(name))));
 const counts = Object.entries(
   Object.groupBy(unused, ({ kind, state, kept }) => [state, kind, kept].filter(Boolean).join(' ')),
 );
@@ -63,7 +63,9 @@ for (const thing of unused) {
   if (thing.kept || thing.state === 'named only') {
     continue;
   }
-  const others = (places.get(thing.name) ?? []).filter(({ file, line }) => file !== thing.file || line !== thing.line);
+  const others = (places.get(foldCase(thing.name)) ?? []).filter(
+    ({ file, line }) => file !== thing.file || line !== thing.line,
+  );
   if (others.length) {
     standing++;
     console.log(`${describe(thing)}: ${others.length}`);

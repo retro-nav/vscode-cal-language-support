@@ -1,0 +1,214 @@
+// What nothing in a project uses: after the check of the project, and as a list (specs/006: F-USE-1, G4, G6, G7, G8).
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { ProtocolConnection, PublishDiagnosticsParams } from 'vscode-languageserver/node';
+import { run } from '../../check/src/run.ts';
+import type { ChangeAnswer, CheckAnswer, CheckSummary } from '../src/session/project-check.ts';
+import type { UnusedAnswer } from '../src/session/unused-search.ts';
+import {
+  CHECKER,
+  WORKER,
+  connectEditor,
+  initialize,
+  makeTemporaryFolder,
+  openDocument,
+  removeFolder,
+  waitUntilRead,
+  withCrLf,
+} from './editor.ts';
+
+const codeunit = (id: number, functionName: string, code = '', attribute = '') =>
+  withCrLf(`OBJECT Codeunit ${id} Case ${id}
+{
+  CODE
+  {
+${attribute}    PROCEDURE ${functionName}@1();
+    VAR
+      Harbour@1000 : Codeunit 50001;
+    BEGIN
+${code}    END;
+
+    BEGIN
+    END.
+  }
+}
+`);
+const CALL = '      Harbour.Moor;\n';
+const FILES = {
+  'cal-rules.json': '{ "rules": { "unused-object": "off" } }',
+  'a.cal': codeunit(50000, 'Start', CALL, '    [External]\n'),
+  'b.cal': codeunit(50001, 'Moor'),
+};
+
+let folder = '';
+let editor: ProtocolConnection;
+const published = new Map<string, PublishDiagnosticsParams>();
+const uri = (name: string) => pathToFileURL(join(folder, name)).href;
+const shown = (name: string) => published.get(uri(name))?.diagnostics ?? [];
+const unused = (name: string) =>
+  shown(name)
+    .filter(({ code }) => String(code).startsWith('unused-f'))
+    .map(({ code, range }) => `${range.start.line + 1}:${range.start.character + 1} ${code}`);
+
+beforeEach(() => {
+  folder = makeTemporaryFolder();
+  published.clear();
+});
+afterEach(() => {
+  editor.dispose();
+  removeFolder(folder);
+});
+
+async function start(files: Record<string, string>) {
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(join(folder, name), text);
+  }
+  editor = connectEditor();
+  editor.onNotification('textDocument/publishDiagnostics', (params: PublishDiagnosticsParams) => {
+    published.set(params.uri, params);
+  });
+  editor.listen();
+  await initialize(editor, [folder]);
+  await editor.sendNotification('initialized', {});
+  await waitUntilRead(editor);
+}
+async function save(name: string, text: string) {
+  writeFileSync(join(folder, name), text);
+  await editor.sendNotification('workspace/didChangeWatchedFiles', { changes: [{ uri: uri(name), type: 2 }] });
+  await waitUntilRead(editor);
+}
+async function check(): Promise<CheckSummary> {
+  const answer = await editor.sendRequest<CheckAnswer>('cal/project/check');
+  if (answer.outcome !== 'checked') {
+    throw new Error(JSON.stringify(answer));
+  }
+  return answer.summary;
+}
+const list = () => editor.sendRequest<UnusedAnswer>('cal/unused/find');
+const change = (what: 'accept' | 'update', check: number) =>
+  editor.sendRequest<ChangeAnswer>('cal/baseline/change', { change: what, check });
+const onBuildServer = () =>
+  run(['.', '--fail-on', 'hint'], {
+    programs: { worker: WORKER, checker: CHECKER },
+    currentFolder: folder,
+    output: () => {},
+    say: () => {},
+  });
+const WITHOUT_CALL = { ...FILES, 'a.cal': codeunit(50000, 'Start', '', '    [External]\n') };
+/** Without the call the variable of both is unused, which every file says about itself. */
+const VARIABLES = 2;
+
+test('RES-030, G7: what nothing uses comes after the check, faded, and only that', async () => {
+  await start(WITHOUT_CALL);
+  expect(await check()).toMatchObject({ isNew: { hint: VARIABLES }, isSearchingUnused: true });
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  const [finding] = shown('b.cal').filter(({ code }) => code === 'unused-function');
+  expect(finding).toMatchObject({ severity: 3, tags: [1], message: "Nothing in this project uses function 'Moor'." });
+  expect(unused('a.cal')).toEqual([]); // extensions may call it (DCL-027)
+  await save('cal-rules.json', '{ "rules": { "unused-function": "warning" } }');
+  await expect.poll(() => unused('b.cal')).toEqual([]);
+  await check();
+  await expect
+    .poll(() => shown('b.cal').find(({ code }) => code === 'unused-function'))
+    .toMatchObject({
+      severity: 2,
+      tags: [1],
+    });
+});
+
+test('G8: without a rule that asks for it nothing is searched', async () => {
+  await start({
+    ...WITHOUT_CALL,
+    'cal-rules.json': '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
+  });
+  expect(await check()).toMatchObject({ isSearchingUnused: false });
+});
+
+test('F-RUL-4, Q-COR-5: accepting before the search is over accepts what the build server finds, and says how much', async () => {
+  await start(WITHOUT_CALL);
+  const { check: number } = await check();
+  expect(await change('accept', number)).toMatchObject({ outcome: 'changed', after: 1 + VARIABLES, unseen: 1 });
+  expect(await onBuildServer()).toBe(0);
+  const later = await check();
+  expect(later).toMatchObject({ unneeded: 0, isNew: { hint: 0 } });
+  await expect.poll(async () => (await list()).outcome).toBe('found'); // the search in the background is over then
+  expect(unused('b.cal')).toEqual([]);
+  expect(await change('update', later.check)).toMatchObject({
+    outcome: 'changed',
+    before: 1 + VARIABLES,
+    after: 1 + VARIABLES,
+  });
+});
+
+test('F-RUL-4: after the search is over nothing is accepted that nobody has seen', async () => {
+  await start(WITHOUT_CALL);
+  const { check: number } = await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  expect(await change('accept', number)).toMatchObject({ outcome: 'changed', after: 1 + VARIABLES, unseen: 0 });
+  await expect.poll(() => unused('b.cal')).toEqual([]);
+});
+
+test('RES-030: in an open document it stays, moves with the text, and goes when the file is saved', async () => {
+  await start(WITHOUT_CALL);
+  const text = WITHOUT_CALL['b.cal'];
+  await openDocument(editor, uri('b.cal'), text);
+  await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  const at = { line: 1, character: 0 };
+  await editor.sendNotification('textDocument/didChange', {
+    textDocument: { uri: uri('b.cal'), version: 2 },
+    contentChanges: [{ range: { start: at, end: at }, text: '\r\n' }],
+  });
+  await expect.poll(() => unused('b.cal')).toEqual(['6:15 unused-function']);
+  await save('b.cal', text.replace('{', '\r\n{'));
+  await expect.poll(() => unused('b.cal')).toEqual([]);
+});
+
+test('RES-030: it is there when its file is opened, and once', async () => {
+  await start(WITHOUT_CALL);
+  await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  published.clear();
+  await openDocument(editor, uri('b.cal'), WITHOUT_CALL['b.cal']);
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});
+
+test('F-USE-1, G4: the list has everything, with the reason to keep it, also without a rule file', async () => {
+  await start(WITHOUT_CALL);
+  rmSync(join(folder, 'cal-rules.json'));
+  await editor.sendNotification('workspace/didChangeConfiguration', {
+    settings: { cal: { numberRanges: ['50001'] } },
+  });
+  const answer = await list();
+  if (answer.outcome !== 'found') {
+    throw new Error(JSON.stringify(answer));
+  }
+  const lines = answer.things.map(({ kind, name, state, kept = '', file, line, isOurs }) =>
+    [answer.files[file].slice(-5), line + 1, kind, name, state, kept, isOurs].join(' '),
+  );
+  expect(lines.sort()).toEqual([
+    'a.cal 1 object Case 50000 unnamed external false',
+    'a.cal 6 function Start unnamed external false',
+    'b.cal 1 object Case 50001 named only  true',
+    'b.cal 5 function Moor unnamed  true',
+  ]);
+});
+
+test('G6, RES-033: when a file cannot be read, the list names it and calls nothing unused', async () => {
+  await start(WITHOUT_CALL);
+  rmSync(join(folder, 'a.cal'));
+  mkdirSync(join(folder, 'a.cal'));
+  writeFileSync(join(folder, 'c.txt'), `Exported by hand\r\n${codeunit(50002, 'Go')}`);
+  expect(await list()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('c.txt') });
+});
+
+test('F-USE-1: who asks while the search runs already, gets its answer', async () => {
+  await start(WITHOUT_CALL);
+  await check();
+  const [one, two] = await Promise.all([list(), list()]);
+  expect(one).toEqual(two);
+  expect(one.outcome).toBe('found');
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});

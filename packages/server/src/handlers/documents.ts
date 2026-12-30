@@ -19,6 +19,7 @@ export function registerDocuments(session: Session) {
     }
     session.deletedObjects.documentOpened(document);
     document.showProblems(session.projectCheck.problemsIn(document));
+    document.unused = session.projectCheck.unusedIn(document);
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
   });

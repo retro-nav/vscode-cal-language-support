@@ -1,6 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
+import { isAboutProject } from '../rules/code-rules.ts';
 import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
 
 /** `// cal-off unknown-name, too-few-arguments: why` */
@@ -43,4 +44,4 @@ const NOT_SILENCED = new Set([
 ]);
 
 export const canBeSilenced = (code: string): code is ReportedProblemCode =>
-  isReportedCode(code) && !NOT_SILENCED.has(code);
+  isReportedCode(code) && !NOT_SILENCED.has(code) && !isAboutProject(code);

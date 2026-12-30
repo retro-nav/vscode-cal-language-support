@@ -14,6 +14,7 @@ const CHAPTERS: Record<string, string> = {
   STM: '05-statements',
   DCL: '06-declarations',
   OBJ: '07-objects',
+  RES: '09-name-resolution',
   SEM: '10-compile-time-rules',
 };
 const RULES_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';

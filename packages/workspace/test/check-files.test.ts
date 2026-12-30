@@ -81,7 +81,8 @@ async function checked(
       ),
       failed: [...failed].map(([file, reason]) => ({ file: nameOf(file), reason })),
       unused: unused?.map(
-        ({ file, line, character, kind, name }) => `${nameOf(file)}:${line + 1}:${character + 1} ${kind} ${name}`,
+        ({ file, line, character, kind, name }) =>
+          `${nameOf(file)}:${line + 1}:${character + 1} ${kind} ${name.toLowerCase()}`,
       ),
     };
   } finally {

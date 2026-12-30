@@ -104,6 +104,7 @@ Rows with a code were counted by the checks themselves in 55,587 functions of CR
 | `count-compared-with-zero` (SEM-080) | 57 of 874 | hint |
 | `findset-without-loop`, `findfirst-before-loop` (SEM-082) | 0 of 2,752; 61 of 3,173 | hint. The first says nothing about globals, `VAR` parameters and records that are passed on, whose loop may stand elsewhere |
 | `useless-silencing` (FMT-061) | none: our own comment | hint. Only where the check it names counts and could look: not behind a syntax error, nor where the rule is off or normal |
+| `unused-object`, `unused-field`, `unused-function` (RES-030) | not measured: nobody uses all of the standard application | hint. No source can prove that something is unused (RES-032) |
 | `calculated-in-loop` (SEM-081) | 140 of 1,904 | hint |
 | `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | not built: style |
 | `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | not built: style; most are temporary records or filtered by the caller |

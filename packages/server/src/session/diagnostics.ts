@@ -1,4 +1,4 @@
-import { type Look, type Severity, lookOf, messageOf, pageOf, shownAs } from '@cal/core';
+import { type Look, type Severity, isAboutProject, lookOf, messageOf, pageOf, shownAs } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag, type Range } from 'vscode-languageserver/node';
 
 const SEVERITY: Record<Look | Severity, DiagnosticSeverity> = {
@@ -35,7 +35,7 @@ export const candidateFor = (found: Found, rangeOf: () => Range): Candidate => {
 
 function toDiagnostic(found: Found, severity: DiagnosticSeverity, range: Range): Diagnostic {
   const { code } = found;
-  const look = lookOf(code);
+  const look = isAboutProject(code) ? 'faded' : lookOf(code);
   const tags = look && TAGS[look];
   return {
     range,

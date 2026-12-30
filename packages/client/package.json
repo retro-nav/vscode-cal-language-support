@@ -38,12 +38,32 @@
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.setUpRules", "title": "Set Up Code Rules", "category": "C/AL" },
       { "command": "cal.checkProject", "title": "Check the Whole Project", "category": "C/AL" },
+      { "command": "cal.showUnused", "title": "Show Unused Code", "category": "C/AL", "icon": "$(refresh)" },
+      { "command": "cal.unused.filter", "title": "Filter Unused Code…", "category": "C/AL", "icon": "$(filter)" },
+      { "command": "cal.unused.clearFilter", "title": "Show All Unused Code", "category": "C/AL", "icon": "$(clear-all)" },
+      { "command": "cal.unused.showOthers", "title": "Show Unused Code in Objects of Others", "category": "C/AL" },
+      { "command": "cal.unused.hideOthers", "title": "Hide Unused Code in Objects of Others", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
     ],
+    "viewsContainers": { "panel": [{ "id": "calUnused", "title": "Unused C/AL", "icon": "$(circle-slash)" }] },
+    "views": { "calUnused": [{ "id": "cal.unused", "name": "Unused C/AL", "when": "cal.hasUnusedList" }] },
     "menus": {
+      "view/title": [
+        { "command": "cal.unused.filter", "when": "view == cal.unused", "group": "navigation@1" },
+        { "command": "cal.unused.clearFilter", "when": "view == cal.unused && cal.isUnusedFiltered", "group": "navigation@2" },
+        { "command": "cal.showUnused", "when": "view == cal.unused", "group": "navigation@3" },
+        { "command": "cal.unused.showOthers", "when": "view == cal.unused && !cal.showsUnusedOfOthers" },
+        { "command": "cal.unused.hideOthers", "when": "view == cal.unused && cal.showsUnusedOfOthers" }
+      ],
       "editor/context": [{ "command": "cal.recordCalls", "when": "editorLangId == cal", "group": "navigation@9" }],
-      "commandPalette": [{ "command": "cal.recordCalls", "when": "editorLangId == cal" }]
+      "commandPalette": [
+        { "command": "cal.recordCalls", "when": "editorLangId == cal" },
+        { "command": "cal.unused.filter", "when": "cal.hasUnusedList" },
+        { "command": "cal.unused.clearFilter", "when": "cal.isUnusedFiltered" },
+        { "command": "cal.unused.showOthers", "when": "cal.hasUnusedList && !cal.showsUnusedOfOthers" },
+        { "command": "cal.unused.hideOthers", "when": "cal.showsUnusedOfOthers" }
+      ]
     },
     "configuration": {
       "title": "C/AL",

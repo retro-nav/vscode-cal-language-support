@@ -23,7 +23,16 @@ export {
   readProject,
   writeBaseline,
 } from './project/project.ts';
-export { type CheckPrograms, type FoundInProject, isAsRead, searchProject } from './project/project-search.ts';
+export {
+  CHANGED,
+  type CheckPrograms,
+  type FoundInProject,
+  type UnusedInProject,
+  type Wanted,
+  isAsRead,
+  searchProject,
+  withUnused,
+} from './project/project-search.ts';
 export type { WorkControl } from './jobs/file-work.ts';
 export type { Uses } from './search/seeker.ts';
 export * from './search/use-flags.ts';

@@ -53,6 +53,8 @@ export class OpenDocument {
   private text: string;
   /** Found by the last search, and moved with the text since. */
   private foundProblems: FoundProblem[] = [];
+  /** What nothing in the project uses, by its last check. Moved with the text too. */
+  unused: FoundProblem[] = [];
   /** Moved with the text too. */
   deletedNames: DeletedName[] = [];
   private searchedState?: Derived<true>;
@@ -133,6 +135,7 @@ export class OpenDocument {
       if (!('range' in change)) {
         batch = [];
         this.foundProblems = [];
+        this.unused = [];
         this.deletedNames = [];
         this.show(change.text);
         mustReadAll = true;
@@ -148,6 +151,7 @@ export class OpenDocument {
       }
       batch.push(edit);
       this.foundProblems = this.foundProblems.flatMap((problem) => movedBy(edit, problem));
+      this.unused = this.unused.flatMap((problem) => movedBy(edit, problem));
       this.deletedNames = this.deletedNames.flatMap((name) => movedBy(edit, name));
     }
     if (mustReadAll) {

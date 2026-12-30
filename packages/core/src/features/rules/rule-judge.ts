@@ -42,6 +42,26 @@ interface JudgedObject {
   fields?: Field[];
 }
 
+/** What a rule is asked about: an object, or something in it. */
+interface Judged {
+  type: string;
+  /** Whether it belongs to one of these numbers; without any, everything does. */
+  isInside(ranges: NumberRanges): boolean;
+}
+
+/** How serious the project calls it there (F-RUL-2). Undefined where the rule does not count. */
+export function severityFor(settings: RuleSettings, code: RuleCode, { type, isInside }: Judged): Severity | undefined {
+  const setting = settings.rules[code] ?? {};
+  if (setting === 'off') {
+    return undefined;
+  }
+  const { severity = usualSeverity(code), objectTypes, numbers = [] } = setting;
+  const isMeant =
+    (!objectTypes || objectTypes.some((wanted) => foldCase(wanted) === foldCase(type))) &&
+    [settings.ownNumbers, numbers].every(isInside);
+  return isMeant ? severity : undefined;
+}
+
 /** Decides for each place of a document whether a rule counts there, and how much (F-RUL-2). */
 export class RuleJudge {
   private readonly doc: CalDocument;
@@ -58,17 +78,14 @@ export class RuleJudge {
 
   /** Undefined where the rule does not count. */
   severityOf(code: RuleCode, offset: number): Severity | undefined {
-    const setting = this.settings.rules[code] ?? {};
     const object = this.objects.find(({ place }) => covers(place, offset));
-    if (setting === 'off' || !object) {
-      return undefined;
-    }
-    const { severity = usualSeverity(code), objectTypes, numbers = [] } = setting;
-    const type = foldCase(object.type ?? '');
-    const isMeant =
-      (!objectTypes || objectTypes.some((wanted) => foldCase(wanted) === type)) &&
-      [this.settings.ownNumbers, numbers].every((ranges) => this.isInside(ranges, object, offset));
-    return isMeant ? severity : undefined;
+    return (
+      object &&
+      severityFor(this.settings, code, {
+        type: object.type ?? '',
+        isInside: (ranges) => this.isInside(ranges, object, offset),
+      })
+    );
   }
 
   /** By the numbers of the project; without any, everything is. */

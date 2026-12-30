@@ -20,10 +20,9 @@ export interface DeclaredThing {
   kind: 'object' | 'field' | 'function';
   identity: string;
   /** The object that it is, or belongs to. */
-  object: { type: string; id: number };
+  object: { type: string; id: number; name: string };
   /** Of an object or field. */
   id?: number;
-  /** In small letters. */
   name: string;
   start: number;
   end: number;
@@ -79,6 +78,8 @@ class FileUsesReader {
   private readonly doc: CalDocument;
   private readonly routines: Routines;
   private readonly declared: DeclaredThing[] = [];
+  /** One for all that is declared in it, because threads send thousands. */
+  private readonly owners = new Map<ObjectDeclaration, DeclaredThing['object']>();
   /** The function that is declared in a routine, and the object that is declared at a place. */
   private readonly identities = new Map<Placed, unknown>();
   private readonly used = new Set<string>();
@@ -137,20 +138,30 @@ class FileUsesReader {
     ) => {
       const object = this.routines.objectAround(start);
       if (typeof known === 'string' && object && !this.isUnread(object)) {
-        this.declared.push({ kind, identity: known, object: { type: self.type, id: self.id }, start, end, ...more });
+        this.declared.push({ kind, identity: known, object: this.ownerOf(self), start, end, ...more });
       }
     };
     if (meaning.is === 'object' && meaning.object) {
       this.noteObject(name, meaning.object, add);
     } else if (meaning.is === 'field') {
-      add('field', meaning.table, { name: foldCase(meaning.field.name), id: meaning.field.id });
+      add('field', meaning.table, { name: meaning.field.name, id: meaning.field.id });
     } else if (meaning.is === 'function' && place) {
       this.identities.set(place, known);
       if (!meaning.function.local) {
         const kept = this.reasonToKeep(meaning.function, place);
-        add('function', meaning.object, { name: foldCase(meaning.function.name), kept });
+        add('function', meaning.object, { name: meaning.function.name, kept });
       }
     }
+  }
+
+  private ownerOf(object: ObjectDeclaration): DeclaredThing['object'] {
+    let owner = this.owners.get(object);
+    if (!owner) {
+      const { type, id, name } = object;
+      owner = { type, id, name };
+      this.owners.set(object, owner);
+    }
+    return owner;
   }
 
   /** Its number and its name both declare it; the name is what gets marked, unless there is none. */
@@ -168,7 +179,7 @@ class FileUsesReader {
     if (isNumber || object.type === 'MenuSuite') {
       return; // nothing in C/AL can name a menu
     }
-    add('object', object, { name: foldCase(object.name), id: object.id, kept: this.reasonToKeepObject(object, place) });
+    add('object', object, { name: object.name, id: object.id, kept: this.reasonToKeepObject(object, place) });
   }
 
   private reasonToKeep(

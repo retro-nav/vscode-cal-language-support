@@ -200,7 +200,7 @@ Open, and accepted unless the owner says otherwise:
 
 ## Audit of milestone 5
 
-On 2026-12-30: **ready**, once the pipeline has passed on the commits made since `ff52cba`; it was green on Linux, Windows and Mac before them (E13).
+On 2026-12-30: **ready**. The pipeline is green on Linux, Windows and Mac for `b9b6cc9` (E13), and GitHub shows the one known error of `cal-open-library` as an annotation (E11).
 
 Each requirement (F-RUL-1 to 6, F-RUL-8) and each row of the [acceptance table](../specs/005-project-checks.md#acceptance) has a named test or a check in the pipeline, but for what stands under *Open*. All 18 rules in scope have a case or a reason. Every corpus and CRONUS check was run on `ff52cba`, `product-evidence` too: nothing wrong. After the corrections below, which touch no language rule, the tests and `corpus-check`, `corpus-editor`, `corpus-problems`, `check-image` and `test-vscode` were run again.
 
@@ -219,7 +219,6 @@ Speed, on `ff52cba` and `784c8e8`, with other programs using most of the compute
 
 Open, and accepted unless the owner says otherwise:
 
-- E11: the pipeline runs the check, but nobody has said yet that GitHub shows the finding as an annotation.
 - E14: 49 to 88 s and 1.4 to 3.4 GB instead of 60 s and 2 GB, with a million findings; in the editor one key waited up to 5 s at the end.
 - GitLab and Azure DevOps: nobody has tried the reports there.
 - On Windows a folder whose name ends with a dot or a blank may be skipped without a word: not tried.

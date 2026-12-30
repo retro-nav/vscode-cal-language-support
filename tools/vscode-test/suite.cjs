@@ -217,7 +217,9 @@ const tests = {
   async 'F-WSP-2: VS Code knows every code page that the setting offers'() {
     const offered = vscode.extensions
       .getExtension('retro-nav.cal-language')
-      .packageJSON.contributes.configuration.properties['cal.encoding'].enum.filter((encoding) => encoding !== 'auto');
+      .packageJSON.contributes.configuration[0].properties['cal.encoding'].enum.filter(
+        (encoding) => encoding !== 'auto',
+      );
     const unknown = [];
     for (const encoding of offered) {
       const name = file(`page-${encoding}.cal`);

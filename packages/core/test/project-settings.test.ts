@@ -184,7 +184,11 @@ test('F-RUL-10: what only the settings of the editor say is shown as theirs, unl
   };
   expect(listed('{}', 'numberRanges')?.shown).toBe('50000..99999, from your VS Code settings only');
   expect(listed('{}', 'completeWorkspace')).toMatchObject({ shown: expect.stringMatching(/^yes, from/), written: '' });
-  expect(listed('{ "numberRanges": [] }', 'numberRanges')?.shown).toBe('everything is yours');
+  expect(listed('{}', 'numberRanges')?.isInFile).toBe(false);
+  expect(listed('{ "numberRanges": [] }', 'numberRanges')).toMatchObject({
+    shown: 'everything is yours',
+    isInFile: true,
+  });
   expect(listed('{ "encoding": "auto" }', 'encoding')?.shown).toBe('auto');
 });
 

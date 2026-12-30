@@ -3,14 +3,20 @@ import type { EditsAnswer, CreatedRuleFile, SettingsAnswer } from '@cal/server/p
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 
+const CHANGE_PROJECT = 'Change the Project';
 const OPEN = 'Open the File';
 const CREATE = 'Create cal-rules.json';
 const WHY =
-  'The file stands in the root of the project and holds its settings for everybody, and for cal-check on the build server. As soon as it exists, all code rules are on; each can be switched off.';
+  'The file stands in the root of the project and holds its settings for everybody, and for cal-check on the build server. As soon as it exists, all code rules are on; each can be switched off. For old code, "C/AL: Check the Whole Project" can accept what is found today, so that only new findings are shown.';
 
 interface SettingItem extends vscode.QuickPickItem {
   setting?: ProjectSetting;
 }
+const OWN_SETTINGS: SettingItem = {
+  label: 'Your own settings…',
+  description: 'hints, counts and problems in the editor',
+  detail: 'What only you see. They stand in the settings of VS Code, not in this file',
+};
 interface List<Item extends vscode.QuickPickItem> {
   title: string;
   placeholder: string;
@@ -28,6 +34,33 @@ export async function projectSettings(client: LanguageClient, given?: unknown) {
   }
   const editor = new SettingsEditor(client, uri);
   await (typeof given === 'string' ? editor.changeRule(given) : editor.run());
+}
+
+/** Somebody who changes a setting that the rule file overrules would see nothing happen. */
+export async function tellWhatIsOverruled(client: LanguageClient, change: vscode.ConfigurationChangeEvent) {
+  if (!change.affectsConfiguration('cal')) {
+    return;
+  }
+  const uri = await client.sendRequest<string | null>('cal/ruleFile/find');
+  if (!uri) {
+    return;
+  }
+  const text = (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).getText();
+  const answer = await client.sendRequest<SettingsAnswer>('cal/ruleFile/settings', { text });
+  const settings = 'settings' in answer ? answer.settings : [];
+  const overruled = settings.find(
+    ({ path, isInFile }) => isInFile && change.affectsConfiguration(['cal', ...path].join('.')),
+  );
+  if (!overruled) {
+    return;
+  }
+  const chosen = await vscode.window.showWarningMessage(
+    `This change has no effect here: cal-rules.json says '${overruled.title}: ${overruled.shown}' for the whole project.`,
+    CHANGE_PROJECT,
+  );
+  if (chosen) {
+    await projectSettings(client);
+  }
 }
 
 async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined> {
@@ -114,12 +147,16 @@ class SettingsEditor {
       const isFirst = group !== settings[i - 1]?.group;
       return [...(isFirst ? [separator(group)] : []), itemOf(setting)];
     });
+    items.push(separator('Only for you'), OWN_SETTINGS);
     const active = items.find(({ setting }) => setting && last && setting.path.join() === last.path.join());
     const title = `C/AL Project Settings: ${vscode.workspace.asRelativePath(this.uri)}`;
     const chosen = await pickOne(
       { title, placeholder: 'Search: encoding, commit, ms:design, off', items, active },
       () => this.showFile(),
     );
+    if (chosen === OWN_SETTINGS) {
+      await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:retro-nav.cal-language');
+    }
     return chosen?.setting;
   }
 

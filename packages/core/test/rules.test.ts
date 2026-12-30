@@ -327,7 +327,8 @@ test('E4, F-RUL-3: a new file keeps what is set now, and leaves out what nobody 
 });
 
 test('F-RUL-2: the names and values of the file are those of the settings', () => {
-  const { properties } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration;
+  const { configuration } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes;
+  const { properties } = configuration[0];
   for (const encoding of properties['cal.encoding'].enum) {
     expect(read(`{ "encoding": "${encoding}" }`)).toMatchObject({ encoding });
   }

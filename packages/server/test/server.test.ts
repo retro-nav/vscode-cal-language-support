@@ -81,8 +81,8 @@ test('F-DIA-6: the link of every problem leads to a chapter that has its rule, a
     const [page, section] = pageOf(code).slice(root.length).split('#');
     expect(readFileSync(page, 'utf8'), code).toContain(section ? `## ${section}\n` : `**${rule}**`);
   }
-  const settings = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration
-    .properties;
+  const { configuration } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes;
+  const settings = configuration.at(-1).properties;
   const offered = (setting: string) => settings[setting].items.enum.toSorted();
   const noRules = Object.keys(known).filter((code) => !isRuleCode(code));
   expect(offered('cal.problems.off')).toEqual([...noRules, DELETED_OBJECT].sort());

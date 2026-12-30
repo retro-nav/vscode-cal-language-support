@@ -176,7 +176,7 @@ An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing ab
 | **F-RUL-7** | Rule sets after CodeCop, Microsoft's C/AL guidelines and others, each rule with its source and its count in CRONUS | P1 | 7 |
 | **F-RUL-8** | A command checks the whole project in the editor, shows what is new among the problems, and offers to update the baseline or to accept what is new | P2 | 5 |
 | **F-RUL-9** | The rule file can name a version, `rulesUpTo`: rules that are newer are listed, but do not count. For a project where the editor is newer than the build server | P3 | later |
-| **F-RUL-10** | A command shows the project's settings and rules in a searchable list with their values, and changes them from choices, with mistakes told while typing. It writes `cal-rules.json`, keeps its comments, and saves it. Linked from the settings page, from the open file, and from the light bulb of a finding | P2 | 7 |
+| **F-RUL-10** | A command shows the project's settings and rules in a searchable list with their values, and changes them from choices, with mistakes told while typing. It writes `cal-rules.json`, keeps its comments, and saves it. Linked from the settings page, from the open file, and from the light bulb of a finding. Who changes a setting of VS Code that the file overrules is told so | P2 | 7 |
 | **F-RUL-11** | A comment `// cal-ignore-rule <rule-name>` in the code switches this rule off for the next line, in the editor and in `cal-check`. Wished by the owner on 2026-12-30. To settle in its spec: several rules in one comment, a name that does not exist, a comment that no longer hides anything | P2 | later |
 
 ## Interfaces

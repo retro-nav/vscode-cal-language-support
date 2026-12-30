@@ -127,12 +127,13 @@ The 19 rules that exist get their families too:
 
 ### Changing the file from a list
 
-The command *Project Settings* (F-RUL-10) lists what `cal-rules.json` holds and changes it. Lists of VS Code, no page of our own.
+The command *Project Settings* (F-RUL-10) lists what `cal-rules.json` holds and changes it. Lists of VS Code, no page of our own. [Why, and for whom](../docs/research/settings.md).
 
 1. The file is the only place where a value stands: nothing is copied to or from the settings of VS Code, whose pages say that the file counts first.
 2. Only the value changes; comments, order and the other lines stay. A change that would delete a comment, because one stands inside the value, is refused with a way to the file. The change can be undone, and is saved at once.
 3. What cannot stand in the file is refused while typing. A folder without C/AL can: it is marked in the file, as when somebody writes it there. What the file leaves out, and the settings of VS Code have, is shown as theirs, since `cal-check` does not see it. A file with a mistake is opened at the mistake, and not changed.
 4. A family changes the lines of its rules too, or its own line would do nothing. A new severity keeps the limits of a rule; `off` removes them.
+5. The settings page of VS Code has three groups: *Project*, whose settings the file overrules, *In the Code* and *Problems*. Who changes one that the file overrules gets a message with a way to the list. The list leads back to the page for what only one person sees.
 
 ### One page about all rules
 

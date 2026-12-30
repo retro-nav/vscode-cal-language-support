@@ -30,6 +30,8 @@ export interface ProjectSetting {
   /** What stands in the file, as `changeSetting` takes it: a list with commas between its items, in quotes where one has a comma itself, and nothing when it is missing. */
   written: string;
   input: SettingInput;
+  /** Of a setting that the editor has too: the file says it, so the editor's own does not count. */
+  isInFile?: boolean;
   /** What else can be said about a rule that is on. */
   more?: ProjectSetting[];
 }
@@ -157,7 +159,7 @@ export function projectSettings(
     const written = lineOf(value);
     const ofEditor = value === undefined ? lineOf(read({ ...projectOf(editor), rules: {} })) : '';
     const other = ofEditor && ofEditor !== without ? `${ofEditor}, from your VS Code settings only` : without;
-    return { ...setting, group: 'Project', written, shown: written || other };
+    return { ...setting, group: 'Project', written, shown: written || other, isInFile: value !== undefined };
   });
   const ofRules = familyNames.flatMap((family) => [
     familySetting(family, file),

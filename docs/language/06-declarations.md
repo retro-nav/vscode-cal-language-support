@@ -34,6 +34,8 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 ## Functions
 
 - **DCL-020** `[CORPUS]` Without `LOCAL` a function is callable from other objects.
+- **DCL-027** `[PRODUCT]` `[External]` and `[Internal]` are the values of the function property `FunctionVisibility`, which is separate from `LOCAL`. Other C/AL objects may call a function with either (DCL-020). `[OBS]` `External` makes it part of the interface for AL extensions, and without an attribute it is `Internal`; no topic of Microsoft that we found says so.
+- **DCL-028** **A function without `[External]` can still be called from outside.** `[MS]` Codeunit 5313 is meant to be published as a [web service](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/how-to--publish-a-web-service). `[PRODUCT]` Its seven public functions are compiled as `Internal`, and no object in CRONUS has a variable of it. Which objects are published stands in a table, not in their text.
 - **DCL-024** `[CORPUS]` The function's number can be missing in hand-edited files (`PROCEDURE SetAction(SoapAction@50014 : Text);`). Accept it.
 - **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`. `[OBS]` In exports of older versions the number can stand there without a name: `… ) @1000 : Boolean;`. Then the value has no name.
 - **DCL-026** `[OBS]` A *named* return value is returned by `EXIT` without a value, and also at the final `END`. So a function that only assigns the name does return something.
@@ -46,8 +48,8 @@ One per line, above the function. Property names in C/SIDE differ from attribute
 
 | Attribute | Meaning | Evidence |
 | --- | --- | --- |
-| `[External]` | callable from AL extensions | `[CORPUS]` |
-| `[Internal]` | not callable from extensions | `[CORPUS]` |
+| `[External]` | part of the interface for AL extensions (DCL-027) | `[OBS]` |
+| `[Internal]` | the opposite (DCL-027) | `[OBS]` |
 | `[TryFunction]` | catches errors when its result is used; the Boolean return is implicit | `[MS]` |
 | `[Integration]` `[Integration(TRUE)]` | integration event publisher; the arguments are `IncludeSender` and `GlobalVarAccess` | `[CORPUS]`, second argument `[OBS]` |
 | `[Business]` `[Business(TRUE)]` | business event publisher | `[OBS]` |

@@ -21,6 +21,7 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-23** | A codeunit has its own `Encrypt(Text)`. Which function does `ENCRYPT(Text)` call from another function of that codeunit: its own, or the platform's? | in codeunit 1266 it is the platform's, but the only two such calls stand inside the function of that name itself. Table 7828 calls its own `Exists(RecordID)` and not the platform's `EXISTS(Text)`; there the type of the argument may have decided | show both; no diagnostic | compile and run |
 | **OQ-24** | Can a function and a global variable of one object have the same name? | none of 249 public objects has such a pair, and no source says either | no diagnostic; rename refuses to make one | compile |
 | **OQ-25** | Does C/SIDE import and compile `TextConst 'Hello'` or `CaptionML=Hello`, and who sees that text? | no source; the help only describes `ENU=Hello`, and neither CRONUS nor 229 real exports have such a text | no translation is reported as missing for it (DCL-017) | import, compile, export again, and run it in two languages |
+| **OQ-26** | Does the AL compiler of NAV 2018 refuse to call a function without `[External]`, or to subscribe to it? | no source (DCL-027) | `[External]` is a reason to keep a function, and its absence proves nothing | compile an extension against NAV 2018 |
 
 ## Settled
 

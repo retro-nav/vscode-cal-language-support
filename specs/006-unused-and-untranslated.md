@@ -3,7 +3,7 @@
 Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
 
 **Requirements:** F-USE-1 to F-USE-3, F-TRN-1.
-**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-093`, `SEM-094`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
+**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-027`, `DCL-028`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-093`, `SEM-094`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
 
 ## Unused code
 
@@ -19,6 +19,7 @@ Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12
    | Reason | For |
    | --- | --- |
    | the platform runs it: subscribers, triggers, tests, handlers, upgrade code (DCL-032, RES-031) | functions, and the codeunits that hold them |
+   | it is `[External]`: extensions may call it (DCL-027) | functions |
    | it publishes an event: most have no subscriber, and extensions may add one | functions |
    | a notification may run it, or its name stands in a text | functions |
    | `TRANSFERFIELDS` copies its table by field number (SEM-054) | fields |
@@ -74,7 +75,7 @@ Each of these goes through `cal-rule` before code relies on it.
 | Question | Where to look | Until then |
 | --- | --- | --- |
 | What does a text constant without a language mean? | the help, and compiled code | **not to be settled without C/SIDE** (OQ-25), and found in no real file: silent |
-| Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | a reason to keep |
+| Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | **Settled as far as it can be** (DCL-027, OQ-26): a reason to keep. Without it a function can still be called from outside (DCL-028), so the message claims nothing about that |
 | How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | **Settled as far as it can be:** read as described, so that hover, references and lenses know these uses (case of OBJ-070). No real file was found. An item that is not understood keeps every object whose number stands in it |
 
 ## Acceptance
@@ -119,6 +120,8 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 | --- | --- |
 | RES-030 | not built yet: steps 4 to 6 |
 | RES-031 | not built yet: steps 4 to 6 |
+| DCL-027 | not built yet: a reason to keep a function, step 5 |
+| DCL-028 | says why the message claims so little |
 | RES-032 | says what the message and the list have to tell |
 | RES-033 | says what to do in doubt; G5 shows it |
 | SEM-054 | only a reason to keep a field: step 5 |
@@ -126,7 +129,7 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 
 ## Work order
 
-1. **Settle** the questions above and write the rules, with their cases.
+1. **Settle** the questions above: *done*. What only C/SIDE or an extension can prove is open (OQ-25, OQ-26).
 2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real. The review found that adding one language made the accepted gaps of the others new again, and that the heading of a report's filter was never read as a list of languages (`ReqFilterHeadingML`); both are fixed.
 3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown.
 4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions, all of them in public files and exports of NAV, none in `cal-open-library`. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.

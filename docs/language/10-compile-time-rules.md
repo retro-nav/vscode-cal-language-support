@@ -42,15 +42,15 @@ Rules tagged `[OBS]` must be confirmed before they become a warning, unless the 
 | **SEM-051** | `CALCFIELDS` takes only FlowFields and BLOBs, `SETAUTOCALCFIELDS` only FlowFields. A BLOB in the second is not reported: nobody has seen what happens | `[MS]` |
 | **SEM-052** | comparing a `GUID` with `''` fails; use `ISNULLGUID` | `[OBS]` |
 | **SEM-053** | `GET` with **more** values than the primary key has fields. Fewer are legal: the rest are taken as `0` or `''`. `Setup.GET;` relies on it, and so does a single `RecordID`. Not checked for tables of the platform | `[MS]`; too many: a run-time error, `[PRODUCT]` 200 of the database messages |
-| **SEM-054** | `TRANSFERFIELDS` pairs fields by **number**. A different type, or a value too long for the target, is an error; a different *name* moves data silently to the wrong place | `[MS]`, names `[OBS]` |
+| **SEM-054** | `TRANSFERFIELDS` pairs fields by **number**. A different type, or a value too long for the target, is an error; only `Text` and `Code` are converted. A different *name* moves data silently to the wrong place. Only types are checked, of ordinary fields that are not disabled, in two known tables, and not where the call leaves the primary key alone | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/transferfields-function--record-), names `[OBS]` |
 | **SEM-055** | `SETRANGE` takes the limits of a range, as values of the field's type: `*` or `..` in one belongs in `SETFILTER` | `[MS]`: `SETRANGE(F,'100','200')` is the filter `>=100&<=200` |
 | **SEM-056** | a `CALCDATE` formula without `<…>` is read in the user's language | `[MS]` |
 | **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015): without `%1` the value is not shown | `[MS]` `%1` is replaced by the value that is given. What becomes of a `%1` or a value without a partner is `[OBS]`: the help does not say it |
 | **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption. A control may show fewer options on purpose, so there only a language that has fewer than the others counts | `[MS]` more captions than options fail when chosen, and fewer limit the choice; `[PRODUCT]` 1,919 of 1,921 captions in CRONUS's tables fit |
 | **SEM-059** | a field shorter than the key it relates to; each branch of a conditional relation is judged alone | `[OBS]` |
 | **SEM-060** | inserting several temporary records without setting their `AutoIncrement` field (OBJ-017). One insert alone proves nothing | `[MS]` |
-| **SEM-061** | `SETRECORD` with a temporary record is not allowed | `[MS]` |
-| **SEM-062** | a text of unknown length assigned to a shorter field; `COPYSTR` with a constant length makes it safe | `[OBS]` |
+| **SEM-061** | `SETRECORD` of a page cannot use a temporary record, says the [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/setrecord-function--page-). CRONUS does it 6 times all the same, so it is only a hint | `[MS]`, against `[PRODUCT]` |
+| **SEM-062** | a value that may be longer than the text it is assigned to (TYP-036): another variable or field, the result of a function, a constant in any language, or a sum of them. `COPYSTR` with a length makes it safe, a start behind the first letter makes it shorter, and so does asking for its `STRLEN`. In `T := T + ','` only what is added counts. A value whose length nobody knows is not reported | `[MS]` for `Text`, `[PRODUCT]` for `Code` |
 | **SEM-063** | `CONFIRM` where no user is present (job queue, web service). Code that mentions `GUIALLOWED` has considered it | `[OBS]` |
 | **SEM-064** | an odd number of quotes in a complete filter text. Parts joined with `+` cannot be judged | `[OBS]` |
 | **SEM-065** | `*`, `?` and a placeholder in one `SETFILTER` text ([OQ-19](open-questions.md)) | `[OPEN]` |
@@ -61,6 +61,12 @@ Rules tagged `[OBS]` must be confirmed before they become a warning, unless the 
 | **SEM-070** | `DELETEALL` or `MODIFYALL` with no filter since the last `RESET`. `MARKEDONLY` and `SETRECFILTER` also narrow | `[OBS]` |
 | **SEM-071** | a single-field primary key that accepts a blank: the first unfinished record takes it. Not for keys filled from a number series, nor for setup tables | `[OBS]` |
 | **SEM-072** | `FIELDNAME` or `TABLENAME` in a message: users see the untranslated name | `[MS]` |
+| **SEM-074** | in a write transaction, `RUNMODAL` of a page, `RUNMODAL` of a report with its request page, and `CODEUNIT.RUN` whose result is used. Each needs a `COMMIT` first. A transaction is certain only after `INSERT`, `MODIFY`, `DELETE` or `RENAME` as a statement of its own, on a record that is certainly in the database (OBJ-016, OBJ-018), on every way that leads here. Calls of other functions may have committed, so nothing is known behind them | `[PRODUCT]` a message of the platform names all three: *Form.RunModal is not allowed in write transactions* |
+| **SEM-075** | `INSERT`, `MODIFY`, `MODIFYALL`, `RENAME`, `DELETE`, `DELETEALL`, `ADDLINK`, `DELETELINK` or `DELETELINKS` in a try function whose result is used: a run-time error, unless the server has `DisableWriteInsideTryFunctions` set to `false`. What is written then stays when the function fails. Called as a statement, it is an ordinary function (EXP-024). Only what stands in the function itself is seen, and only for `Record`. The help lists `COMMIT` too, but CRONUS has it in two such functions that write nothing else, so it is not reported | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/handling-errors-by-using-try-functions) |
+| **SEM-076** | `CONFIRM` or `STRMENU` after a write or `LOCKTABLE`: the locks stay until the transaction ends, so others wait for the user | `[MS]` for the [locks](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/locktable-function--record-) |
+| **SEM-077** | a loop changes a field of its current key (`SETCURRENTKEY`) and saves the record. `NEXT` goes on from the values in the record, so it may pass over some or meet one again. `FINDSET(TRUE,TRUE)` announces such a change | `[MS]` [`NEXT`](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/next-function--record-), [`FINDSET`](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/findset-function--record-) |
+| **SEM-078** | `SETFILTER(F,Rec.Name)`: the text is an expression, so a `&`, `\|` or `*` in it works as a sign of the filter. `SETRANGE` takes a value (SEM-055). Fields whose name says that they hold a filter are left out | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/setfilter-function--record-) |
+| **SEM-079** | words written directly in `MESSAGE`, `ERROR` or `CONFIRM`: only text constants have several languages (DCL-010). Units, codes and addresses are no words | follows from DCL-010 |
 | **SEM-073** | `COMMIT` in a loop: it ends the write transaction, so an error in a later round does not undo the earlier ones | `[MS]` |
 
 ### Correct but slow
@@ -92,6 +98,16 @@ What a project may want to know about its code, by our own definition and not by
 | --- | --- | --- |
 | **SEM-110** | how hard a function or trigger is to follow: every condition and loop counts 1, and 1 more for each that it stands in; a run of the same logical operator 1; a call of itself 1; an `IF` that only leaves nothing. [The table](../../specs/007-rule-sets.md#how-hard-a-function-is-to-follow) | our definition, after [ALCops](https://alcops.dev/docs/analyzers/lintercop/lc0090/) |
 
+| **SEM-111** | `WITH` inside of `WITH`: the inner one wins (STM-030), and nobody sees it | after CodeCop AA0040 |
+| **SEM-112** | a Boolean compared with `TRUE` or `FALSE` | after the C/AL guidelines |
+| **SEM-113** | `BEGIN` and `END` around a single statement. Not when it ends with an `IF` that has no `ELSE`: one behind the block would change its owner | after CodeCop AA0005 |
+| **SEM-114** | `PAGE.RUN(21)` instead of `PAGE::"Customer Card"`; 0 is no object | after ALCops LC0003 |
+| **SEM-115** | `ASSERTERROR` outside of test code (STM-050) | after CodeCop AA0161 |
+| **SEM-116** | `STRSUBSTNO` directly in `MESSAGE`, `ERROR` or `CONFIRM`, which fill in values themselves (SEM-057) | after CodeCop AA0231 |
+| **SEM-117** | a local variable that only gets values. Not when a call is part of the value: `Ok := Rec.INSERT` keeps an error away (EXP-023) | after CodeCop AA0206 |
+| **SEM-118** | a local variable or parameter that is used, and hides a global variable or a field of the same name (RES-001) | after CodeCop AA0198, AA0202, AA0244, AA0245 |
+| **SEM-119** | a temporary record without *Temp* in its name. *Tmp* counts too, *Template* does not | after CodeCop AA0073 |
+
 ### How often Microsoft does it
 
 Rows with a code were counted by the checks themselves in 55,587 functions of CRONUS (`product-warnings`), the others by text search, so approximately. A check that fires often on code that has worked for years is a matter of style, whatever its reasoning. If this column is large, it is at most a **hint**. Since milestone 5 all of these are code rules, and none counts without the project's rule file ([ADR 0006](../decisions/0006-code-rules.md)).
@@ -114,6 +130,23 @@ Rows with a code were counted by the checks themselves in 55,587 functions of CR
 | `useless-silencing` (FMT-061) | none: our own comment | hint. Only where the check it names counts and could look: not behind a syntax error, nor where the rule is off or normal |
 | `unused-object`, `unused-field`, `unused-function` (RES-030) | not measured: nobody uses all of the standard application | hint. No source can prove that something is unused (RES-032) |
 | `calculated-in-loop` (SEM-081) | 140 of 1,904 | hint |
+| `text-too-long` (SEM-062) | 50, each of them possible by the declared lengths. With texts that only grow, `T := T + ','`, it was 102 | warning |
+| `page-in-transaction`, `run-result-in-transaction` (SEM-074) | 0 of 2,213 `RUNMODAL` | warning |
+| `write-in-try-function` (SEM-075) | 0 in the 138 try functions that their own object calls; 2 with `COMMIT`, which is not reported | warning |
+| `fields-do-not-fit` (SEM-054) | 0 of 555 | warning |
+| `temporary-record-for-page` (SEM-061) | 6 of 152 | hint, although the help forbids it |
+| `text-not-translatable` (SEM-079) | 0 of 7,555 calls | warning |
+| `question-in-transaction` (SEM-076) | 4 of 1,110 | hint |
+| `key-changed-in-loop` (SEM-077) | 12 | hint |
+| `value-as-filter` (SEM-078) | 147 | hint |
+| `nested-with` (SEM-111) | 4 of 4,110 | hint |
+| `compared-with-true` (SEM-112) | 70 | hint |
+| `needless-begin` (SEM-113) | 709 | hint |
+| `object-by-number`, `asserterror-outside-tests` (SEM-114, 115) | 0 | hint: a matter of taste, whatever the number |
+| `needless-strsubstno` (SEM-116) | 325 of 7,555 | hint |
+| `assigned-not-used` (SEM-117) | 17 | hint |
+| `name-hides-another` (SEM-118) | 2,613 of 213,677 local variables and parameters | hint. Many, but CodeCop asks for it, and the rule has its own switch |
+| `temporary-without-temp` (SEM-119) | 68 among local variables | hint |
 | `complex-function` (SEM-110) | 1,610 functions of 55,587 have more than 15 points, 798 more than 25, 243 more than 50 | hint, limit 15 |
 | `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | not built: style |
 | `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | not built: style; most are temporary records or filtered by the caller |

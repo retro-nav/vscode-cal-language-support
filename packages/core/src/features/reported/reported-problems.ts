@@ -13,7 +13,7 @@ import { entriesIn } from '../../document/entries.ts';
 import { type Severity, isNormalInTests, isRuleCode } from '../rules/code-rules.ts';
 import { type ReportedProblemCode, isReportedCode, lookOf } from './problem-list.ts';
 import { recordHints } from '../rules/checks/record-hints.ts';
-import { routineProblems } from '../checks/routine-problems.ts';
+import { attributesOf, routineProblems } from '../checks/routine-problems.ts';
 import { Routines } from '../checks/routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from '../checks/semantic-problems.ts';
@@ -21,7 +21,11 @@ import { canBeSilenced, silencingsIn } from './silencing.ts';
 import { TestCode, testCodeSigns } from '../checks/test-code.ts';
 import { missingTranslations } from '../rules/checks/missing-translations.ts';
 import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
+import { styleHints } from '../rules/checks/style-hints.ts';
+import { variableHints } from '../rules/checks/variable-hints.ts';
+import { textsTooLong } from '../rules/checks/text-lengths.ts';
 import { typeProblems } from '../checks/type-problems.ts';
+import { transactionProblems, writesWhenTrying } from '../rules/checks/write-transactions.ts';
 import { unreachableCode } from '../checks/unreachable-code.ts';
 import { UnusedMembers } from '../checks/unused-members.ts';
 import { unusedNames } from '../checks/unused-names.ts';
@@ -44,7 +48,8 @@ export function* problemsToReport(
   const testCode = new TestCode(doc, signs);
   const members = new UnusedMembers(doc, routines);
   const judge = rules && new RuleJudge(doc, rules);
-  const surroundings = { doc, meanings, routines, mostPoints: rules && limitFor(rules, 'complex-function') };
+  const hasRules = rules !== undefined;
+  const surroundings = { doc, meanings, routines, hasRules, mostPoints: rules && limitFor(rules, 'complex-function') };
   const isNormalThere = ({ code, start }: CodeProblem) => isNormalInTests(code) && testCode.has(start);
   const judged = (problem: CodeProblem<ReportedProblemCode>): ReportedProblem[] => {
     const { code, start } = problem;
@@ -63,7 +68,7 @@ export function* problemsToReport(
   for (const routine of routines.all) {
     yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
-  for (const problems of translationProblems(doc, languages)) {
+  for (const problems of rules ? translationProblems(doc, languages) : []) {
     yield reported(problems);
   }
   for (const piece of meanings.pieces()) {
@@ -127,12 +132,14 @@ interface Surroundings {
   doc: CalDocument;
   meanings: Meanings;
   routines: Routines;
+  /** Without the project's rule file nothing that a rule finds is shown. */
+  hasRules: boolean;
   /** Of a function that is still easy to follow; undefined when nobody asks. */
   mostPoints?: number;
 }
 
 function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<CodeProblem> {
-  const { doc, meanings, routines } = surroundings;
+  const { doc, routines } = surroundings;
   for (const { start, end, code, details = [] } of nameProblems(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
@@ -142,22 +149,41 @@ function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<C
   for (const { code, start, end, details = [] } of obsoleteNames(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
-  for (const { meaning } of piece.declared) {
-    if (meaning.is === 'variable' && meaning.variable.constant) {
-      yield* placeholderProblems(doc, meaning.variable.constant);
-    }
+  if (surroundings.hasRules) {
+    yield* namesByRules(piece, doc);
   }
   for (const code of piece.code) {
     const { place, names } = code;
     const known = new ExpressionTypes(doc.text, names);
     yield* unreachableCode(place, known);
-    yield* callProblems(place, known, meanings);
-    yield* recordHints(code, known);
-    yield* complexityProblems(code, known, surroundings);
+    if (surroundings.hasRules) {
+      yield* codeByRules(code, known, surroundings);
+    }
     for (const { start, end, code: problem, types } of typeProblems(place, known)) {
       yield { code: problem, start, end, details: [doc.text.slice(start, end), ...types.map(({ kind }) => kind)] };
     }
   }
+}
+
+function* namesByRules(piece: Piece, doc: CalDocument): Generator<CodeProblem> {
+  for (const { meaning } of piece.declared) {
+    if (meaning.is === 'variable' && meaning.variable.constant) {
+      yield* placeholderProblems(doc, meaning.variable.constant);
+    }
+  }
+  yield* variableHints(piece, ({ names }) => new ExpressionTypes(doc.text, names));
+}
+
+function* codeByRules(code: CodeWithNames, types: ExpressionTypes, surroundings: Surroundings): Generator<CodeProblem> {
+  const { place } = code;
+  const { meanings } = surroundings;
+  yield* callProblems(place, types, meanings);
+  yield* textsTooLong(place, types, meanings);
+  yield* transactionProblems(place, types, meanings);
+  yield* writesInTryFunction(code, types, surroundings);
+  yield* recordHints(code, types);
+  yield* styleHints(place, types);
+  yield* complexityProblems(code, types, surroundings);
 }
 
 function* complexityProblems(
@@ -169,6 +195,17 @@ function* complexityProblems(
     mostPoints && code.place.node.kind === SyntaxKind.Block ? routines.around(code.place.start) : undefined;
   if (routine && mostPoints) {
     yield* complexFunctions(doc, { routine, code, types, limit: mostPoints });
+  }
+}
+
+function* writesInTryFunction(
+  { place }: CodeWithNames,
+  types: ExpressionTypes,
+  { doc, routines, meanings }: Surroundings,
+): Generator<CodeProblem> {
+  const routine = routines.around(place.start);
+  if (routine && attributesOf(doc, routine.place).includes('tryfunction')) {
+    yield* writesWhenTrying(place, types, meanings);
   }
 }
 

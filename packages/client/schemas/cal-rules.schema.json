@@ -223,6 +223,69 @@
             {}
           ]
         },
+        "ms:readability": {
+          "markdownDescription": "After CodeCop and the guidelines: code that is easy to read. What a rule says for itself counts before this.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
         "alcops:platform": {
           "markdownDescription": "After ALCops, a collection of the community for AL: what the platform does with the code. What a rule says for itself counts before this.",
           "anyOf": [
@@ -540,6 +603,447 @@
         },
         "field-not-calculated": {
           "markdownDescription": "Finds CALCFIELDS or SETAUTOCALCFIELDS on a field that is neither a FlowField nor a BLOB (ms:design, SEM-051). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "text-too-long": {
+          "markdownDescription": "Finds texts that may be longer than the variable or field they are assigned to (ms:design, SEM-062). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "page-in-transaction": {
+          "markdownDescription": "Finds RUNMODAL of a page, or of a report with its request page, after a write without COMMIT (cal:transactions, SEM-074). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "run-result-in-transaction": {
+          "markdownDescription": "Finds IF CODEUNIT.RUN after a write without COMMIT (cal:transactions, SEM-074). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "write-in-try-function": {
+          "markdownDescription": "Finds INSERT, MODIFY, DELETE and the like in a try function (alcops:platform, SEM-075). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "temporary-record-for-page": {
+          "markdownDescription": "Finds SETRECORD with a temporary record (alcops:platform, SEM-061). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "fields-do-not-fit": {
+          "markdownDescription": "Finds TRANSFERFIELDS between tables that have different types under one field number (alcops:platform, SEM-054). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "question-in-transaction": {
+          "markdownDescription": "Finds CONFIRM or STRMENU after a write or LOCKTABLE without COMMIT (cal:transactions, SEM-076). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [
@@ -1422,6 +1926,762 @@
         },
         "findset-without-loop": {
           "markdownDescription": "Finds FINDSET without a loop behind it (ms:design, SEM-082). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "text-not-translatable": {
+          "markdownDescription": "Finds words written directly in MESSAGE, ERROR or CONFIRM instead of in a text constant (ms:localizability, SEM-079). Usually: `warning`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "key-changed-in-loop": {
+          "markdownDescription": "Finds loops that change a field of the key by which they go, and save the record (cal:transactions, SEM-077). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "value-as-filter": {
+          "markdownDescription": "Finds SETFILTER with a field as the filter, whose value may hold signs such as & or * (alcops:platform, SEM-078). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "needless-strsubstno": {
+          "markdownDescription": "Finds STRSUBSTNO in MESSAGE, ERROR or CONFIRM, which fill in values themselves (ms:design, SEM-116). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "assigned-not-used": {
+          "markdownDescription": "Finds local variables that get values, and that nothing reads (ms:design, SEM-117). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "name-hides-another": {
+          "markdownDescription": "Finds local variables and parameters with the name of a global variable or a field (ms:design, SEM-118). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "asserterror-outside-tests": {
+          "markdownDescription": "Finds ASSERTERROR in code that is no test (ms:design, SEM-115). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "object-by-number": {
+          "markdownDescription": "Finds objects that are run by number, as in PAGE.RUN(21) (alcops:linter, SEM-114). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "nested-with": {
+          "markdownDescription": "Finds WITH inside of another WITH (ms:readability, SEM-111). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "compared-with-true": {
+          "markdownDescription": "Finds Boolean values compared with TRUE or FALSE (ms:readability, SEM-112). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "temporary-without-temp": {
+          "markdownDescription": "Finds temporary records without Temp in their name (ms:readability, SEM-119). Usually: `hint`.",
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "hint"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "markdownDescription": "How serious a finding is.",
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "error",
+                        "warning",
+                        "hint"
+                      ]
+                    },
+                    {}
+                  ]
+                },
+                "objectTypes": {
+                  "markdownDescription": "The rule counts only in objects of these types.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "Table",
+                          "Page",
+                          "Report",
+                          "Codeunit",
+                          "Query",
+                          "XMLport",
+                          "MenuSuite",
+                          "Form",
+                          "Dataport"
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                },
+                "numberRanges": {
+                  "markdownDescription": "The rule counts only in objects and fields with these numbers, such as `\"50000..59999\"`.",
+                  "items": {
+                    "defaultSnippets": [
+                      {
+                        "body": "${1:50000}..${2:99999}"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {}
+          ]
+        },
+        "needless-begin": {
+          "markdownDescription": "Finds BEGIN and END around a single statement (ms:readability, SEM-113). Usually: `hint`.",
           "anyOf": [
             {
               "enum": [

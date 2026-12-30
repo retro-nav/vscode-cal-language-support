@@ -1,0 +1,101 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+    { 2   ;   ;Name                ;Text20         }
+    { 3   ;   ;Long Name           ;Text30         }
+    { 4   ;   ;Pier                ;Code20         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Rows@1001 : ARRAY [3] OF Text[10];
+      Free@1002 : Text;
+      ShortTxt@1003 : TextConst 'ENU=Moored;DEU=Am Steg fest vertaeut';
+
+    PROCEDURE Fill@1(Given@1000 : Text[25];VAR Taken@1001 : Text[25]);
+    VAR
+      Brief@1002 : Text[20];
+    BEGIN
+      Brief := Boat."Long Name";
+      Brief := Given;
+      Boat.Name := Taken;
+      Boat."No." := Boat.Pier;
+      Rows[1] := Brief;
+      WITH Boat DO
+        Name := "Long Name";
+      Brief := COPYSTR(Boat."Long Name",1,20);
+      Brief := COPYSTR(Boat."Long Name",1,MAXSTRLEN(Brief));
+      Brief := COPYSTR(Boat."Long Name",1,25);
+      Brief := COPYSTR(Boat.Name,1,40);
+      Brief := COPYSTR(Boat."Long Name",3);
+      Brief := COPYSTR(Boat."Long Name",11);
+      Brief := COPYSTR(Boat."Long Name",10);
+      Brief := COPYSTR(Boat."Long Name",11,30);
+      Brief := COPYSTR(Boat."Long Name",MAXSTRLEN(Brief) + 1);
+      Brief := '12345678901234567890';
+      Brief := '123456789012345678901';
+      Brief := ShortTxt;
+      Rows[2] := ShortTxt;
+      Boat."No." := ' 1234567890 ';
+      Rows[3] := ' 1234567890 ';
+      Brief := Free;
+      Brief := FORMAT(Boat."Long Name");
+      Brief := Boat."No." + '-' + Rows[1];
+      Brief := Boat."No." + Rows[1];
+      Brief := Boat."No." + Free + Given;
+      Brief := (Given);
+      Brief := Describe(1);
+      Free := Given;
+      Brief := Brief + ',';
+      Brief := Brief + Given;
+      Given := Brief;
+    END;
+
+    PROCEDURE Asks@2(Given@1000 : Text[25]);
+    VAR
+      Brief@1001 : Text[20];
+    BEGIN
+      IF STRLEN(Given) <= MAXSTRLEN(Brief) THEN
+        Brief := Given;
+      IF STRLEN(Given + '.') <= MAXSTRLEN(Brief) THEN
+        Brief := Given + '.';
+      IF STRLEN(Boat."No." + Given) + 1 <= MAXSTRLEN(Brief) THEN
+        Brief := Boat."No." + '-' + Given;
+      Brief := Boat."Long Name";
+    END;
+
+    PROCEDURE Describe@3(Number@1000 : Integer) : Text[40];
+    BEGIN
+      EXIT(FORMAT(Number));
+    END;
+
+    BEGIN
+    END.
+  }
+}

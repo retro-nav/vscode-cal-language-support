@@ -1,0 +1,215 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      TempBoat@1001 : TEMPORARY Record 50000;
+      Berths@1002 : Page 50000;
+      IsNew@1003 : Boolean;
+      Elsewhere@1004 : Record 50001;
+      Unseen@1005 : Record 50099;
+
+    PROCEDURE Certain@1();
+    BEGIN
+      PAGE.RUNMODAL(PAGE::Berths,Boat);
+      Boat.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths,Boat);
+      Boat.MODIFY(TRUE);
+      IF Berths.RUNMODAL = ACTION::LookupOK THEN;
+      Boat.DELETE;
+      REPORT.RUNMODAL(REPORT::Log,TRUE);
+      Boat.RENAME('B');
+      IF CODEUNIT.RUN(CODEUNIT::Harbour) THEN;
+    END;
+
+    PROCEDURE NotForbidden@2();
+    BEGIN
+      Boat.INSERT;
+      REPORT.RUNMODAL(REPORT::Log,FALSE);
+      Boat.INSERT;
+      REPORT.RUNMODAL(REPORT::Log);
+      Boat.INSERT;
+      CODEUNIT.RUN(CODEUNIT::Harbour);
+      Boat.INSERT;
+      PAGE.RUN(PAGE::Berths);
+    END;
+
+    PROCEDURE Committed@3();
+    BEGIN
+      Boat.INSERT;
+      COMMIT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Boat.INSERT;
+      IF IsNew THEN
+        COMMIT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Boat.INSERT;
+      Certain;
+      PAGE.RUNMODAL(PAGE::Berths);
+    END;
+
+    PROCEDURE Branches@4();
+    BEGIN
+      IF IsNew THEN
+        Boat.INSERT
+      ELSE
+        PAGE.RUNMODAL(PAGE::Berths);
+      PAGE.RUNMODAL(PAGE::Berths);
+      IF IsNew THEN
+        Boat.INSERT
+      ELSE
+        Boat.MODIFY;
+      PAGE.RUNMODAL(PAGE::Berths);
+      IF NOT IsNew THEN
+        EXIT
+      ELSE
+        Boat.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      CASE Boat.Name OF
+        'A': Boat.INSERT;
+        'B': Boat.MODIFY;
+      END;
+      PAGE.RUNMODAL(PAGE::Berths);
+      CASE Boat.Name OF
+        'A': Boat.INSERT;
+        ELSE Boat.MODIFY;
+      END;
+      PAGE.RUNMODAL(PAGE::Berths);
+    END;
+
+    PROCEDURE Loops@5();
+    VAR
+      i@1000 : Integer;
+    BEGIN
+      FOR i := 1 TO 3 DO
+        Boat.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      REPEAT
+        Boat.INSERT;
+      UNTIL IsNew;
+      PAGE.RUNMODAL(PAGE::Berths);
+      REPEAT
+        IF IsNew THEN
+          BREAK;
+        Boat.INSERT;
+      UNTIL IsNew;
+      PAGE.RUNMODAL(PAGE::Berths);
+      WITH Boat DO BEGIN
+        INSERT;
+        PAGE.RUNMODAL(PAGE::Berths);
+      END;
+    END;
+
+    PROCEDURE NotCertain@6(VAR Given@1000 : Record 50000);
+    BEGIN
+      TempBoat.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Given.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      IF Boat.INSERT THEN;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Boat.MODIFYALL(Name,'');
+      PAGE.RUNMODAL(PAGE::Berths);
+      ASSERTERROR Boat.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Elsewhere.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+      Unseen.INSERT;
+      PAGE.RUNMODAL(PAGE::Berths);
+    END;
+
+    PROCEDURE Labels@7();
+    BEGIN
+      Boat.INSERT;
+      CASE TRUE OF
+        IsNew: PAGE.RUNMODAL(PAGE::Berths);
+        Saved: PAGE.RUNMODAL(PAGE::Berths);
+        ELSE PAGE.RUNMODAL(PAGE::Berths);
+      END;
+      Boat.INSERT;
+      CASE TRUE OF
+        CODEUNIT.RUN(CODEUNIT::Harbour): EXIT;
+      END;
+    END;
+
+    PROCEDURE Saved@8() : Boolean;
+    BEGIN
+      COMMIT;
+      EXIT(TRUE);
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Page 50000 Berths
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50001 Far Boat
+{
+  PROPERTIES
+  {
+    TableType=ExternalSQL;
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

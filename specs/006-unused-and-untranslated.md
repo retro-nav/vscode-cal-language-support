@@ -132,7 +132,6 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 | DCL-028 | says why the message claims so little |
 | RES-032 | says what the message and the list have to tell |
 | RES-033 | says what to do in doubt; G5 shows it |
-| SEM-054 | only a reason to keep a field: step 5 |
 | SEM-101 | is measured on real code (G10, G11) |
 
 ## Work order

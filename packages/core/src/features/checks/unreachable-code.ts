@@ -34,7 +34,7 @@ export function leavesAtOnce(statement: Placed | undefined, types: ExpressionTyp
 }
 const LEAVING = new Set<number>([SyntaxKind.ExitStatement, SyntaxKind.BreakStatement, SyntaxKind.Call]);
 
-const isStatement = ({ node }: Placed) => node.kind >= SyntaxKind.Block && node.kind <= SyntaxKind.Call;
+export const isStatement = ({ node }: Placed) => node.kind >= SyntaxKind.Block && node.kind <= SyntaxKind.Call;
 const statementsOf = (place: Placed) => partsOf(place).filter(isStatement);
 
 class Flow {

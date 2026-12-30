@@ -1,0 +1,157 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50001 Boat Archive
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Title               ;Code20          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50002 Pier
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Length              ;Decimal         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50003 Pier Total
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Length              ;Decimal        ;FieldClass=FlowField }
+    { 3 ;   ;Kind                ;Option         ;OptionString=A,B }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50004 Pier Old
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;No ;Length              ;Decimal         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Old@1005 : Record 50004;
+      Boat@1000 : Record 50000;
+      Archive@1001 : Record 50001;
+      Pier@1002 : Record 50002;
+      Total@1003 : Record 50003;
+      Unseen@1004 : Record 50099;
+
+    PROCEDURE Copy@1();
+    BEGIN
+      Archive.TRANSFERFIELDS(Boat);
+      Pier.TRANSFERFIELDS(Boat);
+      Boat.TRANSFERFIELDS(Pier,TRUE);
+      Boat.TRANSFERFIELDS(Pier,FALSE);
+      Boat.TRANSFERFIELDS(Total);
+      Boat.TRANSFERFIELDS(Old);
+      Boat.TRANSFERFIELDS(Unseen);
+      Boat.TRANSFERFIELDS(Boat);
+    END;
+
+    BEGIN
+    END.
+  }
+}

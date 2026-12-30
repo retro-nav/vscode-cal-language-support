@@ -6,5 +6,9 @@
     "46 unreachable-code Dry",
     "59 unreachable-code Sail",
     "65 unreachable-code Row"
+  ],
+  "shown": [
+    "15 text-not-translatable 'Sunk'",
+    "74 asserterror-outside-tests ASSERTERROR"
   ]
 }

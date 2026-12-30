@@ -43,6 +43,7 @@ TypeName    = SimpleType [ "[" Int "]" ] | ObjectType Int | OptionString
 - **TYP-033** `[MS]` `Variant` accepts any value. Test with `ISTEXT`, `ISRECORD` and so on.
 - **TYP-034** `[PRODUCT]` A text and a `GUID` are converted into each other: `NullGuid := '00000000-0000-0000-0000-000000000000'` and `GraphSubscription.Id := CREATEGUID`. A text that is no GUID fails when it runs.
 - **TYP-035** `[PRODUCT]` A text of one character can be assigned to a `Char` and compared with it: `FormatString[1] := '#'`, `Formula[i] = '('`. For `Byte` `[CORPUS]`. CRONUS does this only with texts in quotes; whether a text variable is accepted is not known.
+- **TYP-036** `[MS]` A text longer than `Text[n]` is a run-time error, and nothing is cut off: `'123456abc'` for a `Text[6]` ([help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/text-data-type)). `[PRODUCT]` Assigning to a `Code[n]` is compiled to the same operation, which gets the length of the target, so it fails alike. `EXIT(value)` is compiled so too. An argument for a shorter parameter goes through another operation, and whether that cuts or fails is not known. A `Code` loses the blanks around it `[MS]`, so they need no room.
 
 ### Arithmetic results
 

@@ -23,6 +23,8 @@ export interface ObjectDeclaration {
   /** The columns of a query (OBJ-050). */
   columns: ColumnDeclaration[];
   obsolete?: ObsoleteState;
+  /** Its records are in another system or database, and no part of a transaction here (OBJ-018). */
+  isElsewhere?: true;
   /** What declares its parts has syntax errors, so something may be missing here. */
   damaged?: true;
 }
@@ -42,6 +44,7 @@ export interface FieldDeclaration {
   /** `TableRelation`, as it is written. */
   relation?: string;
   obsolete?: ObsoleteState;
+  isDisabled?: true;
   /** Its caption is made while the program runs (PRP-052). */
   captionClass?: boolean;
 }

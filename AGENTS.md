@@ -37,7 +37,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Compare the editor with `cal-check` in real files; run `cal-check` from its image, after `package` | `corpus-editor`; `check-image` |
 | Measure the first index of 300 MB; checking all of it | `speed-index`; `speed-check` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |
-| Rebuild the colour grammar and code pages; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
+| Rebuild the colour grammar, the code pages, the schema of the rule file and `docs/rules.md`; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
 | Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |
 
 ## Ways of working

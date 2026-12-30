@@ -3,7 +3,7 @@
 Milestone 7. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [006](006-unused-and-untranslated.md) and [ADR 0006](../docs/decisions/0006-code-rules.md). New rules for code that compiles: first what fails while the program runs, then locking, then what CodeCop and Microsoft's C/AL guidelines ask for. Rules can be switched in families.
 
 **Requirements:** F-RUL-7, and what it changes in F-RUL-2.
-**Rules:** `SEM-061`, `SEM-062`, `SEM-100`, `SEM-101`, `SEM-110`, `OBJ-066`, and new ones for what is [to be settled first](#to-be-settled-first).
+**Rules:** `TYP-036`, `SEM-054`, `SEM-061`, `SEM-062`, `SEM-074` to `079`, `SEM-100`, `SEM-101`, `SEM-110` to `119`, `OBJ-066`.
 
 ## How the rules were chosen
 
@@ -16,44 +16,44 @@ About 280 rules were read: all 93 of [CodeCop](https://learn.microsoft.com/en-us
 
 ## The new rules
 
-*CRONUS* is a trial count in 55,587 functions, not yet by the checks themselves; places are functions or statements, as found. It decides only what looks worth building. The final numbers go into [chapter 10](../docs/language/10-compile-time-rules.md#how-often-microsoft-does-it).
+*CRONUS* is what the checks themselves find in 55,587 functions. All numbers, also of what they looked at, are in [chapter 10](../docs/language/10-compile-time-rules.md#how-often-microsoft-does-it).
 
 ### Fails while the program runs
 
 | Name | Finds | Family, and its model | CRONUS | At first |
 | --- | --- | --- | --- | --- |
-| `text-too-long` | a value that may be longer than the text or code it is assigned to: another field or variable, a constant, or a sum of them. `COPYSTR` with a length makes it safe. A value whose length nobody knows is not reported | `ms:design`, AA0139 | 14 values and 8 sums | warning |
+| `text-too-long` | a value that may be longer than the text or code it is assigned to: another field or variable, a constant, or a sum of them. `COPYSTR` with a length makes it safe. In `T := T + ','` only what is added counts. A value whose length nobody knows is not reported | `ms:design`, AA0139 | 50 | warning |
 | `page-in-transaction` | a page that waits for the user (`RUNMODAL`), or a report with a request page, after a write that has certainly happened, without `COMMIT` between them | `cal:transactions` | 0 | warning |
 | `run-result-in-transaction` | `IF CODEUNIT.RUN(…)`, whose result is used, after such a write | `cal:transactions` | 0 | warning |
-| `write-in-try-function` | `INSERT`, `MODIFY`, `DELETE`, `COMMIT` and their like in a `[TryFunction]`, directly in its code | `alcops:platform`, PC0040 | cannot be counted: its listings lack attributes | warning |
-| `temporary-record-for-page` | `SETRECORD` with a temporary record | `alcops:platform`, PC0036 | 0 | warning |
-| `fields-do-not-fit` | `TRANSFERFIELDS` between two known tables that have different types under one field number | `alcops:platform`, PC0020 | to be counted | warning |
+| `write-in-try-function` | `INSERT`, `MODIFY`, `DELETE` and their like in a `[TryFunction]`, directly in its code | `alcops:platform`, PC0040 | 0, in the 138 try functions that can be told | warning |
+| `temporary-record-for-page` | `SETRECORD` with a temporary record. The help forbids it, and CRONUS does it, so it became a hint | `alcops:platform`, PC0036 | 6 of 152 | hint |
+| `fields-do-not-fit` | `TRANSFERFIELDS` between two known tables that have different types under one field number | `alcops:platform`, PC0020 | 0 of 555 | warning |
 
 ### Locks others, or finds the wrong records
 
 | Name | Finds | Family, and its model | CRONUS | At first |
 | --- | --- | --- | --- | --- |
-| `question-in-transaction` | `CONFIRM` or `STRMENU` after a write or `LOCKTABLE`: others wait until the user has answered | `cal:transactions` | about 8 | hint |
-| `filtered-field-changed` | a loop that changes the field by which its records are filtered, and saves it: `NEXT` may pass over records | `cal:transactions` | about 60 of 525 loops that modify | hint |
-| `value-as-filter` | `SETFILTER(F,Rec.Name)` with an ordinary field: a `&`, `(` or `*` in its value becomes a sign of the filter. `SETFILTER(F,'%1',Rec.Name)` is safe. Fields called *filter* or *totaling* hold filters on purpose | `alcops:platform`, near PC0019 | about 150 | hint |
+| `question-in-transaction` | `CONFIRM` or `STRMENU` after a write or `LOCKTABLE`: others wait until the user has answered | `cal:transactions` | 4 | hint |
+| `key-changed-in-loop` | a loop that changes a field of its key (`SETCURRENTKEY`), and saves it: `NEXT` may pass over records. Planned as `filtered-field-changed`; the help speaks of the key and not of the filter, and a filter on another field does no harm | `cal:transactions` | 12 | hint |
+| `value-as-filter` | `SETFILTER(F,Rec.Name)` with an ordinary field: a `&`, `(` or `*` in its value becomes a sign of the filter. `SETRANGE` takes a value. Whether `'%1'` does is not known ([OQ-19](../docs/language/open-questions.md)). Fields called *filter* or *totaling* hold filters on purpose | `alcops:platform`, near PC0019 | 147 | hint |
 
 ### Asked for by CodeCop and the C/AL guidelines
 
 | Name | Finds | Family, and its model | CRONUS | At first |
 | --- | --- | --- | --- | --- |
 | `text-not-translatable` | words written directly in `MESSAGE`, `ERROR` or `CONFIRM` instead of in a text constant | `ms:localizability`, AA0216 | 0 | warning |
-| `assigned-not-used` | a local variable that gets values, and that nobody reads | `ms:design`, AA0206 | to be counted | hint |
-| `name-hides-another` | a local variable or parameter with the name of a global one, or of a field that is seen in the same place | `ms:design`, AA0198, AA0202, AA0204, AA0244, AA0245 | to be counted | hint |
-| `asserterror-outside-tests` | `ASSERTERROR` in code that is no test | `ms:design`, AA0161 | to be counted | hint |
+| `assigned-not-used` | a local variable that gets values, and that nobody reads. Not when the value comes from a call | `ms:design`, AA0206 | 17 | hint |
+| `name-hides-another` | a local variable or parameter with the name of a global one, or of a field that is seen in the same place | `ms:design`, AA0198, AA0202, AA0244, AA0245 | 2,613 | hint |
+| `asserterror-outside-tests` | `ASSERTERROR` in code that is no test | `ms:design`, AA0161 | 0 | hint |
 | `needless-strsubstno` | `ERROR(STRSUBSTNO(…))`, and the same with `MESSAGE` and `CONFIRM`, which fill placeholders themselves | `ms:design`, AA0231 | 325 | hint |
 | `object-by-number` | `PAGE.RUN(21)` instead of `PAGE::"Customer Card"` | `alcops:linter`, LC0003; guideline *Named Invocations* | 0 | hint |
 | `nested-with` | `WITH` inside of `WITH` | `ms:readability`, AA0040 | 4 | hint |
-| `compared-with-true` | `= TRUE` and `= FALSE` | `ms:readability`; guideline *Unnecessary TRUE/FALSE* | 79 | hint |
-| `temporary-without-temp` | a temporary record whose name does not begin with *Temp* | `ms:readability`, AA0073 | to be counted | hint |
-| `needless-begin` | `BEGIN` and `END` around a single statement, unless they decide to which `IF` an `ELSE` belongs | `ms:readability`, AA0005 | to be counted | hint |
+| `compared-with-true` | `= TRUE` and `= FALSE` | `ms:readability`; guideline *Unnecessary TRUE/FALSE* | 70 | hint |
+| `temporary-without-temp` | a temporary record without *Temp* in its name | `ms:readability`, AA0073 | 68 | hint |
+| `needless-begin` | `BEGIN` and `END` around a single statement, unless they decide to which `IF` an `ELSE` belongs | `ms:readability`, AA0005 | 709 | hint |
 | `complex-function` | a function or trigger that is hard to follow, by [cognitive complexity](#how-hard-a-function-is-to-follow) | `alcops:linter`, LC0090; guideline *Cyclomatic Complexity* | 1,610 functions | hint |
 
-A rule that is *to be counted* is counted before its message is written. If it fires so often that nobody would read it, it is not built, and the table says so.
+`name-hides-another` finds the most, in 1 of 80 local variables. It is built all the same: CodeCop asks for it, it is a hint, and it has its own switch.
 
 ### How hard a function is to follow
 
@@ -77,8 +77,8 @@ A rule that is *to be counted* is counted before its message is written. If it f
 | What becomes of it | Rules |
 | --- | --- |
 | **We have it:** 10 | AA0131, AA0136, AA0137, AA0181, AA0211, AA0224, AA0228, AA0233, AA0448, AA0462 |
-| **Built now:** 13, as 9 rules | AA0005, AA0040, AA0073, AA0139, AA0161, AA0198, AA0202, AA0204, AA0206, AA0216, AA0231, AA0244, AA0245 |
-| **Later:** makes sense, but needs more knowledge of how values flow, of keys, or proof | AA0022, AA0150, AA0175, AA0194, AA0205, AA0207, AA0210, AA0213, AA0214, AA0217, AA0222, AA0232, AA0240 |
+| **Built now:** 12, as 9 rules | AA0005, AA0040, AA0073, AA0139, AA0161, AA0198, AA0202, AA0206, AA0216, AA0231, AA0244, AA0245 |
+| **Later:** makes sense, but needs more knowledge of how values flow, of keys, or proof | AA0022, AA0150, AA0175, AA0194, AA0204, AA0205, AA0207, AA0210, AA0213, AA0214, AA0217, AA0222, AA0232, AA0240 |
 | **Later:** captions, tooltips, formats and application areas; they belong together, and with F-TRN-4 | AA0189, AA0199, AA0200, AA0201, AA0218, AA0219, AA0220, AA0221, AA0223, AA0225, AA0226, AA0471, AA0472, AA0473, AA0474 |
 | **Not planned:** blanks, lines, order and names; a formatter would do that better, and C/SIDE has its own way | AA0001, AA0002, AA0003, AA0008, AA0013, AA0018, AA0021, AA0072, AA0074, AA0100, AA0203, AA0237, AA0470 |
 | **Not in C/AL:** about AL, its extensions, files, API pages and newer platforms | AA0050, AA0051, AA0052, AA0053, AA0087, AA0101, AA0102, AA0103, AA0104, AA0105, AA0106, AA0215, AA0227, AA0230, AA0234, AA0235, AA0241, AA0242, AA0243, AA0246, AA0247, AA0248, AA0249, AA0250, AA0251, AA0252, AA0475, AA0476, AA0477 |
@@ -121,7 +121,7 @@ The 19 rules that exist get their families too:
 
 1. **What is certain:** *after a write* means on every way through the function. A write in one branch of an `IF` counts only for what follows in that branch. A write in another function is not seen: the message claims nothing about it.
 2. **Temporary records** are no transaction. If nobody can tell whether a record is temporary, such as a `VAR` parameter, nothing is said (SEM-100).
-3. **An update brings findings.** A project that has a rule file gets the new rules with a new version, because every rule is on unless the file says otherwise. All rules about style begin as hints, and `cal-check` fails only from *warning* on. The seven new warnings can turn a green build red: `cal-check` names the rules that the file does not mention, and the release notes list them.
+3. **An update brings findings.** A project that has a rule file gets the new rules with a new version, because every rule is on unless the file says otherwise. All rules about style begin as hints, and `cal-check` fails only from *warning* on. The six new warnings can turn a green build red: `cal-check` names the rules that the file does not mention, and the release notes list them.
 4. **Test code:** `text-not-translatable`, `write-in-try-function` and `question-in-transaction` are silent there (OBJ-066).
 5. **Everything else is as before:** ranges, baseline, `// cal-off`, reports, and the same findings in the editor and on the command line.
 
@@ -129,17 +129,15 @@ The 19 rules that exist get their families too:
 
 `docs/rules.md` is written by a tool from the table in the code, so that it cannot fall behind: for each rule its name, family, original ID with a link, what it finds and why, its count in CRONUS, and an example in C/AL before and after. The examples are cases of our own, and are checked. The editor links each finding to its rule there once the repository is public.
 
-## To be settled first
+## Settled first
 
-Each goes through `cal-rule` before code relies on it.
-
-| Question | What we know | Until then |
+| Question | What we know | What follows |
 | --- | --- | --- |
 | Which dialogs does an open write transaction forbid? | C/SIDE's messages say it of `RunModal`, of reports with a request form, and of `CodeUnit.Run` when its result is used. The help does not repeat it | rules only for those. `CONFIRM` is not named, so it is a hint about locking |
 | What forbids writing in a try function? | the [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/handling-errors-by-using-try-functions): a run-time error, unless the server is configured otherwise; and what was written is not rolled back | the message names the setting |
-| Does a `Code` that is too long fail like a `Text`? | the help shows it for [`Text`](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/text-data-type), and is silent about `Code` | look at compiled code; if it stays open, only `Text` is a warning |
-| Does an assignment to a parameter that is too short fail as well? | not known | silent |
-| Does `NEXT` follow a field that was changed? | the help: it moves by the current key, the filters and the values in the record | the message says *may* |
+| Does a `Code` that is too long fail like a `Text`? | the help shows it for [`Text`](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/text-data-type), and is silent about `Code` | compiled code assigns to both with the same operation (TYP-036), so both are warnings |
+| Does a value that is too long for a parameter fail as well? | compiled code uses another operation there, and nobody knows what it does | silent |
+| Does `NEXT` follow a field that was changed? | the help: it moves by the current key, the filters and the values in the record, and `FINDSET` has a parameter for changing the key | only fields of the key count, and the message says *may* |
 | `GUID` compared with `''`, `Code` compared with small letters | neither is in CRONUS, and the help says of the first only that a `GUID` and a `Text` can be compared | not built |
 
 ## Acceptance
@@ -172,14 +170,21 @@ Each goes through `cal-rule` before code relies on it.
 
 Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pages (UICop). Other rules with a limit. Writes that another function makes. Rules of users. `rulesUpTo` (F-RUL-9).
 
+## Rules without a case
+
+| Rule | Why |
+| --- | --- |
+| TYP-036 | the cases of SEM-062 show it |
+| SEM-101 | is measured on real code (H8) |
+
 ## Work order
 
-1. **Settle** the questions above, and write the rules of the language with their evidence.
+1. *Done:* **Settle** the questions above, and write the rules of the language with their evidence.
 2. *Built:* **Families:** the file, the action, the schema, the reports (H4 to H7), with the 19 rules that exist; and `complex-function` with its option (H12). `rules.test.ts` and `complexity.test.ts` prove them; `rule-families.ts` has their names. In 125 files of `cal-open-library` six functions are over the limit.
-3. **Fails while the program runs:** the lengths of texts first, which nothing in the core knows yet; then transactions; then the others (H1 to H3).
-4. **Locks others, or finds the wrong records.**
-5. **CodeCop and the guidelines:** count first, then build.
-6. **`docs/rules.md`** (H11), then speed and real files (H8 to H10).
+3. *Built:* **Fails while the program runs:** the lengths of texts first, which nothing in the core knows yet; then transactions; then the others (H1 to H3).
+4. *Built:* **Locks others, or finds the wrong records.**
+5. *Built:* **CodeCop and the guidelines:** counted first.
+6. **`docs/rules.md`** (H11): *built*, and `rule-page.test.ts` proves its examples. Then speed and real files (H8 to H10).
 7. The audit. After it comes the first release.
 
 Each step is reviewed before the next begins.
@@ -191,6 +196,6 @@ On 2026-12-30:
 | Question | Decision |
 | --- | --- |
 | Are the 19 new rules the right ones? | yes, and one more: [how hard a function is to follow](#how-hard-a-function-is-to-follow), with a limit that the project sets |
-| New rules are on after an update, and seven of them are warnings. Is that right? | yes |
+| New rules are on after an update, and seven of them (six, as built) are warnings. Is that right? | yes |
 | Families of our own | `cal:transactions`, `cal:translations`, `cal:unused` |
 | Is CompanialCop a source with a family of its own? | no. Nearly all that fits C/AL is in CodeCop or ALCops too, and its page names no licence. Where it has the same rule, `docs/rules.md` may name its ID |

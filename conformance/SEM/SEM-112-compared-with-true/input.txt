@@ -1,0 +1,53 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Any@1001 : Variant;
+
+    PROCEDURE Compare@1();
+    BEGIN
+      IF Boat.Moored = TRUE THEN;
+      IF FALSE <> Boat.Moored THEN;
+      IF Boat.Moored <> TRUE THEN;
+      IF Boat.Moored THEN;
+      IF Any = TRUE THEN;
+      IF Boat.Moored = (Boat.Rank = 1) THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

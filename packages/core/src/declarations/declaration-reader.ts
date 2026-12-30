@@ -1,3 +1,4 @@
+import { foldCase } from '../platform/platform.ts';
 import { attributeParts } from './attributes.ts';
 import type {
   ColumnDeclaration,
@@ -156,6 +157,19 @@ export class DeclarationReader {
         }
         break;
       }
+      case 'TableType':
+      case 'LinkedInTransaction': {
+        const written = foldCase(
+          value
+            .map((part) => this.doc.slice(part))
+            .join('')
+            .trim(),
+        );
+        if (written !== 'normal' && written !== 'yes') {
+          object.isElsewhere = true;
+        }
+        break;
+      }
       case 'SourceTable':
       case 'TableNo': {
         const reference = value.find(({ node }) => node.kind === SyntaxKind.ObjectReference);
@@ -286,7 +300,7 @@ export class DeclarationReader {
 
   private readonly readField = (place: Placed): FieldDeclaration | undefined => {
     const { columns, property } = this.readEntry(place);
-    const [id, , name, type] = columns;
+    const [id, enabled, name, type] = columns;
     if (!id || !name) {
       return undefined;
     }
@@ -300,6 +314,7 @@ export class DeclarationReader {
       ...(formula && { formula: this.keptOnOneLine(formula) }),
       ...(relation && { relation: this.keptOnOneLine(relation) }),
       ...(obsolete && { obsolete }),
+      ...(enabled && foldCase(this.doc.slice(enabled).trim()) === 'no' && { isDisabled: true as const }),
       ...(property('CaptionClass') && { captionClass: true }),
       id: Number(this.doc.slice(id)),
       name: this.keptName(name),

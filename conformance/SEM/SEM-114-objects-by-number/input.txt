@@ -1,0 +1,69 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Task@1001 : GUID;
+
+    PROCEDURE Open@1();
+    BEGIN
+      PAGE.RUN(50000);
+      PAGE.RUNMODAL(0,Boat);
+      PAGE.RUN(PAGE::Berths);
+      IF TASKSCHEDULER.TASKEXISTS(Task) THEN;
+      IF DEBUGGER.ATTACH(12) THEN;
+      IF CODEUNIT.RUN(50000) THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Page 50000 Berths
+{
+  PROPERTIES
+  {
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

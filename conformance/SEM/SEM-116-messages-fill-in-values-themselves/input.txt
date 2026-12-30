@@ -1,0 +1,58 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      LateMsg@1001 : TextConst 'ENU=%1 is late.';
+      Line@1002 : Text;
+
+    PROCEDURE Tell@1();
+    BEGIN
+      MESSAGE(STRSUBSTNO(LateMsg,Boat.Name));
+      ERROR(STRSUBSTNO(LateMsg,Boat.Name));
+    END;
+
+    PROCEDURE Needed@2();
+    BEGIN
+      Line := STRSUBSTNO(LateMsg,Boat.Name);
+      MESSAGE(Line);
+      MESSAGE(STRSUBSTNO(LateMsg,Boat.Name) + Line);
+      MESSAGE(LateMsg,Boat.Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

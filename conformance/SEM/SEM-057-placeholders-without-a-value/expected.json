@@ -1,8 +1,11 @@
 {
   "shown": [
+    "14 text-not-translatable 'Discount is 50% today'",
     "15 placeholder-without-value '%1 of %2'",
     "17 placeholder-without-value Moored",
     "20 placeholder-without-value 'Paint %1?'",
+    "20 text-not-translatable 'Paint %1?'",
+    "21 text-not-translatable 'Paint %1?'",
     "23 placeholder-without-value '%1 %2'"
   ]
 }

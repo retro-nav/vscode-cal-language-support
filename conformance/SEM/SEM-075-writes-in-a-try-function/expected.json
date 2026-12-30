@@ -1,0 +1,7 @@
+{
+  "shown": [
+    "43 write-in-try-function Boat.INSERT",
+    "44 write-in-try-function Boat.MODIFY(TRUE)",
+    "46 write-in-try-function DELETEALL"
+  ]
+}

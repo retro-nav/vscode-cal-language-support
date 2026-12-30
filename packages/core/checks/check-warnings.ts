@@ -1,9 +1,13 @@
 // Chapter 10, "How often Microsoft does it": what the warnings and hints find in CRONUS. All of it has worked for years, so a check that
 // fires often is a matter of style (SEM-101). Prints numbers; with NAMES=1 also the places.
 import { complexity } from '../src/features/rules/checks/complexity.ts';
+import { textsTooLong } from '../src/features/rules/checks/text-lengths.ts';
+import { styleHints } from '../src/features/rules/checks/style-hints.ts';
+import { VariableUses, hintsOfName } from '../src/features/rules/checks/variable-hints.ts';
+import { transactionProblems, writesWhenTrying } from '../src/features/rules/checks/write-transactions.ts';
 import { ExpressionTypes, callProblems, fitsOptions, isOnlyNote, recordHints } from '../src/index.ts';
 import { count, workspaceOf } from './corpus.ts';
-import { compiledName } from './product/compiled-code.ts';
+import { compiledName, triedFunctionsOf } from './product/compiled-code.ts';
 import { type CompiledRoutine, bindRoutine, compiledRoutines } from './product/compiled-routines.ts';
 import { tableCaptions } from './product/option-captions.ts';
 import { readProductObjects } from './product/product-objects.ts';
@@ -14,6 +18,7 @@ const LIMITS = [10, 15, 20, 25, 30, 50];
 const objects = readProductObjects();
 const workspace = workspaceOf(objects.map(({ declaration }) => declaration));
 const found = new Map<string, number>();
+const triedFunctions = new Map<CompiledRoutine['object'], Set<string>>();
 let functions = 0;
 /** Calls of the functions that the checks look at, where it is certain what they are. */
 const judged = new Map<string, number>();
@@ -32,6 +37,10 @@ const CHECKED = new Set([
   'ERROR',
   'CONFIRM',
   'STRSUBSTNO',
+  'SETRECORD',
+  'TRANSFERFIELDS',
+  'RUNMODAL',
+  'STRMENU',
 ]);
 
 for (const routine of compiledRoutines(objects)) {
@@ -69,13 +78,37 @@ function checkRoutine(routine: CompiledRoutine) {
     table: (id: number) => workspace.object('Table', id),
     textsOf: ({ name }: { name: string }) => routine.constants.get(compiledName(name)) ?? [],
   };
+  const code = { place: whole, names, locals: routine.locals };
+  const place = `${object.type} ${object.id} ${listed.name}`;
+  const uses = new VariableUses(code, types);
+  for (const variable of routine.locals.values()) {
+    count(judged, 'local variables');
+    for (const { code: hint, details = [] } of [...hintsOfName(variable), ...uses.hintsOf(variable)]) {
+      count(found, hint);
+      show(place, hint, details.join(': '));
+    }
+  }
   for (const { code: problem, start, end } of [
     ...callProblems(whole, types, known),
-    ...recordHints({ place: whole, names, locals: routine.locals }, types),
+    ...textsTooLong(whole, types, known),
+    ...transactionProblems(whole, types, known),
+    ...(isTried(routine) ? writesWhenTrying(whole, types, known) : []),
+    ...recordHints(code, types),
+    ...styleHints(whole, types),
   ]) {
     count(found, problem);
-    show(`${object.type} ${object.id} ${listed.name}`, problem, listed.body.slice(start, end));
+    show(place, problem, listed.body.slice(start, end));
   }
+}
+
+function isTried({ object, listed }: CompiledRoutine): boolean {
+  const tried = triedFunctions.get(object) ?? triedFunctionsOf(object);
+  triedFunctions.set(object, tried);
+  const isOne = tried.has(compiledName(listed.name));
+  if (isOne) {
+    count(judged, 'try functions');
+  }
+  return isOne;
 }
 
 function show(place: string, problem: string, written: string) {

@@ -1,0 +1,72 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Blocks@1();
+    BEGIN
+      IF Boat.Moored THEN BEGIN
+        Boat.NEXT;
+      END;
+      IF Boat.Moored THEN BEGIN
+        IF Boat.Rank = 1 THEN
+          Boat.NEXT;
+      END ELSE BEGIN
+        Boat.NEXT;
+        Boat.NEXT;
+      END;
+      WHILE Boat.Moored DO BEGIN
+        IF Boat.Rank = 1 THEN
+          Boat.NEXT
+        ELSE
+          Boat.Rank := 1;
+      END;
+      IF Boat.Moored THEN BEGIN
+        WITH Boat DO
+          IF Rank = 1 THEN
+            NEXT;
+      END ELSE
+        Boat.NEXT;
+      CASE Boat.Rank OF
+        1: BEGIN END;
+        2: BEGIN Boat.NEXT; END;
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

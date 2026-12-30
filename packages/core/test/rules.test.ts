@@ -96,7 +96,7 @@ test('E1, F-RUL-1: without a rule file no rule counts, and with an empty one eve
 });
 
 test('F-RUL-1: the rules are what compiles and may still be wrong; what C/SIDE refuses is none', () => {
-  expect(ruleCodes).toHaveLength(20);
+  expect(ruleCodes).toHaveLength(39);
   for (const code of ['unknown-name', 'unused-variable', 'unreachable-code', 'obsolete-name', 'incomplete-silencing']) {
     expect(Object.keys(reportedProblems)).toContain(code);
     expect(isRuleCode(code), code).toBe(false);

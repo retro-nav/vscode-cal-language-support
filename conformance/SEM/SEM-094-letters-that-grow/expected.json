@@ -1,1 +1,9 @@
-{ "encoding": "utf8", "faded": ["14 unused-global Unused"] }
+{
+  "encoding": "utf8",
+  "faded": [
+    "14 unused-global Unused"
+  ],
+  "shown": [
+    "29 text-not-translatable 'DİKKAT, Unused'"
+  ]
+}

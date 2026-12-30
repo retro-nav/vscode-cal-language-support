@@ -82,7 +82,7 @@ function fixesHere(text: string, word: string, boat = BOAT): Map<string, string>
 const problemsIn = (text: string) =>
   read(text)
     .problems.map(({ code }) => code)
-    .filter((code) => !code.startsWith('unused'));
+    .filter((code) => !code.startsWith('unused') && code !== 'assigned-not-used');
 
 test('D9, STM-002: the semicolon before ELSE goes, and nothing else', () => {
   const wrong = inFunction('IF Total = 1 THEN', '  Total := 2;', 'ELSE', '  Total := 3;');

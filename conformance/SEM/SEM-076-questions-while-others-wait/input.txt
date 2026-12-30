@@ -1,0 +1,57 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      TempBoat@1001 : TEMPORARY Record 50000;
+      SureQst@1002 : TextConst 'ENU=Sure?';
+
+    PROCEDURE Ask@1();
+    BEGIN
+      IF NOT CONFIRM(SureQst) THEN
+        EXIT;
+      Boat.LOCKTABLE;
+      IF CONFIRM(SureQst) THEN;
+      COMMIT;
+      IF CONFIRM(SureQst) THEN;
+      TempBoat.LOCKTABLE;
+      IF CONFIRM(SureQst) THEN;
+      Boat.INSERT;
+      CASE STRMENU(SureQst) OF
+        1: Boat.DELETE;
+      END;
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -8,6 +8,7 @@ const OTHER_SPECS = [
   'specs/004-checking.md',
   'specs/005-project-checks.md',
   'specs/006-unused-and-untranslated.md',
+  'specs/007-rule-sets.md',
 ];
 const SYNTAX_GROUPS = new Set(['FMT', 'LEX', 'STM', 'DCL', 'PRP']);
 /** Up to this one the rules about expressions are about syntax. */

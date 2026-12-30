@@ -363,7 +363,7 @@
           }
         },
         {
-          "match": "\\)(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*))",
+          "match": "\\)(?![ \\t]*:[ \\t]*(?i:BEGIN|IF|CASE|FOR|FOREACH|WHILE|REPEAT|WITH|EXIT|ASSERTERROR)(?!\\w))(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?([A-Za-z_\\x{80}-\\x{ffff}][\\w\\x{80}-\\x{ffff}]*))",
           "captures": {
             "1": {
               "name": "punctuation.separator.type.cal"

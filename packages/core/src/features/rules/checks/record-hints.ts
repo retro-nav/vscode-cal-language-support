@@ -8,14 +8,15 @@ import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 import { type RecordCall, recordCalls } from './record-calls.ts';
 
-/** SEM-066, 073, 080, 081, 082 */
+/** SEM-066, 073, 077, 080, 081, 082 */
 export type RecordHintCode =
   | 'locked-after-reading'
   | 'commit-in-loop'
   | 'count-compared-with-zero'
   | 'calculated-in-loop'
   | 'findfirst-before-loop'
-  | 'findset-without-loop';
+  | 'findset-without-loop'
+  | 'key-changed-in-loop';
 
 type RecordHint = CodeProblem<RecordHintCode>;
 
@@ -24,6 +25,7 @@ const READING = new Set(['get', 'find', 'findfirst', 'findlast', 'findset']);
 /** What works, and is slow or risky. CRONUS has nearly all of it, so nobody sees it without asking (SEM-101). */
 export function recordHints(code: CodeWithNames, types: ExpressionTypes): RecordHint[] {
   const calls = recordCalls(code.place, types);
+  const assignments = fieldAssignments(code.place, types);
   const ofEachRecord = [...Map.groupBy(calls, ({ record }) => record).values()];
   return [
     ...commitsInLoops(calls),
@@ -31,6 +33,7 @@ export function recordHints(code: CodeWithNames, types: ExpressionTypes): Record
       ...locksAfterReading(ofRecord),
       ...calculationsInLoops(ofRecord, types),
       ...findsBeforeLoops(ofRecord),
+      ...keysChangedInLoops(ofRecord, assignments, types),
     ]),
     ...setsWithoutLoops(ofEachRecord, code, types),
     ...countsComparedWithZero(code.place, types),
@@ -86,6 +89,54 @@ function findsBeforeLoops(calls: RecordCall[]): RecordHint[] {
     }
   }
   return [...found].map(({ place }) => hintAt('findfirst-before-loop', place));
+}
+
+/** `Rec.Status := …` */
+interface FieldAssignment {
+  /** As in `RecordCall`. */
+  record: string;
+  field: string;
+  place: Placed;
+}
+
+/** SEM-077. Who says `FINDSET(TRUE,TRUE)` has thought of it. */
+function keysChangedInLoops(calls: RecordCall[], assignments: FieldAssignment[], types: ExpressionTypes): RecordHint[] {
+  if (!calls.some(({ name }) => name === 'setcurrentkey')) {
+    return [];
+  }
+  const loops = new Set(calls.filter(({ name }) => name === 'next').map(({ loop }) => loop));
+  return [...loops].flatMap((loop) => {
+    const before = loop ? calls.filter(({ place }) => place.start < loop.start) : [];
+    const key = before.findLast(({ name }) => name === 'setcurrentkey' || name === 'reset');
+    const search = before.findLast(({ name }) => READING.has(name));
+    const isSaved = calls.some((call) => call.loop === loop && call.name === 'modify');
+    if (!loop || key?.name !== 'setcurrentkey' || !isSaved || search?.values[1]?.node.kind === SyntaxKind.True) {
+      return [];
+    }
+    const fields = new Set(key.values.map((value) => foldCase(types.textOf(value))));
+    const isInLoop = ({ start }: Placed) => start >= loop.start && start < endOf(loop);
+    return assignments
+      .filter(({ record, field, place }) => record === key.record && fields.has(field) && isInLoop(place))
+      .map(({ place }) => ({ ...hintAt('key-changed-in-loop', place), details: [types.textOf(place)] }));
+  });
+}
+
+function fieldAssignments(code: Placed, types: ExpressionTypes): FieldAssignment[] {
+  const found: FieldAssignment[] = [];
+  const waiting = [code];
+  for (let place = waiting.pop(); place; place = waiting.pop()) {
+    const parts = place.node.children ? partsOf(place) : [];
+    waiting.push(...parts);
+    const [target] = parts;
+    const binding = place.node.kind === SyntaxKind.Assignment ? types.certain(target) : undefined;
+    if (binding?.meaning.is === 'field') {
+      const path = target.node.kind === SyntaxKind.Postfix ? partsOf(target) : [target];
+      const receiver = path.slice(0, -1).map((part) => types.textOf(part));
+      const field = foldCase(types.textOf(path[path.length - 1]).replace(/^\s*\.\s*/, ''));
+      found.push({ record: foldCase(receiver.join('') || (binding.through ?? '')), field, place: target });
+    }
+  }
+  return found;
 }
 
 // ---- the whole function

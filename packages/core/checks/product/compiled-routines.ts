@@ -93,6 +93,7 @@ function markReferences(head: string, locals: CompiledVariables) {
     const variable = locals.get(unquoted(name));
     if (variable) {
       variable.byReference = true;
+      variable.scope = 'parameter';
     }
   }
 }

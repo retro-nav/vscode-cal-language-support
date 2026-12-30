@@ -1,0 +1,65 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Show@1(VAR Given@1000 : Record 50000);
+    VAR
+      Boat@1001 : Record 50000;
+      TempBoat@1002 : TEMPORARY Record 50000;
+      Berths@1003 : Page 50000;
+    BEGIN
+      Berths.SETRECORD(Boat);
+      Berths.SETRECORD(TempBoat);
+      Berths.SETRECORD(Given);
+      Berths.SETTABLEVIEW(Boat);
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Page 50000 Berths
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

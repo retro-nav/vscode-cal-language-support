@@ -13,6 +13,7 @@ Independent project, not affiliated with Microsoft.
 | [cal-check](docs/cal-check.md) | checking C/AL on a build server |
 | [Status and handover](docs/status.md) | where the project stands, what is decided and what is open |
 | [Product requirements](specs/product.md) | what will be built, and in which order |
+| [Code rules](docs/rules.md) | what each rule finds and why, with examples |
 | [Language specification](docs/language/README.md) | what C/AL is: rules with evidence |
 | [Why C/AL is different](docs/language/why.md) | the reason behind each C/AL-specific decision |
 | [Roadblocks](docs/roadblocks.md) | what can stop this project, and what we do about it |

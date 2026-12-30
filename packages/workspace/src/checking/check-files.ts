@@ -71,6 +71,9 @@ function whyNotCal(path: string): string | undefined {
   try {
     return hasObjectBelow(path) ? 'something stands before its first object, so it does not count as C/AL' : undefined;
   } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
     return `it could not be read: ${(error as Error).message}`;
   }
 }

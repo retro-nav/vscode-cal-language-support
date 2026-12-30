@@ -325,6 +325,14 @@ test('F-RUL-8: a file or folder that arrives during a check makes it old, or is 
     await changed(arrives, 1);
     const { isOutdated, isNew } = await running;
     expect(isOutdated || isNew.error === 2, name).toBe(true);
+    rmSync(path(name));
+    await changed(arrives, 3);
+    await summary();
+    const accepting = change('accept');
+    await pause(100);
+    write(name, codeunit(50002, '      Nowhere := 1;\n'));
+    await changed(arrives, 1);
+    expect(await accepting, name).toMatchObject({ outcome: 'notAble' });
     editor.dispose();
     rmSync(path(name));
   }

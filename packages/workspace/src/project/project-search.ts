@@ -1,6 +1,7 @@
 import { type Stats, promises as fs, statSync } from 'node:fs';
-import { sep } from 'node:path';
+import { basename, dirname, sep } from 'node:path';
 import { type FileFindings, checkFiles } from '../checking/check-files.ts';
+import { isCalNow } from '../files/disk.ts';
 import { everyFile } from '../files/project-files.ts';
 import { Index } from '../index/workspace-index.ts';
 import type { WorkControl } from '../jobs/file-work.ts';
@@ -59,9 +60,15 @@ export async function searchProject(
     }
     const found = await checkFiles(index, programs.checker, { settings }, control);
     const stamps = index.stampsOfFiles();
+    const cal = new Set(index.paths());
     const failed = new Map([
-      ...index.notFound().map((path): [string, string] => [path, 'it was listed, but cannot be found']),
-      ...(await changedSince(stamps)).map((path): [string, string] => [path, 'it changed during the check']),
+      ...(await stillListed(index.notFound())).map((path): [string, string] => [
+        path,
+        'it was listed, but cannot be found',
+      ]),
+      ...(await changedSince(stamps))
+        .filter((path) => cal.has(path) || isCalNow(path))
+        .map((path): [string, string] => [path, 'it changed during the check']),
       ...found.failed,
     ]);
     return {
@@ -98,4 +105,17 @@ async function changedSince(stamps: FoundInProject['stamps']): Promise<string[]>
     changed.push(...batch.filter(([, stamp], n) => !fits(stamp, stats[n])).map(([file]) => file));
   }
   return changed;
+}
+
+/** What was deleted meanwhile is missing in its folder as well, and nobody needs it. */
+async function stillListed(paths: readonly string[]): Promise<string[]> {
+  const listed = await Promise.all(
+    paths.map((path) =>
+      fs.readdir(dirname(path)).then(
+        (names) => names.includes(basename(path)),
+        (error: NodeJS.ErrnoException) => error.code !== 'ENOENT',
+      ),
+    ),
+  );
+  return paths.filter((_, i) => listed[i]);
 }

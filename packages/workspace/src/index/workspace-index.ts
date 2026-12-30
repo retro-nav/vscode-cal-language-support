@@ -23,6 +23,8 @@ const STAT_BATCH = 200;
 const MANY_FILES = 500;
 const MANY_ONE_OF = 20;
 
+/** Linux allows names that are no UTF-8. They are listed with this sign, and nobody can open them so. */
+const hasUnreadableName = (path: string) => path.includes('\ufffd');
 const isSame = (stamp: Stamp | undefined, stats: Stats) => stamp?.size === stats.size && stamp.time === stats.mtimeMs;
 
 /** The objects of the whole workspace. What is open in the editor counts, and not its file. */
@@ -392,7 +394,8 @@ export class Index implements Workspace {
   }
   /** A folder that was just deleted is no failure, unless it is one of the workspace itself. */
   private folderFailed(folder: string, error: unknown) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || this.folders.includes(folder)) {
+    const isGone = (error as NodeJS.ErrnoException).code === 'ENOENT' && !hasUnreadableName(folder);
+    if (!isGone || this.folders.includes(folder)) {
       this.unreadable.add(folder);
     } else {
       this.missing.add(folder);
@@ -455,7 +458,7 @@ export class Index implements Workspace {
     if (state === 'other' && stamp) {
       this.stamps.set(path, stamp);
     }
-    if (state === 'failed') {
+    if (state === 'failed' || (state === 'gone' && hasUnreadableName(path))) {
       this.fileGeneration++;
       this.unreadable.add(path);
     }

@@ -245,6 +245,9 @@ export class ProjectCheck {
 
   /** Something that the check has read is not the same any more, or something is new. */
   private isOutdated({ project, found }: Pick<Judged, 'project' | 'found'>): boolean {
+    if (!this.changed.size) {
+      return this.hasBaselineChanged;
+    }
     const { index } = this.session;
     const known = new Set([...found.stamps.keys()].flatMap((file) => [file, ...foldersAround(file)]));
     const isNew = (path: string) =>

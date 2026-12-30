@@ -44,6 +44,15 @@ export function isFolder(path: string): boolean {
   }
 }
 
+/** Whether a file begins like C/AL now. False also for what cannot be read. */
+export function isCalNow(path: string): boolean {
+  try {
+    return withFile(path, () => ({ now: [] })) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
 /** So far a header is looked for in a file that does not begin with one. */
 const SEARCHED = 1 << 16;
 

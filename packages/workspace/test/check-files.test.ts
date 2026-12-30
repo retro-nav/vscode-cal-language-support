@@ -178,23 +178,39 @@ test('E9: a file that cannot be read is named, with the reason, and the others a
   expect(found).not.toEqual([]);
 });
 
-test('F-RUL-5: a file that vanishes or changes during the check was not checked', async () => {
+/** What was not checked when `change` is made to the files while they are checked. */
+async function failedAfter(files: Record<string, string>, change: (path: (name: string) => string) => void) {
   const folder = makeTemporaryFolder();
   const path = (name: string) => join(folder, name);
   try {
-    for (const [i, name] of ['a.cal', 'b.cal', 'c.cal'].entries()) {
-      writeFileSync(path(name), caller(50001 + i, ''));
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(path(name), text);
     }
-    const progress = () => {
-      rmSync(path('a.cal'), { force: true });
-      writeFileSync(path('b.cal'), caller(50002, '      Nowhere := 1;\n'));
-    };
-    const programs = { worker: WORKER, checker: CHECKER };
-    const { failed } = await searchProject(programs, readProject(folder), { ...NOT_STOPPED, progress });
-    expect([...failed.keys()].sort()).toEqual([path('a.cal'), path('b.cal')]);
+    const control = { ...NOT_STOPPED, progress: () => change(path) };
+    const { failed } = await searchProject({ worker: WORKER, checker: CHECKER }, readProject(folder), control);
+    return [...failed.keys()].map((file) => file.slice(folder.length + 1)).sort();
   } finally {
     removeFolder(folder);
   }
+}
+
+test('F-RUL-5: a file that vanishes or changes during the check was not checked', async () => {
+  const files = { 'a.cal': caller(50001, ''), 'b.cal': caller(50002, ''), 'c.cal': caller(50003, '') };
+  const failed = await failedAfter(files, (path) => {
+    rmSync(path('a.cal'), { force: true });
+    writeFileSync(path('b.cal'), caller(50002, '      Nowhere := 1;\n'));
+  });
+  expect(failed).toEqual(['a.cal', 'b.cal']);
+});
+
+test('F-RUL-5: a file that is no C/AL may change or vanish during the check, unless it becomes C/AL', async () => {
+  const files = { 'a.cal': caller(50001, ''), 'build.txt': 'Step 1', 'gone.txt': 'Step 1', 'later.txt': 'Step 1' };
+  const failed = await failedAfter(files, (path) => {
+    writeFileSync(path('build.txt'), 'Step 1, step 2');
+    rmSync(path('gone.txt'), { force: true });
+    writeFileSync(path('later.txt'), caller(50002, ''));
+  });
+  expect(failed).toEqual(['later.txt']);
 });
 
 test('E9: what the index could not read is named too, unless its text is open', async () => {

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img"><title>C/AL Language: Dynamics NAV code in VS Code, checked again on the build server</title>
+<path fill="#16264A" d="M0 0h1280v640H0z"/>
+<g transform="translate(108 158) scale(.6328)"><g transform="translate(12 0)"><path fill="none" stroke="#FFF4DC" stroke-width="64" d="M295.0 150.5A142 142 0 1 0 295.0 361.5"/><g transform="translate(200 256) rotate(35) scale(0.895)"><path fill="#F2503B" d="M0 -114L36 0H-36z"/><path fill="#FFF4DC" d="M0 114L-36 0H36z"/></g><path fill="#FFF4DC" fill-rule="evenodd" d="M364 220H410V312H364A46 46 0 0 1 364 220zM364 250A16 16 0 0 0 364 282A16 16 0 0 0 364 250z"/><path fill="#FFF4DC" d="M432 160H462V312H432z"/></g></g>
+<g font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" fill="#FFF4DC"><text x="484" y="300" font-size="100" font-weight="700" letter-spacing="-2">C/AL Language</text><text x="490" y="368" font-size="36" opacity=".85">Dynamics NAV code in VS Code,</text><text x="490" y="414" font-size="36" opacity=".85">checked again on the build server</text></g>
+</svg>

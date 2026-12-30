@@ -2,9 +2,25 @@
 
 A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV (Navision), and `cal-check`, which finds the same mistakes on a build server. Made for NAV 2018; also reads objects from NAV 2013 to Business Central 14.
 
+**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open.
+
+## What it does
+
+**Find your way.** Hover says what a field is, with its formula in words; `F12` goes to its table.
+
 ![The description of a FlowField with its formula in words, then a jump to the field in its table](packages/client/images/navigate.gif)
 
-**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open.
+**Write.** Completion knows the fields of this record and the values of this option, and adds the quotes.
+
+![Completing a field, and then the value of an option](packages/client/images/complete.gif)
+
+**Catch mistakes before C/SIDE does.** They are marked while you type, often with a quick fix.
+
+![A misspelt function is marked, and repaired from the light bulb](packages/client/images/fix.gif)
+
+**Agree on rules in your team.** 39 optional [rules](docs/rules.md) find what compiles and still goes wrong, in the editor and on the build server.
+
+![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](packages/client/images/rules.gif)
 
 ## Use it
 

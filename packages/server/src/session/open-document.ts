@@ -1,11 +1,10 @@
 import {
   CalDocument,
-  type CodeProblem,
   type Edit,
   Lines,
   Meanings,
   type ObjectDeclaration,
-  type ReportedProblemCode,
+  type ReportedProblem,
   type TextRange,
   type Workspace,
   applyEdits,
@@ -23,7 +22,6 @@ interface Derived<T> {
   edits: number;
   generation: number;
 }
-type FoundProblem = CodeProblem<ReportedProblemCode>;
 export interface DeletedObject {
   type: string;
   id: number;
@@ -51,7 +49,7 @@ export class OpenDocument {
   /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
   private text: string;
   /** Found by the last search, and moved with the text since. */
-  private foundProblems: FoundProblem[] = [];
+  private foundProblems: ReportedProblem[] = [];
   /** Moved with the text too. */
   deletedNames: DeletedName[] = [];
   private searchedState?: Derived<true>;
@@ -96,7 +94,7 @@ export class OpenDocument {
   }
 
   /** Problems that depend on what names mean. A search takes time, so these may be as old as the last pause in typing. */
-  get problemsOfMeaning(): readonly FoundProblem[] {
+  get problemsOfMeaning(): readonly ReportedProblem[] {
     return this.foundProblems;
   }
 
@@ -104,7 +102,7 @@ export class OpenDocument {
     return this.isFresh(this.searchedState, generation);
   }
 
-  keepProblems(found: FoundProblem[], generation: number) {
+  keepProblems(found: ReportedProblem[], generation: number) {
     this.foundProblems = found;
     this.searchedState = this.derive(true, generation);
   }

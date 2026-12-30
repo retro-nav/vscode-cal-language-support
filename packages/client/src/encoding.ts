@@ -3,10 +3,22 @@ import { type Detected, detectEncoding, looksLikeCal } from '@cal/core';
 
 /** So many lines are enough to see that a file is C/AL. */
 const FIRST_LINES = 20;
+const VSCODE_MAY_REOPEN_MS = 5000;
+const LOOK_AGAIN_MS = 250;
 const ALWAYS_IN_WORKSPACE = 'Always in This Workspace';
 
 /** Documents that the user was asked about; nobody is asked twice. */
 const asked = new Set<string>();
+
+/** What the rule file of the project says; it counts before the setting (F-RUL-2). */
+let projectEncoding: string | undefined;
+
+export async function useProjectEncoding(encoding: string | undefined, log: vscode.LogOutputChannel) {
+  if (encoding !== projectEncoding) {
+    projectEncoding = encoding;
+    await Promise.all(vscode.workspace.textDocuments.map((document) => documentOpened(document, log)));
+  }
+}
 
 /** `.txt` and `.nav` belong to others too: such a file is ours only when its first line says so (F-WSP-3). */
 export async function documentOpened(document: vscode.TextDocument, log: vscode.LogOutputChannel) {
@@ -48,6 +60,7 @@ async function checkEncoding(document: vscode.TextDocument, isRequested: boolean
   }
   if (configured === detected.encoding && !document.isDirty) {
     await reopen(document, detected); // the user has said how to read these files
+    void keepEncoding(document.uri, detected);
     return;
   }
   // Both code pages give possible letters: silent, unless the letters are certainly broken because this is no UTF-8.
@@ -58,12 +71,12 @@ async function checkEncoding(document: vscode.TextDocument, isRequested: boolean
   await askToReopen(document, detected);
 }
 
-/** How a file is written, by its bytes and the user's setting. */
+/** How a file is written, by its bytes and what the project or the user says. */
 export const encodingOf = async (uri: vscode.Uri): Promise<Detected> =>
   detectEncoding(await vscode.workspace.fs.readFile(uri), configuredEncoding(uri));
 
 function configuredEncoding(uri: vscode.Uri): string | undefined {
-  const configured = vscode.workspace.getConfiguration('cal', uri).get<string>('encoding');
+  const configured = projectEncoding ?? vscode.workspace.getConfiguration('cal', uri).get<string>('encoding');
   return configured && configured !== 'auto' ? configured : undefined;
 }
 
@@ -103,6 +116,24 @@ async function rememberEncoding({ encoding }: Detected) {
     await vscode.workspace.getConfiguration('cal').update('encoding', encoding, target);
   }
   await vscode.workspace.getConfiguration('files', { languageId: 'cal' }).update('encoding', encoding, target, true);
+}
+
+/**
+ * When a `.txt` becomes C/AL, VS Code opens it again in its own setting for C/AL, sometimes only after we have done so, and the last one wins
+ * (A10). Later changes are the user's own.
+ */
+async function keepEncoding(uri: vscode.Uri, detected: Detected) {
+  const end = Date.now() + VSCODE_MAY_REOPEN_MS;
+  while (Date.now() < end) {
+    await new Promise((next) => setTimeout(next, LOOK_AGAIN_MS));
+    const document = vscode.workspace.textDocuments.find((open) => open.uri.toString() === uri.toString());
+    if (!document || document.isDirty || configuredEncoding(uri) !== detected.encoding) {
+      return;
+    }
+    if (document.encoding !== detected.encoding) {
+      await reopen(document, detected);
+    }
+  }
 }
 
 const reopen = (document: vscode.TextDocument, { encoding }: Detected) =>

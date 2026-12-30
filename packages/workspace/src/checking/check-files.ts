@@ -1,4 +1,4 @@
-import { type TestCodeSigns, testCodeSigns } from '@cal/core';
+import type { CheckSettings } from '@cal/core';
 import type { Index } from '../index/workspace-index.ts';
 import { type WorkControl, workOnFiles } from '../jobs/file-work.ts';
 import type { Check } from './checker.ts';
@@ -9,7 +9,8 @@ export type { FileFindings, Finding } from './findings.ts';
 export interface CheckOptions {
   /** The text of open documents, as it is at the beginning. */
   open?: ReadonlyMap<string, string>;
-  testCode?: TestCodeSigns;
+  /** What the project says; without rules no code rule counts. */
+  settings?: CheckSettings;
 }
 export interface CheckResult {
   /** In the order of the paths, and in each file from top to bottom. */
@@ -18,11 +19,11 @@ export interface CheckResult {
   failed: ReadonlyMap<string, string>;
 }
 
-/** Everything that the editor would show in the files of the workspace, whether it is on or off at first. Every file has to be read before. */
+/** Everything that the editor would show in the files of the workspace. Every file has to be read before. */
 export async function checkFiles(
   index: Index,
   program: string,
-  { open = new Map(), testCode = testCodeSigns() }: CheckOptions,
+  { open = new Map(), settings = {} }: CheckOptions,
   control: WorkControl,
 ): Promise<CheckResult> {
   if (!(await index.ready())) {
@@ -33,7 +34,7 @@ export async function checkFiles(
     files: index,
     objects: index,
     wanted: { open },
-    order: { testCode },
+    order: { settings },
     control,
   });
   for (const path of index.unread()) {

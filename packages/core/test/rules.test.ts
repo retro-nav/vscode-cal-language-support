@@ -1,0 +1,222 @@
+// The rule file of a project: what it says, what is wrong with it, and where each rule counts (specs/005: E1 to E4).
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import {
+  CalDocument,
+  Meanings,
+  type RuleFile,
+  type RuleSettings,
+  isNormalInTests,
+  isRuleCode,
+  newRuleFile,
+  numberRanges,
+  problemsToReport,
+  readRuleFile,
+  reportedProblems,
+  ruleCodes,
+} from '../src/index.ts';
+
+/** What the file says; a mistake in it fails the test. */
+function read(text: string): RuleFile {
+  const result = readRuleFile(text);
+  if (!('file' in result)) {
+    throw new Error(result.mistakes.map(({ message }) => message).join('\n'));
+  }
+  return result.file;
+}
+/** The words that are marked, and why. */
+function mistakesIn(text: string): [string, string][] {
+  const result = readRuleFile(text);
+  return 'file' in result
+    ? []
+    : result.mistakes.map(({ start, end, message }) => [text.slice(start, end), message] as [string, string]);
+}
+
+const COMMITS = `    PROCEDURE Go@1();
+    BEGIN
+      REPEAT
+        COMMIT;
+      UNTIL FALSE;
+    END;
+`;
+const codeunit = (id: number) => `OBJECT Codeunit ${id} Case
+{
+  CODE
+  {
+${COMMITS}
+    BEGIN
+    END.
+  }
+}
+`;
+const LOOP = 'REPEAT COMMIT; UNTIL FALSE;';
+const field = (id: number) => `    { ${id};   ;F${id}                ;Integer       ;OnValidate=BEGIN
+                                                                ${LOOP}
+                                                              END;
+                                                               }
+`;
+const table = (id: number, ...fields: number[]) => `OBJECT Table ${id} Case
+{
+  FIELDS
+  {
+${fields.map(field).join('')}  }
+  CODE
+  {
+${COMMITS}
+    BEGIN
+    END.
+  }
+}
+`;
+/** The severities of `COMMIT` in a loop, in the order of the text. */
+function judged(text: string, rules: RuleSettings | undefined): (string | undefined)[] {
+  const doc = new CalDocument(text);
+  const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+  return [...problemsToReport(doc, meanings, { rules })]
+    .flat()
+    .filter(({ code }) => code === 'commit-in-loop')
+    .sort((a, b) => a.start - b.start)
+    .map(({ severity }) => severity);
+}
+const settings = (text: string): RuleSettings => {
+  const { rules, numberRanges: own } = read(text);
+  return { rules, ownNumbers: numberRanges(own) };
+};
+
+test('E1, F-RUL-1: without a rule file no rule counts, and with an empty one every rule does', () => {
+  expect(judged(codeunit(50000), undefined)).toEqual([]);
+  expect(judged(codeunit(50000), settings('{}'))).toEqual(['hint']);
+});
+
+test('F-RUL-1: the rules are what compiles and may still be wrong; what C/SIDE refuses is none', () => {
+  expect(ruleCodes).toHaveLength(14);
+  for (const code of ['unknown-name', 'unused-variable', 'unreachable-code', 'obsolete-name', 'incomplete-silencing']) {
+    expect(Object.keys(reportedProblems)).toContain(code);
+    expect(isRuleCode(code), code).toBe(false);
+  }
+  expect(isNormalInTests('commit-in-loop')).toBe(true);
+});
+
+test.each<[string, string, (string | undefined)[]]>([
+  ['off', '"off"', []],
+  ['an error', '"error"', ['error', 'error']],
+  ['only in codeunits', '{ "objectTypes": ["codeunit"] }', ['hint']],
+  ['only in some numbers', '{ "numberRanges": ["50000..59999"], "severity": "warning" }', ['warning']],
+  ['only one number', '{ "numberRanges": ["18"] }', ['hint']],
+  ['nowhere', '{ "numberRanges": ["1"] }', []],
+])('E2, F-RUL-2: a rule that is %s', (_, setting, wanted) => {
+  const text = codeunit(50000) + table(18, 1);
+  // The field of table 18 has the same loop as its function, so this looks at the functions alone.
+  const withoutField = text.replace(LOOP, '');
+  expect(judged(withoutField, settings(`{ "rules": { "commit-in-loop": ${setting} } }`))).toEqual(wanted);
+});
+
+test('F-RUL-2: only what is ours is judged, also a field of ours in the table of somebody else', () => {
+  const own = settings('{ "numberRanges": ["50000..50099"] }');
+  expect(judged(codeunit(50000), own)).toEqual(['hint']);
+  expect(judged(codeunit(80), own)).toEqual([]);
+  expect(judged(table(18, 1, 50001, 2), own)).toEqual(['hint']);
+  expect(judged(table(18, 1, 2), own)).toEqual([]);
+  expect(judged(table(50000, 1, 2), own)).toHaveLength(3);
+});
+
+test('F-RUL-2: the file also says what else both sides have to know, and may explain itself', () => {
+  expect(
+    read(`\ufeff// ours
+{
+  "$schema": "x", /* the numbers */ "numberRanges": ["50000..59999", " 70000 "],
+  "tests": { "numberRanges": ["90000"], "versionTags": ["HARTEST"] },
+  "encoding": "cp850", "completeWorkspace": true
+} // end`),
+  ).toEqual({
+    numberRanges: ['50000..59999', ' 70000 '],
+    tests: { numberRanges: ['90000'], versionTags: ['HARTEST'] },
+    encoding: 'cp850',
+    completeWorkspace: true,
+    rules: {},
+  });
+});
+
+test.each<[string, string, RegExp]>([
+  ['{ "rules": { "comit-in-loop": "off" } }', '"comit-in-loop"', /no rule 'comit-in-loop'/],
+  ['{ "rules": { "unknown-name": "off" } }', '"unknown-name"', /no rule/],
+  ['{ "rules": { "toString": "off" } }', '"toString"', /no rule/],
+  ['{ "rules": { "commit-in-loop": { "level": "error" } } }', '"level"', /severity, objectTypes, numberRanges/],
+  ['{ "rules": { "commit-in-loop": "Error" } }', '"Error"', /"off", "error", "warning", "hint"/],
+  ['{ "rules": { "commit-in-loop": { "severity": "off" } } }', '"off"', /"error", "warning", "hint"/],
+  ['{ "rules": { "commit-in-loop": false } }', 'false', /"off"/],
+  ['{ "rules": { "commit-in-loop": { "numberRanges": ["5000.."] } } }', '"5000.."', /two with \.\./],
+  ['{ "rules": { "commit-in-loop": { "numberRanges": [] } } }', '[]', /at least one/],
+  ['{ "rules": { "commit-in-loop": { "objectTypes": ["Class"] } } }', '"Class"', /Codeunit/],
+  ['{ "rules": { "commit-in-loop": "off", "commit-in-loop": "error" } }', '"commit-in-loop"', /twice/],
+  ['{ "numberRanges": ["1", "60000..50000"] }', '"60000..50000"', /smaller one first/],
+  ['{ "numberRanges": [50000] }', '50000', /in quotes/],
+  ['{ "numberRanges": "50000" }', '"50000"', /square brackets/],
+  ['{ "tests": { "versionTags": ["a,b"] } }', '"a,b"', /without commas/],
+  ['{ "encoding": "850" }', '"850"', /"cp850"/],
+  ['{ "completeWorkspace": "yes" }', '"yes"', /true or false/],
+  ['{ "rule": {} }', '"rule"', /rules/],
+  ['[]', '[]', /braces/],
+  ['', '', /missing/],
+  ['{ "rules": {', '{', /name in quotes/],
+  ['{ "encoding": cp850 }', 'cp850', /neither/],
+  ['{ "encoding": "cp850" "tests": {} }', '"', /',' or '}'/],
+  ['{ "encoding": "cp850", }', '}', /between ',' and '}'/],
+  ['{ "encoding" "cp850" }', '"', /':'/],
+  ['{ "encoding: 1 }', '"', /no end/],
+  ['{} {}', '{', /Nothing may follow/],
+  ['['.repeat(100_000), '[', /too deep/],
+])('E3, F-RUL-2: a mistake is marked at its place: %.70s', (text, marked, message) => {
+  expect(mistakesIn(text)).toEqual([[marked, expect.stringMatching(message)]]);
+});
+
+test('E3: every mistake is found, and a file with one says nothing at all', () => {
+  const text = '{ "encoding": "x", "rules": { "a": "off", "commit-in-loop": "b" } }';
+  expect(mistakesIn(text).map(([marked]) => marked)).toEqual(['"x"', '"a"', '"b"']);
+  expect(readRuleFile(text)).not.toHaveProperty('file');
+});
+
+test('E4, F-RUL-3: a new file names every rule, and finds what an empty one finds', () => {
+  const text = newRuleFile({});
+  expect(Object.keys(read(text).rules)).toEqual([...ruleCodes]);
+  const all = codeunit(50000) + table(18, 1);
+  expect(judged(all, settings(text))).toEqual(judged(all, settings('{}')));
+  for (const code of ruleCodes) {
+    const { look } = reportedProblems[code];
+    expect(read(text).rules[code], code).toEqual({ severity: look });
+  }
+});
+
+test('E4, F-RUL-3: a new file keeps what is set now, and leaves out what nobody can read', () => {
+  const kept = { numberRanges: ['50000..59999'], versionTags: ['HAR"TEST'] };
+  const file = read(
+    newRuleFile({
+      encoding: 'cp852',
+      completeWorkspace: true,
+      numberRanges: ['50000..59999', '5..1', 7],
+      tests: { numberRanges: ['x'], versionTags: [...kept.versionTags, ' ', 'a,b'] },
+    }),
+  );
+  expect(file).toMatchObject({
+    encoding: 'cp852',
+    completeWorkspace: true,
+    numberRanges: kept.numberRanges,
+    tests: { numberRanges: [], versionTags: kept.versionTags },
+  });
+  expect(read(newRuleFile({ encoding: 'latin1', numberRanges: 'x' }))).toMatchObject({ encoding: 'auto' });
+});
+
+test('F-RUL-2: the names and values of the file are those of the settings', () => {
+  const { properties } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration;
+  for (const encoding of properties['cal.encoding'].enum) {
+    expect(read(`{ "encoding": "${encoding}" }`)).toMatchObject({ encoding });
+  }
+  for (const setting of [
+    'cal.numberRanges',
+    'cal.completeWorkspace',
+    'cal.tests.numberRanges',
+    'cal.tests.versionTags',
+  ]) {
+    expect(Object.keys(properties)).toContain(setting);
+  }
+});

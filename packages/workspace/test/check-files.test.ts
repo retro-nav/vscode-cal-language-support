@@ -1,6 +1,7 @@
 // A whole project is checked in threads, with the same result as in the editor (specs/005: E12, E14).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { numberRanges } from '@cal/core';
 import { expect, test, vi } from 'vitest';
 import { type CheckOptions, Index, LARGE_FILE_BYTES, type WorkControl, checkFiles } from '../src/index.ts';
 import { findingsIn } from '../src/checking/findings.ts';
@@ -66,7 +67,9 @@ async function checked(
     const nameOf = (file: string) => file.slice(folder.length + 1);
     return {
       found: found.flatMap(({ file, findings }) =>
-        findings.map(({ code, line, character }) => `${nameOf(file)}:${line + 1}:${character + 1} ${code}`),
+        findings.map(({ code, line, character, severity }) =>
+          [`${nameOf(file)}:${line + 1}:${character + 1}`, code, severity].filter(Boolean).join(' '),
+        ),
       ),
       failed: [...failed].map(([file, reason]) => ({ file: nameOf(file), reason })),
     };
@@ -93,6 +96,21 @@ test('SEM-100, OBJ-080: of a table that exists twice, nobody knows what it lacks
     'a.txt': caller(50001, '      Boat.Sail;\n      Boat.Fly;\n'),
   });
   expect(found).toEqual([]);
+});
+
+test('E1, E2, Q-COR-5: a code rule counts in the threads only with a rule file, and as it says', async () => {
+  const files = {
+    'boat.txt': table('Sail'),
+    'a.txt': caller(50001, '      REPEAT\n        COMMIT;\n      UNTIL FALSE;\n'),
+    'b.txt': caller(60001, '      REPEAT\n        COMMIT;\n      UNTIL FALSE;\n'),
+  };
+  expect((await checked(files)).found.filter((found) => found.includes('commit'))).toEqual([]);
+  const rules = {
+    ownNumbers: numberRanges(['50000..59999']),
+    rules: { 'commit-in-loop': { severity: 'error' as const } },
+  };
+  const { found } = await checked(files, { options: { settings: { rules } } });
+  expect(found.filter((place) => place.includes('commit'))).toEqual(['a.txt:10:9 commit-in-loop error']);
 });
 
 test('errors of syntax are found as well', async () => {

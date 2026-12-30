@@ -2,6 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { everyRule } from '@cal/core';
 import { Index, checkFiles } from '../src/index.ts';
 import { joinFiles, makeExport } from './export.ts';
 
@@ -31,7 +32,12 @@ async function measure(folder: string): Promise<boolean> {
   }
   const read = secondsSince();
   const readMegabytes = peakMegabytes();
-  const { files, failed } = await checkFiles(index, CHECKER, {}, { stopped: () => false, progress: () => {} });
+  const { files, failed } = await checkFiles(
+    index,
+    CHECKER,
+    { settings: { rules: everyRule } },
+    { stopped: () => false, progress: () => {} },
+  );
   const seconds = secondsSince();
   const megabytes = peakMegabytes();
   const count = files.reduce((sum, { findings }) => sum + findings.length, 0);

@@ -6,7 +6,7 @@ import {
   ExpressionTypes,
   Meanings,
   declarations,
-  isOnAtFirst,
+  everyRule,
   lookOf,
   looksLikeCal,
   problemsToReport,
@@ -30,7 +30,7 @@ const workspace = workspaceOf(documents.flatMap(({ doc }) => declarations(doc)))
 /** What is shown and what is only measured, each once. */
 function problemsIn(doc: CalDocument): Iterable<CodeProblem> {
   const meanings = new Meanings(doc, workspace);
-  const shown: CodeProblem[] = [...problemsToReport(doc, meanings)].flat();
+  const shown: CodeProblem[] = [...problemsToReport(doc, meanings, { rules: everyRule })].flat();
   const found = [...shown, ...measuredProblems(doc.text, meanings)];
   return new Map(found.map((problem) => [`${problem.code} ${problem.start}`, problem])).values();
 }
@@ -43,9 +43,9 @@ function* measuredProblems(text: string, meanings: Meanings): Generator<CodeProb
 }
 
 const problems = new Map<string, number>();
-/** No mistakes, or nothing that is shown without being asked for. */
+/** No mistakes, or what Microsoft does as well. */
 const others = new Map<string, number>();
-const isMistake = (code: string) => isOnAtFirst(code) && !['faded', 'struck'].includes(lookOf(code) ?? '');
+const isMistake = (code: string) => !['hint', 'faded', 'struck'].includes(lookOf(code) ?? '');
 let known = 0;
 for (const { file, doc } of documents) {
   for (const { code, start, end } of problemsIn(doc)) {

@@ -11,7 +11,7 @@ const READING_MS = 1000;
 export interface SearchedSession {
   readonly documents: ReadonlyMap<string, OpenDocument>;
   readonly index: VersionedWorkspace & { readonly busy: boolean; ready(wait?: number): Promise<boolean> };
-  readonly settings: Pick<Settings, 'testCode'>;
+  readonly settings: Pick<Settings, 'testCode' | 'rules'>;
   isCurrentSource(uri: string): boolean;
 }
 
@@ -126,7 +126,7 @@ export class ProblemSearch {
     const found = [];
     const { index, settings } = this.session;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(index), settings.testCode)) {
+      for (const problems of problemsToReport(document.doc, document.meanings(index), settings)) {
         found.push(...problems);
         if (!(await this.mayGoOn(run, generation))) {
           return false;

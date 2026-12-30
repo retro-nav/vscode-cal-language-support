@@ -1,4 +1,4 @@
-import { CalDocument, type CodeProblem, Lines, syntaxProblems } from '@cal/core';
+import { CalDocument, type CodeProblem, Lines, type Severity, syntaxProblems } from '@cal/core';
 import type { TextOfFile } from '../jobs/thread-jobs.ts';
 
 export interface Finding {
@@ -9,7 +9,10 @@ export interface Finding {
   endCharacter: number;
   /** What the message says about this one: `{0}`, `{1}` … */
   details: string[];
+  /** Of a code rule; of others the code says it. */
+  severity?: Severity;
 }
+type FoundProblem = CodeProblem & Pick<Finding, 'severity'>;
 export interface FileFindings {
   file: string;
   findings: Finding[];
@@ -17,7 +20,11 @@ export interface FileFindings {
   failure?: string;
 }
 
-function toFinding({ code, start, end, details = [] }: CodeProblem, lines: Lines, firstLine: number): Finding {
+function toFinding(
+  { code, start, end, details = [], severity }: FoundProblem,
+  lines: Lines,
+  firstLine: number,
+): Finding {
   const from = lines.position(start);
   const to = lines.position(end);
   return {
@@ -27,6 +34,7 @@ function toFinding({ code, start, end, details = [] }: CodeProblem, lines: Lines
     endLine: firstLine + to.line,
     endCharacter: to.character,
     details,
+    ...(severity && { severity }),
   };
 }
 
@@ -34,13 +42,13 @@ function toFinding({ code, start, end, details = [] }: CodeProblem, lines: Lines
 export async function findingsIn(
   file: string,
   texts: Iterable<TextOfFile>,
-  problemsOfMeaning: (doc: CalDocument) => Promise<CodeProblem[]>,
+  problemsOfMeaning: (doc: CalDocument) => Promise<FoundProblem[]>,
 ): Promise<FileFindings> {
   const result: FileFindings = { file, findings: [] };
   for (const { text, line } of texts) {
     const doc = new CalDocument(text);
     const lines = new Lines(text);
-    const add = (problems: CodeProblem[]) => {
+    const add = (problems: FoundProblem[]) => {
       for (const problem of problems) {
         result.findings.push(toFinding(problem, lines, line));
       }

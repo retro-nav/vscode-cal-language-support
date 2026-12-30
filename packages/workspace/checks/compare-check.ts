@@ -1,6 +1,6 @@
 // E12: the threads that check a whole project find in real files what one program finds that has everything in its memory. Folders are arguments.
 import { resolve } from 'node:path';
-import { CalDocument, Lines, Meanings, looksLikeCal, problemsToReport, syntaxProblems } from '@cal/core';
+import { CalDocument, Lines, Meanings, everyRule, looksLikeCal, problemsToReport, syntaxProblems } from '@cal/core';
 import { corpusTexts, count } from '../../core/checks/corpus.ts';
 import { Index, checkFiles } from '../src/index.ts';
 
@@ -15,7 +15,7 @@ if (!(await index.ready(READING_MS))) {
 const { files, failed } = await checkFiles(
   index,
   resolve('packages/workspace/src/checking/checker.ts'),
-  {},
+  { settings: { rules: everyRule } },
   { stopped: () => false, progress: () => {} },
 );
 
@@ -36,7 +36,8 @@ for (const { file, text } of corpusTexts(folders)) {
   texts++;
   const doc = new CalDocument(text);
   const lines = new Lines(text);
-  for (const problem of [...syntaxProblems(doc), ...[...problemsToReport(doc, new Meanings(doc, index))].flat()]) {
+  const ofMeaning = [...problemsToReport(doc, new Meanings(doc, index), { rules: everyRule })].flat();
+  for (const problem of [...syntaxProblems(doc), ...ofMeaning]) {
     const { line, character } = lines.position(problem.start);
     alone.add(`${file}:${line + 1}:${character + 1} ${problem.code} ${(problem.details ?? []).join(' | ')}`);
   }

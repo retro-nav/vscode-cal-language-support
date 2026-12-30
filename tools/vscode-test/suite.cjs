@@ -356,6 +356,53 @@ const tests = {
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
   },
+  async 'E3, E4, F-RUL-3: the command writes the rule file, names are completed in it, and a mistake is marked once'() {
+    const uri = file('cal-rules.json');
+    const source = fs
+      .readFileSync(file('else.cal').fsPath, 'latin1')
+      .replace('w := 1;', "MESSAGE('%1');")
+      .replace('50000', '50077');
+    const ruled = file('ruled.cal');
+    const codes = () => vscode.languages.getDiagnostics(ruled).map(({ code }) => code.value ?? code);
+    try {
+      fs.writeFileSync(ruled.fsPath, source, 'latin1');
+      await vscode.workspace.openTextDocument(ruled);
+      await until('the errors', () => codes().length);
+      assert.ok(!codes().includes('placeholder-without-value'));
+      await vscode.commands.executeCommand('cal.setUpRules');
+      const editor = vscode.window.activeTextEditor;
+      assert.equal(editor.document.uri.toString(), uri.toString());
+      assert.equal(editor.document.languageId, 'jsonc');
+      await until('the rule counts', () => codes().includes('placeholder-without-value'));
+      const text = editor.document.getText();
+      const at = editor.document.positionAt(text.indexOf('"commit-in-loop": "hint"') + 1);
+      const list = await until('completion', async () => {
+        const { items } = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', uri, at);
+        return items.length && items.map(({ label }) => label.label ?? label);
+      });
+      assert.ok(list.includes('commit-in-loop') || list.includes('"commit-in-loop"'), list.join());
+      assert.deepEqual(vscode.languages.getDiagnostics(uri), []);
+      const word = new vscode.Range(at, at.translate(0, 'commit-in-loop'.length));
+      await editor.edit((edit) => edit.replace(word, 'comit-in-loop'));
+      await editor.document.save();
+      const marks = await until('the mark', () => {
+        const found = vscode.languages.getDiagnostics(uri);
+        return found.length && found;
+      });
+      await sleep(1000); // whoever else judges the file has had its time
+      assert.deepEqual(
+        vscode.languages.getDiagnostics(uri).map(({ message }) => message),
+        ["There is no rule 'comit-in-loop'."],
+      );
+      assert.equal(editor.document.getText(marks[0].range), '"comit-in-loop"');
+      await until('no rule counts', () => !codes().includes('placeholder-without-value'));
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      for (const made of [uri, ruled]) {
+        fs.rmSync(made.fsPath, { force: true });
+      }
+    }
+  },
   async 'F-WSP-6: Go to Object opens the object that was typed'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('page.txt')));
     await vscode.commands.executeCommand('cal.goToObject', 't50002');

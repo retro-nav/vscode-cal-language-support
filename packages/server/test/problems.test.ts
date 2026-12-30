@@ -73,6 +73,7 @@ const change = (uri: string, version: number, line: number, text: string) =>
 
 beforeAll(async () => {
   writeFileSync(join(folder, 'pier.txt'), PIER);
+  writeFileSync(join(folder, 'cal-rules.json'), '{}');
   await initialize(editor, [folder]);
   await editor.sendNotification('initialized', {});
   await waitUntilRead(editor);
@@ -196,7 +197,7 @@ test('F-DIA-5, SEM-053: a call that fails when it runs is a warning, known from 
   });
 });
 
-test('F-DIA-5, SEM-057: a placeholder without a value is a warning that nobody has to ask for', async () => {
+test('F-DIA-5, SEM-057: a placeholder without a value is a warning', async () => {
   const uri = uriOf('placeholder.txt');
   await openDocument(editor, uri, harbour("MESSAGE('%1 of %2',Total);"));
   await waitFor(uri, ['placeholder-without-value']);
@@ -204,19 +205,6 @@ test('F-DIA-5, SEM-057: a placeholder without a value is a warning that nobody h
     severity: DiagnosticSeverity.Warning,
     message: 'There is no value for %2, so it stays in the text.',
   });
-});
-
-test('F-DIA-6, SEM-101: what Microsoft does as well is shown only to those who ask for it', async () => {
-  const showAlso = (on: string[]) =>
-    editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: { problems: { on } } } });
-  const uri = uriOf('hints.txt');
-  await openDocument(editor, uri, withBoat('IF Pier.COUNT = 0 THEN COMMIT;', 'Totl := 1;'));
-  await waitFor(uri, ['unknown-name']);
-  await showAlso(['count-compared-with-zero']);
-  await waitFor(uri, ['unknown-name', 'count-compared-with-zero']);
-  expect(errorsOf(uri)[1].severity).toBe(DiagnosticSeverity.Information);
-  await showAlso([]);
-  await waitFor(uri, ['unknown-name']);
 });
 
 test('F-DIA-4: a field that is obsolete is struck through', async () => {
@@ -254,7 +242,7 @@ test('F-TST-2, OBJ-064, OBJ-066: a project says which numbers and tags are its t
   await openDocument(editor, uri, text);
   const configure = (tests: object) =>
     editor.sendNotification('workspace/didChangeConfiguration', {
-      settings: { cal: { problems: { on: ['commit-in-loop'] }, tests } },
+      settings: { cal: { tests } },
     });
   await configure({});
   await waitFor(uri, ['commit-in-loop']);

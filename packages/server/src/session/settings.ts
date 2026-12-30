@@ -1,4 +1,11 @@
-import { type HintKinds, type NumberRanges, type TestCodeSigns, numberRanges, testCodeSigns } from '@cal/core';
+import {
+  type CheckSettings,
+  type HintKinds,
+  type NumberRanges,
+  type RuleFile,
+  numberRanges,
+  testCodeSigns,
+} from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
 /** The settings `cal.*` as the user wrote them: anything may be missing. */
@@ -9,19 +16,16 @@ export interface WrittenSettings {
   lenses?: { events?: unknown; uses?: unknown };
   numberRanges?: unknown;
   tests?: { numberRanges?: unknown; versionTags?: unknown };
-  problems?: { off?: string[]; on?: string[] };
+  problems?: { off?: string[] };
 }
 /** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
 export interface InitializationOptions extends Omit<WrittenSettings, 'problems'> {
   problemsOff?: string[];
-  problemsOn?: string[];
   cache?: unknown;
 }
 
-export interface Settings {
+export interface Settings extends CheckSettings {
   problemsOff: ReadonlySet<string>;
-  /** Those that are off at first. */
-  problemsOn: ReadonlySet<string>;
   /** Undefined: found out for each file. */
   encoding: string | undefined;
   /** The user says that every object is in the workspace (F-WSP-8). */
@@ -30,21 +34,22 @@ export interface Settings {
   showsEventLenses: boolean;
   showsUseLenses: boolean;
   ownNumbers: NumberRanges;
-  /** What tells test code from the rest (F-TST-2). */
-  testCode: TestCodeSigns;
 }
 
-export function readSettings(written: WrittenSettings = {}): Settings {
+/** What the project says about itself in its rule file counts before the settings of the editor. */
+export function readSettings(fromEditor: WrittenSettings = {}, file?: RuleFile): Settings {
+  const written = { ...fromEditor, ...file, tests: { ...fromEditor.tests, ...file?.tests } };
+  const ownNumbers = numberRanges(written.numberRanges);
   return {
     problemsOff: new Set(written.problems?.off ?? []),
-    problemsOn: new Set(written.problems?.on ?? []),
     encoding: typeof written.encoding === 'string' && written.encoding !== 'auto' ? written.encoding : undefined,
     isWorkspaceComplete: written.completeWorkspace === true,
     hints: readHints(written.hints),
     showsEventLenses: written.lenses?.events !== false,
     showsUseLenses: written.lenses?.uses !== false,
-    ownNumbers: numberRanges(written.numberRanges),
+    ownNumbers,
     testCode: testCodeSigns(written.tests),
+    rules: file && { ownNumbers, rules: file.rules },
   };
 }
 

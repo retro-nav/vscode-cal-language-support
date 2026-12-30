@@ -84,26 +84,26 @@ These are no mistakes, and no source says that C/SIDE minds. The editor only fad
 
 ### How often Microsoft does it
 
-Rows with a code were counted by the checks themselves in 55,587 functions of CRONUS (`product-warnings`), the others by text search, so approximately. A check that fires often on code that has worked for years is a matter of style, whatever its reasoning. **Off by default** if this column is large.
+Rows with a code were counted by the checks themselves in 55,587 functions of CRONUS (`product-warnings`), the others by text search, so approximately. A check that fires often on code that has worked for years is a matter of style, whatever its reasoning. If this column is large, it is at most a **hint**. Since milestone 5 all of these are code rules, and none counts without the project's rule file ([ADR 0006](../decisions/0006-code-rules.md)).
 
 | Check | Fires in CRONUS | Conclusion |
 | --- | --- | --- |
-| `field-not-calculated` (SEM-051) | 0 of 1,965 calls | on |
-| `too-many-key-values` (SEM-053) | 0 of 12,505; *fewer*: about 1,900 | on; fewer is normal |
-| `filter-as-value` (SEM-055) | 0 of 24,563 | on |
-| `formula-in-one-language` (SEM-056) | 0 of 639 | on |
-| `placeholder-without-value` (SEM-057) | 25 of 11,525, as far as looked at real mistakes | on |
+| `field-not-calculated` (SEM-051) | 0 of 1,965 calls | warning |
+| `too-many-key-values` (SEM-053) | 0 of 12,505; *fewer*: about 1,900 | warning; fewer is normal |
+| `filter-as-value` (SEM-055) | 0 of 24,563 | warning |
+| `formula-in-one-language` (SEM-056) | 0 of 639 | warning |
+| `placeholder-without-value` (SEM-057) | 25 of 11,525, as far as looked at real mistakes | warning |
 | a value without a placeholder (SEM-057) | 93 | not built: it does no harm |
-| `placeholders-differ` (DCL-015) | CRONUS has one language; in 220 other files 1, a real mistake | on |
-| `option-captions-differ` (SEM-058) | 2 of 1,921, both real mistakes (tables 274 and 5505) | on |
-| `untranslated-name` (SEM-072) | 9 | on |
-| `commit-in-loop` (SEM-073) | 38 of 774 | off |
-| `locked-after-reading` (SEM-066) | 14 of 913 | off |
-| `count-compared-with-zero` (SEM-080) | 57 of 874 | off |
-| `findset-without-loop`, `findfirst-before-loop` (SEM-082) | 0 of 2,752; 61 of 3,173 | off. The first says nothing about globals, `VAR` parameters and records that are passed on, whose loop may stand elsewhere |
-| `calculated-in-loop` (SEM-081) | 140 of 1,904 | off |
-| `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | off |
-| `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | off; most are temporary records or filtered by the caller |
+| `placeholders-differ` (DCL-015) | CRONUS has one language; in 220 other files 1, a real mistake | warning |
+| `option-captions-differ` (SEM-058) | 2 of 1,921, both real mistakes (tables 274 and 5505) | warning |
+| `untranslated-name` (SEM-072) | 9 | warning |
+| `commit-in-loop` (SEM-073) | 38 of 774 | hint |
+| `locked-after-reading` (SEM-066) | 14 of 913 | hint |
+| `count-compared-with-zero` (SEM-080) | 57 of 874 | hint |
+| `findset-without-loop`, `findfirst-before-loop` (SEM-082) | 0 of 2,752; 61 of 3,173 | hint. The first says nothing about globals, `VAR` parameters and records that are passed on, whose loop may stand elsewhere |
+| `calculated-in-loop` (SEM-081) | 140 of 1,904 | hint |
+| `CONFIRM` without `GUIALLOWED` (SEM-063) | 871 of 912 functions | not built: style |
+| `DELETEALL` or `MODIFYALL` without a visible filter (SEM-070) | about 1,200 of 2,470 | not built: style; most are temporary records or filtered by the caller |
 | `GET` without using its result | 6,728 | not a mistake: it stops with an error when nothing is found (EXP-023) |
 | `WITH` | 4,110 | not a mistake |
 

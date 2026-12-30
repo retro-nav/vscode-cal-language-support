@@ -22,6 +22,7 @@ import {
   foldCase,
   folds,
   kindName,
+  everyRule,
   lookOf,
   outline,
   problemsToReport,
@@ -268,7 +269,9 @@ class Case {
     if (!expected.shown && !expected.faded) {
       return;
     }
-    const all = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))].flat();
+    const all = [
+      ...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))), { rules: everyRule }),
+    ].flat();
     const inWords = (problems: typeof all) =>
       problems
         .sort((a, b) => a.start - b.start)

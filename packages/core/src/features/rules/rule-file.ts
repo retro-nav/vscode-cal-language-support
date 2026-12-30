@@ -1,0 +1,219 @@
+import { knownCodePages } from '../../files/encoding.ts';
+import { foldCase } from '../../platform/platform.ts';
+import type { TextRange } from '../../text/text-range.ts';
+import { type RuleCode, type Severity, isRuleCode } from '../checks/problem-list.ts';
+import { numberRange, numberRanges } from '../looks/ours.ts';
+import { JsonError, type JsonNode, readJson } from './json-tree.ts';
+import type { RuleSetting, RuleSettings } from './rule-judge.ts';
+
+/** Stands in the root of a project. Where it exists, every code rule is on unless it says otherwise (F-RUL-2). */
+export const RULE_FILE = 'cal-rules.json';
+
+/** What the file says. The names and values are those of the settings `cal.*`, except for the rules. */
+export interface RuleFile {
+  encoding?: string;
+  completeWorkspace?: boolean;
+  numberRanges?: string[];
+  tests?: { numberRanges?: string[]; versionTags?: string[] };
+  rules: RuleSettings['rules'];
+}
+export interface RuleFileMistake extends TextRange {
+  message: string;
+}
+/** With a mistake in it a file says nothing at all: half of it would be a guess. */
+export type RuleFileResult = { file: RuleFile } | { mistakes: RuleFileMistake[] };
+
+export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'hint'];
+export const OBJECT_TYPES = [
+  'Table',
+  'Page',
+  'Report',
+  'Codeunit',
+  'Query',
+  'XMLport',
+  'MenuSuite',
+  'Form',
+  'Dataport',
+] as const;
+export const ENCODINGS: readonly string[] = ['auto', ...knownCodePages];
+
+/** `50000..99999` or one number; what begins behind its end is a mistake too. */
+export function isNumberRange(written: string): boolean {
+  const range = numberRange(written);
+  return range !== undefined && range[0] <= range[1];
+}
+/** One tag of `Version List`, where commas stand between them. */
+export const isVersionTag = (written: string): boolean => written.trim() !== '' && !written.includes(',');
+
+/** What a list may hold, and what to say when something else stands in it. */
+interface ListedText {
+  accepts(text: string): boolean;
+  advice: string;
+}
+const RANGE: ListedText = {
+  accepts: isNumberRange,
+  advice: 'Write one number, or two with .. between them and the smaller one first, in quotes: "50000..99999".',
+};
+const TAG: ListedText = { accepts: isVersionTag, advice: 'Write one tag in quotes, without commas.' };
+const TYPE: ListedText = {
+  accepts: (text) => OBJECT_TYPES.some((type) => foldCase(type) === foldCase(text)),
+  advice: `Write a type of objects: ${OBJECT_TYPES.join(', ')}.`,
+};
+
+type ReadValue = (value: JsonNode) => void;
+
+class RuleFileReader {
+  readonly mistakes: RuleFileMistake[] = [];
+
+  read(root: JsonNode): RuleFile {
+    const file: RuleFile = { rules: {} };
+    this.readMembers(root, {
+      $schema: () => {}, // editors look for it
+      encoding: (value) => {
+        file.encoding = this.readChoice(value, ENCODINGS);
+      },
+      completeWorkspace: (value) => {
+        file.completeWorkspace = this.readTruth(value);
+      },
+      numberRanges: (value) => {
+        file.numberRanges = this.readList(value, RANGE);
+      },
+      tests: (value) => {
+        file.tests = this.readTests(value);
+      },
+      rules: (value) => {
+        file.rules = this.readRules(value);
+      },
+    });
+    return file;
+  }
+
+  private readTests(node: JsonNode): RuleFile['tests'] {
+    const tests: RuleFile['tests'] = {};
+    this.readMembers(node, {
+      numberRanges: (value) => {
+        tests.numberRanges = this.readList(value, RANGE);
+      },
+      versionTags: (value) => {
+        tests.versionTags = this.readList(value, TAG);
+      },
+    });
+    return tests;
+  }
+
+  private readRules(node: JsonNode): RuleFile['rules'] {
+    const rules: { [code in RuleCode]?: RuleSetting } = {};
+    this.eachMember(node, (name, value, key) => {
+      if (isRuleCode(name)) {
+        rules[name] = this.readRule(value);
+      } else {
+        this.mistake(key, `There is no rule '${name}'.`);
+      }
+    });
+    return rules;
+  }
+
+  private readRule(node: JsonNode): RuleSetting | undefined {
+    if (node.is !== 'object') {
+      const chosen = this.readChoice(node, ['off', ...SEVERITIES]);
+      return chosen === 'off' ? 'off' : { severity: chosen };
+    }
+    const setting: Exclude<RuleSetting, 'off'> = {};
+    this.readMembers(node, {
+      severity: (value) => {
+        setting.severity = this.readChoice(value, SEVERITIES);
+      },
+      objectTypes: (value) => {
+        setting.objectTypes = this.readLimit(value, TYPE);
+      },
+      numberRanges: (value) => {
+        setting.numbers = numberRanges(this.readLimit(value, RANGE));
+      },
+    });
+    return setting;
+  }
+
+  // ---- values
+
+  private readTruth(node: JsonNode): boolean | undefined {
+    if (node.is === 'other' && typeof node.value === 'boolean') {
+      return node.value;
+    }
+    this.mistake(node, 'Write true or false.');
+    return undefined;
+  }
+
+  private readChoice<Choice extends string>(node: JsonNode, choices: readonly Choice[]): Choice | undefined {
+    const chosen = node.is === 'text' ? choices.find((choice) => choice === node.value) : undefined;
+    if (chosen === undefined) {
+      this.mistake(node, `Write one of these: ${choices.map((choice) => `"${choice}"`).join(', ')}.`);
+    }
+    return chosen;
+  }
+
+  private readList(node: JsonNode, { accepts, advice }: ListedText): string[] {
+    if (node.is !== 'list') {
+      this.mistake(node, 'Write a list in square brackets.');
+      return [];
+    }
+    return node.items.flatMap((item) => {
+      if (item.is === 'text' && accepts(item.value)) {
+        return [item.value];
+      }
+      this.mistake(item, advice);
+      return [];
+    });
+  }
+
+  /** An empty list could mean everything or nothing. */
+  private readLimit(node: JsonNode, listed: ListedText): string[] {
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then there is no limit.');
+    }
+    return this.readList(node, listed);
+  }
+
+  private readMembers(node: JsonNode, readers: Record<string, ReadValue>) {
+    this.eachMember(node, (name, value, key) => {
+      if (Object.hasOwn(readers, name)) {
+        readers[name](value);
+      } else {
+        const known = Object.keys(readers).filter((reader) => !reader.startsWith('$'));
+        this.mistake(key, `'${name}' is not known here. There are: ${known.join(', ')}.`);
+      }
+    });
+  }
+
+  private eachMember(node: JsonNode, use: (name: string, value: JsonNode, key: JsonNode) => void) {
+    if (node.is !== 'object') {
+      this.mistake(node, 'Write an object in braces.');
+      return;
+    }
+    const seen = new Set<string>();
+    for (const { key, value } of node.members) {
+      if (seen.has(key.value)) {
+        this.mistake(key, `'${key.value}' stands here twice.`);
+      } else {
+        seen.add(key.value);
+        use(key.value, value, key);
+      }
+    }
+  }
+
+  private mistake({ start, end }: TextRange, message: string) {
+    this.mistakes.push({ start, end, message });
+  }
+}
+
+export function readRuleFile(text: string): RuleFileResult {
+  try {
+    const reader = new RuleFileReader();
+    const file = reader.read(readJson(text));
+    return reader.mistakes.length ? { mistakes: reader.mistakes } : { file };
+  } catch (error) {
+    if (error instanceof JsonError) {
+      return { mistakes: [{ ...error.place, message: error.message }] };
+    }
+    throw error;
+  }
+}

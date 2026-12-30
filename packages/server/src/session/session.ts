@@ -7,7 +7,14 @@ import { DeletedObjects } from './deleted-objects.ts';
 import { ProblemSearch } from './problem-search.ts';
 import { showProgress } from './progress.ts';
 import { Refresher } from './refresher.ts';
-import { type ClientSupport, type Settings, readClientSupport, readSettings } from './settings.ts';
+import { RuleFiles } from './rule-files.ts';
+import {
+  type ClientSupport,
+  type Settings,
+  type WrittenSettings,
+  readClientSupport,
+  readSettings,
+} from './settings.ts';
 
 /** An answer waits this long for the index at most (Q-PER-5). */
 export const MAX_WAIT_MS = 1500;
@@ -39,6 +46,10 @@ export class Session {
   readonly problemSearch: ProblemSearch;
   readonly deletedObjects: DeletedObjects;
   readonly useCounts = new UseCounts(this);
+  readonly ruleFiles: RuleFiles;
+  /** The settings of the editor, as they came. */
+  written: WrittenSettings = {};
+  /** What counts, with what the rule file says. */
   settings: Settings = readSettings();
   support: ClientSupport = readClientSupport();
   folders: string[] = [];
@@ -59,6 +70,7 @@ export class Session {
       () => this.support,
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
+    this.ruleFiles = new RuleFiles(connection, () => this.localFolders());
     this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
     this.problemSearch = new ProblemSearch(
       this,

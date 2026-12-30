@@ -1,7 +1,15 @@
 export { type LanguageText, textConstant } from './declarations/constant.ts';
 export * from './declarations/declarations.ts';
 export { CalDocument, type Edit, type Placed, applyEdits, childrenOf } from './document/document.ts';
-export { type Detected, decode, detectEncoding, encode, knownEncodings, looksLikeCal } from './files/encoding.ts';
+export {
+  type Detected,
+  decode,
+  detectEncoding,
+  encode,
+  knownCodePages,
+  knownEncodings,
+  looksLikeCal,
+} from './files/encoding.ts';
 export { Green, type NodeProblem, type ProblemCode, problems } from './syntax/green.ts';
 export { SyntaxKind, isReservedWord, isTrivia, kindName } from './syntax/kinds.ts';
 export { Lines } from './text/lines.ts';
@@ -19,6 +27,7 @@ export * from './features/checks/code-problem.ts';
 export { type TestCodeSigns, testCodeSigns } from './features/checks/test-code.ts';
 export * from './features/checks/translation-problems.ts';
 export * from './features/checks/record-hints.ts';
+export * from './features/checks/problem-list.ts';
 export * from './features/checks/reported-problems.ts';
 export { Routines } from './features/checks/routines.ts';
 export { isRunByPlatform } from './features/checks/run-by-platform.ts';
@@ -32,6 +41,15 @@ export * from './features/completion/declaring.ts';
 export * from './features/fixes/quick-fixes.ts';
 export * from './features/rename/rename-edits.ts';
 export * from './features/rename/rename-target.ts';
+export { type WrittenProject, newRuleFile } from './features/rules/new-rule-file.ts';
+export {
+  RULE_FILE,
+  type RuleFile,
+  type RuleFileMistake,
+  type RuleFileResult,
+  readRuleFile,
+} from './features/rules/rule-file.ts';
+export { type RuleSetting, type RuleSettings, everyRule } from './features/rules/rule-judge.ts';
 export * from './features/signature/signature.ts';
 export { unproven } from './meaning/binding/call-forms.ts';
 export { identifier } from './declarations/names.ts';

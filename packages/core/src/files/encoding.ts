@@ -193,7 +193,8 @@ function upperHalf(encoding: string): string {
   }
   return letters;
 }
-export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...Object.keys(codePages)];
+export const knownCodePages = Object.keys(codePages);
+export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...knownCodePages];
 
 const OBJECT_HEADER =
   /^\ufeff?\s*OBJECT[ \t]+\[?[ \t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \t]+\d+(?:[ \t]|\]|\r|\n|$)/i;

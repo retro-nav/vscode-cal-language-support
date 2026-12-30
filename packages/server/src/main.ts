@@ -11,6 +11,7 @@ import { registerLooks } from './handlers/looks.ts';
 import { registerNavigation } from './handlers/navigation.ts';
 import { publishProblems } from './handlers/problems.ts';
 import { registerRename } from './handlers/rename.ts';
+import { registerSettings } from './handlers/settings.ts';
 import { registerSignature } from './handlers/signature.ts';
 import { registerState } from './handlers/state.ts';
 import { registerStructure } from './handlers/structure.ts';
@@ -21,6 +22,7 @@ import { Session } from './session/session.ts';
 export function serve(connection: Connection, worker: string, seeker: string, patience = PATIENCE_MS) {
   const session = new Session(connection, { worker, seeker }, patience, publishProblems);
   registerLifecycle(session);
+  registerSettings(session);
   registerDocuments(session);
   registerStructure(session);
   registerHover(session);

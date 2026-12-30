@@ -1,4 +1,12 @@
-import { type CodeProblem, type Look, isOnAtFirst, problems, reportedProblems, syntaxProblems } from '@cal/core';
+import {
+  type CodeProblem,
+  type Look,
+  type Severity,
+  isRuleCode,
+  problems,
+  reportedProblems,
+  syntaxProblems,
+} from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
@@ -17,7 +25,8 @@ const CHAPTERS: Record<string, string> = {
   SEM: '10-compile-time-rules',
 };
 
-const SEVERITY: Record<Look, DiagnosticSeverity> = {
+const SEVERITY: Record<Look | Severity, DiagnosticSeverity> = {
+  error: DiagnosticSeverity.Error,
   warning: DiagnosticSeverity.Warning,
   hint: DiagnosticSeverity.Information,
   faded: DiagnosticSeverity.Hint,
@@ -28,6 +37,9 @@ const TAGS: { [look in Look]?: DiagnosticTag[] } = {
   struck: [DiagnosticTag.Deprecated],
 };
 
+/** A code rule brings its own severity. */
+type ShownProblem = CodeProblem & { severity?: Severity };
+
 const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
 
 /** VS Code shows no more in one file either. Sending thousands with every key would delay it (Q-PER-1). */
@@ -35,10 +47,10 @@ const MAX_SHOWN = 1000;
 
 /** Errors of syntax are found at once; the others are those of the last search. */
 export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
-  const found = [...syntaxProblems(document.doc), ...document.problemsOfMeaning];
+  const found: ShownProblem[] = [...syntaxProblems(document.doc), ...document.problemsOfMeaning];
   const problems = found
     .filter(({ code }) => isShown(code, settings))
-    .map((problem) => ({ severity: severityOf(problem.code), make: () => toDiagnostic(document, problem) }));
+    .map((problem) => ({ severity: severityOf(problem), make: () => toDiagnostic(document, problem) }));
   const marks = deletedObjects.marksIn(document.uri).map((mark) => ({ severity: mark.severity, make: () => mark }));
   void connection.sendDiagnostics({
     uri: document.uri,
@@ -47,8 +59,8 @@ export function publishProblems({ connection, settings, deletedObjects }: Sessio
   });
 }
 
-const isShown = (code: string, { problemsOff, problemsOn }: Settings) =>
-  !problemsOff.has(code) && (isOnAtFirst(code) || problemsOn.has(code));
+/** Which code rules count, the project says alone: the build server knows no settings of an editor (Q-COR-5). */
+const isShown = (code: string, { problemsOff }: Settings) => isRuleCode(code) || !problemsOff.has(code);
 
 /** A diagnostic that is made only if it is shown. */
 interface Candidate {
@@ -72,17 +84,16 @@ function limited(found: Candidate[]): Diagnostic[] {
   return [...shown, rest];
 }
 
-function severityOf(code: string): DiagnosticSeverity {
-  const { look } = RULES[code];
-  return look ? SEVERITY[look] : DiagnosticSeverity.Error;
-}
+const severityOf = ({ code, severity }: ShownProblem): DiagnosticSeverity =>
+  SEVERITY[severity ?? RULES[code].look ?? 'error'];
 
-function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }: CodeProblem): Diagnostic {
+function toDiagnostic(document: OpenDocument, problem: ShownProblem): Diagnostic {
+  const { code, start, end, details = [] } = problem;
   const { rule, message, look } = RULES[code];
   const tags = look && TAGS[look];
   return {
     range: document.range(start, end),
-    severity: severityOf(code),
+    severity: severityOf(problem),
     ...(tags && { tags }),
     source: 'C/AL',
     code,

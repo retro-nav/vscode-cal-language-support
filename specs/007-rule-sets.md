@@ -1,6 +1,6 @@
 # 007 Rule sets
 
-Milestone 7. **Draft of 2026-12-30:** the [questions](#for-the-owner-to-decide) are open, and nothing is built. Follows [006](006-unused-and-untranslated.md) and [ADR 0006](../docs/decisions/0006-code-rules.md). New rules for code that compiles: first what fails while the program runs, then locking, then what CodeCop and Microsoft's C/AL guidelines ask for. Rules can be switched in families.
+Milestone 7. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [006](006-unused-and-untranslated.md) and [ADR 0006](../docs/decisions/0006-code-rules.md). New rules for code that compiles: first what fails while the program runs, then locking, then what CodeCop and Microsoft's C/AL guidelines ask for. Rules can be switched in families.
 
 **Requirements:** F-RUL-7, and what it changes in F-RUL-2.
 **Rules:** `SEM-061`, `SEM-062`, `SEM-100`, `SEM-101`, `OBJ-066`, and new ones for what is [to be settled first](#to-be-settled-first).
@@ -51,8 +51,26 @@ About 280 rules were read: all 93 of [CodeCop](https://learn.microsoft.com/en-us
 | `compared-with-true` | `= TRUE` and `= FALSE` | `ms:readability`; guideline *Unnecessary TRUE/FALSE* | 79 | hint |
 | `temporary-without-temp` | a temporary record whose name does not begin with *Temp* | `ms:readability`, AA0073 | to be counted | hint |
 | `needless-begin` | `BEGIN` and `END` around a single statement, unless they decide to which `IF` an `ELSE` belongs | `ms:readability`, AA0005 | to be counted | hint |
+| `complex-function` | a function or trigger that is hard to follow, by [cognitive complexity](#how-hard-a-function-is-to-follow) | `alcops:linter`, LC0090; guideline *Cyclomatic Complexity* | to be counted | hint |
 
 A rule that is *to be counted* is counted before its message is written. If it fires so often that nobody would read it, it is not built, and the table says so.
+
+### How hard a function is to follow
+
+`complex-function` adds up what makes a reader stop, as [LC0090](https://alcops.dev/docs/analyzers/lintercop/lc0090/) of ALCops does for AL, so that numbers of C/AL and AL can be compared. The idea is Sonar's.
+
+| In the code | Adds |
+| --- | --- |
+| `IF`, `CASE`, `FOR`, `FOREACH`, `WHILE`, `REPEAT` | 1, and 1 more for each of these that it stands in |
+| `ELSE IF` | 1, however deep |
+| `ELSE`, the branches of a `CASE`, `WITH`, `BEGIN` | nothing |
+| a run of the same operator, `AND`, `OR` or `XOR`, anywhere: `A AND B AND C` is one run, `A AND B OR C` two | 1 for each run |
+| a function that calls itself | 1 |
+| an `IF` without `ELSE` that only leaves: `EXIT`, `ERROR`, `BREAK`, `FIELDERROR`, `CurrReport.SKIP` and their like | nothing for the `IF` |
+
+- **The limit is an option,** the first that a rule has: `"complex-function": { "limit": 20 }`. More than that is found; without it the limit is 15. It is a whole number from 1 on. A limit on a rule that has none is a mistake, and so is one on a family.
+- **The message names both numbers,** the baseline neither: a function that was accepted stays accepted when it grows. To see it again, take its entry out.
+- **Functions that call each other in a circle** add nothing: one file does not show it.
 
 ## All of CodeCop
 
@@ -139,6 +157,7 @@ Each goes through `cal-rule` before code relies on it.
 | H9 | 220 real files | editor and command line find the same (`corpus-editor`) |
 | H10 | 300 MB; one key in a large object | at most a tenth more processor time than before; the budgets of Q-PER hold |
 | H11 | `docs/rules.md` | is what the tool writes, and has an example for every rule |
+| H12 | each line of the table of `complex-function`; a limit of 1, of 0, of `"many"`, on another rule, on a family | the number that the table gives; found, mistake, mistake, mistake, mistake |
 
 ## What is not proven
 
@@ -151,12 +170,12 @@ Each goes through `cal-rule` before code relies on it.
 
 ## Not in this milestone
 
-Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pages (UICop). Rules with a limit, such as complexity, unless the owner wants one now. Writes that another function makes. Rules of users. `rulesUpTo` (F-RUL-9).
+Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pages (UICop). Other rules with a limit. Writes that another function makes. Rules of users. `rulesUpTo` (F-RUL-9).
 
 ## Work order
 
 1. **Settle** the questions above, and write the rules of the language with their evidence.
-2. **Families:** the file, the action, the schema, the reports (H4 to H7), with the 19 rules that exist.
+2. **Families:** the file, the action, the schema, the reports (H4 to H7), with the 19 rules that exist; and `complex-function` with its option (H12).
 3. **Fails while the program runs:** the lengths of texts first, which nothing in the core knows yet; then transactions; then the others (H1 to H3).
 4. **Locks others, or finds the wrong records.**
 5. **CodeCop and the guidelines:** count first, then build.
@@ -165,12 +184,13 @@ Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pag
 
 Each step is reviewed before the next begins.
 
-## For the owner to decide
+## Decided by the owner
 
-| # | Question | Suggestion |
-| --- | --- | --- |
-| 1 | Are these 19 new rules the right ones? | yes: 6 that prevent errors, 3 about locks and records, 10 from CodeCop, ALCops and the guidelines |
-| 2 | New rules are on after an update, and seven of them are warnings. Is that right? | yes, as decided for milestone 5. The other way would be to pin a version (F-RUL-9) |
-| 3 | Families of our own | `cal:transactions`, `cal:translations`, `cal:unused` |
-| 4 | Is CompanialCop a source with a family of its own? | no. Nearly all that fits C/AL is in CodeCop or ALCops too, and its page names no licence. Where it has the same rule, `docs/rules.md` may name its ID |
-| 5 | A rule for functions that are too complex, with a limit that the project sets? It would be the first with an option | not now: it is taste, and the limit would be a guess |
+On 2026-12-30:
+
+| Question | Decision |
+| --- | --- |
+| Are the 19 new rules the right ones? | yes, and one more: [how hard a function is to follow](#how-hard-a-function-is-to-follow), with a limit that the project sets |
+| New rules are on after an update, and seven of them are warnings. Is that right? | yes |
+| Families of our own | `cal:transactions`, `cal:translations`, `cal:unused` |
+| Is CompanialCop a source with a family of its own? | no. Nearly all that fits C/AL is in CodeCop or ALCops too, and its page names no licence. Where it has the same rule, `docs/rules.md` may name its ID |

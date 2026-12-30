@@ -10,14 +10,22 @@ export interface Check extends FileJob {
 }
 
 serveJobs<Check, FileFindings>(async (file, texts, { settings, uses }, workspace) => {
-  const result = await findingsIn(file, texts, (doc) =>
-    workspace.complete(() => {
-      const meanings = new Meanings(doc, workspace);
-      return {
-        problems: problemsOfProject(doc, meanings, settings),
-        ...(uses && { uses: usesOfFile(doc, meanings, workspace) }),
-      };
-    }),
-  );
+  const result = await findingsIn(file, texts, async (doc) => {
+    let meanings = new Meanings(doc, workspace);
+    const problems = await workspace.complete(() => {
+      meanings = new Meanings(doc, workspace);
+      return problemsOfProject(doc, meanings, settings);
+    });
+    if (!uses) {
+      return { problems };
+    }
+    // Apart from the problems, so that those are not looked for again when an object that only a property names has to be fetched.
+    const found = await workspace.complete(() => {
+      const known = meanings;
+      meanings = new Meanings(doc, workspace);
+      return usesOfFile(doc, known);
+    });
+    return { problems, uses: found };
+  });
   return result.findings.length || result.failure || uses ? result : undefined;
 });

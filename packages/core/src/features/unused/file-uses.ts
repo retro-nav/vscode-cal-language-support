@@ -1,6 +1,6 @@
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
-import type { Binding, Bound, Workspace } from '../../meaning/binding/binding.ts';
+import type { Binding, Bound } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import { identity } from '../../meaning/identity.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
@@ -55,13 +55,12 @@ const FIELD_NUMBERS = /\.FIELD\s*\(\s*(\d+)\s*\)/gi;
 const TEXTS = /'([^'\r\n]{1,128})'/g;
 
 /** Notes what a document declares, and what it uses. */
-export function usesOfFile(doc: CalDocument, meanings: Meanings, workspace: Workspace): FileUses {
-  return new FileUsesReader(doc, workspace).read(meanings);
+export function usesOfFile(doc: CalDocument, meanings: Meanings): FileUses {
+  return new FileUsesReader(doc).read(meanings);
 }
 
 class FileUsesReader {
   private readonly doc: CalDocument;
-  private readonly workspace: Workspace;
   private readonly routines: Routines;
   private readonly declared: DeclaredThing[] = [];
   /** The function that is declared in a routine, and the object that is declared at a place. */
@@ -74,9 +73,8 @@ class FileUsesReader {
   private readonly fieldNumbers = new Set<number>();
   private readonly texts = new Set<string>();
 
-  constructor(doc: CalDocument, workspace: Workspace) {
+  constructor(doc: CalDocument) {
     this.doc = doc;
-    this.workspace = workspace;
     this.routines = new Routines(doc);
   }
 
@@ -128,7 +126,7 @@ class FileUsesReader {
       more: Pick<DeclaredThing, 'name' | 'id' | 'kept'>,
     ) => {
       const object = this.routines.objectAround(start);
-      if (typeof known === 'string' && object && !this.isUnread(object) && !this.workspace.isDoubled?.(self)) {
+      if (typeof known === 'string' && object && !this.isUnread(object)) {
         this.declared.push({ kind, identity: known, object: { type: self.type, id: self.id }, start, end, ...more });
       }
     };

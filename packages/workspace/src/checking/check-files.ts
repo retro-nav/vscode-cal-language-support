@@ -64,12 +64,12 @@ export async function checkFiles(
   return {
     files: files.sort((a, b) => (a.file < b.file ? -1 : 1)),
     failed,
-    ...(uses && !failed.size && !control.stopped() && { unused: unusedIn(found) }),
+    ...(uses && !failed.size && !control.stopped() && { unused: unusedIn(found, index) }),
   };
 }
 
-function unusedIn(found: WorkDone<FileFindings>['found']): Unused<PlacedThing>[] {
-  const project = new ProjectUses<PlacedThing>();
+function unusedIn(found: WorkDone<FileFindings>['found'], index: Index): Unused<PlacedThing>[] {
+  const project = new ProjectUses<PlacedThing>((object) => index.isDoubled(object));
   for (const { item, firstLine } of found) {
     for (const { declared, ...rest } of item.uses ?? []) {
       project.add({ ...rest, declared: declared.map((thing) => ({ ...thing, line: firstLine + thing.line })) });

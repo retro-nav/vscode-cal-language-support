@@ -85,7 +85,7 @@ export class Index implements Workspace {
     this.refresh();
     return this.sorted(this.lookup.named(type, name))[0]?.object;
   }
-  isDoubled({ type, id }: ObjectDeclaration): boolean {
+  isDoubled({ type, id }: Pick<ObjectDeclaration, 'type' | 'id'>): boolean {
     this.refresh();
     return this.lookup.numbered(type, id).length > 1;
   }

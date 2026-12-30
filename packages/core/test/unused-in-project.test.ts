@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import {
   CalDocument,
   Meanings,
-  type ObjectDeclaration,
   ProjectUses,
   type Workspace,
   declarations,
@@ -18,12 +17,11 @@ function unusedIn(...files: string[]): string[] {
   const workspace: Workspace = {
     object: (type, id) => numbered(type, id)[0],
     named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
-    isDoubled: ({ type, id }: ObjectDeclaration) => numbered(type, id).length > 1,
   };
-  const project = new ProjectUses();
+  const project = new ProjectUses(({ type, id }) => numbered(type, id).length > 1);
   for (const text of files) {
     const doc = new CalDocument(text);
-    project.add(usesOfFile(doc, new Meanings(doc, workspace), workspace));
+    project.add(usesOfFile(doc, new Meanings(doc, workspace)));
   }
   return [...project.unused()].map(({ kind, name, object, state, kept }) =>
     [

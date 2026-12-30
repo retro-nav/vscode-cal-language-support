@@ -3,7 +3,7 @@
 Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
 
 **Requirements:** F-USE-1 to F-USE-3, F-TRN-1.
-**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
+**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-093`, `SEM-094`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
 
 ## Unused code
 
@@ -128,9 +128,9 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 ## Work order
 
 1. **Settle** the questions above and write the rules, with their cases.
-2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real.
+2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real. The review found that adding one language made the accepted gaps of the others new again, and that the heading of a report's filter was never read as a list of languages (`ReqFilterHeadingML`); both are fixed.
 3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown.
-4. **What only its own object can see** (G8a): one file is enough, so it needs no notes.
+4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.
 5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
 6. **The list and its filter** (G9).
 7. The audit.

@@ -33,6 +33,7 @@ OBJECT Table 50000 Boat
     VAR
       Sunk@1000 : TextConst 'ENU=%1 has sunk.';
       Lost@1001 : TextConst '@@@="{Locked=""GPS""}";ENU=No GPS signal.;FRA=Pas de signal GPS.';
+      Word@1003 : TextConst 'ENU={Locked="GPS"} No GPS signal.';
       Both@1002 : TextConst 'DEU=Fertig.;ENU=Done.';
 
     PROCEDURE Sail@1();

@@ -17,7 +17,7 @@ export type ValueKind =
 
 const PROPERTIES_OF_KIND: Record<Exclude<ValueKind, 'plain'>, string> = {
   languages:
-    'CaptionML ToolTipML OptionCaptionML InstructionalTextML RequestFilterHeadingML AbbreviatedCaptionML PromotedActionCategoriesML AdditionalSearchTermsML',
+    'CaptionML ToolTipML OptionCaptionML InstructionalTextML ReqFilterHeadingML PageNamesML AbbreviatedCaptionML PromotedActionCategoriesML AdditionalSearchTermsML',
   options: 'OptionString',
   expression:
     'SourceExpr StyleExpr CaptionClass AutoFormatExpr DataCaptionExpr TableIDExpr Visible Enabled Editable HideValue ShowMandatory QuickEntry IndentationColumnName',

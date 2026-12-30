@@ -60,7 +60,8 @@ export const codeRules = {
     message: 'The {0} text is missing, so users read another language.',
     look: 'warning',
     isNormalInTests: true,
-    finds: 'texts and captions that lack one of the "languages" of the project',
+    finds:
+      'texts and captions that lack one of the "languages" of the project, but not controls and fields without any caption',
   },
   'untranslated-name': {
     rule: 'SEM-072',

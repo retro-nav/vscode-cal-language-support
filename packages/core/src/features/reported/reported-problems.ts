@@ -15,12 +15,13 @@ import { routineProblems } from '../checks/routine-problems.ts';
 import { Routines } from '../checks/routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from '../checks/semantic-problems.ts';
-import { silencingsIn } from './silencing.ts';
+import { canBeSilenced, silencingsIn } from './silencing.ts';
 import { TestCode, testCodeSigns } from '../checks/test-code.ts';
 import { missingTranslations } from '../rules/checks/missing-translations.ts';
 import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
 import { typeProblems } from '../checks/type-problems.ts';
 import { unreachableCode } from '../checks/unreachable-code.ts';
+import { UnusedMembers } from '../checks/unused-members.ts';
 import { unusedNames } from '../checks/unused-names.ts';
 
 const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProblemCode> => isReportedCode(problem.code);
@@ -39,6 +40,7 @@ export function* problemsToReport(
   const routines = new Routines(doc);
   const filter = new ReportFilter(doc, routines);
   const testCode = new TestCode(doc, signs);
+  const members = new UnusedMembers(doc, routines);
   const judge = rules && new RuleJudge(doc, rules);
   const isNormalThere = ({ code, start }: CodeProblem) => isNormalInTests(code) && testCode.has(start);
   const judged = (problem: CodeProblem<ReportedProblemCode>): ReportedProblem[] => {
@@ -63,16 +65,13 @@ export function* problemsToReport(
   }
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
-    for (const name of piece.declared) {
-      if (!isSettled(name, meanings)) {
-        filter.doubt(name.start);
-      }
+    for (const offset of unsettledIn(piece, meanings)) {
+      filter.doubt(offset);
     }
-    for (const { place, names } of piece.code) {
-      if (!names.every((name) => isSettled(name, meanings))) {
-        filter.doubt(place.start);
-      }
-    }
+    members.add(piece);
+  }
+  for (const problems of members.problems(meanings)) {
+    yield reported(problems.map((problem) => ({ ...problem, details: [doc.text.slice(problem.start, problem.end)] })));
   }
   const counts = (code: ReportedProblemCode, start: number) => judged({ code, start, end: start }).length > 0;
   for (const routine of routines.all) {
@@ -86,6 +85,20 @@ function* translationProblems(doc: CalDocument, languages: readonly string[]): G
     yield optionCaptionProblems(doc, entry, isField);
   }
   yield* missingTranslations(doc, languages);
+}
+
+/** Where something is named that another object decides, and that object cannot be seen. */
+function* unsettledIn({ declared, code }: Piece, meanings: Meanings): Generator<number> {
+  for (const name of declared) {
+    if (!isSettled(name, meanings)) {
+      yield name.start;
+    }
+  }
+  for (const { place, names } of code) {
+    if (!names.every((name) => isSettled(name, meanings))) {
+      yield place.start;
+    }
+  }
 }
 
 /** Nothing about it depends on an object that is missing, exists twice, or has errors. */
@@ -166,13 +179,3 @@ function* unneededSilencings(
     }
   }
 }
-
-/** The last two are about texts: option captions never stand inside a function, and `{Locked}` says that nobody should translate (DCL-016). */
-const NOT_SILENCED = new Set([
-  'incomplete-silencing',
-  'cannot-be-silenced',
-  'useless-silencing',
-  'option-captions-differ',
-  'missing-translation',
-]);
-const canBeSilenced = (code: string): code is ReportedProblemCode => isReportedCode(code) && !NOT_SILENCED.has(code);

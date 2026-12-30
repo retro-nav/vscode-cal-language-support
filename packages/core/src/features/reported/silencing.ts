@@ -1,6 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
+import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
 
 /** `// cal-off unknown-name, too-few-arguments: why` */
 const COMMAND = /^\/\/\s*cal-off(?![\w-])(?<codes>[^:]*)(?::(?<reason>.*))?$/i;
@@ -30,3 +31,16 @@ export function* silencingsIn(doc: CalDocument, routine: Placed): Generator<Sile
     }
   }
 }
+
+/** Option captions and global variables never stand inside a function, and `{Locked}` says that nobody should translate a text (DCL-016). */
+const NOT_SILENCED = new Set([
+  'incomplete-silencing',
+  'cannot-be-silenced',
+  'useless-silencing',
+  'option-captions-differ',
+  'missing-translation',
+  'unused-global',
+]);
+
+export const canBeSilenced = (code: string): code is ReportedProblemCode =>
+  isReportedCode(code) && !NOT_SILENCED.has(code);

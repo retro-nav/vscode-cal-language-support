@@ -3,7 +3,7 @@ import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type Routine, type Routines, withNext } from '../checks/routines.ts';
-import { silencingsIn } from './silencing.ts';
+import { canBeSilenced, silencingsIn } from './silencing.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 
@@ -76,7 +76,7 @@ export class ReportFilter {
     const silencings = [...silencingsIn(this.doc, routine.place)].filter(({ hasReason }) => hasReason);
     const facts: RoutineFacts = {
       needed: new Set(),
-      silenced: new Set(silencings.flatMap(({ codes }) => codes)),
+      silenced: new Set(silencings.flatMap(({ codes }) => codes.filter(canBeSilenced))),
       syntaxErrors: this.syntaxErrors.filter((at) => at >= routine.place.start && at <= routine.next),
     };
     this.facts.set(routine, facts);

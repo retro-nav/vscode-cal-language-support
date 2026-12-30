@@ -539,7 +539,7 @@
           ]
         },
         "missing-translation": {
-          "markdownDescription": "Finds texts and captions that lack one of the \"languages\" of the project (DCL-017). Usually: `warning`.",
+          "markdownDescription": "Finds texts and captions that lack one of the \"languages\" of the project, but not controls and fields without any caption (DCL-017). Usually: `warning`.",
           "anyOf": [
             {
               "enum": [

@@ -179,9 +179,9 @@ test('G12, F-TRN-1: a text that lacks a language is marked while somebody types,
   const constant = "    VAR\r\n      Sunk@1000 : TextConst 'ENU=The boat has sunk.';\r\n\r\n    PROCEDURE";
   await opened.open('case.cal', codeunit(50000).replace('    PROCEDURE', constant));
   await opened.save('{ "rules": { "commit-in-loop": "off" } }');
-  await opened.shows([ALWAYS]);
+  await opened.shows([ALWAYS, 'unused-global']);
   await opened.save('{ "rules": { "commit-in-loop": "off" }, "languages": ["ENU", "DEU"] }');
-  await opened.shows(['missing-translation', ALWAYS]);
+  await opened.shows(['missing-translation', ALWAYS, 'unused-global']);
 });
 
 test('Q-COR-5, F-DIA-6: a setting of the editor switches off errors, but no code rule', async () => {

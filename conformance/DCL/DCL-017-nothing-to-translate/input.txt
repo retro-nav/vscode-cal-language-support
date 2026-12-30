@@ -22,6 +22,8 @@ OBJECT Codeunit 50000 Fleet
       NoLanguage@1004 : TextConst 'Nothing to load.';
       OnlyNote@1005 : TextConst '@@@=not used any more';
       Empty@1006 : TextConst 'ENU=';
+      Locked@1008 : TextConst 'ENU={Locked};FRA=Bateau';
+      TwoNotes@1009 : TextConst '@@@=A comment;@@@={Locked};ENU=Boat';
       More@1007 : TextConst 'DEU=Segel;ENU=Sail;FRA=Voile';
 
     BEGIN

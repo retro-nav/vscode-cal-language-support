@@ -27,6 +27,12 @@ export const languageProblems = {
     message: "The parameter '{0}' is never used in this function.",
     look: 'faded',
   },
+  'unused-global': { rule: 'SEM-093', message: "Nothing in this object uses '{0}'.", look: 'faded' },
+  'unused-local-function': {
+    rule: 'SEM-094',
+    message: "Nothing in this object calls the local function '{0}'.",
+    look: 'faded',
+  },
   'unreachable-code': { rule: 'SEM-092', message: 'This code never runs.', look: 'faded' },
   'obsolete-name': { rule: 'OBJ-014', message: "'{0}' is obsolete: {1}.", look: 'struck' },
   'incomplete-silencing': {

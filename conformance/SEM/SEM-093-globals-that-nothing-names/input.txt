@@ -1,0 +1,56 @@
+OBJECT Page 50000 Boat Card
+{
+  PROPERTIES
+  {
+    SourceTable=Table50000;
+    OnOpenPage=BEGIN
+                 Opened := TRUE;
+               END;
+
+  }
+  CONTROLS
+  {
+    { 1   ;0   ;Container ;
+                CaptionML=ENU=Wind;
+                ContainerType=ContentArea }
+
+    { 2   ;1   ;Field     ;
+                CaptionML=ENU=Speed;
+                SourceExpr=Speed;
+                Visible=IsFast;
+                StyleExpr="Colour Style" }
+
+  }
+  CODE
+  {
+    VAR
+      Opened@1000 : Boolean;
+      Speed@1001 : Integer;
+      IsFast@1002 : Boolean INDATASET;
+      "Colour Style"@1003 : Text;
+      Wind@1004 : Integer;
+      "Old Name"@1005 : Text;
+      Text001@1006 : TextConst 'ENU=The Wind is strong.';
+      Text002@1007 : TextConst 'ENU=The boat has sunk.';
+      Hidden@1008 : Integer;
+      InWith@1009 : Integer;
+
+    PROCEDURE Sail@1();
+    VAR
+      Hidden@1000 : Integer;
+      Missing@1001 : Record 60000;
+    BEGIN
+      // Wind and "Old Name" were here
+      Hidden := 1;
+      MESSAGE(Text002);
+      WITH Missing DO
+        InWith := 1;
+    END;
+
+    BEGIN
+    {
+      Wind
+    }
+    END.
+  }
+}

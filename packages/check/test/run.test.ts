@@ -316,7 +316,7 @@ test('F-RUL-6: a report that was written keeps its findings when another cannot 
   expect(JSON.parse(opened.read('q.json'))).toHaveLength(1);
 });
 
-const TRANSLATED = codeunit(50000, '').replace(
+const TRANSLATED = codeunit(50000, '      MESSAGE(Sunk);\n').replace(
   'CODE\r\n  {\r\n',
   "CODE\r\n  {\r\n    VAR\r\n      Sunk@1000 : TextConst 'ENU=The boat has sunk.';\r\n\r\n",
 );
@@ -333,6 +333,14 @@ test('G12, F-TRN-1: a text lacks only the languages that the project names, and 
   expect((await opened.check()).code).toBe(0);
   opened.write('cal-rules.json', '{ "languages": ["ENU", "DEU", "FRA"] }');
   expect((await opened.check()).output).toMatch(/^a\.txt:6:30: .* The FRA text is missing[^\n]*\n$/);
+});
+
+test('G12, F-RUL-4: adding one language leaves the accepted gaps of the others accepted', async () => {
+  const languages = '{ "languages": ["ENU", "DEU", "FRA"] }';
+  const opened = projectWith({ 'a.txt': TRANSLATED.replace('ENU=', 'DEU='), 'cal-rules.json': languages });
+  await opened.check('--accept');
+  opened.write('a.txt', TRANSLATED.replace('ENU=', 'DEU=Boot;ENU='));
+  expect(await opened.check()).toMatchObject({ code: 0, output: '' });
 });
 
 test('G14: a language that nobody can read makes it fail', async () => {

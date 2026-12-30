@@ -7,6 +7,7 @@ import {
   Meanings,
   type RuleFile,
   type RuleSettings,
+  everyRule,
   isNormalInTests,
   isRuleCode,
   newRuleFile,
@@ -164,6 +165,7 @@ test.each<[string, string, RegExp]>([
   ['{ "languages": [] }', '[]', /no text lacks/],
   ['{ "languages": ["ENU", "enu"] }', '"enu"', /three capital letters/],
   ['{ "languages": ["ENU", "DEU", "ENU"] }', '"ENU"', /twice/],
+  ['{ "languages": ["ENU", 1] }', '1', /three capital letters/],
   ['{ "languages": "ENU" }', '"ENU"', /square brackets/],
   ['{ "files": [] }', '[]', /every folder/],
   ['{ "files": 1 }', '1', /in quotes/],
@@ -331,6 +333,28 @@ test('FMT-061: a comment that silences nothing any more is a hint, where the rul
   expect(saidAbout(silenced(comment, LOOP), all)).toEqual([[comment, 'unknown-name', 'hint']]);
   expect(saidAbout(silenced(comment, `${LOOP} Nowhere := 1;`), all)).toEqual([]);
   expect(saidAbout(silenced(comment, 'EXIT;'))).toEqual([]);
+});
+
+test('E3, G14: a language that nobody can read is marked once, however often it stands there', () => {
+  for (const [text, count] of [
+    ['["enu", "enu"]', 2],
+    ['[1, ""]', 2],
+  ] as const) {
+    const mistakes = mistakesIn(`{ "languages": ${text} }`);
+    expect(mistakes).toHaveLength(count);
+    expect(mistakes.every(([, message]) => message.includes('three capital letters'))).toBe(true);
+  }
+});
+
+test('FMT-061, F-TRN-1: a comment does not silence a missing translation; {Locked} does', () => {
+  const text = silenced('// cal-off missing-translation: why', 'MESSAGE(Sunk);').replace(
+    'Go@1();',
+    "Go@1();\n    VAR\n      Sunk@1000 : TextConst 'ENU=The boat has sunk.';",
+  );
+  const doc = new CalDocument(text);
+  const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+  const found = [...problemsToReport(doc, meanings, { rules: everyRule, languages: ['ENU', 'DEU'] })].flat();
+  expect(found.map(({ code }) => code).sort()).toEqual(['cannot-be-silenced', 'missing-translation']);
 });
 
 test('FMT-061, SEM-100: nothing is said where nobody can know whether the comment is needed', () => {

@@ -1,0 +1,63 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Berths@1000 : Integer;
+
+    [Integration(FALSE,TRUE)]
+    LOCAL PROCEDURE OnAfterMoor@1();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Broken Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Berths@1000 : Integer;
+
+    LOCAL PROCEDURE Moor@1();
+    BEGIN
+      Berths + ;
+    END;
+
+    LOCAL PROCEDURE Leave@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50002 Quiet Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Berths@1000 : Integer;
+
+    [Integration(TRUE)]
+    LOCAL PROCEDURE OnAfterMoor@1();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

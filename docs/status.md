@@ -233,7 +233,7 @@ Open, and accepted unless the owner says otherwise:
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is written and decided. Its first step is to settle `[External]` functions, texts without a language, and menus.
+The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is written and decided. Built: missing translations, and fading global variables, text constants and local functions that nothing uses. Next: what each file uses, menus included, then the three rules and the list. Before that `[External]` functions, texts without a language and the form of menus have to be settled.
 
 ## Local data
 

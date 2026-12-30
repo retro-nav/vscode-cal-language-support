@@ -80,6 +80,8 @@ These are no mistakes, and no source says that C/SIDE minds. The editor only fad
 | --- | --- | --- |
 | **SEM-090** | a local variable that nothing in its function names. In doubt it is used (RES-033) | follows from DCL-001 |
 | **SEM-091** | a parameter that nothing in its function names, unless somebody else decides which parameters there are (DCL-032). Callers may still pass it | follows from DCL-001 |
+| **SEM-093** | a global variable or text constant that nothing in its object names. Other objects cannot name it, except subscribers of an event with `GlobalVarAccess` (DCL-042) | follows from DCL-001, DCL-042 |
+| **SEM-094** | a `LOCAL` function that nothing in its object names, itself aside, and that the platform does not call (DCL-032). A text that is only its name counts as a use: a button of a notification names its function so | follows from DCL-020, DCL-032 |
 | **SEM-092** | code behind a statement that always ends the function, the trigger or the round of the loop (STM-043) | follows from STM-043 |
 
 ### How often Microsoft does it

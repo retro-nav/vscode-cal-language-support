@@ -150,10 +150,13 @@ class RuleFileReader extends JsonChecker {
     }
     const seen = new Set<string>();
     for (const item of node.is === 'list' ? node.items : []) {
-      if (item.is === 'text' && seen.has(item.value)) {
+      if (item.is !== 'text' || !LANGUAGE.accepts(item.value)) {
+        continue;
+      }
+      if (seen.has(item.value)) {
         this.mistake(item, `'${item.value}' stands here twice.`);
       }
-      seen.add(item.is === 'text' ? item.value : '');
+      seen.add(item.value);
     }
     return this.readList(node, LANGUAGE);
   }

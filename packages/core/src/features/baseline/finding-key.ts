@@ -24,7 +24,9 @@ const LONGEST_TEXT = 100;
 const LONGEST_COMMENT = 1000;
 const NO_OBJECT = '';
 /** They mark a language or a whole text, which may have several mistakes: what the message says tells them apart. */
-const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value', 'missing-translation']);
+const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value']);
+/** What is marked is another language, and that changes when somebody adds one. */
+const TOLD_BY_DETAILS_ALONE = new Set(['missing-translation']);
 
 /** Gives the findings of one document their keys. There may be thousands, so the way to a place is not searched twice. */
 export class FindingKeys {
@@ -59,8 +61,9 @@ export class FindingKeys {
         innermost = place;
       }
     }
-    const marked = this.codeBetween(innermost, start, end);
-    const text = TOLD_BY_DETAILS.has(code) ? `${details.join(' ')} ${marked}` : marked;
+    const said = details.join(' ');
+    const marked = TOLD_BY_DETAILS_ALONE.has(code) ? said : this.codeBetween(innermost, start, end);
+    const text = TOLD_BY_DETAILS.has(code) ? `${said} ${marked}` : marked;
     return { object, place: places.join(' / '), code, text: onOneLine(text).slice(0, LONGEST_TEXT) };
   }
 

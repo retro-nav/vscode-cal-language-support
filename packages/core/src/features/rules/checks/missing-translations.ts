@@ -1,17 +1,18 @@
 import { type LanguageText, textConstant } from '../../../declarations/constant.ts';
-import { NOTE, shownText, translatorNote } from '../../../declarations/text-constants.ts';
+import { NOTE, shownText } from '../../../declarations/text-constants.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../../document/document.ts';
 import { eachOfKind, endOf, firstOfKind } from '../../../document/place-queries.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { TextRange } from '../../../text/text-range.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
-import { isOnlyNote, placeOfLanguage } from './translation-problems.ts';
+import { placeOfLanguage } from './translation-problems.ts';
 
 type MissingTranslation = CodeProblem<'missing-translation'>;
 
 /** `{Locked="Excel"}` protects only that word, so the text still needs a translation (DCL-016). */
 const LOCKED = /\{\s*Locked\s*\}/i;
-const PLACEHOLDER = /%\d+/g;
+/** `%1`, or the note in front of a text. */
+const NO_WORDS = /%\d+|\{\s*Locked[^}]*\}/gi;
 
 /** DCL-017: each language of the project that a text or caption lacks, section by section and entry by entry. */
 export function* missingTranslations(
@@ -49,7 +50,7 @@ function problemsOf(doc: CalDocument, place: Placed, languages: readonly string[
   const texts = isConstant ? textConstant(doc, place) : textsOfList(doc, place);
   const shown = shownText(texts.filter(needsTranslation));
   const hasNoLanguage = texts.some(({ language }) => !language);
-  if (!shown || hasNoLanguage || LOCKED.test(translatorNote(texts))) {
+  if (!shown || hasNoLanguage || texts.some(({ text }) => LOCKED.test(text))) {
     return [];
   }
   const marked = isConstant ? placeOfLanguage(doc, place, shown.language) : placeInList(doc, place, shown.language);
@@ -60,7 +61,7 @@ function problemsOf(doc: CalDocument, place: Placed, languages: readonly string[
 
 /** `%1 - %2` reads the same in every language. */
 const needsTranslation = ({ language, text }: LanguageText) =>
-  language !== NOTE && !isOnlyNote(text) && /\p{L}/u.test(text.replace(PLACEHOLDER, ''));
+  language !== NOTE && /\p{L}/u.test(text.replace(NO_WORDS, ''));
 
 function textsOfList(doc: CalDocument, list: Placed): LanguageText[] {
   return [...eachOfKind(list, SyntaxKind.LanguageText)].map((entry) => {

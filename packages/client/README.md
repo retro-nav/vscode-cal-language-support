@@ -32,6 +32,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 
   ```jsonc
   {
+    "files": ["Objects/**/*.cal"],             // where your C/AL files are; without this, everywhere
     "numberRanges": ["50000..99999"],          // rules judge only these objects and fields
     "rules": {
       "commit-in-loop": "off",                 // our import does it on purpose

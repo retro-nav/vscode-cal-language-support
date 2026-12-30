@@ -1,6 +1,6 @@
 // The objects of a folder, and the search in them, for whoever needs them: the server of the editor, or a program on the command line.
 export { LARGE_FILE_BYTES, withFile } from './files/disk.ts';
-export { fileOf, foldersAround, normalized } from './files/paths.ts';
+export { fileOf, foldersAround, isInside, normalized } from './files/paths.ts';
 export { readSource } from './files/source.ts';
 export type { Found, FoundFunction } from './index/object-lookup.ts';
 export { Index } from './index/workspace-index.ts';

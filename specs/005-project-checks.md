@@ -11,9 +11,9 @@ Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules
 1. **Without a rule file no rule runs** (F-RUL-1). Errors, and code that is never used or reached, belong to the language and stay as they are.
 2. **The 14 warnings and hints of milestone 4 become the first rules.** They are then shown only where a rule file exists. `cal.problems.on` goes away; `cal.problems.off` stays for errors and faded code. Hover still shows a placeholder that a translation lost.
 3. **One file, `cal-rules.json`, in the root of the project** (F-RUL-2). Where it exists, every rule is on unless the file says otherwise. For each rule it can say: off, how serious (`error`, `warning`, `hint`), its options, and for which object types and numbers.
-4. **The file also holds what the build server has to know:** which numbers are ours, what is test code, the code page, and whether the workspace is complete. What stands there counts before the settings of VS Code, so that both sides judge alike.
+4. **The file also holds what the build server has to know:** where the C/AL files are, which numbers are ours, what is test code, the code page, and whether the workspace is complete. What stands there counts before the settings of VS Code, so that both sides judge alike.
    What the file does not say comes in the editor from the settings of VS Code, which a build server does not see. So the action writes all of it into the file.
-5. **A mistake in the file is an error, never a guess:** a rule, option or type that does not exist, or a range that cannot be read. The editor marks the place and completes names; the command line ends with *not able to check*. Until it is repaired, the file counts for nothing and no rule runs.
+5. **A mistake in the file is an error, never a guess:** a rule, option or type that does not exist, or a range that cannot be read. The editor marks the place and completes names; the command line ends with *not able to check*. Until it is repaired no rule runs. What the editor knew about the project before, such as the code page and the files, stays meanwhile, or a comma too many would make it read everything again.
 6. **An action writes the file** (F-RUL-3) with every rule, what it finds, and what is set now. It never overwrites one. The settings of VS Code link to it (`cal.problems.off`).
 7. **Rules judge only what is ours.** A field with a number of ours in somebody else's table is ours; so is the code in its triggers.
 8. **The baseline, `cal-baseline.json`, accepts what is found today** (F-RUL-4). A finding is known by object type and number, function or trigger, rule, and its code without blanks, comments and case; and by how often it occurs there. File and line do not matter. If there are more of one kind than were accepted, the surplus is new.
@@ -29,6 +29,7 @@ Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules
 
 ```jsonc
 {
+  "files": ["Objects/**/*.cal"],
   "numberRanges": ["50000..99999"],
   "tests": { "numberRanges": ["90000..90999"], "versionTags": ["HARTEST"] },
   "encoding": "cp850",
@@ -41,11 +42,17 @@ Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules
 }
 ```
 
+- **`files` says where the C/AL files are,** from the folder of the rule file on, with `/` on every system (asked for by the owner on 2026-12-30). `Objects` is everything in that folder, `Objects/*.cal` only the files directly in it, `Objects/**/*.cal` those of its subfolders too; `?` is one letter. One pattern may stand without brackets. Upper and lower case make no difference, so that Windows and Linux find the same. Without `files` every folder is searched.
+  - It decides what the whole language support reads, not only the rules: copies of an object in another folder would make every answer about it uncertain (OBJ-080).
+  - Only `.cal`, `.txt` and `.nav` are read, and the last two still have to begin like C/AL (FMT-002). Hidden folders and `node_modules` stay out.
+  - A file outside of it that somebody opens is C/AL like any other, but no code rule counts there: the build server would not check it.
+  - A pattern that finds nothing is marked, and on the command line it means *not able to check*: a typing error must not make an empty project look clean.
+  - Nothing can be left out with a pattern. That can be added when somebody needs it.
 - **It may hold comments,** so that it can say why a rule is off. Names and values are those of the settings `cal.*`. A name that stands there twice is a mistake; so is an empty list in a rule, which could mean everything or nothing.
 - **A number range of a rule** means what `numberRanges` means: objects, and fields with such a number in any table. Both limits have to fit.
 - **None of the 14 rules has an option of its own.** The first that needs one adds it.
-- **The editor reads the file as it is saved,** and marks its mistakes then. What it offers for completion comes from a schema that refuses nothing, so that each mistake is marked once, by the code that the command line uses.
-- **In a workspace of several folders one file counts,** the one in the first folder that has it, because there is one index for all of them. The others are marked.
+- **The editor reads the file as it is saved,** and marks its mistakes then. What it offers for completion comes from a schema that refuses nothing, so that what is wrong with rules and settings is marked once, by the code that the command line uses. Broken JSON and doubled names VS Code marks as well.
+- **In a workspace of several folders one file counts,** the one in the first folder that has it, because there is one index for all of them. The others are marked. So is a file whose name is spelt with capital letters: a Linux build server would not find it. In a workspace of several folders `files` speaks only for the folder of the file; the others are read whole.
 - **`cal.problems.off` does not switch off a rule:** the build server would not know (Q-COR-5). A comment with a reason does (FMT-061).
 
 ## Reports
@@ -67,6 +74,7 @@ Paths are relative to the project, with `/`, on every system. A report holds mes
 | E1 | a project without a rule file; the same with `{}` | no rule fires, and everything else works; every rule fires |
 | E2 | a rule switched off, made an error, limited to codeunits, limited to `50000..59999` | exactly that, in the editor and on the command line |
 | E3 | an unknown rule, an unknown option, `5000..`, broken JSON | marked at its place in the editor; exit code 2, with file and line |
+| E3a | `files` with a folder, with an extension, and one that finds nothing | only those files are read, on every system the same; the last is marked, and exit code 2 |
 | E4 | the action, in a project without and with the file | a file with every rule that changes nothing about what is found; the old one stays |
 | E5 | a baseline; then lines moved, files renamed and split, blanks and case changed | nothing new |
 | E6 | a baseline; then the same mistake once more in the same function | one new finding |
@@ -104,7 +112,7 @@ New rules: only those that exist are moved, so that configuration and baseline a
 
 1. **Move the index and the search** out of the server (E15): *done* (`packages/workspace`; `dependencies.test.ts` guards what it and the core may import). The bundled programs have the same lines as before, so for the user nothing has changed. The checks of the core were not run again: its code is untouched.
 2. **Check a whole project in threads,** without configuration, and measure it (E14): *built* (`checking/` and `jobs/` in `packages/workspace/src`; the search for uses shares the work among threads in the same way). In 220 real files the threads find the same as a check of each file alone (`corpus-check`, run a second time with the folders `corpus/public` and `corpus/nav-exports`); none of them is large enough to be shared by several threads, which only a test with a generated file covers. What cannot be read is named, and an object that exists twice raises no false error. A stop within a second and the keys meanwhile (E14) are not measured yet: that comes with step 6, where a check also has to notice that files change while it runs. The time of E14 is **not proven**: on a computer where other programs used five of eight cores it took 95 s in 10,000 files and 76 s in one file, 150 s of processor time, at most 1.8 GB (`speed-check`).
-3. **The rule file:** *built* (E1 to E4; `features/rules/` and `features/checks/problem-list.ts` in the core, `session/rule-files.ts` and `handlers/settings.ts` in the server, the schema from `tools/build/rule-schema.ts`). `rules.test.ts` proves what the file says and each mistake, `rule-file.test.ts` the editor through the protocol, `check-files.test.ts` the threads, and `test-vscode` completion, marks and the action in VS Code. E2 and E3 on the command line follow with step 5.
+3. **The rule file:** *built* (E1 to E4; `features/rules/` and `features/checks/problem-list.ts` in the core, `session/rule-files.ts` and `handlers/settings.ts` in the server, the schema from `tools/build/rule-schema.ts`). `rules.test.ts` proves what the file says and each mistake, `rule-file.test.ts` the editor through the protocol, `check-files.test.ts` the threads, and `test-vscode` completion, marks and the action in VS Code. E2, E3 and E3a on the command line follow with step 5. A review found nine faults, all corrected; the worst was that a `.txt` could still be opened again in code page 850.
 4. **The baseline** (E5 to E8).
 5. **The command line and the reports** (E9 to E13), and `cal-check` in our own pipeline.
 6. **The whole project in the editor** (F-RUL-8).

@@ -4,6 +4,7 @@ import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
 import { type RuleCode, type Severity, usualSeverity } from '../checks/problem-list.ts';
+import type { TestCodeSigns } from '../checks/test-code.ts';
 import { entriesIn } from '../checks/translation-problems.ts';
 import { type NumberRanges, isOwnNumber } from '../looks/ours.ts';
 
@@ -16,6 +17,13 @@ export interface RuleSettings {
   ownNumbers: NumberRanges;
   /** A rule that is not named is on everywhere. */
   rules: { readonly [code in RuleCode]?: RuleSetting };
+}
+
+/** What a project says about itself, for the checks. */
+export interface CheckSettings {
+  testCode?: TestCodeSigns;
+  /** Undefined without a rule file: then no code rule counts (F-RUL-1). */
+  rules?: RuleSettings;
 }
 
 export const everyRule: RuleSettings = { ownNumbers: [], rules: {} };

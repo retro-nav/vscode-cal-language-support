@@ -31,14 +31,14 @@ function changeSettings(session: Session, written: WrittenSettings = {}) {
 }
 
 function takeSettings(session: Session) {
-  const { current } = session.ruleFiles;
-  session.settings = readSettings(session.written, current);
+  const { facts, rules } = session.ruleFiles;
+  session.settings = readSettings(session.written, facts, rules);
   // The editor itself opens the files, in the code page that the project names.
-  void session.connection.sendNotification('cal/encoding', { encoding: current?.encoding ?? null });
+  void session.connection.sendNotification('cal/encoding', { encoding: facts?.encoding ?? null });
 }
 
 function applySettings(session: Session) {
-  const previousEncoding = session.settings.encoding;
+  const previous = session.settings;
   takeSettings(session);
   for (const document of session.documents.values()) {
     publishProblems(session, document);
@@ -46,7 +46,7 @@ function applySettings(session: Session) {
   session.problemSearch.settingsChanged();
   session.deletedObjects.publishClosedFiles();
   session.refresher.refresh();
-  if (session.settings.encoding !== previousEncoding) {
+  if (session.settings.encoding !== previous.encoding || session.settings.files !== previous.files) {
     session.readWorkspace();
   }
 }

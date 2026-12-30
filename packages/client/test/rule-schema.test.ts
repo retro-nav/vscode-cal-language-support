@@ -1,15 +1,22 @@
 // With the schema VS Code completes and explains `cal-rules.json`. It must know what the server knows, and judge nothing itself.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { newRuleFile, readRuleFile, ruleCodes } from '@cal/core';
+import { newRuleFile, readRuleFile, reportedProblems, ruleCodes, usualSeverity } from '@cal/core';
 
 const readJson = (name: string) => JSON.parse(readFileSync(`packages/client/${name}`, 'utf8'));
 const schema = readJson('schemas/cal-rules.schema.json');
 
 test('E3: the schema offers every rule and every setting of a new rule file', () => {
   expect(Object.keys(schema.properties.rules.properties)).toEqual([...ruleCodes]);
+  for (const code of ruleCodes) {
+    const { markdownDescription } = schema.properties.rules.properties[code];
+    expect(markdownDescription, 'run `generate`').toContain(reportedProblems[code].finds);
+    expect(markdownDescription, 'run `generate`').toContain(usualSeverity(code));
+  }
   const result = readRuleFile(newRuleFile({}));
-  expect(Object.keys('file' in result ? result.file : {}).sort()).toEqual(Object.keys(schema.properties).sort());
+  expect(['files', ...Object.keys('file' in result ? result.file : {})].sort()).toEqual(
+    Object.keys(schema.properties).sort(),
+  );
 });
 
 test('E3: a mistake is marked once, by the server: the schema refuses nothing', () => {

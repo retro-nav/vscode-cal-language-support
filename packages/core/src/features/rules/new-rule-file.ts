@@ -1,13 +1,5 @@
 import { reportedProblems, ruleCodes, usualSeverity } from '../checks/problem-list.ts';
-import { ENCODINGS, type RuleFile, isNumberRange, isVersionTag } from './rule-file.ts';
-
-/** The settings `cal.*`, where anything may stand. */
-export interface WrittenProject {
-  encoding?: unknown;
-  completeWorkspace?: unknown;
-  numberRanges?: unknown;
-  tests?: { numberRanges?: unknown; versionTags?: unknown };
-}
+import { ENCODINGS, type ProjectFacts, type WrittenProject, isNumberRange, isVersionTag } from './rule-file.ts';
 
 /**
  * The text of a new rule file (F-RUL-3): what is set now, and every rule with what it finds. It says what counts without it as well, so
@@ -23,6 +15,8 @@ export function newRuleFile(written: WrittenProject): string {
 //   "commit-in-loop": "off"
 //   "commit-in-loop": { "severity": "error", "objectTypes": ["Codeunit"], "numberRanges": ["50000..59999"] }
 {
+  // Where the C/AL files are. Without this, every folder is searched for .cal, .txt and .nav.
+  // "files": ["Objects/**/*.cal"],
   // The numbers of your own objects and fields, such as "50000..99999". Rules judge nothing else. Empty: everything is yours.
   "numberRanges": ${inJson(numberRanges)},
   // Your own test code, beside what is recognised anyway: some rules do not count there.
@@ -39,7 +33,7 @@ ${rules.join(',\n')}
 }
 
 /** Without what cannot be read, which counts for nothing now either. */
-function projectOf({ encoding, completeWorkspace, numberRanges, tests }: WrittenProject): Omit<RuleFile, 'rules'> {
+function projectOf({ encoding, completeWorkspace, numberRanges, tests }: WrittenProject): ProjectFacts {
   return {
     encoding: ENCODINGS.find((known) => known === encoding) ?? 'auto',
     completeWorkspace: completeWorkspace === true,

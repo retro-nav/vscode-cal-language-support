@@ -1,5 +1,5 @@
 // Writes the schema with which VS Code completes and explains `cal-rules.json`. It accepts everything on purpose: what is wrong, the
-// language server marks, with the same code as the build server, and nobody wants to read it twice.
+// language server marks, with the same code as the build server. Broken JSON and doubled names VS Code marks by itself, with or without a schema.
 import { writeFileSync } from 'node:fs';
 import { ENCODINGS, OBJECT_TYPES, SEVERITIES } from '../../packages/core/src/features/rules/rule-file.ts';
 import { reportedProblems, ruleCodes, usualSeverity } from '../../packages/core/src/index.ts';
@@ -27,6 +27,12 @@ const schema = {
   title: 'C/AL code rules',
   description: 'Every rule is on unless this file says otherwise.',
   properties: {
+    files: {
+      markdownDescription:
+        'Where the C/AL files are, from the folder of this file on: `"Objects"` means all that is in it, `"Objects/*.cal"` only the files of that folder, `"Objects/**/*.cal"` those of its subfolders too. Without this, every folder is searched for `.cal`, `.txt` and `.nav`.',
+      defaultSnippets: [{ body: ['${1:Objects}/**/*.cal'] }],
+      items: { defaultSnippets: [{ body: '${1:Objects}/**/*.cal' }] },
+    },
     numberRanges: numberRanges(
       'The numbers of your own objects and fields, such as `"50000..99999"`. Rules judge nothing else. Empty: everything is yours.',
     ),

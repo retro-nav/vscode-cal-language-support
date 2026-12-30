@@ -193,6 +193,27 @@ const tests = {
       fs.rmSync(copy.fsPath);
     }
   },
+  async 'A10: a .txt that VS Code opens in the right code page stays in it when it becomes C/AL'() {
+    const copy = file('third.txt');
+    const target = vscode.ConfigurationTarget.Workspace;
+    const set = async (encoding) => {
+      await vscode.workspace.getConfiguration('files').update('encoding', encoding, target);
+      await vscode.workspace.getConfiguration('cal').update('encoding', encoding, target);
+    };
+    fs.copyFileSync(file('Größe, 100%/cp1252.TXT').fsPath, copy.fsPath);
+    await set('windows1252');
+    try {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
+      await until('C/AL', () => documentOf(copy)?.languageId === 'cal');
+      await sleep(2000); // by then VS Code has opened it again in its own setting for C/AL
+      await until('right letters', () => documentOf(copy)?.getText().includes('Größe'));
+      assert.equal(documentOf(copy).encoding, 'windows1252');
+    } finally {
+      await set(undefined);
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(copy.fsPath);
+    }
+  },
   async 'F-WSP-2: VS Code knows every code page that the setting offers'() {
     const offered = vscode.extensions
       .getExtension('retro-nav.cal-language')

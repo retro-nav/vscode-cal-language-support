@@ -117,7 +117,8 @@ class JsonReader {
     if (!place) {
       throw this.error('This text has no end.');
     }
-    return { is: 'text', value: this.parse(place) as string, ...place };
+    const advice = 'A \\ has a meaning of its own in a text: write it twice, or / between folders.';
+    return { is: 'text', value: this.parse(place, advice) as string, ...place };
   }
 
   private readOther(): JsonNode {
@@ -125,14 +126,21 @@ class JsonReader {
     if (!place) {
       throw this.error('A value is missing here.');
     }
-    return { is: 'other', value: this.parse(place) as number | boolean | null, ...place };
+    return {
+      is: 'other',
+      value: this.parse(place, 'This is neither a text in quotes, nor a number, nor true or false.') as
+        | number
+        | boolean
+        | null,
+      ...place,
+    };
   }
 
-  private parse(place: TextRange): unknown {
+  private parse(place: TextRange, advice: string): unknown {
     try {
       return JSON.parse(this.text.slice(place.start, place.end));
     } catch {
-      throw new JsonError('This is neither a text in quotes, nor a number, nor true or false.', place);
+      throw new JsonError(advice, place);
     }
   }
 

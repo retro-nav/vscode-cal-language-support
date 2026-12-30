@@ -22,8 +22,8 @@ const { files, failed } = await checkFiles(
 const inThreads = new Set<string>();
 const counts = new Map<string, number>();
 for (const { file, findings } of files) {
-  for (const { code, line, character, details } of findings) {
-    inThreads.add(`${file}:${line + 1}:${character + 1} ${code} ${details.join(' | ')}`);
+  for (const { code, line, character, details, severity = '' } of findings) {
+    inThreads.add(`${file}:${line + 1}:${character + 1} ${code} ${severity} ${details.join(' | ')}`);
     count(counts, code);
   }
 }
@@ -39,7 +39,10 @@ for (const { file, text } of corpusTexts(folders)) {
   const ofMeaning = [...problemsToReport(doc, new Meanings(doc, index), { rules: everyRule })].flat();
   for (const problem of [...syntaxProblems(doc), ...ofMeaning]) {
     const { line, character } = lines.position(problem.start);
-    alone.add(`${file}:${line + 1}:${character + 1} ${problem.code} ${(problem.details ?? []).join(' | ')}`);
+    const severity = ('severity' in problem && problem.severity) || '';
+    alone.add(
+      `${file}:${line + 1}:${character + 1} ${problem.code} ${severity} ${(problem.details ?? []).join(' | ')}`,
+    );
   }
 }
 index.stop();

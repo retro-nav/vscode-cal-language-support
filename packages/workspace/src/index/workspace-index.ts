@@ -45,6 +45,7 @@ export class Index implements Workspace {
   private unseen = new Set<string>();
   private folders: string[] = [];
   private encoding: string | undefined;
+  private accepts: (file: string) => boolean = () => true;
   private state: IndexState['state'] = 'none';
   private isCacheUsed = false;
   private isSaving = false;
@@ -211,13 +212,14 @@ export class Index implements Workspace {
 
   // ---- files
 
-  /** Looks through all folders. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
-  async start(folders = this.folders, encoding = this.encoding, anew = false) {
+  /** Looks through all folders for files that `accepts` wants. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
+  async start(folders = this.folders, encoding = this.encoding, anew = false, accepts = this.accepts) {
     this.drop();
     if (anew || encoding !== this.encoding) {
       this.stamps.clear();
     }
     this.folders = folders;
+    this.accepts = accepts;
     this.encoding = encoding;
     this.reader.encoding = encoding;
     this.state = folders.length ? 'reading' : 'none';
@@ -326,20 +328,21 @@ export class Index implements Workspace {
       this.forget(file); // gone again already
     } else if (stats.isDirectory()) {
       await this.walk(file, run);
-    } else if (stats.isFile() && mayBeCal(file)) {
+    } else if (stats.isFile() && mayBeCal(file) && this.accepts(file)) {
       this.want(file, stats.size);
     }
   }
 
   /** Wants every file of a folder that is not known as it is now, neither here nor in the cache. */
   private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
-    const files = await listFiles(folder, {
+    const all = await listFiles(folder, {
       isWanted: () => run === this.run,
       failed: (unreadable, error) => this.folderFailed(unreadable, error),
     });
-    if (!files) {
+    if (!all) {
       return;
     }
+    const files = all.filter(this.accepts);
     // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count (C14).
     const known = await kept;
     for (let i = 0; i < files.length; i += STAT_BATCH) {

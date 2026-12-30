@@ -1,5 +1,5 @@
 import { problemsToReport } from '@cal/core';
-import { SLICE_MS } from '@cal/workspace';
+import { SLICE_MS, fileOf } from '@cal/workspace';
 import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
 
@@ -13,6 +13,8 @@ export interface SearchedSession {
   readonly index: VersionedWorkspace & { readonly busy: boolean; ready(wait?: number): Promise<boolean> };
   readonly settings: Pick<Settings, 'testCode' | 'rules'>;
   isCurrentSource(uri: string): boolean;
+  /** The build server checks no other files, so no code rule counts in them (Q-COR-5). */
+  readonly ruleFiles: { isOfProject(file: string): boolean };
 }
 
 /**
@@ -124,9 +126,11 @@ export class ProblemSearch {
   /** False when something has changed meanwhile, so that the search is over. */
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
     const found = [];
-    const { index, settings } = this.session;
+    const { index, settings, ruleFiles } = this.session;
+    const { testCode } = settings;
+    const rules = ruleFiles.isOfProject(fileOf(document.uri)) ? settings.rules : undefined;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(index), settings)) {
+      for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules })) {
         found.push(...problems);
         if (!(await this.mayGoOn(run, generation))) {
           return false;

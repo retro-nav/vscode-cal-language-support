@@ -62,7 +62,7 @@ export function registerLifecycle(session: Session) {
     session.readWorkspace();
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    if (changes.some(({ uri }) => session.ruleFiles.isOne(uri))) {
+    if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri))) {
       ruleFileChanged(session);
     }
     void session.index.filesChanged(
@@ -102,9 +102,17 @@ function watchFiles({ connection }: Session) {
 }
 
 function followFolders(session: Session) {
-  session.connection.workspace.onDidChangeWorkspaceFolders(({ added, removed }) => {
+  const { workspace, console } = session.connection;
+  workspace.onDidChangeWorkspaceFolders(async ({ added, removed }) => {
     const gone = new Set(removed.map((folder) => folder.uri));
     session.folders = [...session.folders.filter((uri) => !gone.has(uri)), ...added.map((folder) => folder.uri)];
+    try {
+      // The event does not say in which order they stand, and the first rule file counts.
+      const folders = await workspace.getWorkspaceFolders();
+      session.folders = folders?.map((folder) => folder.uri) ?? session.folders;
+    } catch (error) {
+      console.warn(`The order of the folders is not known: ${error}`);
+    }
     ruleFileChanged(session);
     session.readWorkspace();
   });

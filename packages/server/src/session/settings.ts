@@ -2,9 +2,10 @@ import {
   type CheckSettings,
   type HintKinds,
   type NumberRanges,
+  type ProjectFacts,
   type RuleFile,
+  checkSettings,
   numberRanges,
-  testCodeSigns,
 } from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
@@ -34,12 +35,17 @@ export interface Settings extends CheckSettings {
   showsEventLenses: boolean;
   showsUseLenses: boolean;
   ownNumbers: NumberRanges;
+  /** The patterns of the project's files, one in each line; only to see whether they are others than before. */
+  files: string | undefined;
 }
 
 /** What the project says about itself in its rule file counts before the settings of the editor. */
-export function readSettings(fromEditor: WrittenSettings = {}, file?: RuleFile): Settings {
-  const written = { ...fromEditor, ...file, tests: { ...fromEditor.tests, ...file?.tests } };
-  const ownNumbers = numberRanges(written.numberRanges);
+export function readSettings(
+  fromEditor: WrittenSettings = {},
+  facts?: ProjectFacts,
+  rules?: RuleFile['rules'],
+): Settings {
+  const written = { ...fromEditor, ...facts, tests: { ...fromEditor.tests, ...facts?.tests } };
   return {
     problemsOff: new Set(written.problems?.off ?? []),
     encoding: typeof written.encoding === 'string' && written.encoding !== 'auto' ? written.encoding : undefined,
@@ -47,9 +53,9 @@ export function readSettings(fromEditor: WrittenSettings = {}, file?: RuleFile):
     hints: readHints(written.hints),
     showsEventLenses: written.lenses?.events !== false,
     showsUseLenses: written.lenses?.uses !== false,
-    ownNumbers,
-    testCode: testCodeSigns(written.tests),
-    rules: file && { ownNumbers, rules: file.rules },
+    ownNumbers: numberRanges(written.numberRanges),
+    files: facts?.files?.map(({ pattern }) => pattern).join('\n'),
+    ...checkSettings(written, rules),
   };
 }
 

@@ -2,20 +2,37 @@ import { knownCodePages } from '../../files/encoding.ts';
 import { foldCase } from '../../platform/platform.ts';
 import type { TextRange } from '../../text/text-range.ts';
 import { type RuleCode, type Severity, isRuleCode } from '../checks/problem-list.ts';
+import { testCodeSigns } from '../checks/test-code.ts';
 import { numberRange, numberRanges } from '../looks/ours.ts';
+import { patternMistake } from './file-pattern.ts';
 import { JsonError, type JsonNode, readJson } from './json-tree.ts';
-import type { RuleSetting, RuleSettings } from './rule-judge.ts';
+import type { CheckSettings, RuleSetting, RuleSettings } from './rule-judge.ts';
 
 /** Stands in the root of a project. Where it exists, every code rule is on unless it says otherwise (F-RUL-2). */
 export const RULE_FILE = 'cal-rules.json';
 
-/** What the file says. The names and values are those of the settings `cal.*`, except for the rules. */
-export interface RuleFile {
+/** With its place, so that a pattern that finds nothing can be marked later. */
+export interface WrittenPattern extends TextRange {
+  pattern: string;
+}
+/** What the file says about the project. The names and values are those of the settings `cal.*`. */
+export interface ProjectFacts {
+  /** Where the C/AL files are, from the folder of the rule file on; undefined: anywhere in it. No setting has this. */
+  files?: WrittenPattern[];
   encoding?: string;
   completeWorkspace?: boolean;
   numberRanges?: string[];
   tests?: { numberRanges?: string[]; versionTags?: string[] };
+}
+export interface RuleFile extends ProjectFacts {
   rules: RuleSettings['rules'];
+}
+/** The settings of an editor, where anything may stand. */
+export interface WrittenProject {
+  encoding?: unknown;
+  completeWorkspace?: unknown;
+  numberRanges?: unknown;
+  tests?: { numberRanges?: unknown; versionTags?: unknown };
 }
 export interface RuleFileMistake extends TextRange {
   message: string;
@@ -69,6 +86,9 @@ class RuleFileReader {
     const file: RuleFile = { rules: {} };
     this.readMembers(root, {
       $schema: () => {}, // editors look for it
+      files: (value) => {
+        file.files = this.readFiles(value);
+      },
       encoding: (value) => {
         file.encoding = this.readChoice(value, ENCODINGS);
       },
@@ -86,6 +106,26 @@ class RuleFileReader {
       },
     });
     return file;
+  }
+
+  /** One pattern may stand without brackets. */
+  private readFiles(node: JsonNode): WrittenPattern[] {
+    if (node.is !== 'text' && node.is !== 'list') {
+      this.mistake(node, 'Write a pattern in quotes, or a list of them: ["Objects/**/*.cal"].');
+      return [];
+    }
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then every folder is searched.');
+      return [];
+    }
+    return (node.is === 'text' ? [node] : node.items).flatMap((item) => {
+      const mistake = item.is === 'text' ? patternMistake(item.value) : 'Write a pattern in quotes.';
+      if (item.is !== 'text' || mistake) {
+        this.mistake(item, mistake ?? '');
+        return [];
+      }
+      return [{ pattern: item.value, start: item.start, end: item.end }];
+    });
   }
 
   private readTests(node: JsonNode): RuleFile['tests'] {
@@ -203,6 +243,12 @@ class RuleFileReader {
   private mistake({ start, end }: TextRange, message: string) {
     this.mistakes.push({ start, end, message });
   }
+}
+
+/** The one way from what is written to what the checks take, for the editor and the build server (Q-COR-5). */
+export function checkSettings({ numberRanges: own, tests }: WrittenProject, rules?: RuleFile['rules']) {
+  const ownNumbers = numberRanges(own);
+  return { testCode: testCodeSigns(tests), rules: rules && { ownNumbers, rules } } satisfies CheckSettings;
 }
 
 export function readRuleFile(text: string): RuleFileResult {

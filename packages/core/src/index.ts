@@ -41,15 +41,20 @@ export * from './features/completion/declaring.ts';
 export * from './features/fixes/quick-fixes.ts';
 export * from './features/rename/rename-edits.ts';
 export * from './features/rename/rename-target.ts';
-export { type WrittenProject, newRuleFile } from './features/rules/new-rule-file.ts';
+export { FilePattern } from './features/rules/file-pattern.ts';
+export { newRuleFile } from './features/rules/new-rule-file.ts';
 export {
+  type ProjectFacts,
   RULE_FILE,
   type RuleFile,
   type RuleFileMistake,
   type RuleFileResult,
+  type WrittenPattern,
+  type WrittenProject,
+  checkSettings,
   readRuleFile,
 } from './features/rules/rule-file.ts';
-export { type RuleSetting, type RuleSettings, everyRule } from './features/rules/rule-judge.ts';
+export { type CheckSettings, type RuleSetting, type RuleSettings, everyRule } from './features/rules/rule-judge.ts';
 export * from './features/signature/signature.ts';
 export { unproven } from './meaning/binding/call-forms.ts';
 export { identifier } from './declarations/names.ts';

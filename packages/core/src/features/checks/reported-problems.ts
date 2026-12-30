@@ -4,7 +4,7 @@ import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
 import { callProblems } from './call-problems.ts';
 import type { CodeProblem } from './code-problem.ts';
-import { RuleJudge, type RuleSettings } from '../rules/rule-judge.ts';
+import { type CheckSettings, RuleJudge } from '../rules/rule-judge.ts';
 import { obsoleteNames } from './obsolete-names.ts';
 import {
   type ReportedProblemCode,
@@ -19,7 +19,7 @@ import { Routines } from './routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from './semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
-import { TestCode, type TestCodeSigns, testCodeSigns } from './test-code.ts';
+import { TestCode, testCodeSigns } from './test-code.ts';
 import { entriesIn, optionCaptionProblems, placeholderProblems } from './translation-problems.ts';
 import { typeProblems } from './type-problems.ts';
 import { unreachableCode } from './unreachable-code.ts';
@@ -30,13 +30,6 @@ const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProble
 export interface ReportedProblem extends CodeProblem<ReportedProblemCode> {
   /** Of a code rule, as the project decides; of others `lookOf` says it. */
   severity?: Severity;
-}
-
-/** What a project says about itself. */
-export interface CheckSettings {
-  testCode?: TestCodeSigns;
-  /** Undefined without a rule file: then no code rule counts (F-RUL-1). */
-  rules?: RuleSettings;
 }
 
 /** Everything to show beside the errors of syntax, piece by piece: between two pieces the caller may do something else, or stop. */

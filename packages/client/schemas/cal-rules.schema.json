@@ -3,6 +3,23 @@
   "title": "C/AL code rules",
   "description": "Every rule is on unless this file says otherwise.",
   "properties": {
+    "files": {
+      "markdownDescription": "Where the C/AL files are, from the folder of this file on: `\"Objects\"` means all that is in it, `\"Objects/*.cal\"` only the files of that folder, `\"Objects/**/*.cal\"` those of its subfolders too. Without this, every folder is searched for `.cal`, `.txt` and `.nav`.",
+      "defaultSnippets": [
+        {
+          "body": [
+            "${1:Objects}/**/*.cal"
+          ]
+        }
+      ],
+      "items": {
+        "defaultSnippets": [
+          {
+            "body": "${1:Objects}/**/*.cal"
+          }
+        ]
+      }
+    },
     "numberRanges": {
       "markdownDescription": "The numbers of your own objects and fields, such as `\"50000..99999\"`. Rules judge nothing else. Empty: everything is yours.",
       "items": {

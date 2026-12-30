@@ -58,6 +58,22 @@ class Project {
     await this.editor.sendNotification('initialized', {});
     await waitUntilRead(this.editor);
   }
+  async startWith(uris: string[]) {
+    await this.editor.sendRequest('initialize', {
+      processId: null,
+      rootUri: null,
+      capabilities: { workspace: { workspaceFolders: true } },
+      workspaceFolders: uris.map((uri) => ({ uri, name: 'x' })),
+    });
+    await this.editor.sendNotification('initialized', {});
+    await waitUntilRead(this.editor);
+  }
+  async removeFolder() {
+    removeFolder(this.folders[0]);
+    await this.editor.sendNotification('workspace/didChangeWatchedFiles', {
+      changes: [{ uri: pathToFileURL(this.folders[0]).href, type: 3 }],
+    });
+  }
   path(folder = 0) {
     return join(this.folders[folder], 'cal-rules.json');
   }
@@ -169,10 +185,107 @@ test('E3: mistakes are marked in the file; until they are repaired no rule count
   await opened.save('{ "rules": { "commit-in-loop": "warning" } }');
   await opened.marks(0);
   await opened.shows([ALWAYS, RULE]);
-  await opened.save('{ "rules": ');
+  await opened.save('\ufeff{ "rules": ');
   await opened.marks(1);
   await opened.shows([ALWAYS]);
   await opened.remove();
+  await opened.marks(0);
+});
+
+test('F-RUL-2: a mistake does not change the code page, and an index in the wrong one, until the file is right again', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{ "encoding": "cp852" }');
+  await opened.start();
+  await opened.save('{ "encoding": "cp852", }');
+  await opened.marks(1);
+  await opened.save('{}');
+  await opened.marks(0);
+  expect(opened.encodings).toEqual(['cp852', 'cp852', null]);
+});
+
+test('E3: a byte order mark moves no mark', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '\ufeff{ "rules": { "nope": "off" } }');
+  await opened.start();
+  await opened.marks(1);
+  expect(opened.diagnostics(opened.uri())[0].range.start).toEqual({ line: 0, character: 13 });
+});
+
+test('Q-COR-4: a file spelt otherwise, which a Linux build server would not find, does not count and says so', async () => {
+  const opened = projectWith();
+  const path = opened.path().replace('cal-rules', 'Cal-Rules');
+  writeFileSync(path, '{}');
+  await opened.start();
+  await opened.open();
+  const marks = () => opened.diagnostics(pathToFileURL(path).href).map(({ message }) => message);
+  await expect.poll(marks, { timeout: 5000 }).toEqual([expect.stringContaining('small letters')]);
+  await opened.shows([ALWAYS]);
+});
+
+test('F-RUL-2: the order of the folders decides, also when one is added in front', async () => {
+  const opened = projectWith({ folders: 2 });
+  const [first, second] = [0, 1].map((folder) => ({
+    uri: opened.uri(folder).replace('/cal-rules.json', ''),
+    name: 'x',
+  }));
+  writeFileSync(opened.path(0), '{}');
+  writeFileSync(opened.path(1), `{ "rules": { "${RULE}": "off" } }`);
+  opened.editor.onRequest('workspace/workspaceFolders', () => [first, second]);
+  await opened.startWith([second.uri]);
+  await opened.open();
+  await opened.shows([ALWAYS]);
+  await opened.editor.sendNotification('workspace/didChangeWorkspaceFolders', {
+    event: { added: [first], removed: [] },
+  });
+  await opened.shows([ALWAYS, RULE]);
+  await opened.marks(1, 1);
+});
+
+test('F-RUL-1: a folder that is deleted takes its rules along', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{}');
+  await opened.start();
+  await opened.open('untitled.cal');
+  await opened.shows([ALWAYS, RULE], 'untitled.cal');
+  await opened.removeFolder();
+  await opened.shows([ALWAYS], 'untitled.cal');
+});
+
+test('F-RUL-2, F-WSP-4: only the files that the project names are read and judged', async () => {
+  const opened = projectWith();
+  const objects = opened.path().replace('cal-rules.json', 'Objects');
+  const old = opened.path().replace('cal-rules.json', 'Old');
+  for (const folder of [objects, old]) {
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'one.cal'), codeunit(folder === old ? 50002 : 50001, 'One'));
+  }
+  const files = async () =>
+    (await opened.editor.sendRequest<{ index: { files: number } }>('cal/state', {})).index.files;
+  const reads = (count: number) => expect.poll(files, { timeout: 5000 }).toBe(count);
+  writeFileSync(opened.path(), '{ "files": "Objects/*.cal" }');
+  await opened.start();
+  await reads(1);
+  await opened.open('Old/one.cal', codeunit(50002));
+  await opened.open('Objects/one.cal', codeunit(50001));
+  await opened.shows([ALWAYS, RULE], 'Objects/one.cal');
+  await opened.shows([ALWAYS], 'Old/one.cal');
+  writeFileSync(join(old, 'two.cal'), codeunit(50003));
+  writeFileSync(join(objects, 'two.cal'), codeunit(50004));
+  await opened.editor.sendNotification('workspace/didChangeWatchedFiles', {
+    changes: ['Old/two.cal', 'Objects/two.cal'].map((name) => ({ uri: opened.uriOf(name), type: 1 })),
+  });
+  await reads(2);
+  await opened.save('{}');
+  await reads(4);
+  await opened.shows([ALWAYS, RULE], 'Old/one.cal');
+  await opened.save('{ "files": ["Objects", "Object/*.cal"] }');
+  await reads(2);
+  await opened.marks(1);
+  expect(opened.diagnostics(opened.uri())[0]).toMatchObject({
+    range: { start: { line: 0, character: 23 }, end: { line: 0, character: 37 } },
+    message: 'No C/AL file fits this.',
+  });
+  await opened.save('{ "files": ["Objects"] }');
   await opened.marks(0);
 });
 

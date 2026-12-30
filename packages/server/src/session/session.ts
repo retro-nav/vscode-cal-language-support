@@ -91,6 +91,9 @@ export class Session {
           this.refresher.schedule();
           this.problemSearch.schedule();
           this.deletedObjects.schedule();
+          if (index.status.state === 'ready') {
+            this.ruleFiles.filesRead(index.paths());
+          }
         }
       },
       folder,
@@ -100,7 +103,8 @@ export class Session {
   }
 
   readWorkspace({ again = false } = {}) {
-    void this.index.start(this.localFolders(), this.settings.encoding, again);
+    const { ruleFiles, settings } = this;
+    void this.index.start(this.localFolders(), settings.encoding, again, (file) => ruleFiles.isOfProject(file));
   }
 
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */

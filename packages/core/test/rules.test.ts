@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import {
   CalDocument,
+  FilePattern,
   Meanings,
   type RuleFile,
   type RuleSettings,
@@ -103,7 +104,7 @@ test.each<[string, string, (string | undefined)[]]>([
   ['only in codeunits', '{ "objectTypes": ["codeunit"] }', ['hint']],
   ['only in some numbers', '{ "numberRanges": ["50000..59999"], "severity": "warning" }', ['warning']],
   ['only one number', '{ "numberRanges": ["18"] }', ['hint']],
-  ['nowhere', '{ "numberRanges": ["1"] }', []],
+  ['nowhere', '{ "numberRanges": ["2"] }', []],
 ])('E2, F-RUL-2: a rule that is %s', (_, setting, wanted) => {
   const text = codeunit(50000) + table(18, 1);
   // The field of table 18 has the same loop as its function, so this looks at the functions alone.
@@ -118,6 +119,8 @@ test('F-RUL-2: only what is ours is judged, also a field of ours in the table of
   expect(judged(table(18, 1, 50001, 2), own)).toEqual(['hint']);
   expect(judged(table(18, 1, 2), own)).toEqual([]);
   expect(judged(table(50000, 1, 2), own)).toHaveLength(3);
+  const ofRule = settings(`{ "rules": { "commit-in-loop": { "numberRanges": ["50000..50099"] } } }`);
+  expect(judged(table(18, 1, 50001, 2), ofRule)).toEqual(['hint']);
 });
 
 test('F-RUL-2: the file also says what else both sides have to know, and may explain itself', () => {
@@ -157,6 +160,18 @@ test.each<[string, string, RegExp]>([
   ['{ "completeWorkspace": "yes" }', '"yes"', /true or false/],
   ['{ "rule": {} }', '"rule"', /rules/],
   ['[]', '[]', /braces/],
+  ['{ "files": [] }', '[]', /every folder/],
+  ['{ "files": 1 }', '1', /in quotes/],
+  ['{ "files": ["Objects", 1] }', '1', /in quotes/],
+  ['{ "files": "Objects\\*.cal" }', '"Objects\\*.cal"', /between folders/],
+  ['{ "files": "Objects\\\\*.cal" }', '"Objects\\\\*.cal"', /Write \//],
+  ['{ "files": "../Objects" }', '"../Objects"', /outside/],
+  ['{ "files": "C:/Objects" }', '"C:/Objects"', /outside/],
+  ['{ "files": "!Old" }', '"!Old"', /left out/],
+  ['{ "files": "*.{cal,txt}" }', '"*.{cal,txt}"', /several patterns/],
+  ['{ "files": "Objects**" }', '"Objects**"', /alone/],
+  ['{ "files": "Objects/*.al" }', '"Objects/*.al"', /\.al are never/],
+  ['{ "files": " " }', '" "', /folder or a pattern/],
   ['', '', /missing/],
   ['{ "rules": {', '{', /name in quotes/],
   ['{ "encoding": cp850 }', 'cp850', /neither/],
@@ -174,6 +189,45 @@ test('E3: every mistake is found, and a file with one says nothing at all', () =
   const text = '{ "encoding": "x", "rules": { "a": "off", "commit-in-loop": "b" } }';
   expect(mistakesIn(text).map(([marked]) => marked)).toEqual(['"x"', '"a"', '"b"']);
   expect(readRuleFile(text)).not.toHaveProperty('file');
+});
+
+const PATHS = [
+  'a.cal',
+  'Objects/COD1.CAL',
+  'Objects/t1.txt',
+  'Objects/Sales/COD2.cal',
+  'Objects2/b.cal',
+  'x/Objects/c.cal',
+];
+test.each<[string, string[]]>([
+  ['Objects/*.cal', ['Objects/COD1.CAL']],
+  ['Objects/**/*.cal', ['Objects/COD1.CAL', 'Objects/Sales/COD2.cal']],
+  ['objects', ['Objects/COD1.CAL', 'Objects/t1.txt', 'Objects/Sales/COD2.cal']],
+  ['./Objects/', ['Objects/COD1.CAL', 'Objects/t1.txt', 'Objects/Sales/COD2.cal']],
+  ['Objects/*', ['Objects/COD1.CAL', 'Objects/t1.txt']],
+  ['Objects/**', ['Objects/COD1.CAL', 'Objects/t1.txt', 'Objects/Sales/COD2.cal']],
+  ['**/Objects/*.cal', ['Objects/COD1.CAL', 'x/Objects/c.cal']],
+  ['Objects/COD?.cal', ['Objects/COD1.CAL']],
+  ['Objects/COD1.cal', ['Objects/COD1.CAL']],
+  ['*.cal', ['a.cal']],
+  ['.', PATHS],
+  ['Object', []],
+])('F-RUL-2: the files of "%s"', (pattern, wanted) => {
+  expect(read(JSON.stringify({ files: pattern })).files?.map((written) => written.pattern)).toEqual([pattern]);
+  expect(PATHS.filter((path) => new FilePattern(pattern).fits(path))).toEqual(wanted);
+});
+
+test('Q-COR-3: a pattern of many wildcards takes no time', () => {
+  const start = performance.now();
+  expect(
+    new FilePattern(`${'**/a/'.repeat(12)}${'*a'.repeat(20)}*.cal`).fits(`${'a/'.repeat(40)}${'a'.repeat(60)}`),
+  ).toBe(false);
+  expect(performance.now() - start).toBeLessThan(1000);
+});
+
+test('Q-COR-4: signs in names of files mean themselves, and letters may be written in two ways', () => {
+  expect(new FilePattern('Gr\u00f6\u00dfe (100%) [a]+$/*.cal').fits('Gro\u0308\u00dfe (100%) [a]+$/x.cal')).toBe(true);
+  expect(new FilePattern('a.cal').fits('abcal')).toBe(false);
 });
 
 test('E4, F-RUL-3: a new file names every rule, and finds what an empty one finds', () => {

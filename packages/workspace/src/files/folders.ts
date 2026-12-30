@@ -5,6 +5,8 @@ import { isHidden, mayBeCal, normalized } from './paths.ts';
 export interface ListingEvents {
   /** False when nobody needs the list any more. */
   isWanted(): boolean;
+  /** False for a folder that nobody needs to look into. */
+  mayHold(folder: string): boolean;
   /** This folder could not be read; the others are. */
   failed(folder: string, error: unknown): void;
 }
@@ -22,19 +24,28 @@ export async function listFiles(root: string, events: ListingEvents): Promise<st
       return undefined;
     }
     for (const entry of entries) {
-      addEntry(join(folder, entry.name), entry, { folders, files });
+      addEntry(join(folder, entry.name), entry, { folders, files, mayHold: events.mayHold });
     }
   }
   return files;
 }
 
+interface Listed {
+  folders: string[];
+  files: string[];
+  mayHold(folder: string): boolean;
+}
+
 /** Links are not followed: they may lead in circles. */
-function addEntry(path: string, entry: Dirent, { folders, files }: { folders: string[]; files: string[] }) {
+function addEntry(path: string, entry: Dirent, { folders, files, mayHold }: Listed) {
   if (isHidden(entry.name)) {
     return;
   }
   if (entry.isDirectory()) {
-    folders.push(normalized(path));
+    const folder = normalized(path);
+    if (mayHold(folder)) {
+      folders.push(folder);
+    }
   } else if (entry.isFile() && mayBeCal(entry.name)) {
     files.push(normalized(path));
   }

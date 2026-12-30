@@ -38,7 +38,6 @@ function takeSettings(session: Session) {
 }
 
 function applySettings(session: Session) {
-  const previous = session.settings;
   takeSettings(session);
   for (const document of session.documents.values()) {
     publishProblems(session, document);
@@ -46,7 +45,5 @@ function applySettings(session: Session) {
   session.problemSearch.settingsChanged();
   session.deletedObjects.publishClosedFiles();
   session.refresher.refresh();
-  if (session.settings.encoding !== previous.encoding || session.settings.files !== previous.files) {
-    session.readWorkspace();
-  }
+  session.readWorkspaceIfChanged();
 }

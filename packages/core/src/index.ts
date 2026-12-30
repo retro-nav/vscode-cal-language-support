@@ -41,7 +41,7 @@ export * from './features/completion/declaring.ts';
 export * from './features/fixes/quick-fixes.ts';
 export * from './features/rename/rename-edits.ts';
 export * from './features/rename/rename-target.ts';
-export { FilePattern } from './features/rules/file-pattern.ts';
+export { FilePattern, pathParts } from './features/rules/file-pattern.ts';
 export { newRuleFile } from './features/rules/new-rule-file.ts';
 export {
   type ProjectFacts,

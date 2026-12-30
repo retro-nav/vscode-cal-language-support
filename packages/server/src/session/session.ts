@@ -53,6 +53,8 @@ export class Session {
   settings: Settings = readSettings();
   support: ClientSupport = readClientSupport();
   folders: string[] = [];
+  /** The settings with which the workspace was read last. */
+  private readAs = '';
   index: Index;
 
   constructor(
@@ -92,7 +94,7 @@ export class Session {
           this.problemSearch.schedule();
           this.deletedObjects.schedule();
           if (index.status.state === 'ready') {
-            this.ruleFiles.filesRead(index.paths());
+            this.ruleFiles.filesRead(index.paths(), index.unread());
           }
         }
       },
@@ -102,9 +104,20 @@ export class Session {
     reportProgress = showProgress(this.connection, index, () => this.support.progress);
   }
 
+  /** After other settings: reads again only if they change which files are read, or how. */
+  readWorkspaceIfChanged() {
+    if (this.readingKey !== this.readAs) {
+      this.readWorkspace();
+    }
+  }
+
+  private get readingKey(): string {
+    return `${this.settings.encoding} ${this.ruleFiles.choiceKey}`;
+  }
+
   readWorkspace({ again = false } = {}) {
-    const { ruleFiles, settings } = this;
-    void this.index.start(this.localFolders(), settings.encoding, again, (file) => ruleFiles.isOfProject(file));
+    this.readAs = this.readingKey;
+    void this.index.start(this.localFolders(), this.settings.encoding, again, this.ruleFiles.choice);
   }
 
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */

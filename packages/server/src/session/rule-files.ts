@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, sep } from 'node:path';
+import { join } from 'node:path';
 import {
-  FilePattern,
   Lines,
   RULE_FILE,
   type ProjectFacts,
@@ -12,12 +11,12 @@ import {
   newRuleFile,
   readRuleFile,
 } from '@cal/core';
-import { fileOf, isInside } from '@cal/workspace';
+import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside } from '@cal/workspace';
 import { type Connection, type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
 
 /** What stands in a rule file, or why it cannot count. */
-type Content = { text: string } | { failure: string };
+type Content = { text: string } | { failure: string } | { misspelt: true };
 
 /** The answer to who wants a rule file. */
 export interface CreatedRuleFile {
@@ -36,7 +35,8 @@ export class RuleFiles {
   /** The text of each rule file that exists, or the reason why it cannot be read. */
   private found = new Map<string, Content>();
   private marked: string[] = [];
-  private patterns: { written: WrittenPattern; pattern: FilePattern }[] = [];
+  /** Undefined when the file names no patterns. */
+  private project: ProjectFiles | undefined;
   /** The patterns that find no C/AL, once every file is read. */
   private idle: WrittenPattern[] = [];
   /** Which file `facts` are from. */
@@ -69,27 +69,32 @@ export class RuleFiles {
     return true;
   }
 
-  /** Does the project say that this file is part of it? It speaks only for its own folder. */
-  isOfProject(file: string): boolean {
-    const path = this.pathInProject(file);
-    return !this.patterns.length || path === undefined || this.patterns.some(({ pattern }) => pattern.fits(path));
-  }
-
   /** `files` are all that hold C/AL. A pattern that finds none, as after a typing error, would make an empty project look clean. */
-  filesRead(files: string[]) {
-    const paths = this.patterns.length ? files.map((file) => this.pathInProject(file)) : [];
-    const idle = this.patterns
-      .filter(({ pattern }) => !paths.some((path) => path !== undefined && pattern.fits(path)))
-      .map(({ written }) => written);
+  filesRead(files: string[], unread: string[]) {
+    const areIdle = this.project?.areIdle(files, unread) ?? [];
+    const idle = (this.facts?.files ?? []).filter((_, i) => areIdle[i]);
     if (idle.length || this.idle.length) {
       this.idle = idle;
       this.judge();
     }
   }
 
-  private pathInProject(file: string): string | undefined {
-    const root = this.source && dirname(this.source);
-    return root && isInside(file, root) ? file.slice(root.length).split(sep).filter(Boolean).join('/') : undefined;
+  /** Which files are read. */
+  get choice(): FileChoice {
+    return this.project ?? everyFile;
+  }
+
+  /** Another text means that `choice` may be another one. */
+  get choiceKey(): string {
+    return this.project ? JSON.stringify([this.source, this.facts?.files?.map(({ pattern }) => pattern)]) : '';
+  }
+
+  /** For the problem report. */
+  get state(): 'none' | 'counts' | 'has mistakes' {
+    if (this.rules) {
+      return 'counts';
+    }
+    return this.source ? 'has mistakes' : 'none';
   }
 
   /** Writes a file into the first folder, unless there is one in any of them. Undefined without a folder on this computer. */
@@ -113,25 +118,18 @@ export class RuleFiles {
 
   /** The first one counts for the whole workspace, because there is one index and one list of problems for all of it. */
   private judge() {
-    const marks = new Map<string, Diagnostic[]>();
-    const [counting, ...others] = this.found;
+    const counting = [...this.found].find(([, content]) => !('misspelt' in content));
     if (counting?.[0] !== this.source) {
       this.facts = undefined;
     }
     this.source = counting?.[0];
     this.rules = undefined;
-    if (counting) {
-      marks.set(counting[0], this.take(counting[1]));
+    const marks = new Map<string, Diagnostic[]>();
+    for (const [path, content] of this.found) {
+      marks.set(path, path === this.source ? this.take(content) : [toWarning(content, this.source)]);
     }
-    this.patterns = (this.facts?.files ?? []).map((written) => ({
-      written,
-      pattern: new FilePattern(written.pattern),
-    }));
-    for (const [path, content] of others) {
-      const message = `This file does not count: a workspace has one, and that is ${counting[0]}.`;
-      const text = 'text' in content ? content.text : '';
-      marks.set(path, [toDiagnostic({ start: 0, end: 1, message }, new Lines(text), DiagnosticSeverity.Warning)]);
-    }
+    const patterns = this.facts?.files?.map(({ pattern }) => pattern);
+    this.project = this.source && patterns ? new ProjectFiles(this.source, patterns, this.folders()) : undefined;
     for (const path of new Set([...this.marked, ...marks.keys()])) {
       void this.connection.sendDiagnostics({ uri: uriOf(path), diagnostics: marks.get(path) ?? [] });
     }
@@ -139,6 +137,9 @@ export class RuleFiles {
   }
 
   private take(content: Content): Diagnostic[] {
+    if ('misspelt' in content) {
+      return [];
+    }
     if ('failure' in content) {
       return [toDiagnostic({ start: 0, end: 0, message: content.failure }, new Lines(''))];
     }
@@ -153,12 +154,20 @@ export class RuleFiles {
   }
 }
 
+function toWarning(content: Content, counting: string | undefined): Diagnostic {
+  const reason =
+    'misspelt' in content
+      ? `its name has to be ${RULE_FILE}, in small letters`
+      : `a workspace has one, and that is ${counting}`;
+  const place = { start: 0, end: 0, message: `This file does not count: ${reason}.` };
+  return toDiagnostic(place, new Lines(''), DiagnosticSeverity.Warning);
+}
+
 /** At most one that counts. On Windows and Mac a file is found under any spelling, on a Linux build server only under its own. */
 function ruleFilesIn(folder: string): [string, Content][] {
   const names = namesIn(folder).filter((name) => name.toLowerCase() === RULE_FILE);
   if (names.length && !names.includes(RULE_FILE)) {
-    const failure = `This file does not count: its name has to be ${RULE_FILE}, in small letters.`;
-    return [[join(folder, names[0]), { failure }]];
+    return [[join(folder, names[0]), { misspelt: true }]];
   }
   return names.length ? [[join(folder, RULE_FILE), contentOf(join(folder, RULE_FILE))]] : [];
 }

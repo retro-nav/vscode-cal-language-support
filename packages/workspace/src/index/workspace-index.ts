@@ -5,6 +5,7 @@ import { type Kept, loadCache, saveCache } from './cache.ts';
 import { FileReader, type ReadFile } from '../reading/file-reader.ts';
 import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
 import { listFiles } from '../files/folders.ts';
+import { type FileChoice, everyFile } from '../files/project-files.ts';
 import { fileOf, foldersAround, isHidden, isInside, mayBeCal } from '../files/paths.ts';
 import type { Stamp } from '../reading/worker.ts';
 
@@ -45,7 +46,7 @@ export class Index implements Workspace {
   private unseen = new Set<string>();
   private folders: string[] = [];
   private encoding: string | undefined;
-  private accepts: (file: string) => boolean = () => true;
+  private choice: FileChoice = everyFile;
   private state: IndexState['state'] = 'none';
   private isCacheUsed = false;
   private isSaving = false;
@@ -212,14 +213,14 @@ export class Index implements Workspace {
 
   // ---- files
 
-  /** Looks through all folders for files that `accepts` wants. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
-  async start(folders = this.folders, encoding = this.encoding, anew = false, accepts = this.accepts) {
+  /** Looks through all folders for the files of `choice`. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
+  async start(folders = this.folders, encoding = this.encoding, anew = false, choice = this.choice) {
     this.drop();
     if (anew || encoding !== this.encoding) {
       this.stamps.clear();
     }
     this.folders = folders;
-    this.accepts = accepts;
+    this.choice = choice;
     this.encoding = encoding;
     this.reader.encoding = encoding;
     this.state = folders.length ? 'reading' : 'none';
@@ -245,7 +246,7 @@ export class Index implements Workspace {
   private forgetUnseen() {
     const away = [...this.unreadable].map((folder) => folder + sep);
     for (const file of this.unseen) {
-      if (!away.some((folder) => file.startsWith(folder))) {
+      if (!this.choice.accepts(file) || !away.some((folder) => file.startsWith(folder))) {
         this.forget(file);
       }
     }
@@ -288,6 +289,10 @@ export class Index implements Workspace {
       this.settle();
     }
   }
+  /** Would this file be read if it were C/AL? */
+  includes(file: string): boolean {
+    return this.covers(file) && mayBeCal(file) && this.choice.accepts(file);
+  }
   /** Is this file or folder in the workspace, and not hidden? */
   private covers(file: string) {
     return this.folders.some(
@@ -327,8 +332,10 @@ export class Index implements Workspace {
     if (!stats) {
       this.forget(file); // gone again already
     } else if (stats.isDirectory()) {
-      await this.walk(file, run);
-    } else if (stats.isFile() && mayBeCal(file) && this.accepts(file)) {
+      if (this.choice.mayHold(file)) {
+        await this.walk(file, run);
+      }
+    } else if (stats.isFile() && this.includes(file)) {
       this.want(file, stats.size);
     }
   }
@@ -337,12 +344,13 @@ export class Index implements Workspace {
   private async walk(folder: string, run: number, kept?: Promise<Map<string, Kept>>): Promise<void> {
     const all = await listFiles(folder, {
       isWanted: () => run === this.run,
+      mayHold: (inner) => this.choice.mayHold(inner),
       failed: (unreadable, error) => this.folderFailed(unreadable, error),
     });
     if (!all) {
       return;
     }
-    const files = all.filter(this.accepts);
+    const files = all.filter((file) => this.choice.accepts(file));
     // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count (C14).
     const known = await kept;
     for (let i = 0; i < files.length; i += STAT_BATCH) {

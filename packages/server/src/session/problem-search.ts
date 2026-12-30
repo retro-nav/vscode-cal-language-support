@@ -10,11 +10,13 @@ const READING_MS = 1000;
 /** What the search needs from the session. */
 export interface SearchedSession {
   readonly documents: ReadonlyMap<string, OpenDocument>;
-  readonly index: VersionedWorkspace & { readonly busy: boolean; ready(wait?: number): Promise<boolean> };
+  readonly index: VersionedWorkspace & {
+    readonly busy: boolean;
+    ready(wait?: number): Promise<boolean>;
+    includes(file: string): boolean;
+  };
   readonly settings: Pick<Settings, 'testCode' | 'rules'>;
   isCurrentSource(uri: string): boolean;
-  /** The build server checks no other files, so no code rule counts in them (Q-COR-5). */
-  readonly ruleFiles: { isOfProject(file: string): boolean };
 }
 
 /**
@@ -126,9 +128,9 @@ export class ProblemSearch {
   /** False when something has changed meanwhile, so that the search is over. */
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
     const found = [];
-    const { index, settings, ruleFiles } = this.session;
+    const { index, settings } = this.session;
     const { testCode } = settings;
-    const rules = ruleFiles.isOfProject(fileOf(document.uri)) ? settings.rules : undefined;
+    const rules = this.isChecked(document.uri) ? settings.rules : undefined;
     try {
       for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules })) {
         found.push(...problems);
@@ -142,6 +144,11 @@ export class ProblemSearch {
     document.keepProblems(found, generation);
     this.publish(document);
     return true;
+  }
+
+  /** The build server checks no other files, so no code rule counts in them (Q-COR-5). What was never saved has no place yet. */
+  private isChecked(uri: string): boolean {
+    return uri.startsWith('untitled:') || this.session.index.includes(fileOf(uri));
   }
 
   /** Lets keys through when the slice is over, and waits while files are read. One slice may hold several small documents. */

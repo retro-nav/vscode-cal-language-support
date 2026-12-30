@@ -117,7 +117,8 @@ class JsonReader {
     if (!place) {
       throw this.error('This text has no end.');
     }
-    const advice = 'A \\ has a meaning of its own in a text: write it twice, or / between folders.';
+    const advice =
+      'A \\ has a meaning of its own in a text: write it twice, or / between folders. A tab is written as \\t.';
     return { is: 'text', value: this.parse(place, advice) as string, ...place };
   }
 

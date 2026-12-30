@@ -289,6 +289,64 @@ test('F-RUL-2, F-WSP-4: only the files that the project names are read and judge
   await opened.marks(0);
 });
 
+const write = (folder: string, name: string, id: number) => {
+  mkdirSync(join(folder, name, '..'), { recursive: true });
+  writeFileSync(join(folder, name), codeunit(id, `Case ${id}`));
+};
+const readFiles = async ({ editor }: Project) =>
+  (await editor.sendRequest<{ index: { files: number } }>('cal/state', {})).index.files;
+
+test('F-RUL-2: `files` speaks for the folder of its rule file, also when another file with the same words counts', async () => {
+  const opened = projectWith({ folders: 2 });
+  const folders = [0, 1].map((folder) => join(opened.path(folder), '..'));
+  for (const [i, folder] of folders.entries()) {
+    writeFileSync(opened.path(i), '{ "files": "Objects" }');
+    write(folder, 'Objects/a.cal', 50100 + i);
+    for (let n = 0; n < 2 + i; n++) {
+      write(folder, `Old/${n}.cal`, 50200 + 10 * i + n);
+    }
+  }
+  await opened.start();
+  await expect.poll(() => readFiles(opened), { timeout: 5000 }).toBe(1 + 4);
+  await opened.remove(0);
+  await expect.poll(() => readFiles(opened), { timeout: 5000 }).toBe(3 + 1);
+});
+
+test('F-RUL-2: a mistake does not change which files are read', async () => {
+  const opened = projectWith();
+  write(join(opened.path(), '..'), 'Objects/a.cal', 50001);
+  write(join(opened.path(), '..'), 'Old/a.cal', 50002);
+  writeFileSync(opened.path(), '{ "files": "Objects" }');
+  await opened.start();
+  await opened.save('{ "files": "Objects", }');
+  await opened.marks(1);
+  await waitUntilRead(opened.editor);
+  expect(await readFiles(opened)).toBe(1);
+});
+
+test('Q-COR-4: a file spelt otherwise does not keep the right one of the next folder from counting', async () => {
+  const opened = projectWith({ folders: 2 });
+  writeFileSync(opened.path(0).replace('cal-rules', 'Cal-Rules'), '{}');
+  writeFileSync(opened.path(1), '{}');
+  await opened.start();
+  await opened.open();
+  await opened.shows([ALWAYS, RULE]);
+  expect(opened.diagnostics(opened.uri(1))).toEqual([]);
+});
+
+test.each(['.history/a.cal', 'node_modules/a.cal', '../outside.cal', 'a.bak'])(
+  'Q-COR-5: no code rule counts in %s, which the build server does not read',
+  async (name) => {
+    const opened = projectWith();
+    writeFileSync(opened.path(), '{}');
+    await opened.start();
+    await opened.open(name);
+    await opened.open('last.cal', codeunit(50001));
+    await opened.shows([ALWAYS, RULE], 'last.cal');
+    await opened.shows([ALWAYS], name);
+  },
+);
+
 test('E3, E9: a rule file that cannot be read is marked, too', async () => {
   const opened = projectWith();
   mkdirSync(opened.path());

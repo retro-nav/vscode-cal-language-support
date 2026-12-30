@@ -23,6 +23,7 @@ function sessionWith(...documents: OpenDocument[]) {
       return !index.busy && index.isRead;
     }),
     currentGeneration: () => index.generation,
+    includes: () => true,
     object: () => undefined,
     named: () => undefined,
   };
@@ -31,7 +32,6 @@ function sessionWith(...documents: OpenDocument[]) {
     documents: new Map(documents.map((open) => [open.uri, open])),
     settings: readSettings(),
     isCurrentSource: () => true,
-    ruleFiles: { isOfProject: () => true },
   };
   const published: string[] = [];
   const failures: unknown[] = [];

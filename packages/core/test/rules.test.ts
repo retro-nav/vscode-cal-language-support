@@ -11,6 +11,7 @@ import {
   isRuleCode,
   newRuleFile,
   numberRanges,
+  pathParts,
   problemsToReport,
   readRuleFile,
   reportedProblems,
@@ -165,6 +166,7 @@ test.each<[string, string, RegExp]>([
   ['{ "files": ["Objects", 1] }', '1', /in quotes/],
   ['{ "files": "Objects\\*.cal" }', '"Objects\\*.cal"', /between folders/],
   ['{ "files": "Objects\\\\*.cal" }', '"Objects\\\\*.cal"', /Write \//],
+  ['{ "files": "Objects\\nav" }', '"Objects\\nav"', /Write \//],
   ['{ "files": "../Objects" }', '"../Objects"', /outside/],
   ['{ "files": "C:/Objects" }', '"C:/Objects"', /outside/],
   ['{ "files": "!Old" }', '"!Old"', /left out/],
@@ -209,25 +211,43 @@ test.each<[string, string[]]>([
   ['**/Objects/*.cal', ['Objects/COD1.CAL', 'x/Objects/c.cal']],
   ['Objects/COD?.cal', ['Objects/COD1.CAL']],
   ['Objects/COD1.cal', ['Objects/COD1.CAL']],
+  ['Objects/*/', ['Objects/Sales/COD2.cal']],
+  ['Objects/*/*.cal', ['Objects/Sales/COD2.cal']],
+  ['Objects/Sales*', []],
   ['*.cal', ['a.cal']],
   ['.', PATHS],
   ['Object', []],
 ])('F-RUL-2: the files of "%s"', (pattern, wanted) => {
   expect(read(JSON.stringify({ files: pattern })).files?.map((written) => written.pattern)).toEqual([pattern]);
-  expect(PATHS.filter((path) => new FilePattern(pattern).fits(path))).toEqual(wanted);
+  expect(PATHS.filter((path) => new FilePattern(pattern).fits(pathParts(path)))).toEqual(wanted);
+});
+
+test.each<[string, string[]]>([
+  ['Objects/*.cal', ['', 'Objects']],
+  ['Objects', ['', 'Objects', 'Objects/Sales']],
+  ['Objects/*/', ['', 'Objects', 'Objects/Sales']],
+  ['**/Objects/*.cal', ['', 'Objects', 'Objects/Sales', 'Old']],
+  ['*.cal', ['']],
+])('F-WSP-4: the folders that files of "%s" may be in', (pattern, wanted) => {
+  const folders = ['', 'Objects', 'Objects/Sales', 'Old'];
+  expect(folders.filter((folder) => new FilePattern(pattern).mayFitIn(pathParts(folder)))).toEqual(wanted);
 });
 
 test('Q-COR-3: a pattern of many wildcards takes no time', () => {
   const start = performance.now();
   expect(
-    new FilePattern(`${'**/a/'.repeat(12)}${'*a'.repeat(20)}*.cal`).fits(`${'a/'.repeat(40)}${'a'.repeat(60)}`),
+    new FilePattern(`${'**/a/'.repeat(12)}${'*a'.repeat(20)}*.cal`).fits(
+      pathParts(`${'a/'.repeat(40)}${'a'.repeat(60)}`),
+    ),
   ).toBe(false);
   expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('Q-COR-4: signs in names of files mean themselves, and letters may be written in two ways', () => {
-  expect(new FilePattern('Gr\u00f6\u00dfe (100%) [a]+$/*.cal').fits('Gro\u0308\u00dfe (100%) [a]+$/x.cal')).toBe(true);
-  expect(new FilePattern('a.cal').fits('abcal')).toBe(false);
+  expect(
+    new FilePattern('Gr\u00f6\u00dfe (100%) [a]+$/*.cal').fits(pathParts('Gro\u0308\u00dfe (100%) [a]+$/x.cal')),
+  ).toBe(true);
+  expect(new FilePattern('a.cal').fits(['abcal'])).toBe(false);
 });
 
 test('E4, F-RUL-3: a new file names every rule, and finds what an empty one finds', () => {

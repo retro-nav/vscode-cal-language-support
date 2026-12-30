@@ -35,8 +35,6 @@ export interface Settings extends CheckSettings {
   showsEventLenses: boolean;
   showsUseLenses: boolean;
   ownNumbers: NumberRanges;
-  /** The patterns of the project's files, one in each line; only to see whether they are others than before. */
-  files: string | undefined;
 }
 
 /** What the project says about itself in its rule file counts before the settings of the editor. */
@@ -54,7 +52,6 @@ export function readSettings(
     showsEventLenses: written.lenses?.events !== false,
     showsUseLenses: written.lenses?.uses !== false,
     ownNumbers: numberRanges(written.numberRanges),
-    files: facts?.files?.map(({ pattern }) => pattern).join('\n'),
     ...checkSettings(written, rules),
   };
 }

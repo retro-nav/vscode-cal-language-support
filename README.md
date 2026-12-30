@@ -1,40 +1,49 @@
 # C/AL Language for Dynamics NAV
 
-A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV (Navision). Made for NAV 2018; also reads objects from NAV 2013 to Business Central 14.
+A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV (Navision), and `cal-check`, which finds the same mistakes on a build server. Made for NAV 2018; also reads objects from NAV 2013 to Business Central 14.
 
-Independent project, not affiliated with Microsoft.
+![The description of a FlowField with its formula in words, then a jump to the field in its table](packages/client/images/navigate.gif)
 
-**Status:** milestones 1 and 2 are built and not released: colours, outline, folding, syntax errors, encodings, hover, go to definition, search for objects, and hints. Milestone 3 is built and being reviewed: completion, signatures, references, events, record calls and report layouts.
+**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open.
 
-## Where to start
+## Use it
 
 | Read | For |
 | --- | --- |
-| [cal-check](docs/cal-check.md) | checking C/AL on a build server |
-| [Status and handover](docs/status.md) | where the project stands, what is decided and what is open |
-| [Product requirements](specs/product.md) | what will be built, and in which order |
+| [The extension](packages/client/README.md) | what it does, in pictures, and how to start |
+| [All features](docs/features.md) | every feature with its limits |
 | [Code rules](docs/rules.md) | what each rule finds and why, with examples |
-| [Language specification](docs/language/README.md) | what C/AL is: rules with evidence |
-| [Why C/AL is different](docs/language/why.md) | the reason behind each C/AL-specific decision |
-| [Roadblocks](docs/roadblocks.md) | what can stop this project, and what we do about it |
-| [Open questions](docs/language/open-questions.md) | what still needs a C/SIDE client to settle |
-| [Catalogs](catalog/README.md) | platform functions, properties, triggers as data |
-| [NAV 2018 as evidence](tools/product/README.md) | how to get C/SIDE's data and the CRONUS database locally |
-| [Conformance cases](conformance/README.md) | mistakes that are easy to make when reading C/AL, and why each matters |
-| [Tooling inventory](docs/research/tooling-inventory.md) | everything C/AL tools can do, and what we take on |
-| [Engineering lessons](docs/research/engineering-lessons.md) | what makes such tools slow, wrong or silent |
-| [Editor features](docs/research/editor-features.md) | what other language plugins offer, and what C/AL needs |
-| [Settings](docs/research/settings.md) | when developers go to the settings, and what follows for ours |
-| [001 Syntax](specs/001-syntax.md) | the first milestone in detail; then [002 Meaning](specs/002-meaning.md) and [003 Writing](specs/003-writing.md) |
+| [cal-check](docs/cal-check.md) | checking C/AL on a build server |
 
-## Decisions
+To try it before the release, build it with Docker, the only thing you need:
 
-| ADR | Decision |
+```
+docker compose --profile tools run --rm install
+docker compose --profile tools run --rm package
+```
+
+Then choose **Extensions: Install from VSIX…** in VS Code, and `dist/cal-language.vsix`.
+
+## Work on it
+
+1. [AGENTS.md](AGENTS.md): the rules of this repository and all commands. Everything runs in Docker.
+2. [Status and handover](docs/status.md): where the project stands and what comes next.
+3. [Product requirements](specs/product.md): what is built, and in which order.
+
+| Folder | Holds |
 | --- | --- |
-| [0001](docs/decisions/0001-implementation-language.md) | TypeScript for everything, hand-written parser |
-| [0003](docs/decisions/0003-docker-only-toolchain.md) | Docker-only toolchain |
-| [0004](docs/decisions/0004-provenance.md) | independent implementation, named sources |
-| [0005](docs/decisions/0005-licence.md) | AGPL 3.0: free to use, derived products must be open source |
+| `packages/core` | the parser, what names mean, and every check. Knows nothing of VS Code |
+| `packages/workspace` | the index of all files, and checking them in threads |
+| `packages/server`, `packages/client` | the language server and the extension |
+| `packages/check` | `cal-check` |
+| [`docs/language`](docs/language/README.md) | what C/AL is: rules with evidence, [why it is different](docs/language/why.md), and [open questions](docs/language/open-questions.md) |
+| [`conformance`](conformance/README.md) | cases that are easy to read wrongly |
+| [`catalog`](catalog/README.md) | platform functions, properties and triggers as data |
+| [`docs/decisions`](docs/decisions/) | why it is built this way: [language](docs/decisions/0001-implementation-language.md), [Docker only](docs/decisions/0003-docker-only-toolchain.md), [sources](docs/decisions/0004-provenance.md), [licence](docs/decisions/0005-licence.md), [code rules](docs/decisions/0006-code-rules.md) |
+| [`docs/research`](docs/research/) | other [tools](docs/research/tooling-inventory.md) and [editors](docs/research/editor-features.md), [lessons](docs/research/engineering-lessons.md), [settings](docs/research/settings.md), [readmes](docs/research/readme.md) |
+| [`tools/product`](tools/product/README.md) | how to get NAV 2018's data locally, as evidence |
+
+[Roadblocks](docs/roadblocks.md) lists what can stop the project.
 
 ## Licence
 
@@ -42,6 +51,4 @@ Independent project, not affiliated with Microsoft.
 
 The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension.
 
-## Development
-
-Docker is the only prerequisite. Commands are in [AGENTS.md](AGENTS.md).
+Independent project, not affiliated with Microsoft.

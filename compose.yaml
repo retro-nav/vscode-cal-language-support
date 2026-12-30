@@ -258,7 +258,7 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --out ../../dist/cal-language.vsix"
+    command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --baseContentUrl https://github.com/retro-nav/vscode-cal-language-support/blob/HEAD/packages/client --baseImagesUrl https://github.com/retro-nav/vscode-cal-language-support/raw/HEAD/packages/client --out ../../dist/cal-language.vsix"
 
   # cal-check in its container, as a build server runs it: without network, and the project cannot be written (E13a). Run `package` first.
   check-image:

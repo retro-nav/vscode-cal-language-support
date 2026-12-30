@@ -67,7 +67,7 @@ export function rulePage(): string {
 
 <!-- Written by tools/build/rule-page.ts. Change that or the table of rules, and run \`generate\`. -->
 
-They judge code that compiles. None of them counts before the project has a file \`cal-rules.json\`; with one, every rule is on unless the file says otherwise. [How to set them](../packages/client/README.md). *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
+They judge code that compiles. None of them counts before the project has a file \`cal-rules.json\`; with one, every rule is on unless the file says otherwise. [How to set them](features.md#code-rules-and-project-settings). *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
 
 ${contents.join('\n')}
 

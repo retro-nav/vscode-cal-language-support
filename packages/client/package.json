@@ -1,7 +1,7 @@
 {
   "name": "cal-language",
   "displayName": "C/AL Language for Dynamics NAV",
-  "description": "C/AL (CAL) for Microsoft Dynamics NAV 2018, Navision and C/SIDE: colours, outline, folding and syntax checking for exported objects.",
+  "description": "C/AL (CAL) for Microsoft Dynamics NAV 2018, Navision and C/SIDE: navigation, completion, error checking and code rules for exported objects.",
   "version": "0.1.0",
   "publisher": "retro-nav",
   "private": true,

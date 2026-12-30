@@ -55,6 +55,7 @@ function write(name: string, text: string) {
   mkdirSync(dirname(path(name)), { recursive: true });
   writeFileSync(path(name), text);
 }
+const pause = (milliseconds: number) => new Promise((next) => setTimeout(next, milliseconds));
 async function start(files: Record<string, string>, folders = [folder]) {
   for (const [name, text] of Object.entries(files)) {
     write(name, text);
@@ -225,12 +226,13 @@ test('F-RUL-8, Q-COR-5: of several folders the one with the rules is checked, as
   expect(await onBuildServer('one')).toBe(0);
 });
 
-test('F-RUL-8: what changes during a check is not shown, and the check says that it is old', async () => {
+test('F-RUL-8: what changes during a check is never shown as it was before', async () => {
   await start(TWO);
   const running = summary();
   write('b.cal', codeunit(50001, ''));
   await changed('b.cal');
-  expect(await running).toMatchObject({ isOutdated: true });
+  const { isOutdated, isNew } = await running;
+  expect(isOutdated || isNew.error === 0).toBe(true); // it may have read the new text already
   await waitUntilRead(editor);
   expect(codes('b.cal')).toEqual([]);
 });
@@ -262,4 +264,51 @@ test('F-RUL-8, Q-COR-5: what the editor hides is counted, because the build serv
   expect(codes('b.cal')).toEqual([]);
   await change('accept');
   expect(readFileSync(path('cal-baseline.json'), 'utf8')).toContain('unknown-name');
+});
+
+test('F-RUL-4: what somebody else writes into the baseline while it is being changed is not lost', async () => {
+  await start(TWO);
+  await summary();
+  const theirs = '{ "version": 1, "accepted": { "Table 18": { "mine": { "unknown-name": { "colleague": 7 } } } } }';
+  const answer = change('accept');
+  await pause(100);
+  write('cal-baseline.json', theirs);
+  expect(await answer).toMatchObject({ outcome: 'notAble' });
+  expect(readFileSync(path('cal-baseline.json'), 'utf8')).toBe(theirs);
+});
+
+test('F-RUL-8: news that comes late about a file that was checked as it is hides nothing', async () => {
+  await start(TWO);
+  await summary();
+  await expect.poll(() => codes('b.cal')).toEqual(['unknown-name']);
+  await changed('b.cal');
+  await changed('.');
+  await waitUntilRead(editor);
+  expect(codes('b.cal')).toEqual(['unknown-name']);
+  expect(await change('accept')).toMatchObject({ outcome: 'changed', after: 2 });
+});
+
+test('F-RUL-8: a baseline that changes during a check counts, and the check says that it is old', async () => {
+  await start(TWO);
+  await summary();
+  await change('accept');
+  const accepted = readFileSync(path('cal-baseline.json'), 'utf8');
+  await save('cal-baseline.json', '{ "version": 1, "accepted": {} }');
+  const running = summary();
+  await pause(100);
+  await save('cal-baseline.json', accepted);
+  expect(await running).toMatchObject({ isNew: { error: 0, warning: 0 }, isOutdated: true });
+  expect([...codes('a.cal'), ...codes('b.cal')]).toEqual([]);
+});
+
+test('F-RUL-8: a file that changed still counts for which of two equal findings is new', async () => {
+  const twice = codeunit(50001, '      Nowhere := 1;\n');
+  const accepted = { 'Codeunit 50001': { go: { 'unknown-name': { nowhere: 1 } } } };
+  await start({ 'x.cal': twice, 'y.cal': twice, 'cal-baseline.json': JSON.stringify({ version: 1, accepted }) });
+  expect(await summary()).toMatchObject({ isNew: { error: 1 } });
+  await expect.poll(() => codes('y.cal')).toEqual(['unknown-name']);
+  await save('x.cal', `${twice}\r\n`);
+  await save('cal-baseline.json', JSON.stringify({ version: 1, accepted }, null, 1));
+  await waitUntilRead(editor);
+  expect(codes('y.cal')).toEqual(['unknown-name']);
 });

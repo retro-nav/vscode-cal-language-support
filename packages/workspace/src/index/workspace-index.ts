@@ -124,6 +124,10 @@ export class Index implements Workspace {
   others() {
     return [...this.stamps.keys()].filter((file) => !this.files.has(file));
   }
+  /** Size and time of every file that was looked into, C/AL or not. */
+  stampsOfFiles(): ReadonlyMap<string, Stamp> {
+    return this.stamps;
+  }
   /** Links to files and folders, as they were found when the folders were looked through. Nobody follows them. */
   linksLeftOut() {
     return [...this.links];

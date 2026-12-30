@@ -20,8 +20,9 @@ export {
   changedBaseline,
   folderAt,
   readProject,
+  writeBaseline,
 } from './project/project.ts';
-export { type CheckPrograms, type FoundInProject, searchProject } from './project/project-search.ts';
+export { type CheckPrograms, type FoundInProject, isAsRead, searchProject } from './project/project-search.ts';
 export type { WorkControl } from './jobs/file-work.ts';
 export type { Uses } from './search/seeker.ts';
 export * from './search/use-flags.ts';

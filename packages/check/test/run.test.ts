@@ -222,7 +222,9 @@ test('F-RUL-5: a file that was meant to be C/AL and does not begin like it was n
   const accepted = opened.read(BASELINE);
   const bracketed = wrong.replace('OBJECT Codeunit 50001 Case 50001', 'OBJECT [Codeunit 50001 Case]');
   const nameless = wrong.replace(' Case 50001', '');
-  for (const text of [wrong, bracketed, nameless, `// exported by hand\r\n${wrong}`]) {
+  const headed = (header: string) => wrong.replace('OBJECT Codeunit', header);
+  const cases = [headed('Object Codeunit'), headed('OBJECT CODEUNIT'), headed('\ufeffOBJECT Codeunit')];
+  for (const text of [wrong, bracketed, nameless, ...cases, `// exported by hand\r\n${wrong}`]) {
     opened.write('b.txt', `<<<<<<< HEAD\r\n${text}`);
     const { code, said } = await opened.check('--update');
     expect(code).toBe(2);
@@ -286,4 +288,11 @@ test.skipIf(process.platform === 'win32')('F-RUL-6: a report may go to a link, w
   symlinkSync(join(opened.folder, 'real.xml'), join(opened.folder, 'link.xml'));
   await opened.check('--format', 'junit=link.xml');
   expect(readFileSync(join(opened.folder, 'real.xml'), 'utf8')).toContain('nothing new was found');
+});
+
+test('F-RUL-6: a report that was written keeps its findings when another cannot be written', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, '      Nowhere := 1;\n'), folder: 'a file' });
+  const { code } = await opened.check('--format', 'gitlab=q.json', '--format', 'junit=folder/r.xml');
+  expect(code).toBe(2);
+  expect(JSON.parse(opened.read('q.json'))).toHaveLength(1);
 });

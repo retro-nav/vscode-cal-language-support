@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BASELINE_FILE,
@@ -80,6 +80,18 @@ export function changedBaseline(
   const changed = change === 'accept' ? baseline.extended(keys) : baseline.updated(keys);
   const isSame = changed.toText() === baseline.toText() || (!changed.size && !existsSync(baselinePath));
   return isSame ? undefined : changed;
+}
+
+/** Refuses when somebody else has written the baseline since the project was read, which may be a minute ago. */
+export function writeBaseline({ folder, baseline, baselinePath }: Project, changed: Baseline) {
+  if (readAccepted(folder, baselinePath).toText() !== baseline.toText()) {
+    throw new NotAbleToCheck([`${baselinePath} was changed by somebody else during the check, so it was left alone.`]);
+  }
+  try {
+    writeFileSync(baselinePath, changed.toText());
+  } catch (error) {
+    throw new NotAbleToCheck([`${baselinePath} cannot be written: ${(error as Error).message}`]);
+  }
 }
 
 function readRules(folder: string, path: string): RuleFile | undefined {

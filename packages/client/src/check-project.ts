@@ -77,7 +77,9 @@ function choicesFor(summary: CheckSummary): string[] {
 }
 
 const hasUnsaved = () =>
-  vscode.workspace.textDocuments.some(({ isDirty, languageId }) => isDirty && languageId === 'cal');
+  vscode.workspace.textDocuments.some(
+    ({ isDirty, languageId }) => isDirty && ['cal', 'json', 'jsonc'].includes(languageId),
+  );
 
 async function changeBaseline(client: LanguageClient, wanted: { change: 'accept' | 'update'; check: number }) {
   const answer = await client.sendRequest<ChangeAnswer>('cal/baseline/change', wanted);

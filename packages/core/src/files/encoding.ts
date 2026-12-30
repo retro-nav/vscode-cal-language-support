@@ -200,9 +200,10 @@ export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...known
 const TYPE_AND_NUMBER =
   '[ \\t]+\\[?[ \\t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \\t]+\\d+(?:[ \\t]|\\]|\\r|\\n|$)';
 const OBJECT_HEADER = new RegExp(`^\\ufeff?\\s*OBJECT${TYPE_AND_NUMBER}`, 'i');
-/** As NAV writes it, with the first word in capital letters: a note may well speak of `object table 18`. */
-const LATER_HEADER = new RegExp(`^[ \\t]*OBJECT${TYPE_AND_NUMBER}`, 'm');
+/** With what tells a header from a note that speaks of `object table 18`: capital letters, or the brace or the mark of a merge that follows. */
+const LATER_HEADER = new RegExp(`^[ \\t\\ufeff]*(OBJECT)${TYPE_AND_NUMBER}(?:[^\\r\\n]*\\s*(\\{|[<=>|]{7}))?`, 'gim');
 /** Is this text file C/AL? Its first line that is not blank decides (FMT-002, FMT-010, FMT-012). */
 export const looksLikeCal = (start: string) => OBJECT_HEADER.test(start);
 /** An object may come behind something else, such as the mark of a merge or a note: such a file was meant to be C/AL. */
-export const hasLaterObject = (start: string) => LATER_HEADER.test(start);
+export const hasLaterObject = (start: string) =>
+  [...start.matchAll(LATER_HEADER)].some(([, word, follows]) => word === 'OBJECT' || follows !== undefined);

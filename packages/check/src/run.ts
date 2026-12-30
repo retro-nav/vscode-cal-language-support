@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Baseline, Severity } from '@cal/core';
 import manifest from '../package.json' with { type: 'json' };
@@ -10,6 +10,7 @@ import {
   changedBaseline,
   folderAt,
   readProject,
+  writeBaseline,
 } from '@cal/workspace';
 import { FindingSearch, type FoundInFiles, type ReportedFinding } from './find.ts';
 import { formats } from './reports/formats.ts';
@@ -65,24 +66,7 @@ class Check {
   }
 
   async run(): Promise<ExitCode> {
-    try {
-      return await this.check();
-    } catch (error) {
-      if (!(error instanceof NotAbleToCheck)) {
-        throw error;
-      }
-      this.surroundings.say(`${error.message}\n`);
-      // A build server that keeps its folder would show the report of the run before.
-      for (const { format, file } of this.order.reports) {
-        if (file !== undefined) {
-          this.write(this.pathOf(file), formats[format](this.contentOf([], false)));
-        }
-      }
-      return EXIT.notAble;
-    }
-  }
-
-  private async check(): Promise<ExitCode> {
+    this.emptyOldReports();
     const { order, surroundings } = this;
     const project = readProject(folderAt(this.pathOf(order.folder)));
     const search = new FindingSearch(surroundings.programs, surroundings.currentFolder);
@@ -104,10 +88,20 @@ class Check {
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
   private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
 
+  /** Whatever ends this program, a build server that keeps its folder may not show the report of the run before. */
+  private emptyOldReports() {
+    for (const { format, file } of this.order.reports) {
+      const path = file === undefined ? undefined : this.pathOf(file);
+      if (path !== undefined && statSync(path, { throwIfNoEntry: false })?.isFile()) {
+        this.write(path, formats[format](this.contentOf([], false)));
+      }
+    }
+  }
+
   /** What could not be read may still hold what was accepted, so then nothing is written. */
   private baselineFor(project: Project, { findings, failures }: FoundInFiles): Baseline {
     const { change } = this.order;
-    const { baseline, baselinePath } = project;
+    const { baseline } = project;
     const { say } = this.surroundings;
     if (!change) {
       return baseline;
@@ -122,7 +116,7 @@ class Check {
       say('The baseline stays as it is.\n');
       return baseline;
     }
-    this.write(baselinePath, changed.toText());
+    writeBaseline(project, changed);
     say(`The baseline had ${baseline.size} findings, and has ${changed.size} now.\n`);
     return changed;
   }

@@ -1,5 +1,5 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
-import { endOf } from '../../document/place-queries.ts';
+import { childrenOfKind, endOf, itemAround } from '../../document/place-queries.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 
 const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
@@ -17,27 +17,19 @@ export interface Routine {
 /** All functions and triggers of a document, in order, so that finding one takes no time even among thousands. */
 export class Routines {
   readonly all: readonly Routine[];
+  readonly objects: readonly Placed[];
 
   constructor(doc: CalDocument) {
-    const root = { node: doc.root, start: 0 };
-    this.all = childrenOf(root)
-      .filter(({ node }) => node.kind === SyntaxKind.ObjectDecl)
-      .flatMap((object) => [...routinesIn(object, { object, next: endOf(object) })]);
+    this.objects = childrenOfKind({ node: doc.root, start: 0 }, SyntaxKind.ObjectDecl);
+    this.all = this.objects.flatMap((object) => [...routinesIn(object, { object, next: endOf(object) })]);
   }
 
   around(offset: number): Routine | undefined {
-    let low = 0;
-    let high = this.all.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (endOf(this.all[middle].place) <= offset) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    const found = this.all[low];
-    return found && found.place.start <= offset ? found : undefined;
+    return itemAround(this.all, offset, ({ place }) => place);
+  }
+
+  objectAround(offset: number): Placed | undefined {
+    return itemAround(this.objects, offset, (object) => object);
   }
 }
 

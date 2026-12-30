@@ -346,6 +346,47 @@ test('E3, G14: a language that nobody can read is marked once, however often it 
   }
 });
 
+test('FMT-061, SEM-094, SEM-100: whether a local function is used depends on the whole object, and so does the comment that silences it', () => {
+  const all: RuleSettings = { ownNumbers: [], rules: {} };
+  const other = (table: string) => `
+    PROCEDURE Other@2();
+    VAR
+      Boat@1000 : Record ${table};
+    BEGIN
+      WITH Boat DO
+        Go;
+    END;
+
+    BEGIN
+    END.`;
+  const text = silenced('// cal-off unused-local-function: kept', 'EXIT;').replace('PROCEDURE', 'LOCAL PROCEDURE');
+  expect(saidAbout(text, all)).toEqual([]);
+  expect(saidAbout(text.replace('\n    BEGIN\n    END.', other('60000')), all)).toEqual([]);
+});
+
+test('Q-PER-4: a name that stands in thousands of texts takes no long step', () => {
+  const messages = "      MESSAGE('Item');\n".repeat(20_000);
+  const text = silenced('', messages).replace('  {\n    PROC', '  {\n    VAR\n      Item@1 : Integer;\n\n    PROC');
+  const doc = new CalDocument(text);
+  const start = performance.now();
+  const found = [
+    ...problemsToReport(doc, new Meanings(doc, { object: () => undefined, named: () => undefined })),
+  ].flat();
+  expect(found.map(({ code }) => code)).toEqual(['unused-global']);
+  expect(performance.now() - start).toBeLessThan(3000);
+});
+
+test('Q-PER-4: reading a relation looks no further than its property', () => {
+  const fields = Array.from(
+    { length: 4000 },
+    (_, i) => `    { ${i + 1};   ;Field${i + 1};Code20;TableRelation=Item }\n`,
+  );
+  const text = `OBJECT Table 50000 Quay\n{\n  PROPERTIES\n  {\n  }\n  FIELDS\n  {\n${fields.join('')}  }\n}\n`;
+  const start = performance.now();
+  expect(new CalDocument(text).problems()).toEqual([]);
+  expect(performance.now() - start).toBeLessThan(3000);
+});
+
 test('FMT-061, F-TRN-1: a comment does not silence a missing translation; {Locked} does', () => {
   const text = silenced('// cal-off missing-translation: why', 'MESSAGE(Sunk);').replace(
     'Go@1();',

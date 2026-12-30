@@ -8,6 +8,22 @@ export const endOf = ({ start, node }: Placed) => start + node.width;
 /** Is the character at `offset` part of this place? */
 export const covers = (place: Placed, offset: number) => place.start <= offset && offset < endOf(place);
 
+/** The one of these items, in the order of the text, whose place holds the character at `offset`; quick even among thousands. */
+export function itemAround<T>(items: readonly T[], offset: number, placeOf: (item: T) => Placed): T | undefined {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (endOf(placeOf(items[middle])) <= offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  const found = items[low];
+  return found !== undefined && placeOf(found).start <= offset ? found : undefined;
+}
+
 /** Its two ends count as well, because a cursor stands between characters. */
 export const touches = (place: Placed, start: number, end: number) => place.start <= end && endOf(place) >= start;
 

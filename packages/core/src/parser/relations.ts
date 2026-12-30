@@ -79,8 +79,8 @@ export class RelationParser extends SimpleValueParser {
       this.leaf(SyntaxKind.QuotedIdent, closingQuote + 1);
       return;
     }
-    const match = matchAt(stop, this.text, this.pos);
-    let end = match ? Math.min(match.index, this.limit) : this.limit;
+    const match = matchAt(stop, this.text.slice(0, this.limit), this.pos);
+    let end = match ? match.index : this.limit;
     if (end === this.limit && inFormula && this.text.charCodeAt(end - 1) === RIGHT_PARENTHESIS) {
       end--;
     }
@@ -117,9 +117,9 @@ export class RelationParser extends SimpleValueParser {
         return;
       }
       const comma = this.find(',');
-      const keyword = matchAt(FILTER_KEYWORD, this.text, this.pos);
+      const keyword = matchAt(FILTER_KEYWORD, this.text.slice(0, this.limit), this.pos);
       this.open(SyntaxKind.Filter);
-      if (!keyword || keyword.index >= this.limit || (equals < keyword.index && comma < keyword.index)) {
+      if (!keyword || (equals < keyword.index && comma < keyword.index)) {
         this.linkFilter(equals, comma, isLink);
       } else {
         this.keywordFilter(keyword.index, keyword[1]);

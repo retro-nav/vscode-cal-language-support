@@ -8,7 +8,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 
 | Kind | Examples | Treatment |
 | --- | --- | --- |
-| Text, multi-language | `CaptionML` `ToolTipML` `OptionCaptionML` `InstructionalTextML` | `LANG=text` list; never code |
+| Text, multi-language | `CaptionML` `ToolTipML` `OptionCaptionML` `InstructionalTextML` `ReqFilterHeadingML` `PageNamesML` | `LANG=text` list; never code |
 | Text | `Description` `ObsoleteReason` `Version List` | never code |
 | Option list | `OptionString` | comma-separated members, blanks significant |
 | Enumeration | `PageType` `FieldClass` `Importance` | values in [`properties.json`](../../catalog/properties.json) |

@@ -1,5 +1,5 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { childrenOfKind, covers } from '../../document/place-queries.ts';
+import { childrenOfKind, itemAround } from '../../document/place-queries.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { type NumberRanges, numberRanges } from '../looks/ours.ts';
@@ -53,7 +53,7 @@ export class TestCode {
   }
 
   has(offset: number): boolean {
-    const object = this.objects.find((place) => covers(place, offset));
+    const object = itemAround(this.objects, offset, (place) => place);
     if (!object) {
       return false;
     }

@@ -179,6 +179,16 @@ export class Meanings {
     yield* this.where(words, (binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding));
   }
 
+  /** Every name there is, piece by piece, also where a property holds it. */
+  *all(): Generator<Binding[]> {
+    for (const { units } of this.parts(0, this.doc.text.length)) {
+      yield this.bindingsOfPieces(units);
+      for (const routine of units.routines) {
+        yield this.bindingsOfPieces(routine.read());
+      }
+    }
+  }
+
   /** Every place that spells one of these names, given in small letters, whatever it means there. */
   *spelled(names: string[]): Generator<Binding[]> {
     const wanted = new Set(names);

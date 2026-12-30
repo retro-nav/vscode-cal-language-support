@@ -1,0 +1,23 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+            Moor(3);
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Moor@1000 : Integer;
+
+    LOCAL PROCEDURE Moor@1(Berth@1000 : Integer);
+    BEGIN
+      MESSAGE('%1',Berth);
+    END;
+
+    BEGIN
+    END.
+  }
+}

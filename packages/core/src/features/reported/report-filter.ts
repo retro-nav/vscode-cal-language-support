@@ -19,6 +19,9 @@ interface RoutineFacts {
 /** Whether something is used depends on the whole function, and on what is left of it behind an `END` too many. */
 const UNUSED = new Set<string>(['unused-variable', 'unused-parameter']);
 
+/** Whether these are found depends on every name in the object. */
+const OF_WHOLE_OBJECT = new Set<string>(['unused-local-function']);
+
 /** Leaves out what a comment silences and what a syntax error may have caused. A function can have thousands of problems, so nothing is read twice. */
 export class ReportFilter {
   private readonly doc: CalDocument;
@@ -26,6 +29,8 @@ export class ReportFilter {
   private readonly syntaxErrors: number[];
   private readonly facts = new Map<Routine, RoutineFacts>();
   private readonly doubtful = new Set<Routine>();
+  /** Objects with something in doubt, wherever it stands in them. */
+  private readonly doubtfulObjects = new Set<Placed>();
   private readonly children = new Map<Placed, PlaceWithNext[]>();
 
   constructor(doc: CalDocument, routines: Routines) {
@@ -53,6 +58,10 @@ export class ReportFilter {
     if (routine) {
       this.doubtful.add(routine);
     }
+    const object = this.routines.objectAround(offset);
+    if (object) {
+      this.doubtfulObjects.add(object);
+    }
   }
 
   /** What was silenced and never found, once every problem was asked for; nothing where that proves nothing (SEM-100). */
@@ -61,9 +70,10 @@ export class ReportFilter {
       return;
     }
     const needed = this.facts.get(routine)?.needed;
+    const isOpen = (code: string) => OF_WHOLE_OBJECT.has(code) && this.doubtfulObjects.has(routine.object);
     for (const { place, codes, hasReason } of silencingsIn(this.doc, routine.place)) {
       if (hasReason) {
-        yield { place, codes: codes.filter((code) => !needed?.has(code)) };
+        yield { place, codes: codes.filter((code) => !needed?.has(code) && !isOpen(code)) };
       }
     }
   }

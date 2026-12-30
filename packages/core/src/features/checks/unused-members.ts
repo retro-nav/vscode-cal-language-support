@@ -1,9 +1,9 @@
 import type { FunctionDeclaration } from '../../declarations/declarations.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
-import { childrenOfKind, covers, firstOfKind, pathTo } from '../../document/place-queries.ts';
+import { covers, endOf, firstOfKind } from '../../document/place-queries.ts';
 import type { Binding, Meaning } from '../../meaning/binding/binding.ts';
-import { unproven } from '../../meaning/binding/call-forms.ts';
+import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -26,6 +26,9 @@ interface Member {
   body?: Placed;
 }
 
+/** By the first word of their names, so that every token is looked at only once. */
+type MembersByWord = Map<string, Member[]>;
+
 /** Images of layouts, which can name columns and labels, but nothing that is declared in code (OBJ-034). */
 const LAYOUTS = new Set(['RDLDATA', 'WORDLAYOUT']);
 /** Prose, where a name means nothing. */
@@ -37,6 +40,16 @@ const PROSE = new Set<number>([
   SyntaxKind.LanguageList,
 ]);
 
+/** The most frequent tokens, and none of them holds a name. */
+const SIGNS = new Set<number>([
+  SyntaxKind.Whitespace,
+  SyntaxKind.Dot,
+  SyntaxKind.Comma,
+  SyntaxKind.Semicolon,
+  SyntaxKind.LParen,
+  SyntaxKind.RParen,
+]);
+
 /**
  * Global variables and local functions that nothing in their object names (SEM-093, SEM-094). What was already read of the document tells
  * most of them; for the rest every place is looked at that spells the name, and in doubt it is a use (RES-033).
@@ -44,7 +57,6 @@ const PROSE = new Set<number>([
 export class UnusedMembers {
   private readonly doc: CalDocument;
   private readonly routines: Routines;
-  private readonly objects: Placed[];
   private readonly members: Member[] = [];
   private readonly used = new Set<number>();
   /** Subscribers of an event with `GlobalVarAccess` may name the variables of these (DCL-042). */
@@ -53,9 +65,6 @@ export class UnusedMembers {
   constructor(doc: CalDocument, routines: Routines) {
     this.doc = doc;
     this.routines = routines;
-    this.objects = childrenOfKind({ node: doc.root, start: 0 }, SyntaxKind.ObjectDecl).filter(
-      ({ node }) => !node.hasProblem,
-    );
   }
 
   /** Every piece of the document has to come here before `problems` is asked. */
@@ -67,28 +76,38 @@ export class UnusedMembers {
       }
     }
     for (const { names } of code) {
-      for (const { meaning, start } of names) {
-        this.markUsed(meaning, start);
+      for (const name of names) {
+        this.markUsed(name.meaning, name.start);
+        // Nobody has shown which one is meant when a variable and a function share a name (OQ-24).
+        for (const { meaning } of name.reason === 'global' ? hiddenBy(name) : []) {
+          this.markUsed(meaning, name.start);
+        }
       }
     }
   }
 
   /** Between two steps the caller may do something else, or stop. */
   *problems(meanings: Meanings): Generator<CodeProblem<UnusedMemberCode>[]> {
-    const names = new Set(this.unused().map(({ name }) => name));
-    if (!names.size) {
+    const byObject = new Map<Placed, MembersByWord>();
+    for (const member of this.unused()) {
+      const members = byObject.get(member.object) ?? new Map<string, Member[]>();
+      byObject.set(member.object, members);
+      const word = member.name.match(FIRST_WORD)?.[0] ?? '';
+      members.set(word, [...(members.get(word) ?? []), member]);
+    }
+    if (!byObject.size) {
       return;
     }
     const known = new Map<number, Binding>();
-    for (const bindings of meanings.spelled([...names])) {
+    for (const bindings of meanings.all()) {
       for (const binding of bindings) {
         known.set(binding.start, binding);
       }
       yield [];
     }
-    for (const object of this.objects) {
+    for (const [object, members] of byObject) {
       for (const part of this.partsOf(object)) {
-        this.look(part, object, known);
+        this.look(part, members, known);
         yield [];
       }
     }
@@ -102,19 +121,23 @@ export class UnusedMembers {
   }
 
   private memberOf({ meaning, start, end, repeats }: Binding): Member | undefined {
-    const object = this.objects.find((place) => covers(place, start));
-    if (!object || repeats) {
+    const isGlobal = meaning.is === 'variable' && meaning.variable.scope === 'global';
+    if (!isGlobal && meaning.is !== 'function') {
+      return undefined;
+    }
+    const object = this.routines.objectAround(start);
+    if (!object || object.node.hasProblem) {
+      return undefined;
+    }
+    if (meaning.is === 'function' && meaning.function.publishes?.globals) {
+      this.opened.add(object);
+    }
+    if (repeats) {
       return undefined;
     }
     const name = foldCase(unquoted(this.doc.text.slice(start, end)));
-    if (meaning.is === 'variable' && meaning.variable.scope === 'global') {
-      return { code: 'unused-global', start, end, name, object };
-    }
     if (meaning.is !== 'function') {
-      return undefined;
-    }
-    if (meaning.function.publishes?.globals) {
-      this.opened.add(object);
+      return { code: 'unused-global', start, end, name, object };
     }
     const body = this.routines.around(start)?.place;
     return body && isOnlyForItsObject(meaning.function) && !isRunByPlatform(this.doc, { place: body, object })
@@ -144,46 +167,49 @@ export class UnusedMembers {
   }
 
   /** Marks everything as used whose name stands here and may mean it. */
-  private look(part: Placed, object: Placed, known: ReadonlyMap<number, Binding>) {
-    const wanted = this.unused().filter((member) => member.object === object);
-    const written = this.doc.slice(part);
-    const folded = foldCase(written);
-    // A few letters become two in small letters; then no place in one text is that of the other.
-    const text = folded.length === written.length ? folded : written;
-    for (const member of wanted) {
-      for (let at = text.indexOf(member.name); at >= 0; at = text.indexOf(member.name, at + 1)) {
-        const start = part.start + at;
-        if (isWholeWord(text, at, member.name.length) && this.mayMean(member, start, known)) {
-          this.used.add(member.start);
-          break;
-        }
+  private look(part: Placed, members: MembersByWord, known: ReadonlyMap<number, Binding>) {
+    const waiting = [part];
+    for (let place = waiting.pop(); place; place = waiting.pop()) {
+      const { kind, children } = place.node;
+      if (PROSE.has(kind)) {
+        continue;
+      }
+      if (children) {
+        waiting.push(...childrenOf(place));
+      } else if (!SIGNS.has(kind)) {
+        this.lookAtToken(place, members, known.get(place.start));
       }
     }
   }
 
-  private mayMean(member: Member, start: number, known: ReadonlyMap<number, Binding>): boolean {
-    const isItself = start >= member.start && start < member.end;
-    if (isItself || (member.body && covers(member.body, start))) {
-      return false;
+  private lookAtToken(token: Placed, members: MembersByWord, binding: Binding | undefined) {
+    if (binding && binding.end >= endOf(token) && !isDoubtful(binding)) {
+      return;
     }
-    const binding = known.get(start) ?? known.get(start - 1); // the name may stand in quotes
-    return binding ? isDoubtful(binding) : this.mayBeName(member, start);
-  }
-
-  /** At a place that nobody has read as a name. */
-  private mayBeName({ code, name }: Member, start: number): boolean {
-    const path = pathTo(this.doc, start + 1);
-    if (path.some(({ node }) => PROSE.has(node.kind))) {
-      return false;
+    const text = foldCase(this.doc.slice(token));
+    for (const { 0: word, index } of text.matchAll(WORDS)) {
+      for (const member of members.get(word) ?? []) {
+        const at = index - member.name.indexOf(word);
+        if (!this.used.has(member.start) && !isPartOf(member, token) && names(member, { token, text, at })) {
+          this.used.add(member.start);
+        }
+      }
     }
-    const leaf = path[path.length - 1];
-    if (leaf.node.kind !== SyntaxKind.String) {
-      return true;
-    }
-    // A button of a notification names its function in a text (DCL-032).
-    return code === 'unused-local-function' && foldCase(this.doc.slice(leaf)) === `'${name}'`;
   }
 }
+
+/** Does the name of this member stand at this place of a token? */
+function names({ code, name }: Member, { token, text, at }: { token: Placed; text: string; at: number }): boolean {
+  if (token.node.kind === SyntaxKind.String) {
+    // A button of a notification names its function in a text (DCL-032).
+    return code === 'unused-local-function' && text === `'${name}'`;
+  }
+  return text.startsWith(name, at) && isWholeWord(text, at, name.length);
+}
+
+/** Its own declaration, and what stands in it, are no use of it. */
+const isPartOf = ({ start, end, body }: Member, token: Placed) =>
+  (token.start >= start && token.start < end) || (body !== undefined && covers(body, token.start));
 
 const isOnlyForItsObject = ({ local, parameters }: FunctionDeclaration) =>
   local && !parameters.some(({ type }) => foldCase(type) === 'notification');
@@ -194,6 +220,8 @@ function isDoubtful(binding: Binding): boolean {
   return !declares && (meaning.is === 'unknown' || unsure !== undefined || unproven(binding));
 }
 
+const WORDS = /[\p{L}\p{N}_]+/gu;
+const FIRST_WORD = /[\p{L}\p{N}_]+/u;
 const LETTER = /[\p{L}\p{N}_]/u;
 const isWholeWord = (text: string, at: number, length: number) =>
   !LETTER.test(text[at - 1] ?? '') && !LETTER.test(text[at + length] ?? '');

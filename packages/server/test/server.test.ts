@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { afterAll, expect, test } from 'vitest';
 import type { FoldingRange, PublishDiagnosticsParams } from 'vscode-languageserver/node';
-import { isOnAtFirst, problems, reportedProblems } from '@cal/core';
+import { isRuleCode, pageOf, problems, reportedProblems } from '@cal/core';
 import { connectEditor, initialize, makeTemporaryFolder, openDocument, removeFolder } from './editor.ts';
 
 const editor = connectEditor('');
@@ -70,27 +70,21 @@ test('F-DIA-6: a problem that is switched off is not shown, from the start and a
   await switchOff([]);
 });
 
-test('F-DIA-6: the link of every problem leads to a chapter that has its rule, and the setting offers every problem', async () => {
+test('F-DIA-6: the link of every problem leads to a chapter that has its rule, and the setting offers every problem that is no code rule', async () => {
   const [problem] = await problemsOf('file:///link.cal', codeunitWith('IF b THEN c := 1; ELSE d := 1;'));
   const link = problem.codeDescription!.href;
   const root = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/';
   expect(link.startsWith(root)).toBe(true);
   expect(readFileSync(link.slice(root.length), 'utf8')).toContain(`**${problems['semicolon-before-else'].rule}**`);
   const known = { ...problems, ...reportedProblems };
-  const chapters = readFileSync('packages/server/src/handlers/problems.ts', 'utf8');
   for (const [code, { rule }] of Object.entries(known)) {
-    const file = new RegExp(`${rule.slice(0, 3)}: '([^']+)'`).exec(chapters)?.[1];
-    expect(readFileSync(`docs/language/${file}.md`, 'utf8'), code).toContain(`**${rule}**`);
+    expect(readFileSync(pageOf(code).slice(root.length), 'utf8'), code).toContain(`**${rule}**`);
   }
   const settings = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration
     .properties;
   const offered = (setting: string) => settings[setting].items.enum.toSorted();
-  expect(offered('cal.problems.off')).toEqual([...Object.keys(known), DELETED_OBJECT].sort());
-  expect(offered('cal.problems.on')).toEqual(
-    Object.keys(known)
-      .filter((code) => !isOnAtFirst(code))
-      .sort(),
-  );
+  const noRules = Object.keys(known).filter((code) => !isRuleCode(code));
+  expect(offered('cal.problems.off')).toEqual([...noRules, DELETED_OBJECT].sort());
 });
 
 test.each([
@@ -252,7 +246,7 @@ test('F-WSP-4: the workspace is read in the background with progress, watched, a
     });
     await editor.sendNotification('initialized', {});
     await waitForObjects(3000);
-    expect(watched.map(({ kind }) => kind)).toEqual([5, 2]);
+    expect(watched.map(({ kind }) => kind)).toEqual([5, 2, 2]); // what comes and goes; C/AL; the rule file
     await delay(1500);
     expect(progressBars).toBeLessThan(2);
     expect(progress.filter(({ kind }) => kind === 'begin')).toHaveLength(progressBars);

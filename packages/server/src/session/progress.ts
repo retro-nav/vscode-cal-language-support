@@ -1,5 +1,5 @@
 import type { Connection, WorkDoneProgressServerReporter } from 'vscode-languageserver/node';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 /** Reading that is over sooner is not worth a message, in milliseconds. */
 export const PATIENCE_MS = 500;

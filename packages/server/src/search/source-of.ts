@@ -1,9 +1,7 @@
 import { CalDocument, Lines, Meanings, objectTexts } from '@cal/core';
 import type { Position, Range } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
-import { LARGE_FILE_BYTES, withFile } from '../workspace/disk.ts';
-import { fileOf } from '../workspace/index.ts';
-import { readSource } from '../workspace/source.ts';
+import { fileOf, LARGE_FILE_BYTES, readSource, withFile } from '@cal/workspace';
 
 /** The text around a place of any file of the workspace, open or not, and what its names mean. */
 export interface SourceText {

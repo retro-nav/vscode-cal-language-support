@@ -22,6 +22,7 @@ import {
   foldCase,
   folds,
   kindName,
+  everyRule,
   lookOf,
   outline,
   problemsToReport,
@@ -50,6 +51,7 @@ interface Expected {
   semantic?: string[];
   shown?: string[];
   faded?: string[];
+  languages?: string[];
   types?: Record<string, string>;
   impossible?: string[];
 }
@@ -71,6 +73,7 @@ const KEYS = new Set([
   'semantic',
   'shown',
   'faded',
+  'languages',
   'types',
   'impossible',
 ]);
@@ -268,7 +271,12 @@ class Case {
     if (!expected.shown && !expected.faded) {
       return;
     }
-    const all = [...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))))].flat();
+    const all = [
+      ...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))), {
+        rules: everyRule,
+        languages: expected.languages,
+      }),
+    ].flat();
     const inWords = (problems: typeof all) =>
       problems
         .sort((a, b) => a.start - b.start)

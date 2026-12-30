@@ -1,4 +1,4 @@
-import { COLOURS, SHADES } from '@cal/core';
+import { BASELINE_FILE, COLOURS, RULE_FILE, SHADES } from '@cal/core';
 import {
   CodeActionKind,
   DidChangeWatchedFilesNotification,
@@ -9,13 +9,8 @@ import {
   WatchKind,
 } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
-import {
-  type InitializationOptions,
-  type WrittenSettings,
-  readClientSupport,
-  readSettings,
-} from '../session/settings.ts';
-import { publishProblems } from './problems.ts';
+import { type InitializationOptions, readClientSupport, readSettings } from '../session/settings.ts';
+import { readFirstSettings, projectFilesChanged } from './settings.ts';
 
 const ALL_FILES = { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] };
 const CAPABILITIES: ServerCapabilities = {
@@ -49,7 +44,7 @@ const CAPABILITIES: ServerCapabilities = {
   },
 };
 
-/** Start, settings, folders and files of the workspace, and the end. */
+/** Start, folders and files of the workspace, and the end. */
 export function registerLifecycle(session: Session) {
   const { connection } = session;
   connection.onInitialize((params) => {
@@ -63,10 +58,14 @@ export function registerLifecycle(session: Session) {
     if (session.support.workspaceFolders) {
       followFolders(session);
     }
+    readFirstSettings(session);
     session.readWorkspace();
   });
-  connection.onDidChangeConfiguration(({ settings }) => changeSettings(session, settings?.cal));
   connection.onDidChangeWatchedFiles(({ changes }) => {
+    if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri) || session.baselineFile.mayConcern(uri))) {
+      projectFilesChanged(session);
+    }
+    session.projectCheck.filesChanged(changes.map(({ uri }) => uri));
     void session.index.filesChanged(
       changes.map(({ uri, type }) => ({ uri, deleted: type === FileChangeType.Deleted })),
     );
@@ -78,13 +77,15 @@ export function registerLifecycle(session: Session) {
     session.problemSearch.stop();
     session.useCounts.stop();
     session.deletedObjects.stop();
+    session.projectCheck.stop();
     session.index.stop();
   });
 }
 
 function initialize(session: Session, { initializationOptions, workspaceFolders, capabilities }: InitializeParams) {
-  const { problemsOff, problemsOn, cache, ...written }: InitializationOptions = initializationOptions ?? {};
-  session.settings = readSettings({ ...written, problems: { off: problemsOff, on: problemsOn } });
+  const { problemsOff, cache, ...written }: InitializationOptions = initializationOptions ?? {};
+  session.written = { ...written, problems: { off: problemsOff } };
+  session.settings = readSettings(session.written);
   session.support = readClientSupport(capabilities);
   session.folders = (workspaceFolders ?? []).map((folder) => folder.uri);
   session.useCache(typeof cache === 'string' ? cache : undefined);
@@ -95,6 +96,7 @@ function watchFiles({ connection }: Session) {
   const watchers = [
     { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
     { globPattern: '**/*.{[tT][xX][tT],[cC][aA][lL],[nN][aA][vV]}', kind: WatchKind.Change },
+    { globPattern: `**/{${RULE_FILE},${BASELINE_FILE}}`, kind: WatchKind.Change },
   ];
   connection.client
     .register(DidChangeWatchedFilesNotification.type, { watchers })
@@ -102,23 +104,19 @@ function watchFiles({ connection }: Session) {
 }
 
 function followFolders(session: Session) {
-  session.connection.workspace.onDidChangeWorkspaceFolders(({ added, removed }) => {
+  const { workspace, console } = session.connection;
+  workspace.onDidChangeWorkspaceFolders(async ({ added, removed }) => {
     const gone = new Set(removed.map((folder) => folder.uri));
     session.folders = [...session.folders.filter((uri) => !gone.has(uri)), ...added.map((folder) => folder.uri)];
+    try {
+      // The event does not say in which order they stand, and the first rule file counts.
+      const folders = await workspace.getWorkspaceFolders();
+      session.folders = folders?.map((folder) => folder.uri) ?? session.folders;
+    } catch (error) {
+      console.warn(`The order of the folders is not known: ${error}`);
+    }
+    projectFilesChanged(session);
+    session.projectCheck.forget();
     session.readWorkspace();
   });
-}
-
-function changeSettings(session: Session, written: WrittenSettings | undefined) {
-  const previousEncoding = session.settings.encoding;
-  session.settings = readSettings(written);
-  for (const document of session.documents.values()) {
-    publishProblems(session, document);
-  }
-  session.problemSearch.settingsChanged();
-  session.deletedObjects.publishClosedFiles();
-  session.refresher.refresh();
-  if (session.settings.encoding !== previousEncoding) {
-    session.readWorkspace();
-  }
 }

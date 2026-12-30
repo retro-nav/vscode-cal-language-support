@@ -193,9 +193,17 @@ function upperHalf(encoding: string): string {
   }
   return letters;
 }
-export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...Object.keys(codePages)];
+export const knownCodePages = Object.keys(codePages);
+export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...knownCodePages];
 
-const OBJECT_HEADER =
-  /^\ufeff?\s*OBJECT[ \t]+\[?[ \t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \t]+\d+(?:[ \t]|\]|\r|\n|$)/i;
+/** Behind the word `OBJECT` (FMT-010, FMT-012). */
+const TYPE_AND_NUMBER =
+  '[ \\t]+\\[?[ \\t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \\t]+\\d+(?:[ \\t]|\\]|\\r|\\n|$)';
+const OBJECT_HEADER = new RegExp(`^\\ufeff?\\s*OBJECT${TYPE_AND_NUMBER}`, 'i');
+/** With what tells a header from a note that speaks of `object table 18`: capital letters, or the brace or the mark of a merge that follows. */
+const LATER_HEADER = new RegExp(`^[ \\t\\ufeff]*(OBJECT)${TYPE_AND_NUMBER}(?:[^\\r\\n]*\\s*(\\{|[<=>|]{7}))?`, 'gim');
 /** Is this text file C/AL? Its first line that is not blank decides (FMT-002, FMT-010, FMT-012). */
 export const looksLikeCal = (start: string) => OBJECT_HEADER.test(start);
+/** An object may come behind something else, such as the mark of a merge or a note: such a file was meant to be C/AL. */
+export const hasLaterObject = (start: string) =>
+  [...start.matchAll(LATER_HEADER)].some(([, word, follows]) => word === 'OBJECT' || follows !== undefined);

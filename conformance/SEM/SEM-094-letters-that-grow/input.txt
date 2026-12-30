@@ -1,0 +1,35 @@
+OBJECT Codeunit 50000 Liman
+{
+  PROPERTIES
+  {
+    OnRun=BEGIN
+            Moor;
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Timer@1000 : Automation "{00020430-0000-0000-C000-000000000046} 2.0:{00000000-0000-0000-0000-000000000001}:'Clock'.Timer" WITHEVENTS;
+      Unused@1001 : Integer;
+
+    LOCAL PROCEDURE Moor@1();
+    VAR
+      Hint@1000 : Notification;
+    BEGIN
+      Hint.ADDACTION('YARDİM',CODEUNIT::Liman,'ShowHelp');
+    END;
+
+    LOCAL PROCEDURE ShowHelp@2();
+    BEGIN
+    END;
+
+    EVENT Timer@1000::Elapsed@10();
+    BEGIN
+      MESSAGE('DİKKAT, Unused');
+    END;
+
+    BEGIN
+    END.
+  }
+}

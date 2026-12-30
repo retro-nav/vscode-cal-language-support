@@ -1,6 +1,7 @@
-import { problemsToReport } from '@cal/core';
-import { SLICE_MS } from '../workspace/time-slice.ts';
-import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
+import { type Baseline, FindingKeys, problemsToReport } from '@cal/core';
+import { withKeys } from './accepted-problems.ts';
+import { SLICE_MS, fileOf } from '@cal/workspace';
+import type { FoundProblem, OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
 
 const SETTLE_MS = 300;
@@ -10,8 +11,13 @@ const READING_MS = 1000;
 /** What the search needs from the session. */
 export interface SearchedSession {
   readonly documents: ReadonlyMap<string, OpenDocument>;
-  readonly index: VersionedWorkspace & { readonly busy: boolean; ready(wait?: number): Promise<boolean> };
-  readonly settings: Pick<Settings, 'testCode'>;
+  readonly index: VersionedWorkspace & {
+    readonly busy: boolean;
+    ready(wait?: number): Promise<boolean>;
+    includes(file: string): boolean;
+  };
+  readonly settings: Pick<Settings, 'testCode' | 'rules' | 'languages'>;
+  readonly baselineFile: { readonly accepted: Baseline };
   isCurrentSource(uri: string): boolean;
 }
 
@@ -123,11 +129,15 @@ export class ProblemSearch {
 
   /** False when something has changed meanwhile, so that the search is over. */
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
-    const found = [];
+    const found: FoundProblem[] = [];
     const { index, settings } = this.session;
+    const { testCode, languages } = settings;
+    const { accepted } = this.session.baselineFile;
+    const keys = new FindingKeys(document.doc);
+    const rules = this.isChecked(document.uri) ? settings.rules : undefined;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(index), settings.testCode)) {
-        found.push(...problems);
+      for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules, languages })) {
+        found.push(...withKeys(problems, keys, accepted));
         if (!(await this.mayGoOn(run, generation))) {
           return false;
         }
@@ -138,6 +148,11 @@ export class ProblemSearch {
     document.keepProblems(found, generation);
     this.publish(document);
     return true;
+  }
+
+  /** The build server checks no other files, so no code rule counts in them (Q-COR-5). What was never saved has no place yet. */
+  private isChecked(uri: string): boolean {
+    return uri.startsWith('untitled:') || this.session.index.includes(fileOf(uri));
   }
 
   /** Lets keys through when the slice is over, and waits while files are read. One slice may hold several small documents. */

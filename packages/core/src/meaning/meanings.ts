@@ -179,6 +179,19 @@ export class Meanings {
     yield* this.where(words, (binding) => isMeant(binding) && also(binding) && !this.isNumberInHeader(binding));
   }
 
+  /** Every name there is, also where a property holds it. What is declared, or stands in an attribute, has no place of its own. */
+  *all(): Generator<{ place?: Placed; names: Binding[] }> {
+    for (const { units } of this.parts(0, this.doc.text.length)) {
+      for (const pieces of [units, ...units.routines]) {
+        const { declared, units: parts } = 'read' in pieces ? pieces.read() : pieces;
+        yield { names: declared };
+        for (const unit of parts) {
+          yield { place: unit.place, names: this.bindingsOf(unit) };
+        }
+      }
+    }
+  }
+
   /** Every place that spells one of these names, given in small letters, whatever it means there. */
   *spelled(names: string[]): Generator<Binding[]> {
     const wanted = new Set(names);

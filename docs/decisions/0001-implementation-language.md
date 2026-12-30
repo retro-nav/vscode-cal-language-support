@@ -32,7 +32,9 @@ Inside `core/src` each folder uses only folders above it, never one below:
 | `meaning/` | which declaration a name means: `binding/`, `scopes/`; and the types of expressions: `typing/` |
 | `features/` | answers for the editor, one folder per subject |
 
-`server/src` in the same way: `workspace/` (the index and its threads), `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests).
+`workspace/src` holds what a program without an editor needs as well: `files/`, `reading/` (in threads), `index/`, `search/` (uses). It knows the core and Node, but no editor.
+
+`server/src` in the same way: `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests). `protocol.ts` has the types of our own messages; the client imports these types, and nothing else, from the server.
 
 ## What the choice must satisfy
 

@@ -1,10 +1,10 @@
 import type { Binding } from '../binding/binding.ts';
 import { unproven } from '../binding/call-forms.ts';
-import { type Placed, childrenOf } from '../../document/document.ts';
-import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
+import type { Placed } from '../../document/document.ts';
+import { endOf, indexesIn, isName, solidChildrenOf } from '../../document/place-queries.ts';
 import { resultOfOperator, resultOfSign } from '../../platform/type-rules.ts';
 import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
-import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
+import { SyntaxKind } from '../../syntax/kinds.ts';
 
 const LITERALS = new Map<number, string>([
   [SyntaxKind.Integer, 'Integer'],
@@ -19,7 +19,7 @@ const LITERALS = new Map<number, string>([
 ]);
 
 /** What stands in an expression, without blanks and comments. */
-export const partsOf = (place: Placed): Placed[] => [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
+export const partsOf = solidChildrenOf;
 
 const SEPARATORS = new Set<number>([
   SyntaxKind.LParen,

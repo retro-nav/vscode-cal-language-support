@@ -1,8 +1,7 @@
 import { type SymbolInformation, SymbolKind } from 'vscode-languageserver/node';
 import { type ObjectDeclaration, foldCase } from '@cal/core';
-import type { Found, Index } from '../workspace/index.ts';
+import { type Found, type Index, SLICE_MS } from '@cal/workspace';
 import { locationOf } from './location.ts';
-import { SLICE_MS } from '../workspace/time-slice.ts';
 
 const MAX_HITS = 200;
 /** Shorter words before a name are more likely a part of it. */

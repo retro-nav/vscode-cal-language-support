@@ -1,6 +1,7 @@
-import type { Variable } from '../binding/binding.ts';
+import { type Variable, bound } from '../binding/binding.ts';
 import type { FieldDeclaration, FunctionDeclaration } from '../../declarations/declarations.ts';
 import { type Placed, childrenOf } from '../../document/document.ts';
+import { endOf } from '../../document/place-queries.ts';
 import { attributeBindings } from '../binding/events.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { NameDeclarer, addVariable, systemVariable } from './name-declarer.ts';
@@ -10,7 +11,7 @@ import { type Pieces, type Routine, type Units, routineReadOnce } from './pieces
 import { declaredNamesOf } from '../binding/object-lookup.ts';
 import { foldCase, platformTrigger } from '../../platform/platform.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
-import { namesField } from '../binding/values.ts';
+import { namesField, typeMeaning } from '../binding/values.ts';
 
 /** What code can see at one place of the object, on top of what the whole object declares. */
 interface Surroundings {
@@ -162,6 +163,9 @@ class UnitReader {
 
   private insideEntry(place: Placed, surroundings: Surroundings): Surroundings {
     this.declareField(place);
+    if (this.context.declared.type === 'MenuSuite') {
+      this.addMenuItem(place);
+    }
     const inside = { ...surroundings };
     const entry = this.context.entries.get(place.start);
     if (entry) {
@@ -175,6 +179,18 @@ class UnitReader {
       }
     }
     return { ...inside, sides: this.sidesOfRunObject(place) ?? inside.sides };
+  }
+
+  /** `RunObjectType=Page;RunObjectID=21` (OBJ-070) */
+  private addMenuItem(entry: Placed) {
+    const { doc, declared, workspace } = this.context;
+    const { properties } = readEntry(doc, entry);
+    const type = properties.get('RunObjectType');
+    const id = properties.get('RunObjectID');
+    const named = type && id && typeMeaning(workspace, declared, `${doc.slice(type)} ${doc.slice(id)}`);
+    if (named) {
+      this.pieces.declared.push({ ...bound(named.meaning, 'argument', named.type), start: id.start, end: endOf(id) });
+    }
   }
 
   /** The page that an action opens says what the names in its `RunPageLink` and `RunPageView` belong to. */

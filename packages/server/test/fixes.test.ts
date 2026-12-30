@@ -1,5 +1,14 @@
 // Quick fixes (specs/004-checking.md: D9; F-REF-3, FMT-060). Every fix is applied, and the text is judged again.
-import { CalDocument, Meanings, applyEdits, declarations, fixesAt, fixesOf, problemsToReport } from '@cal/core';
+import {
+  CalDocument,
+  Meanings,
+  applyEdits,
+  declarations,
+  everyRule,
+  fixesAt,
+  fixesOf,
+  problemsToReport,
+} from '@cal/core';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { CodeAction, TextDocumentEdit } from 'vscode-languageserver/node';
 import { connectEditor, initialize, openDocument, positionOf, withCrLf } from './editor.ts';
@@ -55,7 +64,7 @@ function read(text: string, boat = BOAT) {
     named: (type: string, name: string) => objects.find((object) => object.type === type && object.name === name),
   };
   const meanings = new Meanings(doc, workspace);
-  const ofMeaning = [...problemsToReport(doc, meanings)].flat();
+  const ofMeaning = [...problemsToReport(doc, meanings, { rules: everyRule })].flat();
   const ofSyntax = doc.problems().map(({ code, start, width }) => ({ code, start, end: start + width }));
   return { doc, meanings, workspace, problems: [...ofSyntax, ...ofMeaning] };
 }

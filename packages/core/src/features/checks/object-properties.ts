@@ -22,8 +22,13 @@ export function objectProperty(doc: CalDocument, object: Placed, wanted: string)
   return undefined;
 }
 
-export function objectNumber(doc: CalDocument, object: Placed): number | undefined {
+const HEADER = /^OBJECT\s+\[?\s*(?<type>\w+)\s+(?<id>\d+)/i;
+
+/** What the first line of an object says, as far as it can be read. */
+export function objectIdentity(doc: CalDocument, object: Placed): { type?: string; id?: number } {
   const header = firstOfKind(object, SyntaxKind.ObjectHeader);
-  const number = header && /^OBJECT\s+\[?\s*\w+\s+(\d+)/i.exec(doc.slice(header))?.[1];
-  return number === undefined ? undefined : Number(number);
+  const { type, id } = (header && HEADER.exec(doc.slice(header))?.groups) ?? {};
+  return { type, id: id === undefined ? undefined : Number(id) };
 }
+
+export const objectNumber = (doc: CalDocument, object: Placed): number | undefined => objectIdentity(doc, object).id;

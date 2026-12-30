@@ -1,6 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { describeEntry } from './outline-entries.ts';
+import { namesInHead, routineName } from './routine-name.ts';
 import { childrenOfKind, endOf } from '../../document/place-queries.ts';
 
 export type OutlineKind =
@@ -57,7 +58,7 @@ const createItem = (
 
 function objectItem(doc: CalDocument, object: Placed): OutlineItem {
   const [header] = childrenOf(object);
-  const [, type = '', ...rest] = [...childrenOf(header)]
+  const [, type = '', ...rest] = childrenOf(header)
     .filter(
       ({ node }) => !isTrivia(node.kind) && node.kind !== SyntaxKind.LBracket && node.kind !== SyntaxKind.RBracket,
     )
@@ -77,7 +78,7 @@ function sectionItems(doc: CalDocument, section: Placed, objectType: string): Ou
     case 'PROPERTIES':
       return propertyItems(doc, section);
     case 'CODE':
-      return [...childrenOf(section)]
+      return childrenOf(section)
         .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
         .map((place) => routineItem(doc, place));
     default: {
@@ -107,24 +108,10 @@ function propertyItems(doc: CalDocument, owner: Placed): OutlineItem[] {
 }
 
 function routineItem(doc: CalDocument, place: Placed): OutlineItem {
-  const names: string[] = [];
-  let nameAt = place;
-  let detail = '';
-  for (const child of childrenOf(place)) {
-    if (child.node.kind === SyntaxKind.Parameters) {
-      break;
-    }
-    if (child.node.kind === SyntaxKind.Ident || child.node.kind === SyntaxKind.QuotedIdent) {
-      names.push(unquote(doc.slice(child)));
-      nameAt = child;
-    } else if (child.node.kind === SyntaxKind.Local) {
-      detail = 'local';
-    }
-  }
   const kind = place.node.kind === SyntaxKind.EventHandler ? 'event' : 'function';
-  return createItem({ kind, name: names.join('::'), detail }, place, nameAt);
+  const detail = childrenOf(place).some(({ node }) => node.kind === SyntaxKind.Local) ? 'local' : '';
+  return createItem({ kind, name: routineName(doc, place), detail }, place, namesInHead(place).at(-1) ?? place);
 }
-const unquote = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g, '') : text);
 
 function entryItems(doc: CalDocument, owner: Placed, section: string, objectType: string): OutlineItem[] {
   const top: OutlineItem[] = [];

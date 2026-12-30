@@ -7,6 +7,7 @@ import {
   type Position,
   type ReferenceParams,
 } from 'vscode-languageserver/node';
+import type { RecordCall, RecordCallsAnswer } from '../protocol.ts';
 import { tableMeantAt, titleOf } from '../search/find.ts';
 import type { Session, TextPlace } from '../session/session.ts';
 import { type WorkspaceUse, findInWorkspace } from '../search/workspace-search.ts';
@@ -88,7 +89,11 @@ function highlightKind({ declares, writes }: { declares?: boolean; writes?: bool
 }
 
 /** Who inserts, modifies, deletes or reads the table at the cursor (F-NAV-11). */
-async function findRecordCalls(session: Session, place: TextPlace, token: CancellationToken) {
+async function findRecordCalls(
+  session: Session,
+  place: TextPlace,
+  token: CancellationToken,
+): Promise<RecordCallsAnswer | null> {
   const named = await session.nameAt(place, token);
   const document = session.documents.get(place.textDocument.uri);
   if (!document) {
@@ -111,14 +116,14 @@ async function findRecordCalls(session: Session, place: TextPlace, token: Cancel
   };
 }
 
-function describeCall({ index }: Session, call: WorkspaceUse) {
+function describeCall({ index }: Session, call: WorkspaceUse): RecordCall {
   const { location, file, word = '', row = '', isTemporary, isInEventHandler } = call;
   const { object, function: inside } = index.around(file, location.range.start.line);
   const name = word.replaceAll('"', '').toUpperCase();
   return {
     place: location,
     name,
-    does: RECORD_CALLS.get(name),
+    does: RECORD_CALLS.get(name) ?? '',
     row,
     temporary: isTemporary,
     object: object ? titleOf(object) : '',

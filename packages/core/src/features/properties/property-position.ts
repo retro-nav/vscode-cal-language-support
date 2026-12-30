@@ -147,7 +147,7 @@ function betweenProperties(
 }
 
 function isBetweenBraces(container: Placed, offset: number): boolean {
-  const braces = [...childrenOf(container)].filter(
+  const braces = childrenOf(container).filter(
     ({ node }) => node.width && (node.kind === SyntaxKind.LBrace || node.kind === SyntaxKind.RBrace),
   );
   const last = braces.at(-1);

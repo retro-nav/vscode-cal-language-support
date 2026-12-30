@@ -1,6 +1,6 @@
 import { type ObjectDeclaration, foldCase, systemTables } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 /** More than this helps nobody; the rest comes when more is typed. */
 export const MAX_ENTRIES = 500;

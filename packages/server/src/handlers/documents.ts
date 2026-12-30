@@ -1,7 +1,7 @@
 import { declarations, pack } from '@cal/core';
 import { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
-import { fileOf } from '../workspace/index.ts';
+import { fileOf } from '@cal/workspace';
 import { publishProblems } from './problems.ts';
 
 /** What the user opens, types and closes. */
@@ -18,6 +18,8 @@ export function registerDocuments(session: Session) {
       session.refresher.schedule(); // the others may name what it declares
     }
     session.deletedObjects.documentOpened(document);
+    document.showProblems(session.projectCheck.problemsIn(document));
+    document.unused = session.projectCheck.unusedIn(document);
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
   });
@@ -46,9 +48,10 @@ export function registerDocuments(session: Session) {
     session.refresher.schedule();
     session.problemSearch.documentChanged();
     session.deletedObjects.documentClosed(uri);
-    void connection.sendDiagnostics({ uri, diagnostics: session.deletedObjects.marksIn(uri) });
+    session.publishClosedFile(uri);
   });
   connection.onDidSaveTextDocument(({ textDocument: { uri } }) => {
+    session.projectCheck.filesChanged([uri]);
     const document = documents.get(uri);
     if (document) {
       session.deletedObjects.documentSaved(document);

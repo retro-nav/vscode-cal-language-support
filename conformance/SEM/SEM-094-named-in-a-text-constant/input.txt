@@ -1,0 +1,31 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+    OnRun=VAR
+            Notice@1000 : Notification;
+          BEGIN
+            Notice.ADDACTION(MoorTxt,CODEUNIT::Harbour,FunctionTxt);
+            Notice.SEND;
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      MoorTxt@1000 : TextConst 'ENU=Moor the boat';
+      FunctionTxt@1001 : TextConst 'ENU=MoorBoat;DEU=Anlegen';
+
+    LOCAL PROCEDURE MoorBoat@1(Text@1000 : Text);
+    BEGIN
+      MESSAGE(Text);
+    END;
+
+    LOCAL PROCEDURE Moor@2();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}

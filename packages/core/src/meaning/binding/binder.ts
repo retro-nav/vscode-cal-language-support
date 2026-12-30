@@ -50,7 +50,7 @@ function argumentsIn(place: Placed | undefined): number {
   if (place?.node.kind !== SyntaxKind.Arguments) {
     return 0;
   }
-  const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
+  const parts = childrenOf(place).filter(({ node }) => !isTrivia(node.kind));
   const isEmpty = parts.every(({ node }) => node.kind === SyntaxKind.LParen || node.kind === SyntaxKind.RParen);
   return isEmpty ? 0 : parts.filter(({ node }) => node.kind === SyntaxKind.Comma).length + 1;
 }
@@ -198,7 +198,7 @@ export class Binder {
   };
 
   private postfix(place: Placed): Type {
-    const parts = [...childrenOf(place)].filter(({ node }) => !isTrivia(node.kind));
+    const parts = childrenOf(place).filter(({ node }) => !isTrivia(node.kind));
     const [first, second] = parts;
     const introduces = second !== undefined && this.introduces(first, second);
     const chain = introduces ? this.introducedChain(first, second) : this.startChain(first, second);
@@ -280,7 +280,7 @@ export class Binder {
   /** The word and the one name behind it. What follows is read like any other member. */
   private introducedChain(first: Placed, second: Placed): Chain {
     const introducing = this.put(first, bound({ is: 'word' }, 'platform'));
-    const name = [...childrenOf(second)].find(isName);
+    const name = childrenOf(second).find(isName);
     if (!name) {
       this.code(second);
       return { type: UNKNOWN, last: introducing };
@@ -317,7 +317,7 @@ export class Binder {
   // ---- options
 
   private option({ type, last }: Chain, place: Placed) {
-    const name = [...childrenOf(place)].find(isName);
+    const name = childrenOf(place).find(isName);
     if (!name) {
       return;
     }

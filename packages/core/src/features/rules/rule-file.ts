@@ -1,0 +1,250 @@
+import { knownCodePages } from '../../files/encoding.ts';
+import { foldCase } from '../../platform/platform.ts';
+import type { TextRange } from '../../text/text-range.ts';
+import { type RuleCode, type Severity, isRuleCode } from './code-rules.ts';
+import { testCodeSigns } from '../checks/test-code.ts';
+import { numberRange, numberRanges } from '../looks/ours.ts';
+import { patternMistake } from './file-pattern.ts';
+import { JsonChecker, type JsonMistake } from '../json/json-checker.ts';
+import type { JsonNode } from '../json/json-tree.ts';
+import type { CheckSettings, RuleSetting, RuleSettings } from './rule-judge.ts';
+
+/** Stands in the root of a project. Where it exists, every code rule is on unless it says otherwise (F-RUL-2). */
+export const RULE_FILE = 'cal-rules.json';
+
+/** With its place, so that a pattern that finds nothing can be marked later. */
+export interface WrittenPattern extends TextRange {
+  pattern: string;
+}
+/** What the file says about the project. The names and values are those of the settings `cal.*`. */
+export interface ProjectFacts {
+  /** Where the C/AL files are, from the folder of the rule file on; undefined: anywhere in it. No setting has this. */
+  files?: WrittenPattern[];
+  encoding?: string;
+  completeWorkspace?: boolean;
+  numberRanges?: string[];
+  tests?: { numberRanges?: string[]; versionTags?: string[] };
+  /** That every text should have. No setting has this. */
+  languages?: string[];
+}
+export interface RuleFile extends ProjectFacts {
+  rules: RuleSettings['rules'];
+}
+/** The settings of an editor, where anything may stand. */
+export interface WrittenProject {
+  encoding?: unknown;
+  completeWorkspace?: unknown;
+  numberRanges?: unknown;
+  tests?: { numberRanges?: unknown; versionTags?: unknown };
+}
+/** With a mistake in it a file says nothing at all: half of it would be a guess. */
+export type RuleFileResult = { file: RuleFile } | { mistakes: JsonMistake[] };
+
+export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'hint'];
+export const OBJECT_TYPES = [
+  'Table',
+  'Page',
+  'Report',
+  'Codeunit',
+  'Query',
+  'XMLport',
+  'MenuSuite',
+  'Form',
+  'Dataport',
+] as const;
+export const ENCODINGS: readonly string[] = ['auto', ...knownCodePages];
+
+/** `50000..99999` or one number; what begins behind its end is a mistake too. */
+export function isNumberRange(written: string): boolean {
+  const range = numberRange(written);
+  return range !== undefined && range[0] <= range[1];
+}
+/** One tag of `Version List`, where commas stand between them. */
+export const isVersionTag = (written: string): boolean => written.trim() !== '' && !written.includes(',');
+
+/** What a list may hold, and what to say when something else stands in it. */
+interface ListedText {
+  accepts(text: string): boolean;
+  advice: string;
+}
+const RANGE: ListedText = {
+  accepts: isNumberRange,
+  advice: 'Write one number, or two with .. between them and the smaller one first, in quotes: "50000..99999".',
+};
+const TAG: ListedText = { accepts: isVersionTag, advice: 'Write one tag in quotes, without commas.' };
+const LANGUAGE: ListedText = {
+  accepts: (text) => /^[A-Z]{3}$/.test(text),
+  advice: 'Write a language as in the texts, with three capital letters in quotes: "DEU".',
+};
+const TYPE: ListedText = {
+  accepts: (text) => OBJECT_TYPES.some((type) => foldCase(type) === foldCase(text)),
+  advice: `Write a type of objects: ${OBJECT_TYPES.join(', ')}.`,
+};
+
+class RuleFileReader extends JsonChecker {
+  read(root: JsonNode): RuleFile {
+    const file: RuleFile = { rules: {} };
+    this.readMembers(root, {
+      $schema: () => {}, // editors look for it
+      files: (value) => {
+        file.files = this.readFiles(value);
+      },
+      encoding: (value) => {
+        file.encoding = this.readChoice(value, ENCODINGS);
+      },
+      completeWorkspace: (value) => {
+        file.completeWorkspace = this.readTruth(value);
+      },
+      numberRanges: (value) => {
+        file.numberRanges = this.readList(value, RANGE);
+      },
+      tests: (value) => {
+        file.tests = this.readTests(value);
+      },
+      languages: (value) => {
+        file.languages = this.readLanguages(value);
+      },
+      rules: (value) => {
+        file.rules = this.readRules(value);
+      },
+    });
+    return file;
+  }
+
+  /** One pattern may stand without brackets. */
+  private readFiles(node: JsonNode): WrittenPattern[] {
+    if (node.is !== 'text' && node.is !== 'list') {
+      this.mistake(node, 'Write a pattern in quotes, or a list of them: ["Objects/**/*.cal"].');
+      return [];
+    }
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then every folder is searched.');
+      return [];
+    }
+    return (node.is === 'text' ? [node] : node.items).flatMap((item) => {
+      const mistake = item.is === 'text' ? patternMistake(item.value) : 'Write a pattern in quotes.';
+      if (item.is !== 'text' || mistake) {
+        this.mistake(item, mistake ?? '');
+        return [];
+      }
+      return [{ pattern: item.value, start: item.start, end: item.end }];
+    });
+  }
+
+  private readTests(node: JsonNode): RuleFile['tests'] {
+    const tests: RuleFile['tests'] = {};
+    this.readMembers(node, {
+      numberRanges: (value) => {
+        tests.numberRanges = this.readList(value, RANGE);
+      },
+      versionTags: (value) => {
+        tests.versionTags = this.readList(value, TAG);
+      },
+    });
+    return tests;
+  }
+
+  private readLanguages(node: JsonNode): string[] {
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then no text lacks a translation.');
+    }
+    const seen = new Set<string>();
+    for (const item of node.is === 'list' ? node.items : []) {
+      if (item.is !== 'text' || !LANGUAGE.accepts(item.value)) {
+        continue;
+      }
+      if (seen.has(item.value)) {
+        this.mistake(item, `'${item.value}' stands here twice.`);
+      }
+      seen.add(item.value);
+    }
+    return this.readList(node, LANGUAGE);
+  }
+
+  private readRules(node: JsonNode): RuleFile['rules'] {
+    const rules: { [code in RuleCode]?: RuleSetting } = {};
+    this.eachMember(node, (name, value, key) => {
+      if (isRuleCode(name)) {
+        rules[name] = this.readRule(value);
+      } else {
+        this.mistake(key, `There is no rule '${name}'.`);
+      }
+    });
+    return rules;
+  }
+
+  private readRule(node: JsonNode): RuleSetting | undefined {
+    if (node.is !== 'object') {
+      const chosen = this.readChoice(node, ['off', ...SEVERITIES]);
+      return chosen === 'off' ? 'off' : { severity: chosen };
+    }
+    const setting: Exclude<RuleSetting, 'off'> = {};
+    this.readMembers(node, {
+      severity: (value) => {
+        setting.severity = this.readChoice(value, SEVERITIES);
+      },
+      objectTypes: (value) => {
+        setting.objectTypes = this.readLimit(value, TYPE);
+      },
+      numberRanges: (value) => {
+        setting.numbers = numberRanges(this.readLimit(value, RANGE));
+      },
+    });
+    return setting;
+  }
+
+  // ---- values
+
+  private readTruth(node: JsonNode): boolean | undefined {
+    if (node.is === 'other' && typeof node.value === 'boolean') {
+      return node.value;
+    }
+    this.mistake(node, 'Write true or false.');
+    return undefined;
+  }
+
+  private readChoice<Choice extends string>(node: JsonNode, choices: readonly Choice[]): Choice | undefined {
+    const chosen = node.is === 'text' ? choices.find((choice) => choice === node.value) : undefined;
+    if (chosen === undefined) {
+      this.mistake(node, `Write one of these: ${choices.map((choice) => `"${choice}"`).join(', ')}.`);
+    }
+    return chosen;
+  }
+
+  private readList(node: JsonNode, { accepts, advice }: ListedText): string[] {
+    if (node.is !== 'list') {
+      this.mistake(node, 'Write a list in square brackets.');
+      return [];
+    }
+    return node.items.flatMap((item) => {
+      if (item.is === 'text' && accepts(item.value)) {
+        return [item.value];
+      }
+      this.mistake(item, advice);
+      return [];
+    });
+  }
+
+  /** An empty list could mean everything or nothing. */
+  private readLimit(node: JsonNode, listed: ListedText): string[] {
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then there is no limit.');
+    }
+    return this.readList(node, listed);
+  }
+}
+
+/** The one way from what is written to what the checks take, for the editor and the build server (Q-COR-5). */
+export function checkSettings(
+  { numberRanges: own, tests, languages }: WrittenProject & Pick<ProjectFacts, 'languages'>,
+  rules?: RuleFile['rules'],
+) {
+  const ownNumbers = numberRanges(own);
+  return { testCode: testCodeSigns(tests), rules: rules && { ownNumbers, rules }, languages } satisfies CheckSettings;
+}
+
+export function readRuleFile(text: string): RuleFileResult {
+  const reader = new RuleFileReader();
+  const file = reader.check(text, (root) => reader.read(root));
+  return file ? { file } : { mistakes: reader.mistakes };
+}

@@ -4,6 +4,7 @@ import type { Session } from '../session/session.ts';
 export function registerState(session: Session) {
   session.connection.onRequest('cal/state', () => ({
     index: session.index.status,
+    ruleFile: session.ruleFiles.state,
     open: [...session.documents.values()].map(({ doc, lines }) => ({
       characters: doc.text.length,
       lines: lines.count,

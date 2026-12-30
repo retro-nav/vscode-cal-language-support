@@ -26,13 +26,16 @@ Attribute   = "[" Identifier [ "(" [ ArgumentText ] ")" ] "]" ;
 - **DCL-011** `[CORPUS]` A text containing `;`, `"` or a leading or trailing space is wrapped in `"…"` with `""` for a quote. `''` is an apostrophe, as in every string.
 - **DCL-012** `[PRODUCT]` `@@@=` is a translator's note, not a language. It often names the placeholders: `@@@="%1=customer name"`. Use it in hover and signature help; never treat it as a translation.
 - **DCL-013** `[OBS]` Long constants are split over lines, each fragment in its own quotes, with or without a comma: `'ENU=…',` `'DEU=…';`. All fragments form one value.
-- **DCL-014** `[OBS]` A constant can have no value (`Text001@1 : TextConst;`), no language (`'Nothing to post.'`), or only a note (`'@@@=not used'`). The first and last have no text to show.
+- **DCL-014** `[OBS]` A constant can have no value (`Text001@1 : TextConst;`), no language (`'Nothing to post.'`), or only a note (`'@@@=not used'`). The first and last have no text to show. `[MS]` What somebody types in C/SIDE is stored under the current language ([ConstValue](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/constvalue-property)). `[PRODUCT]` All 16,118 constants in CRONUS's compiled code name a language, and so do all 1,189 in 229 real exports. `[OPEN]` In which language a text without one is shown, nobody has proven (OQ-25).
 - **DCL-015** `[OBS]` Every language should use the same **set** of placeholders. Their order and number may differ, since word order does. `%1` serves `STRSUBSTNO` and messages, `#1####` and `@1@@@@` serve `Dialog`. `% 1` with a space is a typing error: it is printed as it stands. So is a lone `%` as in `50% off`, which is correct. Whether NAV fills the `%2` in `%20` or `%2F`, as in an address, is not known, nor the `%10` in `100%100`: parameter help offers them, and no check relies on them.
 - **DCL-016** `[PRODUCT]` Of the 2,786 notes in CRONUS, 997 name placeholders as `%1 = name`, 194 as `%1 - name`, 37 as `%1: name`, and 954 say `{Locked}` (*do not translate*). Some 170 are sentences such as `%1 is the name of an add-in`, and 431 have no placeholder. Read only the first three forms; show the rest as text.
+- **DCL-017** **A language that is missing is no error.** `[MS]` NAV then takes the text of the primary language, next the global language, and at last that of the localized version: *Text is always displayed* ([languages](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/viewing-the-application-in-different-languages)). `[PRODUCT]` It compiles: in pages 9024 and 9026 one tooltip has `ENG` and `ENU`, all others only `ENU`. So the user reads another language, and nobody is told.
 
 ## Functions
 
 - **DCL-020** `[CORPUS]` Without `LOCAL` a function is callable from other objects.
+- **DCL-027** `[PRODUCT]` `[External]` and `[Internal]` are the values of the function property `FunctionVisibility`, which is separate from `LOCAL`. Other C/AL objects may call a function with either (DCL-020). `[OBS]` `External` makes it part of the interface for AL extensions, and without an attribute it is `Internal`; no topic of Microsoft that we found says so.
+- **DCL-028** **A function without `[External]` can still be called from outside.** `[MS]` Codeunit 5313 is meant to be published as a [web service](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/how-to--publish-a-web-service). `[PRODUCT]` Its seven public functions are compiled as `Internal`, and no object in CRONUS has a variable of it. Which objects are published stands in a table, not in their text.
 - **DCL-024** `[CORPUS]` The function's number can be missing in hand-edited files (`PROCEDURE SetAction(SoapAction@50014 : Text);`). Accept it.
 - **DCL-021** `[CORPUS]` The return value can have a name, which is then a local variable: `PROCEDURE Month@46(…) Result : Text;`. `[PRODUCT]` The name may carry a number: `… ) ColValue@1000 : Decimal;`. `[OBS]` In exports of older versions the number can stand there without a name: `… ) @1000 : Boolean;`. Then the value has no name.
 - **DCL-026** `[OBS]` A *named* return value is returned by `EXIT` without a value, and also at the final `END`. So a function that only assigns the name does return something.
@@ -45,8 +48,8 @@ One per line, above the function. Property names in C/SIDE differ from attribute
 
 | Attribute | Meaning | Evidence |
 | --- | --- | --- |
-| `[External]` | callable from AL extensions | `[CORPUS]` |
-| `[Internal]` | not callable from extensions | `[CORPUS]` |
+| `[External]` | part of the interface for AL extensions (DCL-027) | `[OBS]` |
+| `[Internal]` | the opposite (DCL-027) | `[OBS]` |
 | `[TryFunction]` | catches errors when its result is used; the Boolean return is implicit | `[MS]` |
 | `[Integration]` `[Integration(TRUE)]` | integration event publisher; the arguments are `IncludeSender` and `GlobalVarAccess` | `[CORPUS]`, second argument `[OBS]` |
 | `[Business]` `[Business(TRUE)]` | business event publisher | `[OBS]` |

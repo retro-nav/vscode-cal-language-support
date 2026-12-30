@@ -1,11 +1,11 @@
 import {
   CalDocument,
-  type CodeProblem,
   type Edit,
+  type FindingKey,
   Lines,
   Meanings,
   type ObjectDeclaration,
-  type ReportedProblemCode,
+  type ReportedProblem,
   type TextRange,
   type Workspace,
   applyEdits,
@@ -23,7 +23,6 @@ interface Derived<T> {
   edits: number;
   generation: number;
 }
-type FoundProblem = CodeProblem<ReportedProblemCode>;
 export interface DeletedObject {
   type: string;
   id: number;
@@ -33,6 +32,8 @@ export interface DeletedObject {
 interface DeletedName extends TextRange {
   object: DeletedObject;
 }
+/** Beside a baseline that may accept it, with what it is known by there. */
+export type FoundProblem = ReportedProblem & { key?: FindingKey };
 type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
 /** The index with a number that grows whenever other files declare something else. */
@@ -52,6 +53,8 @@ export class OpenDocument {
   private text: string;
   /** Found by the last search, and moved with the text since. */
   private foundProblems: FoundProblem[] = [];
+  /** What nothing in the project uses, by its last check. Moved with the text too. */
+  unused: FoundProblem[] = [];
   /** Moved with the text too. */
   deletedNames: DeletedName[] = [];
   private searchedState?: Derived<true>;
@@ -109,6 +112,11 @@ export class OpenDocument {
     this.searchedState = this.derive(true, generation);
   }
 
+  /** Found by somebody else, and true until this document has been searched. */
+  showProblems(found: FoundProblem[]) {
+    this.foundProblems = found;
+  }
+
   /** What was found stays until the next search is over. */
   searchAgain() {
     this.searchedState = undefined;
@@ -127,6 +135,7 @@ export class OpenDocument {
       if (!('range' in change)) {
         batch = [];
         this.foundProblems = [];
+        this.unused = [];
         this.deletedNames = [];
         this.show(change.text);
         mustReadAll = true;
@@ -142,6 +151,7 @@ export class OpenDocument {
       }
       batch.push(edit);
       this.foundProblems = this.foundProblems.flatMap((problem) => movedBy(edit, problem));
+      this.unused = this.unused.flatMap((problem) => movedBy(edit, problem));
       this.deletedNames = this.deletedNames.flatMap((name) => movedBy(edit, name));
     }
     if (mustReadAll) {

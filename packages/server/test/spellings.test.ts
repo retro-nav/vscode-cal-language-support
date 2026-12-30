@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
 import type { Location } from 'vscode-languageserver/node';
-import { fileOf } from '../src/workspace/index.ts';
+import { fileOf } from '@cal/workspace';
 import { connectEditor, makeTemporaryFolder, openDocument, positionOf, removeFolder, waitUntilRead } from './editor.ts';
 import { TABLE_WITH_GO, callerOfGo } from './uses/uses-fixtures.ts';
 

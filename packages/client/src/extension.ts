@@ -1,12 +1,15 @@
 import * as vscode from 'vscode';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
-import { checkAgain, documentOpened } from './encoding.ts';
+import { LanguageClient, type Position, TransportKind } from 'vscode-languageclient/node';
+import { checkAgain, documentOpened, useProjectEncoding } from './encoding.ts';
 import { goToObject } from './go-to-object.ts';
 import { warnAboutOtherOwner } from './other-owners.ts';
-import { type PlainPosition, showPlaces, showUses } from './places.ts';
+import { showPlaces, showUses } from './places.ts';
+import { checkProject, tellAboutUnused } from './check-project.ts';
 import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
+import { setUpRules } from './set-up-rules.ts';
+import { UnusedView } from './unused-view.ts';
 
 let client: LanguageClient | undefined;
 
@@ -19,14 +22,21 @@ export async function activate(context: vscode.ExtensionContext) {
     log,
     filesToRename,
     started,
+    new UnusedView(started),
     vscode.workspace.onDidOpenTextDocument((document) => void documentOpened(document, log)),
     vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', (query?: unknown) => goToObject(started, query)),
     vscode.commands.registerCommand('cal.showPlaces', showPlaces),
-    vscode.commands.registerCommand('cal.showUses', (uri: string, at: PlainPosition, whenNone?: string) =>
+    vscode.commands.registerCommand('cal.showUses', (uri: string, at: Position, whenNone?: string) =>
       showUses(started, uri, at, whenNone),
     ),
     vscode.commands.registerCommand('cal.recordCalls', () => recordCalls(started)),
+    started.onNotification('cal/encoding', ({ encoding }: { encoding: string | null }) =>
+      useProjectEncoding(encoding ?? undefined, log),
+    ),
+    started.onNotification('cal/project/unusedSearched', (news) => tellAboutUnused(started, news)),
+    vscode.commands.registerCommand('cal.setUpRules', () => setUpRules(started)),
+    vscode.commands.registerCommand('cal.checkProject', () => checkProject(started)),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context, started)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => {
       const document = vscode.window.activeTextEditor?.document;
@@ -59,7 +69,6 @@ function createClient(
       initializationOptions: {
         cache: cachePath(context),
         problemsOff: settings.get('problems.off'),
-        problemsOn: settings.get('problems.on'),
         encoding: settings.get('encoding'),
         completeWorkspace: settings.get('completeWorkspace'),
         hints: settings.get('hints'),

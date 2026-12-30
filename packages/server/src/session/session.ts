@@ -1,22 +1,32 @@
 import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
-import { SLICE_MS } from '../workspace/time-slice.ts';
-import { Index, fileOf } from '../workspace/index.ts';
+import { fileOf, Index, SLICE_MS } from '@cal/workspace';
 import type { OpenDocument } from './open-document.ts';
+import { BaselineFile } from './baseline-file.ts';
 import { UseCounts } from '../search/use-counts.ts';
 import { DeletedObjects } from './deleted-objects.ts';
 import { ProblemSearch } from './problem-search.ts';
 import { showProgress } from './progress.ts';
+import { ProjectCheck } from './project-check.ts';
 import { Refresher } from './refresher.ts';
-import { type ClientSupport, type Settings, readClientSupport, readSettings } from './settings.ts';
+import { RuleFiles } from './rule-files.ts';
+import { UnusedSearch } from './unused-search.ts';
+import {
+  type ClientSupport,
+  type Settings,
+  type WrittenSettings,
+  readClientSupport,
+  readSettings,
+} from './settings.ts';
 
 /** An answer waits this long for the index at most (Q-PER-5). */
 export const MAX_WAIT_MS = 1500;
 
-/** The programs of the threads: one reads the workspace, the other looks for uses. */
+/** The programs of the threads: one reads the workspace, one looks for uses, and one checks the project. */
 export interface ThreadPrograms {
   worker: string;
   seeker: string;
+  checker: string;
 }
 export interface TextPlace {
   textDocument: { uri: string };
@@ -39,10 +49,20 @@ export class Session {
   readonly refresher: Refresher;
   readonly problemSearch: ProblemSearch;
   readonly deletedObjects: DeletedObjects;
+  readonly projectCheck = new ProjectCheck(this);
+  readonly unusedSearch = new UnusedSearch(this);
   readonly useCounts = new UseCounts(this);
+  readonly ruleFiles: RuleFiles;
+  readonly baselineFile: BaselineFile;
+  /** The settings of the editor, as they came. */
+  written: WrittenSettings = {};
+  /** What counts, with what the rule file says. */
   settings: Settings = readSettings();
   support: ClientSupport = readClientSupport();
   folders: string[] = [];
+  /** The settings with which the workspace was read last. */
+  private readAs = '';
+  private readonly publish: (document: OpenDocument) => void;
   index: Index;
 
   constructor(
@@ -54,18 +74,18 @@ export class Session {
     this.connection = connection;
     this.programs = programs;
     this.patience = patience;
+    this.publish = (document) => publish(this, document);
     this.index = new Index(programs.worker);
     this.refresher = new Refresher(
       connection,
       () => this.support,
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
-    this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
-    this.problemSearch = new ProblemSearch(
-      this,
-      (document) => publish(this, document),
-      (error) =>
-        connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
+    this.ruleFiles = new RuleFiles(connection, () => this.localFolders());
+    this.baselineFile = new BaselineFile(connection, () => this.projectFolders());
+    this.deletedObjects = new DeletedObjects(this, this.publish);
+    this.problemSearch = new ProblemSearch(this, this.publish, (error) =>
+      connection.console.error(`The search for problems failed: ${error instanceof Error ? error.stack : error}`),
     );
   }
 
@@ -80,6 +100,9 @@ export class Session {
           this.refresher.schedule();
           this.problemSearch.schedule();
           this.deletedObjects.schedule();
+          if (index.status.state === 'ready') {
+            this.ruleFiles.filesRead(index.paths(), index.unread());
+          }
         }
       },
       folder,
@@ -88,13 +111,62 @@ export class Session {
     reportProgress = showProgress(this.connection, index, () => this.support.progress);
   }
 
+  /** After other settings: reads again only if they change which files are read, or how. */
+  readWorkspaceIfChanged() {
+    if (this.readingKey !== this.readAs) {
+      this.readWorkspace();
+    }
+  }
+
+  private get readingKey(): string {
+    return `${this.settings.encoding} ${this.ruleFiles.choiceKey}`;
+  }
+
   readWorkspace({ again = false } = {}) {
-    void this.index.start(this.localFolders(), this.settings.encoding, again);
+    this.readAs = this.readingKey;
+    void this.index.start(this.localFolders(), this.settings.encoding, again, this.ruleFiles.choice);
   }
 
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
   localFolders(): string[] {
     return [...new Set(this.folders.filter((folder) => fileOf(folder) !== folder).map(fileOf))];
+  }
+
+  /** Where files of the project may stand: beside the rule file, or without one in any folder. */
+  private projectFolders(): string[] {
+    const { folder } = this.ruleFiles;
+    return folder === undefined ? this.localFolders() : [folder];
+  }
+
+  /** The folder that a build server would check: rule file and baseline speak only for it. */
+  get projectFolder(): string | undefined {
+    return this.ruleFiles.folder ?? this.baselineFile.folder ?? this.localFolders()[0];
+  }
+
+  /** All that is known to be wrong in a file that is not open. An open document shows its problems itself. */
+  publishClosedFile(uri: string) {
+    if (!this.documentOf(uri)) {
+      const diagnostics = [...this.deletedObjects.marksIn(uri), ...this.projectCheck.diagnosticsIn(uri)];
+      void this.connection.sendDiagnostics({ uri, diagnostics });
+    }
+  }
+
+  /** After a check of the project. An open document takes only what it cannot find itself. */
+  publishCheckedFile(uri: string) {
+    const document = this.documentOf(uri);
+    if (!document) {
+      this.publishClosedFile(uri);
+      return;
+    }
+    const unused = this.projectCheck.unusedIn(document);
+    if (unused.length || document.unused.length) {
+      document.unused = unused;
+      this.publish(document);
+    }
+  }
+
+  private documentOf(uri: string): OpenDocument | undefined {
+    return [...this.documents.values()].find((open) => fileOf(open.uri) === fileOf(uri));
   }
 
   /** The old side of a comparison is a document too, but nothing of it is true now. */

@@ -12,7 +12,7 @@ import {
 } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
 import { cutToBest, knownObjects } from './completion-match.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 type ObjectOffer = NonNullable<ValueOffer['objects']>;
 

@@ -19,16 +19,14 @@ import {
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import { longWork } from '../session/progress.ts';
+import { searchFiles } from './uses-in-files.ts';
 import { MAX_WAIT_MS, type Session } from '../session/session.ts';
-import { LARGE_FILE_BYTES } from '../workspace/disk.ts';
-import { fileOf } from '../workspace/index.ts';
-import { readSource } from '../workspace/source.ts';
+import { fileOf, LARGE_FILE_BYTES, readSource, type SearchedIndex, type WorkControl } from '@cal/workspace';
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
 import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
 import { sourceAround } from './source-of.ts';
-import { type SearchControl, type SearchedIndex, findUsesInFiles } from './uses.ts';
 import { filesInOrder } from './workspace-search.ts';
 
 /** Why a rename is refused, in words for the user. */
@@ -97,9 +95,10 @@ async function requireWholeWorkspace(session: Session, name: Binding) {
   if (!hasFolder) {
     throw new RenameRefused('Other objects may use this name. Open the folder with all objects first.');
   }
-  const { failed } = index.status;
-  if (failed) {
-    throw new RenameRefused(`${countFiles(failed)} could not be read, and may use this name.`);
+  const [unread, ...others] = index.unread();
+  if (unread !== undefined) {
+    const files = others.length ? `${unread} and ${others.length} more` : unread;
+    throw new RenameRefused(`Not everything could be read, and this name may be used there: ${files}`);
   }
 }
 const countFiles = (count: number) => (count === 1 ? 'One file' : `${count} files`);
@@ -247,12 +246,9 @@ class Rename {
     // A column of a query takes its name from the field (OBJ-053).
     const words = new Set([from, to, identifier(from), identifier(to)].filter(Boolean).map(foldCase));
     const { control, done } = this.startProgress();
-    const { uses, failed } = await findUsesInFiles(
-      index,
-      this.session.programs.seeker,
-      { words: [...words], open, only },
-      control,
-    ).finally(done);
+    const { uses, failed } = await searchFiles(this.session, index, { words: [...words], open, only }, control).finally(
+      done,
+    );
     if (control.stopped()) {
       throw new RenameRefused('The search was stopped, so nothing is renamed.');
     }
@@ -264,7 +260,7 @@ class Rename {
     );
   }
 
-  private startProgress(): { control: SearchControl; done: () => void } {
+  private startProgress(): { control: WorkControl; done: () => void } {
     const { connection, support, patience } = this.session;
     const { token } = this.question;
     const progress = longWork(connection, 'Looking for uses', support.progress, patience);

@@ -9,12 +9,15 @@ export interface Placed {
 
 export const endOf = ({ node, start }: Placed) => start + node.width;
 
-export function* childrenOf({ node, start }: Placed): Generator<Placed> {
+/** An array and no generator: checks go through every node many times, and this makes them a good deal faster. */
+export function childrenOf({ node, start }: Placed): Placed[] {
+  const placed: Placed[] = [];
   let at = start;
   for (const child of node.children ?? []) {
-    yield { node: child, start: at };
+    placed.push({ node: child, start: at });
     at += child.width;
   }
+  return placed;
 }
 
 /** The child that holds the character at `offset`, or the next one behind it. */

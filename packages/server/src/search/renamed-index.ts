@@ -1,6 +1,5 @@
 import { CalDocument, type ObjectDeclaration, declarations } from '@cal/core';
-import type { Index } from '../workspace/index.ts';
-import type { SearchedIndex } from './uses.ts';
+import type { Index, SearchedIndex } from '@cal/workspace';
 
 /** The workspace as it would be after some texts were changed. No object gets another type, number or name. */
 export class RenamedIndex implements SearchedIndex {

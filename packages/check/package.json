@@ -1,0 +1,4 @@
+{
+  "name": "@cal/check", "version": "0.1.0", "private": true, "license": "AGPL-3.0-or-later", "type": "module",
+  "dependencies": { "@cal/core": "0.1.0", "@cal/workspace": "0.1.0" }
+}

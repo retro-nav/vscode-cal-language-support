@@ -1,13 +1,10 @@
 import { foldCase, hasSoundHeaders } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
-import type { Uses } from '../search/seeker.ts';
+import { DECLARED, fileOf, foldersAround, type Found, type Uses } from '@cal/workspace';
 import { titleOf } from '../search/symbol-search.ts';
-import { DECLARED } from '../search/use-flags.ts';
-import { findUsesInFiles } from '../search/uses.ts';
-import { type Found, fileOf } from '../workspace/index.ts';
-import { foldersAround } from '../workspace/paths.ts';
 import type { DeletedObject, OpenDocument } from './open-document.ts';
+import { searchFiles } from '../search/uses-in-files.ts';
 import type { Session } from './session.ts';
 
 const SETTLE_MS = 300;
@@ -247,13 +244,13 @@ export class DeletedObjects {
   }
 
   private async search(missing: DeletedObject[], run: number, only: Set<string> | undefined) {
-    const { index, documents, programs } = this.session;
+    const { index, documents } = this.session;
     const objects = byIdentity(missing);
     const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const words = [...objects.values()].flatMap(({ id, name }) => [`${id}`, foldCase(name)]).filter(Boolean);
-    const { uses, failed } = await findUsesInFiles(
+    const { uses, failed } = await searchFiles(
+      this.session,
       index,
-      programs.seeker,
       {
         identity: [...objects.keys()],
         words: [...new Set(words)],
@@ -291,8 +288,7 @@ export class DeletedObjects {
     for (const file of files) {
       const document = open.get(file);
       if (!document) {
-        const uri = uriOf(file);
-        void this.session.connection.sendDiagnostics({ uri, diagnostics: this.marksIn(uri) });
+        this.session.publishClosedFile(uriOf(file));
       } else if (isOpenWanted) {
         this.publish(document);
       }

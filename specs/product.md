@@ -128,8 +128,8 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 | **F-WSP-4** | Index in the background with progress; single-file features work meanwhile | P1 | 2 |
 | **F-WSP-5** | Index survives restarts; branch switches and external edits are picked up | P2 | 3 |
 | **F-WSP-6** | *Go to object* by type and number or name | P1 | 2 |
-| **F-WSP-9** | The merged department menu as a tree, from all MenuSuite layers (OBJ-071) | P3 | 4 |
-| **F-WSP-10** | Menu problems: missing objects, changes to unknown nodes; for a node, who points to it and what to repair when it is removed (OBJ-072) | P3 | 5 |
+| **F-WSP-9** | The merged department menu as a tree, from all MenuSuite layers (OBJ-071) | P3 | later |
+| **F-WSP-10** | Menu problems: missing objects, changes to unknown nodes; for a node, who points to it and what to repair when it is removed (OBJ-072) | P3 | later |
 | **F-WSP-11** | After an object is deleted in the editor, everything that still names it is marked, until repaired or restored. Never after a branch switch | P2 | 4 |
 | **F-WSP-12** | Number ranges say which objects are ours. Others stay known to every feature, but are left out of reports and coloured differently | P2 | 3 |
 | **F-WSP-13** | *Report a problem*: one command collects the state needed to help, without source code. Says so when another extension owns `.cal` | P1 | 1 |
@@ -140,26 +140,26 @@ Hints F-INL-1 to F-INL-8 are defined with examples in [editor features](../docs/
 
 | ID | Requirement | P | M |
 | --- | --- | :-: | :-: |
-| **F-USE-1** | List of unused objects, fields, keys and functions, by the states of RES-030, each with its reason, and what was kept and why | P2 | 5 |
-| **F-USE-2** | Filter by type, name, state and number, in NAV notation: `50000..99999`, `<>0` | P2 | 5 |
-| **F-USE-3** | Shows its limits (RES-032) and never offers to delete | P2 | 5 |
+| **F-USE-1** | List of unused objects, fields and functions, by the states of RES-030, each with its reason, and what was kept and why | P2 | 6 |
+| **F-USE-2** | Filter by type, name, state and number, in NAV notation: `50000..99999`, `<>0` | P2 | 6 |
+| **F-USE-3** | Shows its limits (RES-032) and never offers to delete | P2 | 6 |
 
 ## Translations
 
 | ID | Requirement | P | M |
 | --- | --- | :-: | :-: |
-| **F-TRN-1** | Texts and captions missing a language, from a list set by the project; off until set | P2 | 5 |
+| **F-TRN-1** | Texts and captions missing a language, from a list set by the project; off until set | P2 | 6 |
 | **F-TRN-2** | Placeholders that differ between languages (DCL-015), shown at the text and in hover | P1 | 4 |
 | **F-TRN-3** | Option captions that do not line up with the options, per language (PRP-053) | P1 | 4 |
-| **F-TRN-4** | Quick fix: add the missing language with the `ENU` text as a start; the user translates | P3 | 5 |
+| **F-TRN-4** | Quick fix: add the missing language with the `ENU` text as a start; the user translates | P3 | later |
 
 ## Tests
 
 | ID | Requirement | P | M |
 | --- | --- | :-: | :-: |
-| **F-TST-1** | Tests that name this object or function, directly or through a library, marked as *names*, not as coverage | P2 | 5 |
+| **F-TST-1** | Tests that name this object or function, directly or through a library, marked as *names*, not as coverage | P2 | later |
 | **F-TST-2** | Test code is recognised (OBJ-064), so checks can judge it differently (OBJ-066) | P2 | 4 |
-| **F-TST-3** | New test function from a declaration: correct attributes, handlers and signature; body left to the user | P3 | 5 |
+| **F-TST-3** | New test function from a declaration: correct attributes, handlers and signature; body left to the user | P3 | later |
 
 ## Code rules
 
@@ -167,13 +167,15 @@ An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing ab
 
 | ID | Requirement | P | M |
 | --- | --- | :-: | :-: |
-| **F-RUL-1** | Without the project's rule file no rule runs, and everything else works in full | P1 | 6 |
-| **F-RUL-2** | One file for editor and build server: rules on and off, severity, options, object types and number ranges. Where it exists, every rule is on unless it says otherwise | P1 | 6 |
-| **F-RUL-3** | An action, linked from the settings page, writes that file with every rule in it | P2 | 6 |
-| **F-RUL-4** | A baseline accepts what is found today, survives moved lines and files, and shrinks by itself but grows only on request | P1 | 6 |
-| **F-RUL-5** | A program on the command line checks the project and says by its exit code: clean, new findings, or not able to check | P1 | 6 |
-| **F-RUL-6** | Reports that GitHub, GitLab and Azure DevOps show themselves | P1 | 6 |
+| **F-RUL-1** | Without the project's rule file no rule runs, and everything else works in full | P1 | 5 |
+| **F-RUL-2** | One file for editor and build server: rules on and off, severity, options, object types and number ranges. Where it exists, every rule is on unless it says otherwise | P1 | 5 |
+| **F-RUL-3** | An action, linked from the settings page, writes that file with every rule in it | P2 | 5 |
+| **F-RUL-4** | A baseline accepts what is found today, survives moved lines and files, loses what was repaired with an update, and grows only on a separate request | P1 | 5 |
+| **F-RUL-5** | A program on the command line checks the project and says by its exit code: clean, new findings, or not able to check | P1 | 5 |
+| **F-RUL-6** | Reports that GitHub, GitLab and Azure DevOps show themselves | P1 | 5 |
 | **F-RUL-7** | Rule sets after CodeCop, Microsoft's C/AL guidelines and others, each rule with its source and its count in CRONUS | P1 | 7 |
+| **F-RUL-8** | A command checks the whole project in the editor, shows what is new among the problems, and offers to update the baseline or to accept what is new | P2 | 5 |
+| **F-RUL-9** | The rule file can name a version, `rulesUpTo`: rules that are newer are listed, but do not count. For a project where the editor is newer than the build server | P3 | later |
 
 ## Interfaces
 
@@ -212,8 +214,8 @@ The numbers in Q-PER are targets. What has been measured is in the [status](../d
 | 2 | **Meaning** | hover, definition, object names behind ids, symbol search | index, binder, catalogs |
 | 3 | **Writing** | completion, signatures, references, events | reverse index, cache |
 | 4 | **Checking and changing** | semantic errors, rename, quick fixes, call hierarchy | type checker, control flow |
-| 5 | **Maintaining** | unused code, translations, tests, menu problems | whole-project reports, the index outside of the server |
-| 6 | **Rules** | code rules in editor and build server, baseline, reports | configuration, command line |
-| 7 | **Rule sets** | rules after CodeCop and C/AL guidelines | the rules, measured on CRONUS |
+| 5 | **Project checks** | code rules in editor and build server, baseline, reports | the index outside of the server, configuration, command line |
+| 6 | **Unused and untranslated** | unused objects, fields and functions; missing translations; both as rules | one pass over the whole project |
+| 7 | **Rule sets** | selected rules: first failures at run time, locking and speed; style last | the rules, measured on CRONUS |
 
 Each milestone is releasable. Order follows dependency: a feature on an unreliable tree or binder would be rebuilt later. What can go wrong: [roadblocks](../docs/roadblocks.md).

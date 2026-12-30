@@ -10,7 +10,7 @@ import {
 } from '@cal/core';
 import type { Entry, EntryList } from './completion-entry.ts';
 import { MIN_LETTERS, RANK, VARIABLE_OBJECTS, cutToBest, knownObjects, rankOf } from './completion-match.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 
 const MAX_UNDECLARED = 50;
 

@@ -60,6 +60,8 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | STM-043 | 4 | the flow of values |
 | FMT-002 | 1 | VS Code: tested in `test-vscode` (F-WSP-3) |
 | LEX-043 | — | an answer to [OQ-07](../docs/language/open-questions.md) |
+| DCL-027 | 6 | nothing here: it says who calls a function, not how it is read; so it only keeps a function from being called unused |
+| DCL-028 | 6 | the same |
 
 ## Work order
 

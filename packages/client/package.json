@@ -13,14 +13,15 @@
   "categories": ["Programming Languages", "Linters"],
   "keywords": ["c/al", "cal", "c-al", "nav", "nav2018", "nav 2018", "navision", "dynamics nav", "microsoft dynamics nav", "c/side", "cside", "finsql", "cronus", "erp", "bc14", "business central", "txt"],
   "main": "./dist/extension.js",
-  "activationEvents": ["onLanguage:plaintext"],
+  "activationEvents": ["onLanguage:plaintext", "workspaceContains:cal-rules.json"],
   "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
   "contributes": {
     "languages": [{
       "id": "cal", "aliases": ["C/AL", "cal"], "extensions": [".cal"],
       "firstLine": "^\\ufeff?OBJECT[ \\t]+\\[?[ \\t]*(Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \\t]+\\d+",
       "configuration": "./language-configuration.json"
-    }],
+    }, { "id": "jsonc", "filenames": ["cal-rules.json"] }],
+    "jsonValidation": [{ "fileMatch": "cal-rules.json", "url": "./schemas/cal-rules.schema.json" }],
     "grammars": [{
       "language": "cal", "scopeName": "source.cal", "path": "./syntaxes/cal.tmLanguage.json", "embeddedLanguages": { "meta.embedded.block.xml": "xml" },
       "balancedBracketScopes": ["*"], "unbalancedBracketScopes": ["string", "comment", "entity.name.tag.column", "variable.other.property", "keyword.other.formula", "variable.other.quoted"]
@@ -35,12 +36,34 @@
       { "command": "cal.goToObject", "title": "Go to Object…", "category": "C/AL" },
       { "command": "cal.recordCalls", "title": "Who Writes or Reads This Table", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
+      { "command": "cal.setUpRules", "title": "Set Up Code Rules", "category": "C/AL" },
+      { "command": "cal.checkProject", "title": "Check the Whole Project", "category": "C/AL" },
+      { "command": "cal.showUnused", "title": "Show Unused Code", "category": "C/AL", "icon": "$(refresh)" },
+      { "command": "cal.unused.filter", "title": "Filter Unused Code…", "category": "C/AL", "icon": "$(filter)" },
+      { "command": "cal.unused.clearFilter", "title": "Show All Unused Code", "category": "C/AL", "icon": "$(clear-all)" },
+      { "command": "cal.unused.showOthers", "title": "Show Unused Code in Objects of Others", "category": "C/AL" },
+      { "command": "cal.unused.hideOthers", "title": "Hide Unused Code in Objects of Others", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
     ],
+    "viewsContainers": { "panel": [{ "id": "calUnused", "title": "Unused C/AL", "icon": "$(circle-slash)" }] },
+    "views": { "calUnused": [{ "id": "cal.unused", "name": "Unused C/AL", "when": "cal.hasUnusedList" }] },
     "menus": {
+      "view/title": [
+        { "command": "cal.unused.filter", "when": "view == cal.unused", "group": "navigation@1" },
+        { "command": "cal.unused.clearFilter", "when": "view == cal.unused && cal.isUnusedFiltered", "group": "navigation@2" },
+        { "command": "cal.showUnused", "when": "view == cal.unused", "group": "navigation@3" },
+        { "command": "cal.unused.showOthers", "when": "view == cal.unused && !cal.showsUnusedOfOthers" },
+        { "command": "cal.unused.hideOthers", "when": "view == cal.unused && cal.showsUnusedOfOthers" }
+      ],
       "editor/context": [{ "command": "cal.recordCalls", "when": "editorLangId == cal", "group": "navigation@9" }],
-      "commandPalette": [{ "command": "cal.recordCalls", "when": "editorLangId == cal" }]
+      "commandPalette": [
+        { "command": "cal.recordCalls", "when": "editorLangId == cal" },
+        { "command": "cal.unused.filter", "when": "cal.hasUnusedList" },
+        { "command": "cal.unused.clearFilter", "when": "cal.isUnusedFiltered" },
+        { "command": "cal.unused.showOthers", "when": "cal.hasUnusedList && !cal.showsUnusedOfOthers" },
+        { "command": "cal.unused.hideOthers", "when": "cal.showsUnusedOfOthers" }
+      ]
     },
     "configuration": {
       "title": "C/AL",
@@ -57,7 +80,7 @@
         "cal.numberRanges": {
           "type": "array", "default": [], "uniqueItems": true,
           "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
-          "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; everything else works on them as before. Leave it empty if all objects are yours."
+          "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; code rules do not judge them, and everything else works on them as before. Leave it empty if all objects are yours. What `cal-rules.json` says counts before this."
         },
         "cal.tests.numberRanges": {
           "type": "array", "default": [], "uniqueItems": true,
@@ -104,13 +127,8 @@
         },
         "cal.problems.off": {
           "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unreachable-code", "field-not-calculated", "too-many-key-values", "filter-as-value", "formula-in-one-language", "placeholder-without-value", "placeholders-differ", "option-captions-differ", "untranslated-name", "locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
-          "description": "Problems that are not shown, by the code that stands beside each one."
-        },
-        "cal.problems.on": {
-          "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["locked-after-reading", "commit-in-loop", "count-compared-with-zero", "calculated-in-loop", "findfirst-before-loop", "findset-without-loop"] },
-          "description": "Hints that are shown only if you name them here, because nearly all of them also find something in Microsoft's own code."
+          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unused-global", "unused-local-function", "unreachable-code", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
+          "markdownDescription": "Problems that are not shown, by the code that stands beside each one. Code rules are not among them: the file `cal-rules.json` in the root of the project says which of those count. [Write that file, with every rule in it](command:cal.setUpRules)."
         }
       }
     }

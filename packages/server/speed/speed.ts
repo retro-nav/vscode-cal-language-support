@@ -34,7 +34,6 @@ async function openObject() {
     capabilities: {},
     initializationOptions: {
       problemsOff: [],
-      problemsOn: [],
       hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true },
     },
   });

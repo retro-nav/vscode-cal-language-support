@@ -193,6 +193,27 @@ const tests = {
       fs.rmSync(copy.fsPath);
     }
   },
+  async 'A10: a .txt that VS Code opens in the right code page stays in it when it becomes C/AL'() {
+    const copy = file('third.txt');
+    const target = vscode.ConfigurationTarget.Workspace;
+    const set = async (encoding) => {
+      await vscode.workspace.getConfiguration('files').update('encoding', encoding, target);
+      await vscode.workspace.getConfiguration('cal').update('encoding', encoding, target);
+    };
+    fs.copyFileSync(file('Größe, 100%/cp1252.TXT').fsPath, copy.fsPath);
+    await set('windows1252');
+    try {
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(copy));
+      await until('C/AL', () => documentOf(copy)?.languageId === 'cal');
+      await sleep(2000); // by then VS Code has opened it again in its own setting for C/AL
+      await until('right letters', () => documentOf(copy)?.getText().includes('Größe'));
+      assert.equal(documentOf(copy).encoding, 'windows1252');
+    } finally {
+      await set(undefined);
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(copy.fsPath);
+    }
+  },
   async 'F-WSP-2: VS Code knows every code page that the setting offers'() {
     const offered = vscode.extensions
       .getExtension('retro-nav.cal-language')
@@ -269,6 +290,37 @@ const tests = {
       for (const name of Object.keys(contents)) {
         fs.rmSync(file(name).fsPath);
       }
+    }
+  },
+  async 'F-REF-1, FMT-060: a rename is refused when an open file cannot hold the letters of the new name'() {
+    const text = [
+      'OBJECT Codeunit 50093 Ship',
+      '{',
+      '  CODE',
+      '  {',
+      '    PROCEDURE Launch@1();',
+      '    BEGIN',
+      '    END;',
+    ]
+      .concat('', '    BEGIN', '    END.', '  }', '}', '')
+      .join('\r\n');
+    const uri = file('letters.cal');
+    const rename = (name) =>
+      vscode.commands.executeCommand('vscode.executeDocumentRenameProvider', uri, new vscode.Position(4, 16), name);
+    fs.writeFileSync(uri.fsPath, text, 'latin1');
+    try {
+      const document = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(document);
+      assert.equal(document.encoding, 'cp850');
+      await until('a name that cp850 can hold', async () => {
+        const edit = await rename('Größe').then(undefined, () => undefined);
+        return edit?.entries().length === 1;
+      });
+      await assert.rejects(rename('Łódź'), /letters\.cal is open as cp850, which has no Ł ź\./);
+      assert.equal(document.isDirty, false);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(uri.fsPath);
     }
   },
   async 'F-WSP-2: the button of the warning opens the file again in the right encoding, and leaves the file alone'() {
@@ -355,6 +407,90 @@ const tests = {
     ); // the only field of the table
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
+  },
+  async 'E3, E4, F-RUL-3: the command writes the rule file, names are completed in it, and a mistake is marked once'() {
+    const uri = file('cal-rules.json');
+    const source = fs
+      .readFileSync(file('else.cal').fsPath, 'latin1')
+      .replace('w := 1;', "MESSAGE('%1');")
+      .replace('50000', '50077');
+    const ruled = file('ruled.cal');
+    const codes = () => vscode.languages.getDiagnostics(ruled).map(({ code }) => code.value ?? code);
+    try {
+      fs.writeFileSync(ruled.fsPath, source, 'latin1');
+      await vscode.workspace.openTextDocument(ruled);
+      await until('the errors', () => codes().length);
+      assert.ok(!codes().includes('placeholder-without-value'));
+      await vscode.commands.executeCommand('cal.setUpRules');
+      const editor = vscode.window.activeTextEditor;
+      assert.equal(editor.document.uri.toString(), uri.toString());
+      assert.equal(editor.document.languageId, 'jsonc');
+      await until('the rule counts', () => codes().includes('placeholder-without-value'));
+      const text = editor.document.getText();
+      const at = editor.document.positionAt(text.indexOf('"commit-in-loop": "hint"') + 1);
+      const list = await until('completion', async () => {
+        const { items } = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', uri, at);
+        return items.length && items.map(({ label }) => label.label ?? label);
+      });
+      assert.ok(list.includes('commit-in-loop') || list.includes('"commit-in-loop"'), list.join());
+      assert.deepEqual(vscode.languages.getDiagnostics(uri), []);
+      const word = new vscode.Range(at, at.translate(0, 'commit-in-loop'.length));
+      await editor.edit((edit) => edit.replace(word, 'comit-in-loop'));
+      await editor.document.save();
+      const marks = await until('the mark', () => {
+        const found = vscode.languages.getDiagnostics(uri);
+        return found.length && found;
+      });
+      await sleep(1000); // whoever else judges the file has had its time
+      assert.deepEqual(
+        vscode.languages.getDiagnostics(uri).map(({ message }) => message),
+        ["There is no rule 'comit-in-loop'."],
+      );
+      assert.equal(editor.document.getText(marks[0].range), '"comit-in-loop"');
+      await until('no rule counts', () => !codes().includes('placeholder-without-value'));
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      for (const made of [uri, ruled]) {
+        fs.rmSync(made.fsPath, { force: true });
+      }
+    }
+  },
+  async 'F-RUL-8: the command checks files that nobody has opened, and shows what is new among the problems'() {
+    const uri = file('cal-rules.json');
+    const checked = file('checked.cal');
+    const source = fs.readFileSync(file('else.cal').fsPath, 'latin1').replace('50000', '50078');
+    const problems = () => vscode.languages.getDiagnostics(checked);
+    try {
+      fs.writeFileSync(uri.fsPath, '{}');
+      fs.writeFileSync(checked.fsPath, source, 'latin1');
+      await sleep(1000); // the editor says that there are new files
+      void vscode.commands.executeCommand('cal.checkProject'); // ends when its message is answered
+      await until('the problems of a closed file', () => problems().length);
+      await vscode.commands.executeCommand('notifications.clearAll');
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(checked));
+      await until('the problems of the open file', () => problems().length);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      for (const made of [uri, checked]) {
+        fs.rmSync(made.fsPath, { force: true });
+      }
+    }
+  },
+  async 'F-USE-1: Show Unused Code searches, and its filter and switch can be used'() {
+    const commands = await vscode.commands.getCommands(true);
+    for (const name of [
+      'showUnused',
+      'unused.filter',
+      'unused.clearFilter',
+      'unused.showOthers',
+      'unused.hideOthers',
+    ]) {
+      assert.ok(commands.includes(`cal.${name}`), name);
+    }
+    await vscode.commands.executeCommand('cal.showUnused'); // ends when the list has the focus
+    await vscode.commands.executeCommand('cal.unused.showOthers');
+    await vscode.commands.executeCommand('cal.unused.clearFilter');
+    await vscode.commands.executeCommand('workbench.action.closePanel');
   },
   async 'F-WSP-6: Go to Object opens the object that was typed'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('page.txt')));

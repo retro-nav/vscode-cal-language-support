@@ -1,7 +1,4 @@
 // What the tests that speak the protocol share: an editor connected to a server in this process.
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import {
@@ -13,17 +10,11 @@ import {
   createConnection,
   createProtocolConnection,
 } from 'vscode-languageserver/node';
-import { serve } from '../src/main.ts';
-import { normalized } from '../src/workspace/paths.ts';
+import { serve } from '../src/serve.ts';
+import { CHECKER, SEEKER, WORKER } from '../../workspace/test/programs.ts';
 
-export const WORKER = resolve('packages/server/src/workspace/worker.ts');
-export const SEEKER = resolve('packages/server/src/search/seeker.ts');
-
-/** Its path is written as the server writes paths. */
-export const makeTemporaryFolder = () => normalized(realpathSync.native(mkdtempSync(join(tmpdir(), 'cal-'))));
-/** Windows deletes no file that a thread still reads. */
-export const removeFolder = (folder: string) =>
-  rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+export { makeTemporaryFolder, removeFolder } from '../../workspace/test/folder.ts';
+export { CHECKER, SEEKER, WORKER };
 export const withCrLf = (text: string) => text.replaceAll('\n', '\r\n');
 
 /** The caller registers its handlers first, and then calls `listen`. */
@@ -32,8 +23,7 @@ export function connectEditor(seeker = SEEKER, patience?: number): ProtocolConne
   const toEditor = new PassThrough();
   serve(
     createConnection(new StreamMessageReader(toServer), new StreamMessageWriter(toEditor)),
-    WORKER,
-    seeker,
+    { worker: WORKER, seeker, checker: CHECKER },
     patience,
   );
   return createProtocolConnection(new StreamMessageReader(toEditor), new StreamMessageWriter(toServer));

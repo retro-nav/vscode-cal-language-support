@@ -28,9 +28,30 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
 - **Deleted objects**: when you delete the file of an object in the editor, or cut out an object that the file had when you opened it, and save, every place that still names it is marked until you repair it or bring the object back. Switching branches marks nothing, nor does saving while the workspace is still being read.
 - **Rename** (preview) for variables, parameters, functions and fields, across the workspace: with quotes where they are needed, in properties, keys and event subscribers too. You see every change first. A name that would mean something else anywhere is refused. Names inside texts, as in `SETVIEW`, are not found. The result has not been tried in C/SIDE yet, so keep a backup.
 - **Quick fixes** (the light bulb): remove the semicolon before `ELSE`, put comparisons in parentheses, correct a misspelt name, declare a missing variable, give an event subscriber the parameters of its event.
-- **Warnings** about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options. Hints can be switched on in `cal.problems.on`, such as `COMMIT` in a loop or `COUNT` where `ISEMPTY` is faster; they are off because Microsoft's own code has nearly all of them.
+- **Code rules**, for a project that wants them: they are about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options, texts that lack one of your languages, functions that nothing calls, `COMMIT` in a loop, `COUNT` where `ISEMPTY` is faster. Run **C/AL: Set Up Code Rules**. It writes `cal-rules.json` into the root of your project, with every rule in it; without that file no rule counts. For each rule you can say there: off, how serious, and for which object types and numbers.
+
+  ```jsonc
+  {
+    "files": ["Objects/**/*.cal"],             // where your C/AL files are; without this, everywhere
+    "numberRanges": ["50000..99999"],          // rules judge only these objects and fields
+    "languages": ["ENU", "DEU"],               // every text and caption should have them
+    "rules": {
+      "commit-in-loop": "off",                 // our import does it on purpose
+      "filter-as-value": "error",
+      "untranslated-name": { "objectTypes": ["Page"] }
+    }
+  }
+  ```
+
+- **Unused code**: **C/AL: Show Unused Code** lists the objects, fields and functions that nothing in your project uses, and those that nothing names but that there is a reason to keep, with the reason. Filter it as in NAV: `50000..99999|37`, `<>0`, `*post*`, and words such as `table`, `field` or `kept`. With a rule file the check of the whole project reports them too, as hints, a little later than the rest, and the editor fades them. Web services, job queues, report layouts in the database and extensions are not seen, so review the list before you delete anything.
+
+  ```
+  PROCEDURE Moor@1();                             ← Nothing in this project uses function 'Moor'.
+  Sunk@1000 : TextConst 'ENU=The boat has sunk.'; ← The DEU text is missing, so users read another language.
+  ```
+
 - **Struck through**: tables and fields that are obsolete.
-- **Faded**: local variables and parameters that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
+- **Faded**: variables, text constants, parameters and local functions that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
 - **Go to Definition** from names and from numbers, in code, formulas, relations and links. *Go to Type Definition* leads from a variable to its table, page or codeunit, and `Fields!` in a report layout to its column.
 - **Find All References** by meaning, not by spelling: in code, formulas, relations, keys, links and event subscribers.
@@ -49,7 +70,10 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   Four more can be switched on: parameter names (`cal.hints.parameterNames`), numbers of options (`cal.hints.optionNumbers`), the record behind a name in `WITH` (`cal.hints.withRecords`), and temporary records (`cal.hints.temporaryRecords`).
 
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
-- **Your own objects**: write their numbers in `cal.numberRanges`, such as `50000..99999`, and names from all other objects are shown in italics.
+- **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is.
+- **The whole project at once**: **C/AL: Check the Whole Project** looks at every file, shows among the problems what is new, and offers to accept it or to remove from the baseline what was repaired.
+- **On the build server** the program `cal-check` finds the same as the editor, and reports it to GitHub, GitLab or Azure DevOps. It comes as a container, with the first release.
+- **Your own objects**: write their numbers in `cal.numberRanges`, or in the rule file, such as `50000..99999`, and names from all other objects are shown in italics.
 - **Test code** is judged differently: a `COMMIT` in a loop or an untranslated name is normal there. Test codeunits, test runners, Microsoft's test toolkit and the tag `Test` in `Version List` are recognised; add your own with `cal.tests.numberRanges` and `cal.tests.versionTags`.
 - **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.

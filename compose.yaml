@@ -72,7 +72,7 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: node_modules/.bin/tsc -p .
+    command: sh -c "node_modules/.bin/tsc -p . && node_modules/.bin/tsc -p packages/core"
 
   lint:
     <<: *node
@@ -151,6 +151,13 @@ services:
     network_mode: none
     command: node packages/server/speed/speed-index.ts
 
+  # All files of 300 MB are checked in threads (E14). Run `package` first.
+  speed-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/speed/speed-check.ts
+
   # The first pass over a file skips bodies: it must find the same declarations as reading everything
   corpus-declarations:
     <<: *node
@@ -172,6 +179,27 @@ services:
     network_mode: none
     environment: [NAMES]
     command: node packages/core/checks/check-problems.ts corpus/cal-open-library
+
+  # A whole project, checked in threads, has the same problems as each file on its own (E12)
+  corpus-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/checks/compare-check.ts corpus/cal-open-library
+
+  # Every name that is called unused is searched as text, and each place where it stands is shown, to be explained (G10)
+  corpus-unused:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/checks/check-unused.ts corpus/cal-open-library corpus/public corpus/nav-exports
+
+  # The editor shows in real files what cal-check reports (E12)
+  corpus-editor:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/check/checks/compare-editor.ts corpus/cal-open-library
 
   # Mistakes are made in real files, and the quick fixes must repair them (D9)
   corpus-fixes:
@@ -224,13 +252,24 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: sh -c "node tools/build/grammar.ts && node tools/encodings/build.ts"
+    command: sh -c "node tools/build/grammar.ts && node tools/build/rule-schema.ts && node tools/encodings/build.ts"
 
   package:
     <<: *node
     profiles: [tools]
     network_mode: none
     command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --out ../../dist/cal-language.vsix"
+
+  # cal-check in its container, as a build server runs it: without network, and the project cannot be written (E13a). Run `package` first.
+  check-image:
+    build:
+      context: dist/cal-check
+    image: cal-check
+    profiles: [tools]
+    network_mode: none
+    volumes:
+      - .:/project:ro
+    command: cal-check corpus/cal-open-library --format github --fail-on never
 
   # Installs dist/cal-language.vsix in a real VS Code, without network (A14). Run `package` first.
   test-vscode:

@@ -1,7 +1,7 @@
 import { COLOURS, type Hint, SHADES, colourOf, hints } from '@cal/core';
 import { type InlayHint, type Range, type SemanticTokens, SemanticTokensBuilder } from 'vscode-languageserver/node';
 import { declarationLocations } from '../search/find.ts';
-import type { Index } from '../workspace/index.ts';
+import type { Index } from '@cal/workspace';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 

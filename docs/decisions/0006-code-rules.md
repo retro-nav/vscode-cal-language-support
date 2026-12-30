@@ -50,4 +50,4 @@ The first release comes after milestone 7.
 
 - Whether findings in own fields of Microsoft's tables count as inside a number range. They probably should.
 - The names of the rules.
-- The families of `cal`, and whether [CompanialCop](https://github.com/Companial/CompanialCop) becomes a source. To be settled before milestone 7.
+- The families of `cal`, and whether [CompanialCop](https://github.com/Companial/CompanialCop) becomes a source. Suggestions are in the [draft of milestone 7](../../specs/007-rule-sets.md#for-the-owner-to-decide).

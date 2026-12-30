@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is in progress on the branch `milestone-5`. The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built on the branch `milestone-5` and [audited](#audit-of-milestone-5). The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -23,7 +23,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Test cases | [`conformance/`](../conformance/README.md) | 320 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 5 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
-| Risks | [roadblocks.md](roadblocks.md) | 13, worst first |
+| Risks | [roadblocks.md](roadblocks.md) | 14, worst first |
 
 ## Decided
 
@@ -73,11 +73,11 @@ On 2026-12-28, in Docker on the owner's Mac. Q-PER in [product.md](../specs/prod
 | 92,933 names in `cal-open-library`, 54 public files and NAV's 41 exports | none wrongly "not there"; about 1 in 6 unknown, mostly because the table or object is not in the folder |
 | Completion in an object of 3.5 MB, directly after a key | p95 23 ms on a busy computer; budget 100 (Q-PER-2) |
 | Completion with the cursor before 61,167 names of real C/AL (`corpus-completion`) | each name is among the proposals |
-| The same for 1,335 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | each name is offered, and choosing the one that stands there changes nothing, with the cursor before, in and behind it. Of the properties all but these are offered: 12 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
+| The same for 1,413 properties and for 482 names in formulas, views, links and permissions of `cal-open-library` and our cases; 4,109 and 516 in public files and NAV's exports | each name is offered, and choosing the one that stands there changes nothing, with the cursor before, in and behind it. Of the properties all but these are offered: 15 properties that our own cases put where C/SIDE does not, and one `LookupFormID` of NAV 2009 in a public file |
 | Expressions of report layouts in CRONUS (`corpus-properties`) | 31,630 `Fields!` and 1,525 `Parameters!` in 374 reports, all lead to a column or label |
 | First index through the packaged server (`speed-index`): 290 MB in 10,000 files; in one file | 4.6 to 5.7 s; 10.9 to 14.1 s; at most 1,240 MB; budget 15 s, 1.5 GB (Q-PER-3). One file is close to the limit: with other programs using six of eight cores it took 17.8 to 34 s |
 | The same again from the cache, somebody typing meanwhile | within the budget of 3 s in the run that met every budget; one file 1.8 s. On a very busy computer 3.7 to 4.1 s and 3.1 to 4.6 s |
-| All of 315 MB checked: `speed-check`, 10,000 files and one; `speed-index`, in the editor | 72 to 95 s and 43 to 76 s, at most 1.4 and 2.3 GB; in the editor 50 and 59 s, 3.1 GB, a key meanwhile p95 17 to 20 ms, stopped after 0.1 s. Always with other programs running, and with a million findings, after which one key waits 2 to 3 s. Target 60 s and 2 GB (E14) |
+| All of 315 MB checked: `speed-check`, 10,000 files and one; `speed-index`, in the editor | 49 to 95 s and 43 to 76 s, at most 1.4 and 2.4 GB; in the editor 50 to 88 s, 3.4 GB, a key meanwhile p95 17 to 53 ms, stopped after 0.1 to 0.2 s. Always with other programs running, and with a million findings, after which one key waits 2 to 5 s. Target 60 s and 2 GB (E14) |
 | Uses of a word in one file of 300 MB (`speed-index`) | up to 1.8 GB while searching, in 10,000 files 1.5 GB. The budget of 1.5 GB is about the index |
 | Somebody typing in an object of 3.5 MB with 12,289 errors, while uses are searched in 300 MB (`speed-index`) | p95 18 to 52 ms in four runs; budget 100 (Q-PER-4). Before only 1,000 problems were sent: 63 to 408 ms, and 0.5 GB more memory |
 | 40 lenses of a table counted in 48 MB (`speed-index`) | 2.7 to 3.4 s, 11 to 12 s of processor time; a key meanwhile p95 20 to 31 ms. In 300 MB, measured once before the limit: 67 s of processor time |
@@ -198,20 +198,38 @@ Open, and accepted unless the owner says otherwise:
 - The corrections after the last review are tested, not reviewed again.
 - CI has not run on the commits since the last push.
 
-## Checks of milestone 5
+## Audit of milestone 5
 
-Run on 2026-12-30 on the final code: all tests (921), `typecheck`, `lint`, `docs-check`, `conformance-check`, `test-vscode`, `check-image`, `corpus-check`, `corpus-editor`; `speed-index` and `speed-server` within their budgets. Before the last corrections, which touch no language rule: every other corpus and CRONUS check, with nothing wrong.
+On 2026-12-30: **ready**, once the pipeline has passed on the commits made since `ff52cba`; it was green on Linux, Windows and Mac before them (E13).
 
-Not proven yet:
+Each requirement (F-RUL-1 to 6, F-RUL-8) and each row of the [acceptance table](../specs/005-project-checks.md#acceptance) has a named test or a check in the pipeline, but for what stands under *Open*. All 18 rules in scope have a case or a reason. Every corpus and CRONUS check was run on `ff52cba`, `product-evidence` too: nothing wrong. After the corrections below, which touch no language rule, the tests and `corpus-check`, `corpus-editor`, `corpus-problems`, `check-image` and `test-vscode` were run again.
 
-- Windows and Mac (E13), and that GitHub shows the finding (E11): the pipeline runs with the pull request.
+| Found | Now |
+| --- | --- |
+| `cal-check` called a project clean although a listed file could not be opened, because its name is no UTF-8 (Linux) | such files and folders are named, and the exit code is 2 |
+| a C/AL file that vanished or changed during the check was not mentioned, and `--update` could remove its entries | it counts as not checked |
+| one file that nobody can look at kept the news about all other changed files away from the editor | it does not |
+| a first report was missing when the project could not be checked | every report is written at the start, as incomplete |
+| "593 files could not be read" (seen by the owner): the server of the version before was still running after a new package was installed, and its search threads came from the new files | the message says that files could not be searched, and the output C/AL says why. Reloading the window repairs it |
+| this document said that the speed was measured on the final code, which was not true | measured again, see below |
+
+Tried by hand in VS Code, in the container, with `cal-open-library` and two tables of our own: colours, hover, references, completion, signatures, errors, a quick fix, the preview of a rename, the rule file, and the check of the whole project. All worked.
+
+Speed, on `ff52cba` and `784c8e8`, with other programs using most of the computer (load 9 to 19 on 8 cores): no run met every limit of `speed-server` and `speed-index`. A key until its problems are shown took 84 and 97 ms at p95 in the best run (budget 100), the first index of 10,000 files 8.0 s, of one file 7.0 s (budget 15). Opening a comment, and outline and folding after a key, stayed over 100 ms (156 and 137 ms).
+
+Open, and accepted unless the owner says otherwise:
+
+- E11: the pipeline runs the check, but nobody has said yet that GitHub shows the finding as an annotation.
+- E14: 49 to 88 s and 1.4 to 3.4 GB instead of 60 s and 2 GB, with a million findings; in the editor one key waited up to 5 s at the end.
 - GitLab and Azure DevOps: nobody has tried the reports there.
-- The memory of E14, with a million findings.
+- On Windows a folder whose name ends with a dot or a blank may be skipped without a word: not tried.
+- The corrections after the last review are tested, not reviewed again.
+- One test of `rule-file.test.ts` (F-RUL-2, F-WSP-4) ran out of its 5 s once, with eight containers at work, and passed in every run since.
 
 ## Next steps
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
-2. Milestone 5: step 1 of its [work order](../specs/005-project-checks.md#work-order) is built, the index in a package of its own, and so are step 2, checking a whole project in threads, and step 3, the rule file `cal-rules.json`: the 14 warnings and hints count only where it exists. Step 4, the baseline `cal-baseline.json`, is built: `features/baseline/` in the core, `session/baseline-file.ts` in the server. Step 5, the command line [`cal-check`](cal-check.md) with its reports and image, is built, and so is step 6, the whole project in the editor (`session/project-check.ts`). The review of step 5 found eleven faults, the worst that files were skipped without a word; all are corrected with tests. The review of step 6 showed that the editor judged open documents and other folders, which no build server sees, so that a baseline could be written wrongly; now it reads the saved project with the code of `cal-check`. A third review of that part proved eleven faults, among them two more ways to lose entries while files change during a check; all are corrected, and these corrections are tested, not reviewed again. Next is step 7, the audit. The first run on Windows failed in one test of 379: Windows opens a folder that stands in the place of a file, and gives it 0 bytes, so `cal-check` took it for an empty file; now it is named on every system (E9). The test in VS Code on Windows has not run on this branch yet, because it comes after that one.
+2. Milestone 5: step 1 of its [work order](../specs/005-project-checks.md#work-order) is built, the index in a package of its own, and so are step 2, checking a whole project in threads, and step 3, the rule file `cal-rules.json`: the 14 warnings and hints count only where it exists. Step 4, the baseline `cal-baseline.json`, is built: `features/baseline/` in the core, `session/baseline-file.ts` in the server. Step 5, the command line [`cal-check`](cal-check.md) with its reports and image, is built, and so is step 6, the whole project in the editor (`session/project-check.ts`). The review of step 5 found eleven faults, the worst that files were skipped without a word; all are corrected with tests. The review of step 6 showed that the editor judged open documents and other folders, which no build server sees, so that a baseline could be written wrongly; now it reads the saved project with the code of `cal-check`. A third review of that part proved eleven faults, among them two more ways to lose entries while files change during a check; all are corrected, and these corrections are tested, not reviewed again. Step 7, the audit, is [done](#audit-of-milestone-5).
 3. Then milestone 6, unused code and missing translations, and milestone 7, selected rules ([ADR 0006](decisions/0006-code-rules.md)); no more checks of that kind before. The first release comes after milestone 7.
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
@@ -265,8 +283,10 @@ Traps we fell into:
 
 - One `.vsix` serves Windows, Linux and Mac. In tests, compare whole addresses (`toString()`), never paths: Windows has `C:` in one place and `c:` in another, and there and on a Mac `a.cal` and `A.CAL` are one file. The pipeline builds it once on Linux, then installs it in VS Code on Linux, Windows and Mac and runs the same tests there (job `vscode` in `ci.yml`); on Windows and Mac also the tests of workspace and server. `spellings.test.ts` has the addresses of each system: large drive letters, network shares, letters and marks apart (Q-COR-4). Not handled: a file opened under a name that differs from the disk in upper and lower case counts as a second file.
 - When a `.txt` becomes C/AL, VS Code opens it again in its own setting for C/AL (code page 850). When that comes after we have looked at the file, it stayed in the wrong one: rarely when we had opened it again ourselves (the old, rare failure of A10 in `test-vscode`), and always when VS Code had it right at first. `encoding.ts` therefore looks again for five seconds; of 120 rounds none failed, and `test-vscode` has a case for each. Two limits: with `cal.encoding` on `auto`, letters that fit both 850 and 1252 are not asked about, whatever `files.encoding` says; and whoever chooses 850 by hand in the first five seconds gets the code page that is set.
+- Windows opens a folder like a file, and gives it 0 bytes: `openFile` in `disk.ts` refuses it.
 - `deleted-objects.test.ts` crashed its whole process once on Windows (exit code 2147483651) and once on Linux (`SIGABRT`, 2026-12-29). On Windows the log names the cause, `Check failed: jit_page_->allocations_.erase(addr) == 1`: a fault in Node 24 when threads that load `.ts` files are ended again and again. V8 frees WebAssembly code twice, and WebAssembly strips the types ([nodejs/node#66366](https://github.com/nodejs/node/issues/66366)). On Linux the same is probable; that log was not seen. `vitest.config.ts` switches the freeing off. The package has only JavaScript and no WebAssembly.
-- Images come from a public mirror, so no Docker login is needed.
+- Images come from a public mirror, so no Docker login is needed. It limits the downloads of each address, and the pipeline's machines share theirs: after `toomanyrequests` run the failed jobs again.
+- After installing a new package, reload the window of VS Code: the old server goes on running, and starts its threads from the new files.
 - The SQL Server container for CRONUS needs a normal container network. With `network_mode: none` logins hang.
 - Microsoft's help site limits the rate. The fetch tool is slow on purpose.
 - Several `test` containers at once disturb each other through the shared cache in `node_modules`: after a change of `vitest.config.ts` or an `install`, whole files fail with `ENOENT` in `.vitest-cache`. Run one first, then the others; run fuzz seeds one after another.

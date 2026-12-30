@@ -1,10 +1,17 @@
 # C/AL Language for Dynamics NAV
 
-A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV (Navision), and `cal-check`, which finds the same mistakes on a build server. Made for NAV 2018; also reads objects from NAV 2013 to Business Central 14.
+Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). They read objects exported as text, and need no NAV server and no database.
 
-**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open.
+| | |
+| --- | --- |
+| **[VS Code extension](#in-the-editor)** | navigation, completion, errors while you type, and quick fixes |
+| **[`cal-check`](#on-the-build-server-cal-check)** | checks the whole project on a build server, and fails the build when a change brings a new mistake |
 
-## What it does
+Both share one engine and one rule file, so the build finds what the editor shows. Made for NAV 2018; they also read objects from NAV 2013 to Business Central 14.
+
+**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open. You can [try both](#try-it) today.
+
+## In the editor
 
 **Find your way.** Hover says what a field is, with its formula in words; `F12` goes to its table.
 
@@ -18,27 +25,63 @@ A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV
 
 ![A misspelt function is marked, and repaired from the light bulb](packages/client/images/fix.gif)
 
-**Agree on rules in your team.** 39 optional [rules](docs/rules.md) find what compiles and still goes wrong, in the editor and on the build server.
+**Tune the rules.** When you disagree with a finding, change its rule from the light bulb.
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](packages/client/images/rules.gif)
 
-## Use it
+More: [the extension](packages/client/README.md) and how to start, [all features](docs/features.md).
 
-| Read | For |
-| --- | --- |
-| [The extension](packages/client/README.md) | what it does, in pictures, and how to start |
-| [All features](docs/features.md) | every feature with its limits |
-| [Code rules](docs/rules.md) | what each rule finds and why, with examples |
-| [cal-check](docs/cal-check.md) | checking C/AL on a build server |
+## On the build server: cal-check
 
-To try it before the release, build it with Docker, the only thing you need:
+`cal-check` is a container that checks every object in the repository, without an editor:
+
+```
+$ docker run --rm -v "$PWD:/project" <image> cal-check
+Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.
+Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that can be used here.
+5 files. New: 1 errors, 1 warnings, 0 hints.
+4 more are accepted by the baseline.
+```
+
+- **Start with old code.** `cal-check --accept` writes what is found today into `cal-baseline.json`. From then on only new findings count.
+- **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
+- **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
+
+In GitHub Actions it is one step, and findings appear as annotations:
+
+```yaml
+- run: docker run --rm -v "$PWD:/project:ro" <image> cal-check --format github
+```
+
+`<image>` gets its name with the first release. [Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
+
+## One rule file for both
+
+39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.json`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike:
+
+```json
+{
+  "files": ["Objects/**/*.cal"],
+  "numberRanges": ["50000..99999"],
+  "rules": {
+    "text-too-long": "error",
+    "commit-in-loop": "off"
+  }
+}
+```
+
+## Try it
+
+You need only Docker. Build both in a clone of this repository:
 
 ```
 docker compose --profile tools run --rm install
 docker compose --profile tools run --rm package
+docker compose --profile tools build check-image
 ```
 
-Then choose **Extensions: Install from VSIX…** in VS Code, and `dist/cal-language.vsix`.
+- **The extension:** in VS Code choose **Extensions: Install from VSIX…**, then `dist/cal-language.vsix`.
+- **cal-check:** go to the folder with your exported objects, and run `docker run --rm -v "$PWD:/project" cal-check cal-check`. The first `cal-check` is the image, the second the program.
 
 ## Work on it
 

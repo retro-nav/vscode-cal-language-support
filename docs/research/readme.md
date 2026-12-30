@@ -13,6 +13,18 @@ Read on 2026-12-30: the readmes of rust-analyzer, Go, Error Lens, GitLens, Code 
 
 Who comes for the first time asks whether it is for their language and version, how it looks and what it needs. Who comes back wants to switch something off, or knows that something is wrong. That is our conclusion from how these pages are built; no source has asked developers.
 
+## The readme of the repository
+
+Read on 2026-12-31: ShellCheck, Ruff, Biome, SQLFluff, LuaLS, rust-analyzer, Go, Terraform, clangd, Pyright and PHPStan. The first five are used in an editor and on the command line, as ours is.
+
+| Found | So ours |
+| --- | --- |
+| Biome and ShellCheck say early that they work both in the editor and outside it | names both products in a table before anything else |
+| ShellCheck and SQLFluff show what the checker prints, near the top | shows a real run of `cal-check` on the harbour |
+| ShellCheck and Ruff have a step for the build server, ready to copy; Biome has the command for it | has the step for GitHub, and links to the others |
+| Ruff shows its configuration file | shows a short `cal-rules.json`, shared by both |
+| Terraform (4,200 words) and ShellCheck (2,600) hold the whole manual | keeps options and reports in [cal-check](../cal-check.md) |
+
 ## The recordings
 
 They are in `packages/client/images`, and not in the package: the Marketplace loads them from GitHub, so **they are seen only once the repository is public**. They were made in the VS Code of `test-vscode`, 1000 by 570 pixels, with its *Screencast Mode* showing the keys. No NAV or CRONUS object may be seen in them.

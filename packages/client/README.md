@@ -34,8 +34,18 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](images/rules.gif)
 
-- **Old code:** **C/AL: Check the Whole Project** accepts what is found today, so that only new findings show.
-- **Build server:** [`cal-check`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md) reads the same file, and reports to GitHub, GitLab and Azure DevOps.
+Is there much old code? **C/AL: Check the Whole Project** accepts what is found today, so that only new findings show.
+
+## Check every change on the build server
+
+`cal-check` is the same check without an editor, as a container for GitHub Actions, GitLab and Azure DevOps. It reads the same `cal-rules.json`, and fails the build when a change brings a new mistake:
+
+```
+Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.
+Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that can be used here.
+```
+
+[Set up cal-check](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md)
 
 ## Good to know
 

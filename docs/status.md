@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built on the branch `milestone-5` and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built on the branch `milestone-6`. The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built on the branch `milestone-5` and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built on the branch `milestone-6` and [audited](#audit-of-milestone-6). The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -227,6 +227,29 @@ Open, and accepted unless the owner says otherwise:
 - The corrections after the last review are tested, not reviewed again.
 - One test of `rule-file.test.ts` (F-RUL-2, F-WSP-4) ran out of its 5 s once, with eight containers at work, and passed in every run since.
 
+## Audit of milestone 6
+
+On 2026-12-30: **ready**, but for the pipeline: the branch is not pushed, so nothing of it has run on Windows and Mac.
+
+Each requirement (F-USE-1 to 3, F-TRN-1) and each row of the [acceptance table](../specs/006-unused-and-untranslated.md#acceptance) has a named test, a case or a check: G10 `corpus-unused`, G11 `product-binding`, G13 the cases of DCL-017, G15 `speed-check` and `speed-index`, G16 `corpus-editor`. All 29 rules in scope have a case or a reason. On the final code all tests, the corpus checks for problems, properties, names, fixes, unused code and the editor, the CRONUS checks `product-binding`, `product-types` and `product-evidence`, `test-vscode` and `check-image` found nothing wrong. `corpus-declarations`, `corpus-completion` and `corpus-rename` ran before the last corrections, which do not touch what they look at. `speed-index` ran before them too.
+
+| Found | Now |
+| --- | --- |
+| nothing tested that the limits are named and that nothing offers to delete (F-USE-3) | two tests |
+| a used function was called unused when a file with text before its first object arrived during the search, because that file was passed over | such a file ends the search as one that could not be read |
+| a local function named only in a text constant was still faded; the case for it passed for another reason | the constant is read, and the case fails without that |
+| the background search was lost when *accept* was refused, and nobody was told when it could not be finished | it goes on, and says so |
+| what was found in a file that arrived during the search stayed after the file had changed or was deleted | it goes |
+
+Speed, with programs of the owner using about six of eight cores: `speed-server` ended with an error in both runs, because one key until its problems are shown took 92 to 122 ms at p95, opening a comment 120 and 124 ms, outline and folding 145 and 161 ms (budget 100). The servers of milestones 5 and 6, run four times side by side, were equally fast, so milestone 6 has not slowed it down. In the audits of milestones 5 and 6 no run met every limit; it has to be measured again on a quiet computer before the release.
+
+Open, and accepted unless the owner says otherwise:
+
+- A comment `// cal-off` cannot silence the three rules, because no single file can tell whether it is still needed. The baseline and the ranges can.
+- With half a million unused things one key waits up to 7 s at the end of the search, and it takes 3.8 GB. Those files are generated; no real project is known to come near.
+- How often a real, whole project gets a false finding is not known: nobody has tried one.
+- The corrections after the last review are tested, not reviewed again.
+
 ## Next steps
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
@@ -235,7 +258,7 @@ Open, and accepted unless the owner says otherwise:
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
+[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Its audit is [done](#audit-of-milestone-6); next is the spec of milestone 7. Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
 
 ## Local data
 

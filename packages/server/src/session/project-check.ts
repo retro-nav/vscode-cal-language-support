@@ -130,7 +130,16 @@ export class ProjectCheck {
     this.session = session;
   }
 
-  async check(): Promise<CheckAnswer> {
+  check(): Promise<CheckAnswer> {
+    return this.keepingSearch(() => this.checkAll());
+  }
+
+  /** Checks once more, because nobody announces every change of a file, and writes only if all is as somebody has seen it. */
+  changeBaseline(change: BaselineChange, check: number): Promise<ChangeAnswer> {
+    return this.keepingSearch(() => this.checkAndChange(change, check));
+  }
+
+  private async checkAll(): Promise<CheckAnswer> {
     const judged = await this.judge();
     if ('outcome' in judged) {
       return judged;
@@ -149,8 +158,7 @@ export class ProjectCheck {
     return { outcome: 'checked', summary: { ...this.summary(judged), isSearchingUnused } };
   }
 
-  /** Checks once more, because nobody announces every change of a file, and writes only if all is as somebody has seen it. */
-  async changeBaseline(change: BaselineChange, check: number): Promise<ChangeAnswer> {
+  private async checkAndChange(change: BaselineChange, check: number): Promise<ChangeAnswer> {
     if (this.told?.check !== check) {
       return notAble('This check is not the last one, or the rules have changed since. Check the project again first.');
     }
@@ -271,15 +279,24 @@ export class ProjectCheck {
     const { project, check } = told;
     const { unusedSearch, baselineFile, connection } = this.session;
     const asker = { stopped: () => run !== this.run, progress: () => {} };
-    const { unused, failed } = await unusedSearch.find(project, asker);
+    const searched = await unusedSearch.find(project, asker).catch(notAbleBy);
     if (run !== this.run) {
       return;
     }
+    told.isSearchingUnused = false;
     const tell = (news: UnusedNews) => void connection.sendNotification('cal/project/unusedSearched', news);
+    if ('outcome' in searched) {
+      tell(searched);
+      return;
+    }
+    const { unused, failed, stamps } = searched;
     if (!unused) {
       tell({ outcome: 'notAble', reason: reasonFor(failed) });
       return;
     }
+    // Those of files that arrived since the check, because what is found in them has to go when they change.
+    this.stamps = new Map([...stamps, ...this.stamps]);
+    this.hide(changedFiles({ stamps }, this.changed));
     const files = [...this.found].map(([file, findings]) => ({ file, findings: [...findings] }));
     this.found = new Map(withUnused(files, unused).map(({ file, findings }) => [file, findings]));
     this.isUnusedMissing = false;
@@ -296,16 +313,23 @@ export class ProjectCheck {
     return this.old.has(file) ? [] : (findings.get(file) ?? []);
   }
 
-  private async judge(wanted = { uses: false }): Promise<Judged | Stopped | NotAble> {
-    const run = ++this.run;
-    const judged = await this.searched(run, wanted);
-    if ('outcome' in judged && run === this.run && this.told?.isSearchingUnused && this.isUnusedMissing) {
-      this.addUnusedLater(this.told); // this one has ended the search that somebody still waits for
+  /** Every check ends the search for unused code. Whoever still waits for that gets it all the same when nothing came of the check. */
+  private async keepingSearch<Answer>(check: () => Promise<Answer>): Promise<Answer> {
+    const { run: before, told } = this;
+    const answer = check();
+    const { run } = this;
+    try {
+      return await answer;
+    } finally {
+      const hasEndedIt = run !== before && run === this.run && told === this.told;
+      if (hasEndedIt && told?.isSearchingUnused && this.isUnusedMissing) {
+        this.addUnusedLater(told);
+      }
     }
-    return judged;
   }
 
-  private async searched(run: number, { uses }: { uses: boolean }): Promise<Judged | Stopped | NotAble> {
+  private async judge({ uses } = { uses: false }): Promise<Judged | Stopped | NotAble> {
+    const run = ++this.run;
     this.changed.clear();
     this.hasBaselineChanged = false;
     const { connection, programs, projectFolder, support, patience } = this.session;

@@ -1,7 +1,14 @@
 import { type Stats, promises as fs, statSync } from 'node:fs';
 import { sep } from 'node:path';
 import { type CheckSettings, type Unused, unusedFinding } from '@cal/core';
-import { type FileFindings, type Finding, type PlacedThing, checkFiles, inText } from '../checking/check-files.ts';
+import {
+  type FileFindings,
+  type Finding,
+  type PlacedThing,
+  checkFiles,
+  inText,
+  whyNotCal,
+} from '../checking/check-files.ts';
 import { isCalNow } from '../files/disk.ts';
 import { listFiles } from '../files/folders.ts';
 import { type FileChoice, everyFile } from '../files/project-files.ts';
@@ -78,7 +85,7 @@ export async function searchProject(
     const arrived = uses ? await arrivedSince(stamps, folder, files ?? everyFile) : [];
     const failed = new Map([
       ...[...(await changedSince(stamps)), ...arrived]
-        .filter((path) => cal.has(path) || isCalNow(path))
+        .filter((path) => cal.has(path) || isCalNow(path) || whyNotCal(path) !== undefined)
         .map((path): [string, string] => [path, CHANGED]),
       ...found.failed,
     ]);

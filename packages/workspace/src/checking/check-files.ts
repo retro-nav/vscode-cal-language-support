@@ -97,7 +97,7 @@ function* notRead(index: Index): Generator<[path: string, reason: string]> {
 }
 
 /** Undefined for a file that has nothing to do with C/AL. */
-function whyNotCal(path: string): string | undefined {
+export function whyNotCal(path: string): string | undefined {
   try {
     return hasObjectBelow(path) ? 'something stands before its first object, so it does not count as C/AL' : undefined;
   } catch (error) {

@@ -257,9 +257,16 @@ test('RES-033: a C/AL file that arrives while uses are collected may use anythin
         uses: true,
       });
     expect((await search(arrive('letter.txt', 'Dear Sir'))).unused).not.toHaveLength(0);
-    const { unused, failed } = await search(arrive('late.cal', caller(50001, '      Boat.Sail;\n')));
-    expect(unused).toBeUndefined();
-    expect([...failed.keys()].map((file) => file.slice(folder.length + 1))).toEqual(['late.cal']);
+    const late = caller(50001, '      Boat.Sail;\n');
+    for (const [name, text] of [
+      ['late.cal', late],
+      ['late.txt', `Exported by hand\r\n${late}`],
+    ] as const) {
+      const { unused, failed } = await search(arrive(name, text));
+      expect(unused).toBeUndefined();
+      expect([...failed.keys()].map((file) => file.slice(folder.length + 1))).toEqual([name]);
+      rmSync(join(folder, name));
+    }
   } finally {
     removeFolder(folder);
   }

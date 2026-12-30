@@ -44,6 +44,12 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   ```
 
 - **Unused code**: **C/AL: Show Unused Code** lists the objects, fields and functions that nothing in your project uses, and those that nothing names but that there is a reason to keep, with the reason. Filter it as in NAV: `50000..99999|37`, `<>0`, `*post*`, and words such as `table`, `field` or `kept`. With a rule file the check of the whole project reports them too, as hints, a little later than the rest, and the editor fades them. Web services, job queues, report layouts in the database and extensions are not seen, so review the list before you delete anything.
+
+  ```
+  PROCEDURE Moor@1();                             ← Nothing in this project uses function 'Moor'.
+  Sunk@1000 : TextConst 'ENU=The boat has sunk.'; ← The DEU text is missing, so users read another language.
+  ```
+
 - **Struck through**: tables and fields that are obsolete.
 - **Faded**: variables, text constants, parameters and local functions that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.

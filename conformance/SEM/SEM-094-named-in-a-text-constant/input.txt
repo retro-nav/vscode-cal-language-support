@@ -16,9 +16,9 @@ OBJECT Codeunit 50000 Harbour
       MoorTxt@1000 : TextConst 'ENU=Moor the boat';
       FunctionTxt@1001 : TextConst 'ENU=MoorBoat;DEU=Anlegen';
 
-    LOCAL PROCEDURE MoorBoat@1(Notice@1000 : Notification);
+    LOCAL PROCEDURE MoorBoat@1(Text@1000 : Text);
     BEGIN
-      Notice.RECALL;
+      MESSAGE(Text);
     END;
 
     LOCAL PROCEDURE Moor@2();

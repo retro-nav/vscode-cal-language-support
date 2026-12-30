@@ -1,3 +1,4 @@
+import { textConstant } from '../../declarations/constant.ts';
 import type { FunctionDeclaration } from '../../declarations/declarations.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
@@ -35,7 +36,6 @@ const PROSE = new Set<number>([
   SyntaxKind.LineComment,
   SyntaxKind.BlockComment,
   SyntaxKind.DocumentationTrigger,
-  SyntaxKind.TextConst,
   SyntaxKind.LanguageList,
 ]);
 
@@ -172,10 +172,24 @@ export class UnusedMembers {
       if (PROSE.has(kind)) {
         continue;
       }
-      if (children) {
+      if (kind === SyntaxKind.TextConst) {
+        this.lookAtConstant(place, members);
+      } else if (children) {
         waiting.push(...childrenOf(place));
       } else if (!SIGNS.has(kind)) {
         this.lookAtToken(place, members, known.get(place.start));
+      }
+    }
+  }
+
+  /** A button of a notification may name its function in one language of a constant (DCL-032). */
+  private lookAtConstant(constant: Placed, members: MembersByWord) {
+    for (const { text } of textConstant(this.doc, constant)) {
+      const named = foldCase(text);
+      for (const member of members.get(named.match(FIRST_WORD)?.[0] ?? '') ?? []) {
+        if (member.code === 'unused-local-function' && member.name === named && !isPartOf(member, constant)) {
+          this.used.add(member.start);
+        }
       }
     }
   }
@@ -199,10 +213,8 @@ export class UnusedMembers {
 /** Does the name of this member stand at this place of a token? */
 function names({ code, name }: Member, { token, text, at }: { token: Placed; text: string; at: number }): boolean {
   if (token.node.kind === SyntaxKind.String) {
-    // A button of a notification names its function in a text, or in one language of a constant (DCL-032).
-    return (
-      code === 'unused-local-function' && [`'${name}'`, `=${name}'`, `=${name};`].some((named) => text.includes(named))
-    );
+    // A button of a notification names its function in a text (DCL-032).
+    return code === 'unused-local-function' && text.includes(`'${name}'`);
   }
   return text.startsWith(name, at) && isWholeWord(text, at, name.length);
 }

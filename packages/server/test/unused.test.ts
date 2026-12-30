@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { ProtocolConnection, PublishDiagnosticsParams } from 'vscode-languageserver/node';
+import type { CodeAction, ProtocolConnection, PublishDiagnosticsParams } from 'vscode-languageserver/node';
 import { run } from '../../check/src/run.ts';
 import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '../src/session/project-check.ts';
 import type { UnusedAnswer } from '../src/session/unused-search.ts';
@@ -103,6 +103,8 @@ const onBuildServer = () =>
     say: () => {},
   });
 const WITHOUT_CALL = { ...FILES, 'a.cal': codeunit(50000, 'Start', '', '    [External]\n') };
+/** So many that something can happen while they are searched. */
+const MANY = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]));
 const OFF = '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }';
 /** Without the call the variable of both is unused, which every file says about itself. */
 const VARIABLES = 2;
@@ -185,8 +187,7 @@ test('F-RUL-8: who has checked is told when unused code is new, or accepted for 
 });
 
 test('RES-030: the search goes on when the user stops accepting', async () => {
-  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
-  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) }, { window: { workDoneProgress: true } });
+  await start({ ...WITHOUT_CALL, ...MANY }, { window: { workDoneProgress: true } });
   let isAccepting = false;
   editor.onRequest('window/workDoneProgress/create', () => null);
   editor.onNotification('$/progress', ({ token, value }: { token: string; value: { kind: string } }) => {
@@ -201,8 +202,7 @@ test('RES-030: the search goes on when the user stops accepting', async () => {
 });
 
 test('RES-030: the search goes on when the user stops another check', async () => {
-  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
-  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) }, { window: { workDoneProgress: true } });
+  await start({ ...WITHOUT_CALL, ...MANY }, { window: { workDoneProgress: true } });
   let isStopping = false;
   editor.onRequest('window/workDoneProgress/create', () => null);
   editor.onNotification('$/progress', ({ token, value }: { token: string; value: { kind: string } }) => {
@@ -247,8 +247,7 @@ test('RES-033, SEM-100: what is used again is not faded in an open document, alt
 });
 
 test('RES-033: a file that arrives while the search runs counts', async () => {
-  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
-  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) });
+  await start({ ...WITHOUT_CALL, ...MANY });
   const running = list();
   await new Promise((next) => setTimeout(next, 150));
   writeFileSync(join(folder, 'c.cal'), codeunit(50002, 'Go', CALL));
@@ -316,4 +315,48 @@ test('F-USE-1: who asks while the search runs already, gets its answer', async (
   expect(one).toEqual(two);
   expect(one.outcome).toBe('found');
   await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});
+
+test('RES-032, F-USE-3: nothing offers to delete what is unused', async () => {
+  await start(WITHOUT_CALL);
+  await openDocument(editor, uri('b.cal'), WITHOUT_CALL['b.cal']);
+  await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  const [finding] = shown('b.cal').filter(({ code }) => code === 'unused-function');
+  const actions = await editor.sendRequest<CodeAction[] | null>('textDocument/codeAction', {
+    textDocument: { uri: uri('b.cal') },
+    range: finding?.range,
+    context: { diagnostics: [finding] },
+  });
+  expect(actions ?? []).toEqual([]);
+});
+
+test('RES-030: the search goes on when accepting is refused', async () => {
+  await start({ ...WITHOUT_CALL, ...MANY });
+  const { check: number } = await check();
+  await save('x7.cal', codeunit(60007, 'Renamed'));
+  expect(await change('accept', number)).toMatchObject({ outcome: 'notAble' });
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});
+
+test('RES-030: who has checked is told when the search cannot be finished', async () => {
+  mkdirSync(join(folder, 'sub'));
+  await start({
+    ...WITHOUT_CALL,
+    ...MANY,
+    'cal-rules.json': '{ "files": ["*.cal", "sub/*.cal"] }',
+    'sub/s.cal': codeunit(50009, 'Last'),
+  });
+  await check();
+  rmSync(join(folder, 'sub', 's.cal'));
+  await expect.poll(() => news).toEqual([{ outcome: 'notAble', reason: expect.stringContaining('sub/*.cal') }]);
+});
+
+test('RES-030: what is found in a file that arrived during the search goes when that file changes', async () => {
+  await start({ ...WITHOUT_CALL, ...MANY });
+  await check();
+  writeFileSync(join(folder, 'd.cal'), codeunit(50003, 'Late'));
+  await expect.poll(() => unused('d.cal')).toEqual(['5:15 unused-function']);
+  await save('d.cal', `\r\n${codeunit(50003, 'Later')}`);
+  await expect.poll(() => unused('d.cal')).toEqual([]);
 });

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   type RuleSettings,
   type Unused,
+  codeRules,
   everyRule,
   messageOf,
   numberRanges,
@@ -95,4 +96,10 @@ test('the search is made only when a rule asks for it', () => {
 test('F-DIA-7: a comment in a function cannot silence what the whole project says; its page is that of the names', () => {
   expect(canBeSilenced('unused-function')).toBe(false);
   expect(pageOf('unused-function')).toContain('09-name-resolution.md');
+});
+
+test('RES-032, F-USE-3: the description of each rule names what nobody can see', () => {
+  for (const code of ['unused-object', 'unused-field', 'unused-function'] as const) {
+    expect(codeRules[code].finds).toMatch(/Web services, .*extensions are not seen$/);
+  }
 });

@@ -116,6 +116,7 @@ The letter F is left out: requirements begin with it.
 | Unused code in originals that exist in several versions (`--accept --from`): each object is there twice, so nothing is said about it (OBJ-080), and nothing accepted | name one version of the originals, or set `numberRanges` |
 | How many false findings a real project gets. Our files come from many projects, so most of their callers are missing | G10 and G11 show missed uses only; ask a user with a whole export before the release |
 | The export of a menu | see above |
+| The mark in an open document whose text is not saved: with two functions of one name, or the object pasted a second time, it may stand at the other one; when quotes were added to the name, it is too short | saving and checking again puts it right |
 
 ## Not in this milestone
 
@@ -142,7 +143,7 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions, all of them in public files and exports of NAV, none in `cal-open-library`. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.
 5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16): *built* (`unused-finding.ts` in the core, `unused-search.ts` in the server; `unused-finding.test.ts`, and `unused.test.ts` in `check` and `server`).
 6. **The list and its filter** (G9): *built* (`unused-view.ts`, `unused-tree.ts` and `unused-filter.ts` in the client; `unused-filter.test.ts`). A review of steps 5 and 6 found twelve faults. The worst called something unused that is used: when a file arrived during the search, when an accepted finding came back in an open document, and when a view stood in a text constant. Ten are corrected with tests; two are described as limits: the one about files saved meanwhile, and originals in several versions.
-7. The audit.
+7. The audit: [done](../docs/status.md#audit-of-milestone-6). A third review, of the last corrections, found seven more faults: five are corrected with tests, two small ones are described under [What is not proven](#what-is-not-proven).
 
 Each step is reviewed before the next begins.
 

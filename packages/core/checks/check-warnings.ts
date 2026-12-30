@@ -91,7 +91,7 @@ function checkRoutine(routine: CompiledRoutine) {
   for (const { code: problem, start, end } of [
     ...callProblems(whole, types, known),
     ...textsTooLong(whole, types, known),
-    ...transactionProblems(whole, types, known),
+    ...transactionProblems(code, types, known),
     ...(isTried(routine) ? writesWhenTrying(whole, types, known) : []),
     ...recordHints(code, types),
     ...styleHints(whole, types),

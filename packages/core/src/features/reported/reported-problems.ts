@@ -140,6 +140,12 @@ interface Surroundings {
 
 function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<CodeProblem> {
   const { doc, routines } = surroundings;
+  const read = new Map<CodeWithNames, ExpressionTypes>();
+  const typesOf = (code: CodeWithNames) => {
+    const types = read.get(code) ?? new ExpressionTypes(doc.text, code.names);
+    read.set(code, types);
+    return types;
+  };
   for (const { start, end, code, details = [] } of nameProblems(piece)) {
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
@@ -150,11 +156,11 @@ function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<C
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
   if (surroundings.hasRules) {
-    yield* namesByRules(piece, doc);
+    yield* namesByRules(piece, doc, typesOf);
   }
   for (const code of piece.code) {
-    const { place, names } = code;
-    const known = new ExpressionTypes(doc.text, names);
+    const { place } = code;
+    const known = typesOf(code);
     yield* unreachableCode(place, known);
     if (surroundings.hasRules) {
       yield* codeByRules(code, known, surroundings);
@@ -165,13 +171,17 @@ function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<C
   }
 }
 
-function* namesByRules(piece: Piece, doc: CalDocument): Generator<CodeProblem> {
+function* namesByRules(
+  piece: Piece,
+  doc: CalDocument,
+  typesOf: (code: CodeWithNames) => ExpressionTypes,
+): Generator<CodeProblem> {
   for (const { meaning } of piece.declared) {
     if (meaning.is === 'variable' && meaning.variable.constant) {
       yield* placeholderProblems(doc, meaning.variable.constant);
     }
   }
-  yield* variableHints(piece, ({ names }) => new ExpressionTypes(doc.text, names));
+  yield* variableHints(piece, typesOf);
 }
 
 function* codeByRules(code: CodeWithNames, types: ExpressionTypes, surroundings: Surroundings): Generator<CodeProblem> {
@@ -179,7 +189,7 @@ function* codeByRules(code: CodeWithNames, types: ExpressionTypes, surroundings:
   const { meanings } = surroundings;
   yield* callProblems(place, types, meanings);
   yield* textsTooLong(place, types, meanings);
-  yield* transactionProblems(place, types, meanings);
+  yield* transactionProblems(code, types, meanings);
   yield* writesInTryFunction(code, types, surroundings);
   yield* recordHints(code, types);
   yield* styleHints(place, types);

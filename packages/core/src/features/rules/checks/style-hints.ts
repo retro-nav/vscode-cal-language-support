@@ -15,21 +15,18 @@ type StyleHint = CodeProblem<StyleHintCode>;
 
 /** What works, and is harder to read than it has to be. */
 export function* styleHints(code: Placed, types: ExpressionTypes): Generator<StyleHint> {
-  const waiting = [{ place: code, isInWith: false }];
-  for (let next = waiting.pop(); next; next = waiting.pop()) {
-    const { place, isInWith } = next;
-    if (!place.node.children) {
-      continue;
+  let endOfWith = 0;
+  for (const place of types.placesIn(code)) {
+    if (place.node.kind === SyntaxKind.WithStatement) {
+      if (place.start < endOfWith) {
+        const [word, operand] = partsOf(place);
+        yield { code: 'nested-with', start: word.start, end: endOf(operand ?? word) };
+      }
+      endOfWith = Math.max(endOfWith, endOf(place));
     }
-    const isWith = place.node.kind === SyntaxKind.WithStatement;
-    if (isWith && isInWith) {
-      const [word, operand] = partsOf(place);
-      yield { code: 'nested-with', start: word.start, end: endOf(operand ?? word) };
-    }
-    if (!place.node.hasProblem) {
+    if (place.node.children && !place.node.hasProblem) {
       yield* hintsAt(place, types);
     }
-    waiting.push(...partsOf(place).map((part) => ({ place: part, isInWith: isInWith || isWith })));
   }
 }
 

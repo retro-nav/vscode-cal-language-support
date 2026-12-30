@@ -73,13 +73,11 @@ export interface KnownTables {
  */
 export function databaseRecords(code: Placed, types: ExpressionTypes, known: KnownTables): (record: string) => boolean {
   const variables = new Map<string, Variable>();
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
+  for (const place of types.placesIn(code)) {
     const meaning = isName(place) ? types.certain(place)?.meaning : undefined;
     if (meaning?.is === 'variable') {
       variables.set(spelling(types.textOf(place)), meaning.variable);
     }
-    waiting.push(...(place.node.children ? partsOf(place) : []));
   }
   return (record) => {
     const variable = variables.get(spelling(record));

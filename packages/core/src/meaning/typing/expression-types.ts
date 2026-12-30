@@ -38,17 +38,37 @@ const LARGEST_INTEGER = 2_147_483_647;
 
 const LONGEST_INDEX = 100;
 
+function placesIn(whole: Placed): Placed[] {
+  const places: Placed[] = [];
+  const waiting = [whole];
+  for (let place = waiting.pop(); place; place = waiting.pop()) {
+    places.push(place);
+    if (place.node.children) {
+      waiting.push(...partsOf(place).reverse());
+    }
+  }
+  return places;
+}
+
 /** The types of expressions, from the names in them (TYP-040 to TYP-050). */
 export class ExpressionTypes {
   /** By where they begin. */
   private readonly names = new Map<number, Binding>();
   private readonly text: string;
+  private readonly read = new Map<Placed, readonly Placed[]>();
 
   constructor(text: string, bindings: Iterable<Binding>) {
     this.text = text;
     for (const binding of bindings) {
       this.names.set(binding.start, binding);
     }
+  }
+
+  /** The place and everything in it, without blanks and comments, in the order of the text. Many checks ask, so it is read once. */
+  placesIn(whole: Placed): readonly Placed[] {
+    const places = this.read.get(whole) ?? placesIn(whole);
+    this.read.set(whole, places);
+    return places;
   }
 
   /** As it is written; of a text what stands between its quotes. */

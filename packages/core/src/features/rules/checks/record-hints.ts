@@ -25,7 +25,6 @@ const READING = new Set(['get', 'find', 'findfirst', 'findlast', 'findset']);
 /** What works, and is slow or risky. CRONUS has nearly all of it, so nobody sees it without asking (SEM-101). */
 export function recordHints(code: CodeWithNames, types: ExpressionTypes): RecordHint[] {
   const calls = recordCalls(code.place, types);
-  const assignments = fieldAssignments(code.place, types);
   const ofEachRecord = [...Map.groupBy(calls, ({ record }) => record).values()];
   return [
     ...commitsInLoops(calls),
@@ -33,7 +32,7 @@ export function recordHints(code: CodeWithNames, types: ExpressionTypes): Record
       ...locksAfterReading(ofRecord),
       ...calculationsInLoops(ofRecord, types),
       ...findsBeforeLoops(ofRecord),
-      ...keysChangedInLoops(ofRecord, assignments, types),
+      ...keysChangedInLoops(ofRecord, code.place, types),
     ]),
     ...setsWithoutLoops(ofEachRecord, code, types),
     ...countsComparedWithZero(code.place, types),
@@ -100,7 +99,7 @@ interface FieldAssignment {
 }
 
 /** SEM-077. Who says `FINDSET(TRUE,TRUE)` has thought of it. */
-function keysChangedInLoops(calls: RecordCall[], assignments: FieldAssignment[], types: ExpressionTypes): RecordHint[] {
+function keysChangedInLoops(calls: RecordCall[], code: Placed, types: ExpressionTypes): RecordHint[] {
   if (!calls.some(({ name }) => name === 'setcurrentkey')) {
     return [];
   }
@@ -115,20 +114,17 @@ function keysChangedInLoops(calls: RecordCall[], assignments: FieldAssignment[],
     }
     const fields = new Set(key.values.map((value) => foldCase(types.textOf(value))));
     const isInLoop = ({ start }: Placed) => start >= loop.start && start < endOf(loop);
-    return assignments
-      .filter(({ record, field, place }) => record === key.record && fields.has(field) && isInLoop(place))
+    return fieldAssignments(types.placesIn(code).filter(isInLoop), types)
+      .filter(({ record, field }) => record === key.record && fields.has(field))
       .map(({ place }) => ({ ...hintAt('key-changed-in-loop', place), details: [types.textOf(place)] }));
   });
 }
 
-function fieldAssignments(code: Placed, types: ExpressionTypes): FieldAssignment[] {
+function fieldAssignments(places: Placed[], types: ExpressionTypes): FieldAssignment[] {
   const found: FieldAssignment[] = [];
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
-    const parts = place.node.children ? partsOf(place) : [];
-    waiting.push(...parts);
-    const [target] = parts;
-    const binding = place.node.kind === SyntaxKind.Assignment ? types.certain(target) : undefined;
+  for (const assignment of places.filter(({ node }) => node.kind === SyntaxKind.Assignment)) {
+    const [target] = partsOf(assignment);
+    const binding = types.certain(target);
     if (binding?.meaning.is === 'field') {
       const path = target.node.kind === SyntaxKind.Postfix ? partsOf(target) : [target];
       const receiver = path.slice(0, -1).map((part) => types.textOf(part));
@@ -168,19 +164,16 @@ function variablesWithoutDot({ names }: CodeWithNames, types: ExpressionTypes): 
 
 /** SEM-080 */
 function countsComparedWithZero(code: Placed, types: ExpressionTypes): RecordHint[] {
-  const found: RecordHint[] = [];
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
-    const parts = place.node.children ? partsOf(place) : [];
-    if (place.node.kind === SyntaxKind.Comparison && parts.length === 3 && isCountWithZero(parts, types)) {
-      found.push(hintAt('count-compared-with-zero', place));
-    }
-    waiting.push(...parts);
-  }
-  return found;
+  return types
+    .placesIn(code)
+    .filter((place) => place.node.kind === SyntaxKind.Comparison && isCountWithZero(partsOf(place), types))
+    .map((place) => hintAt('count-compared-with-zero', place));
 }
 
-function isCountWithZero([left, , right]: Placed[], types: ExpressionTypes): boolean {
+function isCountWithZero([left, , right, ...more]: Placed[], types: ExpressionTypes): boolean {
+  if (!right || more.length) {
+    return false;
+  }
   const isZero = (place: Placed) => types.textOf(place) === '0';
   const other = isZero(left) ? right : undefined;
   const counted = isZero(right) ? left : other;

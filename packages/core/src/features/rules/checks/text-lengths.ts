@@ -9,21 +9,9 @@ import { type KnownTexts, shownTexts } from './shown-texts.ts';
 /** Values that may have more characters than the text they are assigned to has room for (SEM-062). */
 export function textsTooLong(code: Placed, types: ExpressionTypes, known: KnownTexts): CodeProblem<'text-too-long'>[] {
   const lengths = new Lengths(types, known);
-  const assignments: Placed[] = [];
-  const measured = new Set<string>();
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
-    if (place.node.kind === SyntaxKind.Assignment && !place.node.hasProblem) {
-      assignments.push(place);
-    }
-    const [value] = lengths.valuesOf('strlen', place) ?? [];
-    if (value) {
-      for (const part of lengths.partsMeasuredWith(value)) {
-        measured.add(part);
-      }
-    }
-    waiting.push(...(place.node.children ? partsOf(place) : []));
-  }
+  const places = types.placesIn(code);
+  const assignments = places.filter(({ node }) => node.kind === SyntaxKind.Assignment && !node.hasProblem);
+  let measured: ReadonlySet<string> | undefined;
   return assignments.flatMap((assignment) => {
     const [target, sign, value] = partsOf(assignment);
     const type = types.of(target);
@@ -34,9 +22,12 @@ export function textsTooLong(code: Placed, types: ExpressionTypes, known: KnownT
       spelling: lengths.spelling(target),
       isCode: foldCase(type.kind) === 'code',
     });
-    // Who asks for the length has thought of it.
-    if (longest === undefined || longest <= type.length || lengths.isMeasured(value, measured)) {
+    if (longest === undefined || longest <= type.length) {
       return [];
+    }
+    measured ??= lengths.measuredIn(places);
+    if (lengths.isMeasured(value, measured)) {
+      return []; // who asks for the length has thought of it
     }
     return [
       { code: 'text-too-long', start: value.start, end: endOf(value), details: [`${longest}`, `${type.length}`] },
@@ -95,8 +86,17 @@ class Lengths {
     );
   }
 
+  /** What `STRLEN` is asked for. */
+  measuredIn(places: readonly Placed[]): Set<string> {
+    return new Set(
+      places
+        .flatMap((place) => this.valuesOf('strlen', place)?.slice(0, 1) ?? [])
+        .flatMap((value) => this.partsMeasuredWith(value)),
+    );
+  }
+
   /** Who asks for the length of `A + B + ','` knows those of `A` and `B`. */
-  partsMeasuredWith(value: Placed): string[] {
+  private partsMeasuredWith(value: Placed): string[] {
     const isJoined = value.node.kind === SyntaxKind.Sum || value.node.kind === SyntaxKind.Parenthesized;
     const parts = isJoined ? valuesIn(value).filter(({ node }) => node.kind !== SyntaxKind.String) : [];
     return [this.spelling(value), ...parts.flatMap((part) => this.partsMeasuredWith(part))];

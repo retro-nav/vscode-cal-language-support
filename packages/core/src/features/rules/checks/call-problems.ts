@@ -69,16 +69,11 @@ class CallChecker {
 
   check(code: Placed): CallProblem[] {
     const found: CallProblem[] = [];
-    const waiting = [code];
-    for (let place = waiting.pop(); place; place = waiting.pop()) {
-      if (!place.node.children) {
-        continue;
-      }
-      const call = this.callAt(place);
+    for (const place of this.types.placesIn(code)) {
+      const call = place.node.children && this.callAt(place);
       if (call) {
         found.push(...this.problemsOf(call));
       }
-      waiting.push(...partsOf(place));
     }
     return found;
   }

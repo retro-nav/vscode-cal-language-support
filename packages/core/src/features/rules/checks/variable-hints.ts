@@ -89,13 +89,11 @@ export class VariableUses {
 /** Where the names begin that get a value, unless it had to go somewhere: `Ok := Rec.INSERT` keeps an error away (EXP-023). */
 function assignedNames(code: Placed, types: ExpressionTypes): Set<number> {
   const found = new Set<number>();
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
-    const parts = place.node.children ? partsOf(place) : [];
-    if (place.node.kind === SyntaxKind.Assignment && parts[2] && isVariable(parts[0]) && !holdsCall(parts[2], types)) {
-      found.add(parts[0].start);
+  for (const assignment of types.placesIn(code).filter(({ node }) => node.kind === SyntaxKind.Assignment)) {
+    const [target, , value] = partsOf(assignment);
+    if (value && isVariable(target) && !holdsCall(value, types)) {
+      found.add(target.start);
     }
-    waiting.push(...parts);
   }
   return found;
 }

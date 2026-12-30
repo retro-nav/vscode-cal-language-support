@@ -1,6 +1,7 @@
 import type { Placed } from '../../../document/document.ts';
 import { endOf, isName } from '../../../document/place-queries.ts';
 import type { Meaning } from '../../../meaning/binding/binding.ts';
+import type { CodeWithNames } from '../../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
 import { foldCase } from '../../../platform/platform.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
@@ -19,6 +20,8 @@ const WRITING = new Set(['insert', 'modify', 'delete', 'rename']);
 /** These lock as well, and it is not certain that they write. */
 const LOCKING = new Set(['modifyall', 'deleteall', 'locktable']);
 const ASKING = new Set(['confirm', 'strmenu']);
+/** Without one of these there is nothing to find. */
+const WAITING = new Set([...ASKING, 'run', 'runmodal']);
 /** Functions of the platform that run other code, which may end the transaction. */
 const RUNNING = /^(?:run|runmodal|validate|import|export|execute|saveas.*)$/;
 const FORBIDDEN_WHEN_TRYING = new Set([...WRITING, 'modifyall', 'deleteall', 'addlink', 'deletelink', 'deletelinks']);
@@ -34,7 +37,16 @@ const NOTHING: Transaction = { hasWritten: false, hasLocked: false };
 type State = Transaction | undefined;
 
 /** Dialogs while other users wait, and those that a write transaction forbids. */
-export function transactionProblems(code: Placed, types: ExpressionTypes, known: KnownTables): TransactionProblem[] {
+export function transactionProblems(
+  { place: code, names }: CodeWithNames,
+  types: ExpressionTypes,
+  known: KnownTables,
+): TransactionProblem[] {
+  if (
+    !names.some(({ meaning }) => meaning.is === 'platform function' && WAITING.has(foldCase(meaning.function.name)))
+  ) {
+    return [];
+  }
   const follower = new TransactionFollower(types, databaseRecords(code, types, known));
   follower.follow(code, NOTHING);
   return follower.found;

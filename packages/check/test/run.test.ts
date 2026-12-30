@@ -60,6 +60,8 @@ test('E3: a mistake in a file of the project is named with its place, and nothin
   const { code, output, said } = await opened.check();
   expect({ code, output }).toEqual({ code: 2, output: '' });
   expect(said).toContain(`cal-rules.json:2:14: There is no rule 'comit'.`);
+  opened.write('cal-rules.json', '{ "rules": { "ms:desing": "off" } }');
+  expect(await opened.check()).toMatchObject({ code: 2, said: expect.stringContaining("no family 'ms:desing'") });
   opened.write('cal-rules.json', '{ "numberRanges": ["5000.."] }');
   expect((await opened.check()).code).toBe(2);
   opened.write('cal-rules.json', '{}');
@@ -181,15 +183,16 @@ test('F-WSP-12: of objects outside of the own numbers only errors are reported',
   ]);
 });
 
-test('Q-COR-5: a rule that the file does not name is on, and is said to be', async () => {
+test('Q-COR-5, F-RUL-7: a rule that the file does not name, nor its family, is on, and is said to be', async () => {
   const opened = projectWith({
     'a.txt': codeunit(50000, ''),
-    'cal-rules.json': '{ "rules": { "commit-in-loop": "off" } }',
+    'cal-rules.json': '{ "rules": { "commit-in-loop": "off", "ms:readability": "hint" } }',
   });
   const { said } = await opened.check();
   const [, names] = /does not name them: (.*)\.\n/.exec(said) ?? [];
   expect(names.split(', ')).toContain('filter-as-value');
   expect(names.split(', ')).not.toContain('commit-in-loop');
+  expect(names.split(', ')).not.toContain('nested-with');
 });
 
 test('F-RUL-5: the code page of the file counts, and names outside a–z come out right', async () => {

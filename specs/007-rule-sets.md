@@ -184,8 +184,8 @@ Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pag
 3. *Built:* **Fails while the program runs:** the lengths of texts first, which nothing in the core knows yet; then transactions; then the others (H1 to H3).
 4. *Built:* **Locks others, or finds the wrong records.**
 5. *Built:* **CodeCop and the guidelines:** counted first.
-6. **`docs/rules.md`** (H11): *built*, and `rule-page.test.ts` proves its examples. Then speed and real files (H8 to H10).
-7. The audit. After it comes the first release.
+6. *Built:* **`docs/rules.md`** (H11); `rule-page.test.ts` proves its examples. Speed and real files (H8 to H10) are measured.
+7. *Done:* The [audit](../docs/status.md#audit-of-milestone-7). After it comes the first release.
 
 Each step is reviewed before the next begins.
 

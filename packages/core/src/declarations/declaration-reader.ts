@@ -1,4 +1,3 @@
-import { foldCase } from '../platform/platform.ts';
 import { attributeParts } from './attributes.ts';
 import type {
   ColumnDeclaration,
@@ -159,12 +158,11 @@ export class DeclarationReader {
       }
       case 'TableType':
       case 'LinkedInTransaction': {
-        const written = foldCase(
-          value
-            .map((part) => this.doc.slice(part))
-            .join('')
-            .trim(),
-        );
+        const written = value
+          .map((part) => this.doc.slice(part))
+          .join('')
+          .trim()
+          .toLowerCase();
         if (written !== 'normal' && written !== 'yes') {
           object.isElsewhere = true;
         }
@@ -314,7 +312,7 @@ export class DeclarationReader {
       ...(formula && { formula: this.keptOnOneLine(formula) }),
       ...(relation && { relation: this.keptOnOneLine(relation) }),
       ...(obsolete && { obsolete }),
-      ...(enabled && foldCase(this.doc.slice(enabled).trim()) === 'no' && { isDisabled: true as const }),
+      ...(enabled && this.doc.slice(enabled).trim().toLowerCase() === 'no' && { isDisabled: true as const }),
       ...(property('CaptionClass') && { captionClass: true }),
       id: Number(this.doc.slice(id)),
       name: this.keptName(name),

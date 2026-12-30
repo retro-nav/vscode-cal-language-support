@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built and [audited](#audit-of-milestone-6); both are merged into `main` (pull request 5), where the pipeline is green on Linux, Windows and Mac. The spec of [milestone 7](../specs/007-rule-sets.md) is decided; its rules, families and [page of rules](rules.md) are built on the branch `milestone-7`. What is left is the speed, the comparison with real files, and the audit.The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built and [audited](#audit-of-milestone-6); both are merged into `main` (pull request 5), where the pipeline is green on Linux, Windows and Mac. The spec of [milestone 7](../specs/007-rule-sets.md) is decided; its rules, families and [page of rules](rules.md) are built on the branch `milestone-7` and [audited](#audit-of-milestone-7), but neither pushed nor merged. The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -260,6 +260,29 @@ Afterwards the whole repository was looked through once more, not only milestone
 | the types of our messages stood in the server and again in the client, and one had drifted apart | they stand once, in `packages/server/src/protocol.ts` |
 | `ProjectCheck` also ran the search for unused code after a check | a class of its own does, `UnusedAfterCheck` |
 
+## Audit of milestone 7
+
+On 2026-12-30: **ready**, once the pipeline has passed on Linux, Windows and Mac: it has not seen these commits.
+
+F-RUL-7 and each row of the [acceptance table](../specs/007-rule-sets.md#acceptance) has a named test, a case or a check: H1 to H3 the cases of SEM-054 to 119, H4 and H5 `rules.test.ts` and `run.test.ts`, H6 and H7 the older tests of rule file and baseline, which did not change, H8 `product-warnings` and `corpus-problems`, H9 `corpus-editor`, H10 `speed-check` and `speed-server`, H11 `rule-page.test.ts`, H12 `complexity.test.ts`. All 23 rules in scope have a case or a reason. On the final code all tests, the corpus checks, the CRONUS checks `product-binding`, `product-types` and `product-evidence`, `test-vscode` and `check-image` found nothing wrong.
+
+| Found | Now |
+| --- | --- |
+| with every rule on, a whole project took about 30 % more processor time than in milestone 6 | 7.6 % (1,480 against 1,375 s, two rounds of four checks each, old and new in turn; single checks differ by a fifth). The checks share one walk through each function, and prepare nothing that they may not need. The counts in CRONUS stayed the same |
+| the program that reads declarations had grown from 86 to 327 KB, because it took the whole catalog along | 86 KB |
+| after a `CASE` label that ends in `)`, a statement such as `EXIT` was coloured like a type | coloured as a statement |
+
+A review of steps 3 to 5 came before. 14 of its findings are corrected, one was left as it is, and what the rules do not see (`RecordRef`, `+=`) is noted.
+
+One key in an object of 3.5 MB, until its problems are shown: p95 68 to 104 ms in the new version and 70 to 110 ms in the old, in eight runs in turn with other programs of the owner running. The budget of 100 ms was missed once by each. Measured again on a quiet computer before the release.
+
+Open, and accepted unless the owner says otherwise:
+
+- One file of 300 MB needs 2.2 to 2.8 GB instead of 2 GB to be checked, as in milestone 6.
+- The changes for speed are tested and give the same counts, but nobody has reviewed them.
+- The limits of `text-too-long` are proven by the declared lengths, not by a running NAV (D16).
+- A project with a rule file gets new warnings with this version. `cal-check` names the rules that count although the file does not mention them.
+
 ## Next steps
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
@@ -268,7 +291,7 @@ Afterwards the whole repository was looked through once more, not only milestone
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Its audit is [done](#audit-of-milestone-6). Next: the [work order](../specs/007-rule-sets.md#work-order) of milestone 7. Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
+[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Its audit is [done](#audit-of-milestone-6). [Milestone 7](../specs/007-rule-sets.md#work-order) is built and [audited](#audit-of-milestone-7). Next: the pipeline on its pull request, then what stands under [open](#open) before the first release. Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
 
 ## Local data
 

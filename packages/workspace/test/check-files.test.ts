@@ -1,7 +1,7 @@
 // A whole project is checked in threads, with the same result as in the editor (specs/005: E12, E14).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { numberRanges } from '@cal/core';
+import { dirname, join } from 'node:path';
+import { Baseline, type FindingKey, everyRule, numberRanges } from '@cal/core';
 import { expect, test, vi } from 'vitest';
 import { type CheckOptions, Index, LARGE_FILE_BYTES, type WorkControl, checkFiles } from '../src/index.ts';
 import { findingsIn } from '../src/checking/findings.ts';
@@ -229,4 +229,36 @@ test('E14: a check that is stopped ends, and calls no file unreadable', async ()
   expect(progress[0]).toEqual([expect.any(Number), 401]);
   expect(found.length).toBeLessThan(400 * 200);
   expect(failed).toEqual([]);
+});
+
+/** The keys of what is found when these files are a project. */
+async function keysIn(files: Record<string, string>): Promise<FindingKey[]> {
+  const folder = makeTemporaryFolder();
+  const index = new Index(WORKER);
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(folder, name)), { recursive: true });
+      writeFileSync(join(folder, name), text);
+    }
+    await index.start([folder]);
+    expect(await index.ready(20_000)).toBe(true);
+    const { files: found } = await checkFiles(index, CHECKER, { settings: { rules: everyRule } }, NOT_STOPPED);
+    return found.flatMap(({ findings }) => findings.map(({ key }) => key));
+  } finally {
+    index.stop();
+    removeFolder(folder);
+  }
+}
+
+test('E5: a baseline still fits after files were renamed, split, and moved by lines', async () => {
+  const mistakes = '      Boat.Fly;\n      REPEAT\n        COMMIT;\n      UNTIL FALSE;\n';
+  const together = table('Sail') + caller(50001, mistakes) + caller(50002, mistakes);
+  const accepted = Baseline.of(await keysIn({ 'all.txt': together }));
+  expect(accepted.size).toBe(4);
+  const now = await keysIn({
+    'tables/boat.txt': table('Sail'),
+    'z/first.cal': caller(50001, `      // moved\n\n${mistakes}`),
+    'a/second.cal': caller(50002, mistakes),
+  });
+  expect(accepted.compare(now)).toEqual({ isNew: [false, false, false, false], unneeded: 0 });
 });

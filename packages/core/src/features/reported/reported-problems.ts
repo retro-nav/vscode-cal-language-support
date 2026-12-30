@@ -2,28 +2,24 @@ import type { CalDocument, Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
-import { callProblems } from './call-problems.ts';
-import type { CodeProblem } from './code-problem.ts';
+import { callProblems } from '../rules/checks/call-problems.ts';
+import type { CodeProblem } from '../checks/code-problem.ts';
 import { type CheckSettings, RuleJudge } from '../rules/rule-judge.ts';
-import { obsoleteNames } from './obsolete-names.ts';
-import {
-  type ReportedProblemCode,
-  type Severity,
-  isNormalInTests,
-  isReportedCode,
-  isRuleCode,
-} from './problem-list.ts';
-import { recordHints } from './record-hints.ts';
-import { routineProblems } from './routine-problems.ts';
-import { Routines } from './routines.ts';
+import { obsoleteNames } from '../checks/obsolete-names.ts';
+import { entriesIn } from '../../document/entries.ts';
+import { type Severity, isNormalInTests, isRuleCode } from '../rules/code-rules.ts';
+import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
+import { recordHints } from '../rules/checks/record-hints.ts';
+import { routineProblems } from '../checks/routine-problems.ts';
+import { Routines } from '../checks/routines.ts';
 import { ReportFilter } from './report-filter.ts';
-import { nameProblems } from './semantic-problems.ts';
+import { nameProblems } from '../checks/semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
-import { TestCode, testCodeSigns } from './test-code.ts';
-import { entriesIn, optionCaptionProblems, placeholderProblems } from './translation-problems.ts';
-import { typeProblems } from './type-problems.ts';
-import { unreachableCode } from './unreachable-code.ts';
-import { unusedNames } from './unused-names.ts';
+import { TestCode, testCodeSigns } from '../checks/test-code.ts';
+import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
+import { typeProblems } from '../checks/type-problems.ts';
+import { unreachableCode } from '../checks/unreachable-code.ts';
+import { unusedNames } from '../checks/unused-names.ts';
 
 const isReported = (problem: CodeProblem): problem is CodeProblem<ReportedProblemCode> => isReportedCode(problem.code);
 
@@ -66,6 +62,8 @@ export function* problemsToReport(
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
   }
+  const counts = (code: ReportedProblemCode, start: number) => judged({ code, start, end: start }).length > 0;
+  yield [...unneededSilencings(filter, counts)].flatMap(judged);
 }
 
 interface Surroundings {
@@ -114,6 +112,22 @@ function* silencingProblems(doc: CalDocument, routine: Placed): Generator<CodePr
   }
 }
 
+/** Of a check that does not count there nobody knows whether it would find something. */
+function* unneededSilencings(filter: ReportFilter, counts: (code: ReportedProblemCode, start: number) => boolean) {
+  for (const { place, codes } of filter.unneeded()) {
+    const { start } = place;
+    const useless = codes.filter((code) => canBeSilenced(code) && counts(code, start));
+    if (useless.length) {
+      yield { code: 'useless-silencing' as const, start, end: endOf(place), details: [useless.join(', ')] };
+    }
+  }
+}
+
 /** `option-captions-differ` never stands inside a function. */
-const NOT_SILENCED = new Set(['incomplete-silencing', 'cannot-be-silenced', 'option-captions-differ']);
-const canBeSilenced = (code: string) => isReportedCode(code) && !NOT_SILENCED.has(code);
+const NOT_SILENCED = new Set([
+  'incomplete-silencing',
+  'cannot-be-silenced',
+  'useless-silencing',
+  'option-captions-differ',
+]);
+const canBeSilenced = (code: string): code is ReportedProblemCode => isReportedCode(code) && !NOT_SILENCED.has(code);

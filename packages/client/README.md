@@ -62,6 +62,7 @@ Reads C/AL objects exported from Dynamics NAV 2018 (and from NAV 2013 to Busines
   Four more can be switched on: parameter names (`cal.hints.parameterNames`), numbers of options (`cal.hints.optionNumbers`), the record behind a name in `WITH` (`cal.hints.withRecords`), and temporary records (`cal.hints.temporaryRecords`).
 
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
+- **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is.
 - **Your own objects**: write their numbers in `cal.numberRanges`, or in the rule file, such as `50000..99999`, and names from all other objects are shown in italics.
 - **Test code** is judged differently: a `COMMIT` in a loop or an untranslated name is normal there. Test codeunits, test runners, Microsoft's test toolkit and the tag `Test` in `Version List` are recognised; add your own with `cal.tests.numberRanges` and `cal.tests.versionTags`.
 - **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.

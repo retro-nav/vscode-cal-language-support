@@ -1,4 +1,12 @@
-import { CalDocument, type CodeProblem, Lines, type Severity, syntaxProblems } from '@cal/core';
+import {
+  CalDocument,
+  type CodeProblem,
+  type FindingKey,
+  Lines,
+  type Severity,
+  findingKey,
+  syntaxProblems,
+} from '@cal/core';
 import type { TextOfFile } from '../jobs/thread-jobs.ts';
 
 export interface Finding {
@@ -11,6 +19,8 @@ export interface Finding {
   details: string[];
   /** Of a code rule; of others the code says it. */
   severity?: Severity;
+  /** By this a baseline knows it again. */
+  key: FindingKey;
 }
 type FoundProblem = CodeProblem & Pick<Finding, 'severity'>;
 export interface FileFindings {
@@ -20,11 +30,14 @@ export interface FileFindings {
   failure?: string;
 }
 
-function toFinding(
-  { code, start, end, details = [], severity }: FoundProblem,
-  lines: Lines,
-  firstLine: number,
-): Finding {
+interface ReadText {
+  doc: CalDocument;
+  lines: Lines;
+  firstLine: number;
+}
+
+function toFinding(problem: FoundProblem, { doc, lines, firstLine }: ReadText): Finding {
+  const { code, start, end, details = [], severity } = problem;
   const from = lines.position(start);
   const to = lines.position(end);
   return {
@@ -35,6 +48,7 @@ function toFinding(
     endCharacter: to.character,
     details,
     ...(severity && { severity }),
+    key: findingKey(doc, problem),
   };
 }
 
@@ -47,10 +61,10 @@ export async function findingsIn(
   const result: FileFindings = { file, findings: [] };
   for (const { text, line } of texts) {
     const doc = new CalDocument(text);
-    const lines = new Lines(text);
+    const read = { doc, lines: new Lines(text), firstLine: line };
     const add = (problems: FoundProblem[]) => {
       for (const problem of problems) {
-        result.findings.push(toFinding(problem, lines, line));
+        result.findings.push(toFinding(problem, read));
       }
     };
     add(syntaxProblems(doc));

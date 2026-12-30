@@ -1,4 +1,4 @@
-import { COLOURS, RULE_FILE, SHADES } from '@cal/core';
+import { BASELINE_FILE, COLOURS, RULE_FILE, SHADES } from '@cal/core';
 import {
   CodeActionKind,
   DidChangeWatchedFilesNotification,
@@ -10,7 +10,7 @@ import {
 } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
 import { type InitializationOptions, readClientSupport, readSettings } from '../session/settings.ts';
-import { readFirstSettings, ruleFileChanged } from './settings.ts';
+import { readFirstSettings, projectFilesChanged } from './settings.ts';
 
 const ALL_FILES = { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] };
 const CAPABILITIES: ServerCapabilities = {
@@ -62,8 +62,8 @@ export function registerLifecycle(session: Session) {
     session.readWorkspace();
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
-    if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri))) {
-      ruleFileChanged(session);
+    if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri) || session.baselineFile.mayConcern(uri))) {
+      projectFilesChanged(session);
     }
     void session.index.filesChanged(
       changes.map(({ uri, type }) => ({ uri, deleted: type === FileChangeType.Deleted })),
@@ -94,7 +94,7 @@ function watchFiles({ connection }: Session) {
   const watchers = [
     { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
     { globPattern: '**/*.{[tT][xX][tT],[cC][aA][lL],[nN][aA][vV]}', kind: WatchKind.Change },
-    { globPattern: `**/${RULE_FILE}`, kind: WatchKind.Change },
+    { globPattern: `**/{${RULE_FILE},${BASELINE_FILE}}`, kind: WatchKind.Change },
   ];
   connection.client
     .register(DidChangeWatchedFilesNotification.type, { watchers })
@@ -113,7 +113,7 @@ function followFolders(session: Session) {
     } catch (error) {
       console.warn(`The order of the folders is not known: ${error}`);
     }
-    ruleFileChanged(session);
+    projectFilesChanged(session);
     session.readWorkspace();
   });
 }

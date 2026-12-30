@@ -1,6 +1,7 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { describeEntry } from './outline-entries.ts';
+import { namesInHead, routineName } from './routine-name.ts';
 import { childrenOfKind, endOf } from '../../document/place-queries.ts';
 
 export type OutlineKind =
@@ -107,24 +108,10 @@ function propertyItems(doc: CalDocument, owner: Placed): OutlineItem[] {
 }
 
 function routineItem(doc: CalDocument, place: Placed): OutlineItem {
-  const names: string[] = [];
-  let nameAt = place;
-  let detail = '';
-  for (const child of childrenOf(place)) {
-    if (child.node.kind === SyntaxKind.Parameters) {
-      break;
-    }
-    if (child.node.kind === SyntaxKind.Ident || child.node.kind === SyntaxKind.QuotedIdent) {
-      names.push(unquote(doc.slice(child)));
-      nameAt = child;
-    } else if (child.node.kind === SyntaxKind.Local) {
-      detail = 'local';
-    }
-  }
   const kind = place.node.kind === SyntaxKind.EventHandler ? 'event' : 'function';
-  return createItem({ kind, name: names.join('::'), detail }, place, nameAt);
+  const detail = childrenOf(place).some(({ node }) => node.kind === SyntaxKind.Local) ? 'local' : '';
+  return createItem({ kind, name: routineName(doc, place), detail }, place, namesInHead(place).at(-1) ?? place);
 }
-const unquote = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g, '') : text);
 
 function entryItems(doc: CalDocument, owner: Placed, section: string, objectType: string): OutlineItem[] {
   const top: OutlineItem[] = [];

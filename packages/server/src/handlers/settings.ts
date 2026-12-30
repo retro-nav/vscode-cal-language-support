@@ -8,7 +8,7 @@ export function registerSettings(session: Session) {
   connection.onDidChangeConfiguration(({ settings }) => changeSettings(session, settings?.cal));
   connection.onRequest('cal/ruleFile/create', () => {
     const created = session.ruleFiles.create(session.written);
-    ruleFileChanged(session);
+    projectFilesChanged(session);
     return created ?? null;
   });
 }
@@ -16,11 +16,15 @@ export function registerSettings(session: Session) {
 /** Before the workspace is read, which depends on the code page. */
 export function readFirstSettings(session: Session) {
   session.ruleFiles.read();
+  session.baselineFile.read();
   takeSettings(session);
 }
 
-export function ruleFileChanged(session: Session) {
-  if (session.ruleFiles.read()) {
+export function projectFilesChanged(session: Session) {
+  const haveRulesChanged = session.ruleFiles.read();
+  // Which baseline counts depends on the rule file.
+  const hasBaselineChanged = session.baselineFile.read();
+  if (haveRulesChanged || hasBaselineChanged) {
     applySettings(session);
   }
 }

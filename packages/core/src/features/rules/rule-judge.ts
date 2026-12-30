@@ -3,9 +3,9 @@ import { covers, firstOfKind } from '../../document/place-queries.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
-import { type RuleCode, type Severity, usualSeverity } from '../checks/problem-list.ts';
+import { type RuleCode, type Severity, usualSeverity } from './code-rules.ts';
 import type { TestCodeSigns } from '../checks/test-code.ts';
-import { entriesIn } from '../checks/translation-problems.ts';
+import { entriesIn } from '../../document/entries.ts';
 import { type NumberRanges, isOwnNumber } from '../looks/ours.ts';
 
 /** What a project says about one rule. What is missing is not limited. */

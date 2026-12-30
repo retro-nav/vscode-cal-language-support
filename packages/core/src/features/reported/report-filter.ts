@@ -1,15 +1,19 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import type { CodeProblem } from './code-problem.ts';
-import { type Routine, type Routines, withNext } from './routines.ts';
-import { silencingsIn } from './silencing.ts';
+import type { CodeProblem } from '../checks/code-problem.ts';
+import { type Routine, type Routines, withNext } from '../checks/routines.ts';
+import { type Silencing, silencingsIn } from './silencing.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 
 /** What is true for every problem of one function or trigger. */
 interface RoutineFacts {
+  /** Those that say why. */
+  silencings: Silencing[];
   silenced: ReadonlySet<string>;
+  /** What was really found and left out. */
+  needed: Set<string>;
   syntaxErrors: number[];
 }
 
@@ -35,8 +39,22 @@ export class ReportFilter {
     if (!routine) {
       return true;
     }
-    const { silenced, syntaxErrors } = this.factsOf(routine);
-    return !silenced.has(problem.code) && !(syntaxErrors.length && this.isDoubtful(problem, routine, syntaxErrors));
+    const { silenced, needed, syntaxErrors } = this.factsOf(routine);
+    if (silenced.has(problem.code)) {
+      needed.add(problem.code);
+      return false;
+    }
+    return !(syntaxErrors.length && this.isDoubtful(problem, routine, syntaxErrors));
+  }
+
+  /** What was silenced and never found, once every problem was asked for. A syntax error may be why it was not found. */
+  *unneeded(): Generator<{ place: Placed; codes: string[] }> {
+    for (const routine of this.routines.all) {
+      const { silencings, needed, syntaxErrors } = this.factsOf(routine);
+      for (const { place, codes } of syntaxErrors.length ? [] : silencings) {
+        yield { place, codes: codes.filter((code) => !needed.has(code)) };
+      }
+    }
   }
 
   private factsOf(routine: Routine): RoutineFacts {
@@ -45,7 +63,9 @@ export class ReportFilter {
       return known;
     }
     const silencings = [...silencingsIn(this.doc, routine.place)].filter(({ hasReason }) => hasReason);
-    const facts = {
+    const facts: RoutineFacts = {
+      silencings,
+      needed: new Set(),
       silenced: new Set(silencings.flatMap(({ codes }) => codes)),
       syntaxErrors: this.syntaxErrors.filter((at) => at >= routine.place.start && at <= routine.next),
     };

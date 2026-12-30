@@ -50,10 +50,30 @@ Milestone 5. In progress since 2026-12-30. Follows [004](004-checking.md). Rules
   - Nothing can be left out with a pattern. That can be added when somebody needs it.
 - **It may hold comments,** so that it can say why a rule is off. Names and values are those of the settings `cal.*`. A name that stands there twice is a mistake; so is an empty list in a rule, which could mean everything or nothing.
 - **A number range of a rule** means what `numberRanges` means: objects, and fields with such a number in any table. Both limits have to fit.
-- **None of the 14 rules has an option of its own.** The first that needs one adds it.
+- **None of the rules has an option of its own.** The first that needs one adds it.
 - **The editor reads the file as it is saved,** and marks its mistakes then. What it offers for completion comes from a schema that refuses nothing, so that what is wrong with rules and settings is marked once, by the code that the command line uses. Broken JSON and doubled names VS Code marks as well.
 - **In a workspace of several folders one file counts,** the one in the first folder that has it, because there is one index for all of them. The others are marked. So is a file whose name is spelt with capital letters: a Linux build server would not find it. In a workspace of several folders `files` speaks only for the folder of the file; the others are read whole, also when they lie inside of it.
 - **`cal.problems.off` does not switch off a rule:** the build server would not know (Q-COR-5). A comment with a reason does (FMT-061).
+
+## The baseline
+
+```json
+{
+  "version": 1,
+  "accepted": {
+    "Codeunit 50001": {
+      "post / boat": { "unused-variable": { "boat": 1 } }
+    }
+  }
+}
+```
+
+- **Object, place, rule, code, and how often.** The place is the function, or section, number and property, such as `fields 5 / onvalidate`; for something declared also its name. The code is what is marked, in small letters, without blanks and comments, and cut after 100 characters: dead code does not become new because its end was changed.
+- **One line for each kind of finding,** in a fixed order, so that changes can be reviewed and merged. What a merge doubles is a mistake.
+- **It has a version.** A file of another version is refused, never quietly without effect.
+- **It stands beside `cal-rules.json`;** without one, in the first folder that has it. It counts for errors also without a rule file.
+- **In the editor** what is accepted is not shown in open documents. While the file has a mistake, what it said before stays. If there are more of one kind than accepted, the last ones in the text are new.
+- **An object that exists in two files** is one object here: a check of the whole project counts both together, an open document only itself.
 
 ## Reports
 
@@ -129,7 +149,7 @@ New rules: only those that exist are moved, so that configuration and baseline a
 1. **Move the index and the search** out of the server (E15): *done* (`packages/workspace`; `dependencies.test.ts` guards what it and the core may import). The bundled programs have the same lines as before, so for the user nothing has changed. The checks of the core were not run again: its code is untouched.
 2. **Check a whole project in threads,** without configuration, and measure it (E14): *built* (`checking/` and `jobs/` in `packages/workspace/src`; the search for uses shares the work among threads in the same way). In 220 real files the threads find the same as a check of each file alone (`corpus-check`, run a second time with the folders `corpus/public` and `corpus/nav-exports`); none of them is large enough to be shared by several threads, which only a test with a generated file covers. What cannot be read is named, and an object that exists twice raises no false error. A stop within a second and the keys meanwhile (E14) are not measured yet: that comes with step 6, where a check also has to notice that files change while it runs. The time of E14 is **not proven**: on a computer where other programs used five of eight cores it took 95 s in 10,000 files and 76 s in one file, 150 s of processor time, at most 1.8 GB (`speed-check`).
 3. **The rule file:** *built* (E1 to E4; `features/rules/` and `features/checks/problem-list.ts` in the core, `session/rule-files.ts` and `handlers/settings.ts` in the server, the schema from `tools/build/rule-schema.ts`). `rules.test.ts` proves what the file says and each mistake, `rule-file.test.ts` the editor through the protocol, `check-files.test.ts` the threads, and `test-vscode` completion, marks and the action in VS Code. E2, E3 and E3a on the command line follow with step 5. Two reviews found faults, corrected with tests: the worst were that a `.txt` could still be opened again in code page 850, and that with several folders the wrong files stayed in the index. Not testable in our containers, which run as an administrator: a folder that nobody may read and that `files` leaves out.
-4. **The baseline** (E5 to E8).
+4. **The baseline:** *built* (E5 to E7; E8 follows with the command line, which can read other folders). Code rules and language checks were separated first (`dependencies.test.ts`). With it came a 15th rule, `useless-silencing`, the only new one of this milestone: a comment that silences nothing any more hides the next mistake.
 5. **The command line, its container and the reports** (E9 to E13a), and `cal-check` in our own pipeline, started from the image.
 6. **The whole project in the editor** (F-RUL-8).
 7. The audit.

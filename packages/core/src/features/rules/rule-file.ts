@@ -1,11 +1,12 @@
 import { knownCodePages } from '../../files/encoding.ts';
 import { foldCase } from '../../platform/platform.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { type RuleCode, type Severity, isRuleCode } from '../checks/problem-list.ts';
+import { type RuleCode, type Severity, isRuleCode } from './code-rules.ts';
 import { testCodeSigns } from '../checks/test-code.ts';
 import { numberRange, numberRanges } from '../looks/ours.ts';
 import { patternMistake } from './file-pattern.ts';
-import { JsonError, type JsonNode, readJson } from './json-tree.ts';
+import { JsonChecker, type JsonMistake } from '../json/json-checker.ts';
+import type { JsonNode } from '../json/json-tree.ts';
 import type { CheckSettings, RuleSetting, RuleSettings } from './rule-judge.ts';
 
 /** Stands in the root of a project. Where it exists, every code rule is on unless it says otherwise (F-RUL-2). */
@@ -34,11 +35,8 @@ export interface WrittenProject {
   numberRanges?: unknown;
   tests?: { numberRanges?: unknown; versionTags?: unknown };
 }
-export interface RuleFileMistake extends TextRange {
-  message: string;
-}
 /** With a mistake in it a file says nothing at all: half of it would be a guess. */
-export type RuleFileResult = { file: RuleFile } | { mistakes: RuleFileMistake[] };
+export type RuleFileResult = { file: RuleFile } | { mistakes: JsonMistake[] };
 
 export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'hint'];
 export const OBJECT_TYPES = [
@@ -77,11 +75,7 @@ const TYPE: ListedText = {
   advice: `Write a type of objects: ${OBJECT_TYPES.join(', ')}.`,
 };
 
-type ReadValue = (value: JsonNode) => void;
-
-class RuleFileReader {
-  readonly mistakes: RuleFileMistake[] = [];
-
+class RuleFileReader extends JsonChecker {
   read(root: JsonNode): RuleFile {
     const file: RuleFile = { rules: {} };
     this.readMembers(root, {
@@ -212,37 +206,6 @@ class RuleFileReader {
     }
     return this.readList(node, listed);
   }
-
-  private readMembers(node: JsonNode, readers: Record<string, ReadValue>) {
-    this.eachMember(node, (name, value, key) => {
-      if (Object.hasOwn(readers, name)) {
-        readers[name](value);
-      } else {
-        const known = Object.keys(readers).filter((reader) => !reader.startsWith('$'));
-        this.mistake(key, `'${name}' is not known here. There are: ${known.join(', ')}.`);
-      }
-    });
-  }
-
-  private eachMember(node: JsonNode, use: (name: string, value: JsonNode, key: JsonNode) => void) {
-    if (node.is !== 'object') {
-      this.mistake(node, 'Write an object in braces.');
-      return;
-    }
-    const seen = new Set<string>();
-    for (const { key, value } of node.members) {
-      if (seen.has(key.value)) {
-        this.mistake(key, `'${key.value}' stands here twice.`);
-      } else {
-        seen.add(key.value);
-        use(key.value, value, key);
-      }
-    }
-  }
-
-  private mistake({ start, end }: TextRange, message: string) {
-    this.mistakes.push({ start, end, message });
-  }
 }
 
 /** The one way from what is written to what the checks take, for the editor and the build server (Q-COR-5). */
@@ -252,14 +215,7 @@ export function checkSettings({ numberRanges: own, tests }: WrittenProject, rule
 }
 
 export function readRuleFile(text: string): RuleFileResult {
-  try {
-    const reader = new RuleFileReader();
-    const file = reader.read(readJson(text));
-    return reader.mistakes.length ? { mistakes: reader.mistakes } : { file };
-  } catch (error) {
-    if (error instanceof JsonError) {
-      return { mistakes: [{ ...error.place, message: error.message }] };
-    }
-    throw error;
-  }
+  const reader = new RuleFileReader();
+  const file = reader.check(text, (root) => reader.read(root));
+  return file ? { file } : { mistakes: reader.mistakes };
 }

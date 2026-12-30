@@ -1,4 +1,4 @@
-import { reportedProblems, ruleCodes, usualSeverity } from '../checks/problem-list.ts';
+import { codeRules, ruleCodes, usualSeverity } from './code-rules.ts';
 import { ENCODINGS, type ProjectFacts, type WrittenProject, isNumberRange, isVersionTag } from './rule-file.ts';
 
 /**
@@ -8,8 +8,7 @@ import { ENCODINGS, type ProjectFacts, type WrittenProject, isNumberRange, isVer
 export function newRuleFile(written: WrittenProject): string {
   const { encoding, completeWorkspace, numberRanges, tests } = projectOf(written);
   const rules = ruleCodes.map(
-    (code) =>
-      `    // ${reportedProblems[code].finds} (${reportedProblems[code].rule})\n    "${code}": "${usualSeverity(code)}"`,
+    (code) => `    // ${codeRules[code].finds} (${codeRules[code].rule})\n    "${code}": "${usualSeverity(code)}"`,
   );
   return `// Code rules of this project, for the editor and the build server. Every rule is on unless this file says otherwise:
 //   "commit-in-loop": "off"

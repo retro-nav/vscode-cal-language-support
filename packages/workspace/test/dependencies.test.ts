@@ -25,6 +25,14 @@ test('Q-OPS-4: the core imports only its own files and the catalog', () => {
   expect(importsOf('core').filter((module) => !/^(?:\.\.\/)+catalog\/[\w-]+\.json$/.test(module))).toEqual([]);
 });
 
+test('ADR 0006: what belongs to the language knows nothing of the rules, which only a project asks for', () => {
+  const files = globSync('packages/core/src/features/checks/**/*.ts');
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    expect(readFileSync(file, 'utf8'), file).not.toMatch(/from '\.\.\/(?:rules|reported|baseline)\//);
+  }
+});
+
 test('ADR 0006: the workspace needs only the core and Node, so that a program without an editor can use it', () => {
   expect(importsOf('workspace').filter((module) => !module.startsWith('node:'))).toEqual(['@cal/core']);
 });

@@ -1,6 +1,7 @@
 import {
   CalDocument,
   type Edit,
+  type FindingKey,
   Lines,
   Meanings,
   type ObjectDeclaration,
@@ -31,6 +32,8 @@ export interface DeletedObject {
 interface DeletedName extends TextRange {
   object: DeletedObject;
 }
+/** Beside a baseline that may accept it, with what it is known by there. */
+export type FoundProblem = ReportedProblem & { key?: FindingKey };
 type PartialChange = Extract<TextDocumentContentChangeEvent, { range: Range }>;
 
 /** The index with a number that grows whenever other files declare something else. */
@@ -49,7 +52,7 @@ export class OpenDocument {
   /** The text that `lines` belongs to. Ahead of `doc` only while changes come in. */
   private text: string;
   /** Found by the last search, and moved with the text since. */
-  private foundProblems: ReportedProblem[] = [];
+  private foundProblems: FoundProblem[] = [];
   /** Moved with the text too. */
   deletedNames: DeletedName[] = [];
   private searchedState?: Derived<true>;
@@ -94,7 +97,7 @@ export class OpenDocument {
   }
 
   /** Problems that depend on what names mean. A search takes time, so these may be as old as the last pause in typing. */
-  get problemsOfMeaning(): readonly ReportedProblem[] {
+  get problemsOfMeaning(): readonly FoundProblem[] {
     return this.foundProblems;
   }
 
@@ -102,7 +105,7 @@ export class OpenDocument {
     return this.isFresh(this.searchedState, generation);
   }
 
-  keepProblems(found: ReportedProblem[], generation: number) {
+  keepProblems(found: FoundProblem[], generation: number) {
     this.foundProblems = found;
     this.searchedState = this.derive(true, generation);
   }

@@ -1,11 +1,11 @@
-import { textConstant } from '../../declarations/constant.ts';
-import { certainPlaceholdersIn, possiblePlaceholdersIn } from '../../declarations/placeholders.ts';
-import { NOTE, shownText } from '../../declarations/text-constants.ts';
-import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
-import { childrenOfKind, eachOfKind, endOf, firstOfKind, propertyParts } from '../../document/place-queries.ts';
-import { optionMembers } from '../../platform/types.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
-import type { CodeProblem } from './code-problem.ts';
+import { textConstant } from '../../../declarations/constant.ts';
+import { certainPlaceholdersIn, possiblePlaceholdersIn } from '../../../declarations/placeholders.ts';
+import { NOTE, shownText } from '../../../declarations/text-constants.ts';
+import type { CalDocument, Placed } from '../../../document/document.ts';
+import { childrenOfKind, eachOfKind, endOf, firstOfKind, propertyParts } from '../../../document/place-queries.ts';
+import { optionMembers } from '../../../platform/types.ts';
+import { SyntaxKind } from '../../../syntax/kinds.ts';
+import type { CodeProblem } from '../../checks/code-problem.ts';
 
 /** SEM-057, SEM-058 */
 export type TranslationProblemCode = 'placeholders-differ' | 'option-captions-differ';
@@ -67,23 +67,8 @@ export function differenceInWords({ missing, surplus }: PlaceholderDifference): 
 
 // ---- options
 
-const HOLDS_ENTRIES = new Set<number>([SyntaxKind.ObjectDecl, SyntaxKind.Section, SyntaxKind.Entry]);
 /** Microsoft writes `ENU={Locked}` where nobody should translate; that is no caption (DCL-016). */
 const ONLY_A_NOTE = /^"?(?:@@@=)?\{Locked/i;
-
-/** Every field and control, and whether it is a field of a table. */
-export function* entriesIn(doc: CalDocument, outer: Placed): Generator<{ entry: Placed; isField: boolean }> {
-  const name = outer.node.kind === SyntaxKind.Section && firstOfKind(outer, SyntaxKind.SectionName);
-  const isField = !!name && doc.slice(name) === 'FIELDS';
-  for (const child of childrenOf(outer)) {
-    if (child.node.kind === SyntaxKind.Entry) {
-      yield { entry: child, isField };
-    }
-    if (HOLDS_ENTRIES.has(child.node.kind)) {
-      yield* entriesIn(doc, child);
-    }
-  }
-}
 
 /** Does this text have as many captions as there are options? A comma between inch marks can be read in two ways, and then it does. */
 export function fitsOptions(options: string, caption: string): boolean {

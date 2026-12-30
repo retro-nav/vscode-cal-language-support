@@ -91,7 +91,7 @@ test('E1, F-RUL-1: without a rule file no rule counts, and with an empty one eve
 });
 
 test('F-RUL-1: the rules are what compiles and may still be wrong; what C/SIDE refuses is none', () => {
-  expect(ruleCodes).toHaveLength(14);
+  expect(ruleCodes).toHaveLength(15);
   for (const code of ['unknown-name', 'unused-variable', 'unreachable-code', 'obsolete-name', 'incomplete-silencing']) {
     expect(Object.keys(reportedProblems)).toContain(code);
     expect(isRuleCode(code), code).toBe(false);
@@ -293,4 +293,53 @@ test('F-RUL-2: the names and values of the file are those of the settings', () =
   ]) {
     expect(Object.keys(properties)).toContain(setting);
   }
+});
+
+const silenced = (comment: string, code: string, id = 50000) => `OBJECT Codeunit ${id} Case
+{
+  CODE
+  {
+    PROCEDURE Go@1();
+    BEGIN
+      ${comment}
+      ${code}
+    END;
+
+    BEGIN
+    END.
+  }
+}
+`;
+/** What is said about the comment itself. */
+function saidAbout(text: string, rules?: RuleSettings) {
+  const doc = new CalDocument(text);
+  const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+  return [...problemsToReport(doc, meanings, { rules })]
+    .flat()
+    .filter(({ code }) => code === 'useless-silencing')
+    .map(({ start, end, details, severity }) => [text.slice(start, end), details?.[0], severity]);
+}
+
+test('FMT-061: a comment that silences nothing any more is a hint, where the rules count', () => {
+  const comment = '// cal-off commit-in-loop, unknown-name: old habits';
+  const all: RuleSettings = { ownNumbers: [], rules: {} };
+  expect(saidAbout(silenced(comment, 'EXIT;'), all)).toEqual([[comment, 'commit-in-loop, unknown-name', 'hint']]);
+  expect(saidAbout(silenced(comment, LOOP), all)).toEqual([[comment, 'unknown-name', 'hint']]);
+  expect(saidAbout(silenced(comment, `${LOOP} Nowhere := 1;`), all)).toEqual([]);
+  expect(saidAbout(silenced(comment, 'EXIT;'))).toEqual([]);
+});
+
+test('FMT-061, SEM-100: nothing is said where nobody can know whether the comment is needed', () => {
+  const comment = '// cal-off commit-in-loop: why';
+  const off: RuleSettings = { ownNumbers: [], rules: { 'commit-in-loop': 'off' } };
+  expect(saidAbout(silenced(comment, 'EXIT;'), off)).toEqual([]);
+  const elsewhere: RuleSettings = {
+    ownNumbers: [],
+    rules: { 'commit-in-loop': { numbers: numberRanges(['60000..60010']) } },
+  };
+  expect(saidAbout(silenced(comment, 'EXIT;'), elsewhere)).toEqual([]);
+  const all: RuleSettings = { ownNumbers: [], rules: {} };
+  expect(saidAbout(silenced(comment, 'IF TRUE EXIT;'), all)).toEqual([]);
+  expect(saidAbout(silenced(comment, 'EXIT;', 130001), all)).toEqual([]);
+  expect(saidAbout(silenced('// cal-off commit-in-loop', 'EXIT;'), all)).toEqual([]);
 });

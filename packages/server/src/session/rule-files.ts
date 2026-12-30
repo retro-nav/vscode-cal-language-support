@@ -1,11 +1,10 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   Lines,
   RULE_FILE,
   type ProjectFacts,
   type RuleFile,
-  type RuleFileMistake,
   type WrittenPattern,
   type WrittenProject,
   newRuleFile,
@@ -14,9 +13,10 @@ import {
 import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside } from '@cal/workspace';
 import { type Connection, type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
+import { type FileContent, contentOf, toDiagnostic } from './project-file.ts';
 
 /** What stands in a rule file, or why it cannot count. */
-type Content = { text: string } | { failure: string } | { misspelt: true };
+type Content = FileContent | { misspelt: true };
 
 /** The answer to who wants a rule file. */
 export interface CreatedRuleFile {
@@ -87,6 +87,11 @@ export class RuleFiles {
   /** Another text means that `choice` may be another one. */
   get choiceKey(): string {
     return this.project ? JSON.stringify([this.source, this.facts?.files?.map(({ pattern }) => pattern)]) : '';
+  }
+
+  /** Where the project has its files, once a rule file says so. */
+  get folder(): string | undefined {
+    return this.source && dirname(this.source);
   }
 
   /** For the problem report. */
@@ -178,27 +183,4 @@ function namesIn(folder: string): string[] {
   } catch {
     return []; // the index says that this folder cannot be read
   }
-}
-
-function contentOf(path: string): Content {
-  try {
-    // The editor does not count the byte order mark either.
-    return { text: readFileSync(path, 'utf8').replace(/^\ufeff/, '') };
-  } catch (error) {
-    return { failure: `This file cannot be read: ${(error as Error).message}` };
-  }
-}
-
-function toDiagnostic(
-  { start, end, message }: RuleFileMistake,
-  lines: Lines,
-  severity: DiagnosticSeverity = DiagnosticSeverity.Error,
-): Diagnostic {
-  return {
-    range: { start: lines.position(start), end: lines.position(end) },
-    severity,
-    source: 'C/AL',
-    code: 'rule-file',
-    message,
-  };
 }

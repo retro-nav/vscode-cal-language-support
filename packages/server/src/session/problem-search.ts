@@ -1,4 +1,5 @@
-import { problemsToReport } from '@cal/core';
+import { type Baseline, problemsToReport } from '@cal/core';
+import { withKeys } from './accepted-problems.ts';
 import { SLICE_MS, fileOf } from '@cal/workspace';
 import type { OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
@@ -16,6 +17,7 @@ export interface SearchedSession {
     includes(file: string): boolean;
   };
   readonly settings: Pick<Settings, 'testCode' | 'rules'>;
+  readonly baselineFile: { readonly accepted: Baseline };
   isCurrentSource(uri: string): boolean;
 }
 
@@ -141,7 +143,7 @@ export class ProblemSearch {
     } catch (error) {
       this.reportFailure(error); // the other documents still get theirs
     }
-    document.keepProblems(found, generation);
+    document.keepProblems(withKeys(document.doc, found, this.session.baselineFile.accepted), generation);
     this.publish(document);
     return true;
   }

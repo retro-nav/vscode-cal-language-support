@@ -22,13 +22,14 @@ export { type Fold, folds, selections } from './features/structure/ranges.ts';
 export { Parser } from './parser/structure.ts';
 export * from './meaning/binding/binder.ts';
 export * from './features/looks/colours.ts';
-export * from './features/checks/call-problems.ts';
+export * from './features/rules/checks/call-problems.ts';
 export * from './features/checks/code-problem.ts';
 export { type TestCodeSigns, testCodeSigns } from './features/checks/test-code.ts';
-export * from './features/checks/translation-problems.ts';
-export * from './features/checks/record-hints.ts';
-export * from './features/checks/problem-list.ts';
-export * from './features/checks/reported-problems.ts';
+export * from './features/rules/checks/translation-problems.ts';
+export * from './features/rules/checks/record-hints.ts';
+export * from './features/reported/problem-list.ts';
+export * from './features/rules/code-rules.ts';
+export * from './features/reported/reported-problems.ts';
 export { Routines } from './features/checks/routines.ts';
 export { isRunByPlatform } from './features/checks/run-by-platform.ts';
 export * from './features/checks/semantic-problems.ts';
@@ -47,7 +48,6 @@ export {
   type ProjectFacts,
   RULE_FILE,
   type RuleFile,
-  type RuleFileMistake,
   type RuleFileResult,
   type WrittenPattern,
   type WrittenProject,
@@ -77,3 +77,12 @@ export { NOTE } from './declarations/text-constants.ts';
 export * from './platform/type-rules.ts';
 export * from './platform/types.ts';
 export * from './meaning/binding/values.ts';
+export {
+  BASELINE_FILE,
+  Baseline,
+  type BaselineResult,
+  type Comparison,
+  readBaseline,
+} from './features/baseline/baseline.ts';
+export { type FindingKey, findingKey } from './features/baseline/finding-key.ts';
+export type { JsonMistake } from './features/json/json-checker.ts';

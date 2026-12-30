@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { Baseline } from '@cal/core';
 import { expect, test, vi } from 'vitest';
 import { OpenDocument } from '../src/session/open-document.ts';
 import { ProblemSearch } from '../src/session/problem-search.ts';
@@ -31,6 +32,7 @@ function sessionWith(...documents: OpenDocument[]) {
     index,
     documents: new Map(documents.map((open) => [open.uri, open])),
     settings: readSettings(),
+    baselineFile: { accepted: new Baseline() },
     isCurrentSource: () => true,
   };
   const published: string[] = [];

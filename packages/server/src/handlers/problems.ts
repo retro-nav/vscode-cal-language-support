@@ -1,5 +1,6 @@
 import {
   type CodeProblem,
+  type FindingKey,
   type Look,
   type Severity,
   isRuleCode,
@@ -9,6 +10,7 @@ import {
 } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
+import { withKeys, withoutAccepted } from '../session/accepted-problems.ts';
 import type { Session } from '../session/session.ts';
 import type { Settings } from '../session/settings.ts';
 
@@ -38,7 +40,7 @@ const TAGS: { [look in Look]?: DiagnosticTag[] } = {
 };
 
 /** A code rule brings its own severity. */
-type ShownProblem = CodeProblem & { severity?: Severity };
+type ShownProblem = CodeProblem & { severity?: Severity; key?: FindingKey };
 
 const RULES: Record<string, { rule: string; message: string; look?: Look }> = { ...problems, ...reportedProblems };
 
@@ -46,9 +48,12 @@ const RULES: Record<string, { rule: string; message: string; look?: Look }> = { 
 const MAX_SHOWN = 1000;
 
 /** Errors of syntax are found at once; the others are those of the last search. */
-export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
-  const found: ShownProblem[] = [...syntaxProblems(document.doc), ...document.problemsOfMeaning];
-  const problems = found
+export function publishProblems(session: Session, document: OpenDocument) {
+  const { connection, settings, deletedObjects } = session;
+  const { accepted } = session.baselineFile;
+  const ofSyntax = withKeys(document.doc, syntaxProblems(document.doc), accepted);
+  const found: ShownProblem[] = [...ofSyntax, ...document.problemsOfMeaning];
+  const problems = withoutAccepted(found, accepted)
     .filter(({ code }) => isShown(code, settings))
     .map((problem) => ({ severity: severityOf(problem), make: () => toDiagnostic(document, problem) }));
   const marks = deletedObjects.marksIn(document.uri).map((mark) => ({ severity: mark.severity, make: () => mark }));

@@ -1,8 +1,8 @@
-import type { Placed } from '../../document/document.ts';
-import type { Binding } from '../../meaning/binding/binding.ts';
-import { type ExpressionTypes, partsOf, valuesIn } from '../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../platform/platform.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
+import type { Placed } from '../../../document/document.ts';
+import type { Binding } from '../../../meaning/binding/binding.ts';
+import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
+import { foldCase } from '../../../platform/platform.ts';
+import { SyntaxKind } from '../../../syntax/kinds.ts';
 
 /** A call of the platform on a record, or of `COMMIT`. */
 export interface RecordCall {

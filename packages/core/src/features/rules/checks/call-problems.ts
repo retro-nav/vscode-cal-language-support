@@ -1,14 +1,14 @@
-import type { LanguageText } from '../../declarations/constant.ts';
-import type { ObjectDeclaration } from '../../declarations/declarations.ts';
-import { certainValueNumbersIn } from '../../declarations/placeholders.ts';
-import { NOTE } from '../../declarations/text-constants.ts';
-import type { Placed } from '../../document/document.ts';
-import { endOf } from '../../document/place-queries.ts';
-import type { Meaning, Variable } from '../../meaning/binding/binding.ts';
-import { type ExpressionTypes, partsOf, valuesIn } from '../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../platform/platform.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
-import type { CodeProblem } from './code-problem.ts';
+import type { LanguageText } from '../../../declarations/constant.ts';
+import type { ObjectDeclaration } from '../../../declarations/declarations.ts';
+import { certainValueNumbersIn } from '../../../declarations/placeholders.ts';
+import { NOTE } from '../../../declarations/text-constants.ts';
+import type { Placed } from '../../../document/document.ts';
+import { endOf } from '../../../document/place-queries.ts';
+import type { Meaning, Variable } from '../../../meaning/binding/binding.ts';
+import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
+import { foldCase } from '../../../platform/platform.ts';
+import { SyntaxKind } from '../../../syntax/kinds.ts';
+import type { CodeProblem } from '../../checks/code-problem.ts';
 
 /** SEM-051, 053, 055, 056, 057, 072 */
 export type CallProblemCode =

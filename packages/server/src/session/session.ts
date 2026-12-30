@@ -2,6 +2,7 @@ import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
 import { fileOf, Index, SLICE_MS } from '@cal/workspace';
 import type { OpenDocument } from './open-document.ts';
+import { BaselineFile } from './baseline-file.ts';
 import { UseCounts } from '../search/use-counts.ts';
 import { DeletedObjects } from './deleted-objects.ts';
 import { ProblemSearch } from './problem-search.ts';
@@ -47,6 +48,7 @@ export class Session {
   readonly deletedObjects: DeletedObjects;
   readonly useCounts = new UseCounts(this);
   readonly ruleFiles: RuleFiles;
+  readonly baselineFile: BaselineFile;
   /** The settings of the editor, as they came. */
   written: WrittenSettings = {};
   /** What counts, with what the rule file says. */
@@ -73,6 +75,7 @@ export class Session {
       () => (this.documents.size ? this.index.currentGeneration() : undefined),
     );
     this.ruleFiles = new RuleFiles(connection, () => this.localFolders());
+    this.baselineFile = new BaselineFile(connection, () => this.projectFolders());
     this.deletedObjects = new DeletedObjects(this, (document) => publish(this, document));
     this.problemSearch = new ProblemSearch(
       this,
@@ -123,6 +126,12 @@ export class Session {
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */
   localFolders(): string[] {
     return [...new Set(this.folders.filter((folder) => fileOf(folder) !== folder).map(fileOf))];
+  }
+
+  /** Where files of the project may stand: beside the rule file, or without one in any folder. */
+  private projectFolders(): string[] {
+    const { folder } = this.ruleFiles;
+    return folder === undefined ? this.localFolders() : [folder];
   }
 
   /** The old side of a comparison is a document too, but nothing of it is true now. */

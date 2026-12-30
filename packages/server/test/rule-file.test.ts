@@ -1,4 +1,4 @@
-// The rule file of the project in the editor (specs/005: E1 to E4).
+// The rule file and the baseline of the project in the editor (specs/005: E1 to E7).
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -91,6 +91,18 @@ class Project {
   private changed(folder: number, type: number) {
     return this.editor.sendNotification('workspace/didChangeWatchedFiles', {
       changes: [{ uri: this.uri(folder), type }],
+    });
+  }
+  /** Another file of the project, or undefined to delete it. */
+  async saveOther(name: string, text: string | undefined, folder = 0) {
+    const path = join(this.folders[folder], name);
+    if (text === undefined) {
+      rmSync(path);
+    } else {
+      writeFileSync(path, text);
+    }
+    await this.editor.sendNotification('workspace/didChangeWatchedFiles', {
+      changes: [{ uri: pathToFileURL(path).href, type: text === undefined ? 3 : 2 }],
     });
   }
   configure(cal: object) {
@@ -392,4 +404,73 @@ test('E4: without a folder on this computer nothing is written', async () => {
   await opened.editor.sendNotification('initialized', {});
   expect(await opened.editor.sendRequest('cal/ruleFile/create')).toBeNull();
   expect(existsSync('cal-rules.json')).toBe(false);
+});
+
+const BASELINE = 'cal-baseline.json';
+const accepting = (codes: Record<string, Record<string, number>>) =>
+  JSON.stringify({ version: 1, accepted: { 'Codeunit 50000': { go: codes } } });
+
+test('E5, E7, F-RUL-4: what the baseline accepts is not shown, errors neither, until the file is gone', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{}');
+  await opened.start();
+  await opened.open();
+  await opened.shows([ALWAYS, RULE]);
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }));
+  await opened.shows([ALWAYS]);
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 }, [ALWAYS]: { nowhere: 1 } }));
+  await opened.shows([]);
+  await opened.saveOther(BASELINE, undefined);
+  await opened.shows([ALWAYS, RULE]);
+});
+
+test('E6: one more than accepted is shown, and it is the last one', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{}');
+  await opened.start();
+  const text = codeunit(50000).replace('COMMIT;', 'COMMIT; COMMIT;');
+  await opened.open('case.cal', text);
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }));
+  await opened.shows([ALWAYS, RULE]);
+  const [, commit] = opened.diagnostics(opened.uriOf('case.cal'));
+  expect(commit.range.start.character).toBe('        COMMIT; '.length);
+});
+
+test('E5: an accepted error of syntax is left out as well', async () => {
+  const opened = projectWith();
+  await opened.start();
+  const text = codeunit(50000).replace('Nowhere := 1;', 'IF TRUE EXIT;');
+  await opened.open('case.cal', text);
+  const uri = opened.uriOf('case.cal');
+  await expect.poll(() => opened.diagnostics(uri), { timeout: 5000 }).toHaveLength(1);
+  const [{ code, range }] = opened.diagnostics(uri);
+  const marked = text.split('\r\n')[range.start.line].slice(range.start.character, range.end.character);
+  await opened.saveOther(BASELINE, accepting({ [`${code}`]: { [marked.trim().toLowerCase()]: 1 } }));
+  await opened.shows([]);
+});
+
+test('F-RUL-4: a mistake in the baseline is marked, and what was accepted before stays accepted meanwhile', async () => {
+  const opened = projectWith();
+  writeFileSync(opened.path(), '{}');
+  await opened.start();
+  await opened.open();
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }));
+  await opened.shows([ALWAYS]);
+  await opened.saveOther(BASELINE, '<<<<<<< HEAD\n{ "version": 1 }');
+  await expect.poll(() => opened.diagnostics(opened.uriOf(BASELINE)), { timeout: 5000 }).toHaveLength(1);
+  await opened.shows([ALWAYS]);
+  await opened.saveOther(BASELINE, '{ "version": 1, "accepted": {} }');
+  await expect.poll(() => opened.diagnostics(opened.uriOf(BASELINE)), { timeout: 5000 }).toHaveLength(0);
+  await opened.shows([ALWAYS, RULE]);
+});
+
+test('F-RUL-4: with several folders the baseline beside the rule file counts', async () => {
+  const opened = projectWith({ folders: 2 });
+  writeFileSync(opened.path(1), '{}');
+  await opened.start();
+  await opened.open();
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }), 0);
+  await opened.shows([ALWAYS, RULE]);
+  await opened.saveOther(BASELINE, accepting({ [RULE]: { commit: 1 } }), 1);
+  await opened.shows([ALWAYS]);
 });

@@ -315,3 +315,27 @@ test('F-RUL-6: a report that was written keeps its findings when another cannot 
   expect(code).toBe(2);
   expect(JSON.parse(opened.read('q.json'))).toHaveLength(1);
 });
+
+const TRANSLATED = codeunit(50000, '').replace(
+  'CODE\r\n  {\r\n',
+  "CODE\r\n  {\r\n    VAR\r\n      Sunk@1000 : TextConst 'ENU=The boat has sunk.';\r\n\r\n",
+);
+
+test('G12, F-TRN-1: a text lacks only the languages that the project names, and the baseline knows each by itself', async () => {
+  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': '{}' });
+  expect(await opened.check()).toMatchObject({ code: 0, output: '' });
+  opened.write('cal-rules.json', '{ "languages": ["ENU", "DEU"] }');
+  expect(await opened.check()).toMatchObject({
+    code: 1,
+    output: 'a.txt:6:30: warning missing-translation: The DEU text is missing, so users read another language.\n',
+  });
+  await opened.check('--accept');
+  expect((await opened.check()).code).toBe(0);
+  opened.write('cal-rules.json', '{ "languages": ["ENU", "DEU", "FRA"] }');
+  expect((await opened.check()).output).toMatch(/^a\.txt:6:30: .* The FRA text is missing[^\n]*\n$/);
+});
+
+test('G14: a language that nobody can read makes it fail', async () => {
+  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': '{ "languages": ["German"] }' });
+  expect(await opened.check()).toMatchObject({ code: 2, said: expect.stringContaining('three capital letters') });
+});

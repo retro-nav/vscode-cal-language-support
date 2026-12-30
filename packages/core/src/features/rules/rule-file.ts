@@ -24,6 +24,8 @@ export interface ProjectFacts {
   completeWorkspace?: boolean;
   numberRanges?: string[];
   tests?: { numberRanges?: string[]; versionTags?: string[] };
+  /** That every text should have. No setting has this. */
+  languages?: string[];
 }
 export interface RuleFile extends ProjectFacts {
   rules: RuleSettings['rules'];
@@ -70,6 +72,10 @@ const RANGE: ListedText = {
   advice: 'Write one number, or two with .. between them and the smaller one first, in quotes: "50000..99999".',
 };
 const TAG: ListedText = { accepts: isVersionTag, advice: 'Write one tag in quotes, without commas.' };
+const LANGUAGE: ListedText = {
+  accepts: (text) => /^[A-Z]{3}$/.test(text),
+  advice: 'Write a language as in the texts, with three capital letters in quotes: "DEU".',
+};
 const TYPE: ListedText = {
   accepts: (text) => OBJECT_TYPES.some((type) => foldCase(type) === foldCase(text)),
   advice: `Write a type of objects: ${OBJECT_TYPES.join(', ')}.`,
@@ -94,6 +100,9 @@ class RuleFileReader extends JsonChecker {
       },
       tests: (value) => {
         file.tests = this.readTests(value);
+      },
+      languages: (value) => {
+        file.languages = this.readLanguages(value);
       },
       rules: (value) => {
         file.rules = this.readRules(value);
@@ -133,6 +142,20 @@ class RuleFileReader extends JsonChecker {
       },
     });
     return tests;
+  }
+
+  private readLanguages(node: JsonNode): string[] {
+    if (node.is === 'list' && !node.items.length) {
+      this.mistake(node, 'Name at least one, or leave this out: then no text lacks a translation.');
+    }
+    const seen = new Set<string>();
+    for (const item of node.is === 'list' ? node.items : []) {
+      if (item.is === 'text' && seen.has(item.value)) {
+        this.mistake(item, `'${item.value}' stands here twice.`);
+      }
+      seen.add(item.is === 'text' ? item.value : '');
+    }
+    return this.readList(node, LANGUAGE);
   }
 
   private readRules(node: JsonNode): RuleFile['rules'] {
@@ -209,9 +232,12 @@ class RuleFileReader extends JsonChecker {
 }
 
 /** The one way from what is written to what the checks take, for the editor and the build server (Q-COR-5). */
-export function checkSettings({ numberRanges: own, tests }: WrittenProject, rules?: RuleFile['rules']) {
+export function checkSettings(
+  { numberRanges: own, tests, languages }: WrittenProject & Pick<ProjectFacts, 'languages'>,
+  rules?: RuleFile['rules'],
+) {
   const ownNumbers = numberRanges(own);
-  return { testCode: testCodeSigns(tests), rules: rules && { ownNumbers, rules } } satisfies CheckSettings;
+  return { testCode: testCodeSigns(tests), rules: rules && { ownNumbers, rules }, languages } satisfies CheckSettings;
 }
 
 export function readRuleFile(text: string): RuleFileResult {

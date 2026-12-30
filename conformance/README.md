@@ -26,6 +26,7 @@ Written by hand from the rule. What is not mentioned is not checked, except `pro
 | `shown` | the same for what users see beside the errors of syntax: only proven rules, and without what a comment silences. Code rules are among them, all switched on |
 | `faded` | the same for code without effect, which is no mistake (SEM-090 to 092) |
 | `types` | an expression, as it is written → its type, everywhere it occurs; empty when it is not known (TYP-040 to 050) |
+| `languages` | with `shown`: the languages that the project names in its rule file (DCL-017) |
 | `impossible` | line, code and source of every pair of types that does not go together, in order. Measured, and not shown to users ([OQ-15](../docs/language/open-questions.md)) |
 | `rename` | replaces the first `from` by `to`; all other bytes must stay (FMT-060) |
 
@@ -115,6 +116,7 @@ Tested through the server instead, because they need names: OBJ-082 when hoverin
 | DCL-012 | a note containing `%1` before the first language | the note is shown as the message |
 | DCL-014 | a constant without value, followed by one with | the first takes the second's text |
 | DCL-016 | each form of note, and prose that must not match | |
+| DCL-017 | a constant, a caption and an option caption that lack a language; a locked text, one without a word, one without a language | a text that nobody should translate is reported in every project |
 | DCL-021 | `) Result@1000 : Boolean;`, with bare `EXIT` | reported as missing return value |
 | DCL-030 | attributes on their own line, on the same line, with empty arguments; `x[1] := y[2];` | |
 | TYP-020 | `ARRAY [2] OF TEMPORARY Record 18` | the variable loses its type, and all its uses are lost |

@@ -1,8 +1,9 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
+import { childrenOfKind, covers } from '../../document/place-queries.ts';
 import { foldCase } from '../../platform/platform.ts';
+import { SyntaxKind } from '../../syntax/kinds.ts';
 import { type NumberRanges, numberRanges } from '../looks/ours.ts';
 import { objectNumber, objectProperty } from './object-properties.ts';
-import type { Routines } from './routines.ts';
 
 /** What tells that an object is test code, beside its subtype. Libraries for tests are ordinary codeunits, so a project adds its own (OBJ-064). */
 export interface TestCodeSigns {
@@ -38,21 +39,21 @@ function isTestObject(doc: CalDocument, object: Placed, { numberRanges: ranges, 
   return versions.split(',').some((tag) => versionTags.has(asTag(tag)));
 }
 
-/** The functions and triggers of a document that are test code. */
+/** The objects of a document that are test code. */
 export class TestCode {
   private readonly doc: CalDocument;
-  private readonly routines: Routines;
+  private readonly objects: Placed[];
   private readonly signs: TestCodeSigns;
   private readonly known = new Map<Placed, boolean>();
 
-  constructor(doc: CalDocument, routines: Routines, signs: TestCodeSigns) {
+  constructor(doc: CalDocument, signs: TestCodeSigns) {
     this.doc = doc;
-    this.routines = routines;
+    this.objects = childrenOfKind({ node: doc.root, start: 0 }, SyntaxKind.ObjectDecl);
     this.signs = signs;
   }
 
   has(offset: number): boolean {
-    const object = this.routines.around(offset)?.object;
+    const object = this.objects.find((place) => covers(place, offset));
     if (!object) {
       return false;
     }

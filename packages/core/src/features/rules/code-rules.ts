@@ -55,6 +55,13 @@ export const codeRules = {
     look: 'warning',
     finds: 'more or fewer option captions than options',
   },
+  'missing-translation': {
+    rule: 'DCL-017',
+    message: 'The {0} text is missing, so users read another language.',
+    look: 'warning',
+    isNormalInTests: true,
+    finds: 'texts and captions that lack one of the "languages" of the project',
+  },
   'untranslated-name': {
     rule: 'SEM-072',
     message: '{0} gives a name that is never translated. Users should see {1}.',

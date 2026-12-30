@@ -14,7 +14,7 @@ test('E3: the schema offers every rule and every setting of a new rule file', ()
     expect(markdownDescription, 'run `generate`').toContain(usualSeverity(code));
   }
   const result = readRuleFile(newRuleFile({}));
-  expect(['files', ...Object.keys('file' in result ? result.file : {})].sort()).toEqual(
+  expect(['files', 'languages', ...Object.keys('file' in result ? result.file : {})].sort()).toEqual(
     Object.keys(schema.properties).sort(),
   );
 });

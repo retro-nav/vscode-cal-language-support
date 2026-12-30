@@ -16,7 +16,7 @@ export interface SearchedSession {
     ready(wait?: number): Promise<boolean>;
     includes(file: string): boolean;
   };
-  readonly settings: Pick<Settings, 'testCode' | 'rules'>;
+  readonly settings: Pick<Settings, 'testCode' | 'rules' | 'languages'>;
   readonly baselineFile: { readonly accepted: Baseline };
   isCurrentSource(uri: string): boolean;
 }
@@ -131,12 +131,12 @@ export class ProblemSearch {
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
     const found: FoundProblem[] = [];
     const { index, settings } = this.session;
-    const { testCode } = settings;
+    const { testCode, languages } = settings;
     const { accepted } = this.session.baselineFile;
     const keys = new FindingKeys(document.doc);
     const rules = this.isChecked(document.uri) ? settings.rules : undefined;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules })) {
+      for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules, languages })) {
         found.push(...withKeys(problems, keys, accepted));
         if (!(await this.mayGoOn(run, generation))) {
           return false;

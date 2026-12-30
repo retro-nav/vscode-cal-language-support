@@ -1,0 +1,11 @@
+{
+  "languages": ["ENU", "DEU"],
+  "shown": [
+    "16 missing-translation ENU",
+    "19 missing-translation ENU",
+    "21 missing-translation DEU",
+    "34 missing-translation ENU",
+    "35 missing-translation ENU",
+    "40 missing-translation DEU"
+  ]
+}

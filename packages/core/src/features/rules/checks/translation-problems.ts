@@ -49,7 +49,7 @@ export function placeholderProblems(doc: CalDocument, constant: Placed): Transla
   }));
 }
 
-function placeOfLanguage(doc: CalDocument, constant: Placed, language: string) {
+export function placeOfLanguage(doc: CalDocument, constant: Placed, language: string) {
   const found = new RegExp(`(?<=['";]\\s*)${language}(?==)`).exec(doc.slice(constant));
   return found
     ? { start: constant.start + found.index, end: constant.start + found.index + language.length }

@@ -16,7 +16,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Extension | `packages/core` (parser), `packages/workspace` (index, search, and checking whole projects), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/workspace/src/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
-| Code rules | `packages/core/src/features/rules/` (the file, and where a rule counts), `features/rules/code-rules.ts` (their list); what belongs to the language is in `features/checks`, which may not import them; both meet in `features/reported` | 15 rules, off without `cal-rules.json` ([005](../specs/005-project-checks.md#the-rule-file)) |
+| Code rules | `packages/core/src/features/rules/` (the file, and where a rule counts), `features/rules/code-rules.ts` (their list); what belongs to the language is in `features/checks`, which may not import them; both meet in `features/reported` | 16 rules, off without `cal-rules.json` ([005](../specs/005-project-checks.md#the-rule-file)) |
 | Baseline | `packages/core/src/features/baseline/` | what a project accepts is known by object, place, rule and code; open documents leave it out |
 | Command line | `packages/check/` | `cal-check` checks a project by its rule file and baseline, and writes six kinds of [reports](cal-check.md); delivered as an image |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
@@ -233,7 +233,7 @@ Open, and accepted unless the owner says otherwise:
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is written; the owner still has to judge the form of its list by a prototype. Its first step is to settle `[External]` functions, texts without a language, and menus.
+The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is written and decided. Its first step is to settle `[External]` functions, texts without a language, and menus.
 
 ## Local data
 

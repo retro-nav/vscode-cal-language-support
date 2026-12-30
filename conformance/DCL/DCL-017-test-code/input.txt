@@ -1,0 +1,25 @@
+OBJECT Codeunit 50000 Fleet Tests
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    CaptionML=ENU=Fleet tests;
+    Subtype=Test;
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Sunk@1000 : TextConst 'ENU=The boat should float.';
+
+    BEGIN
+    END.
+  }
+}

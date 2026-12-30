@@ -48,6 +48,10 @@ const schema = {
       [],
       'Every object of the database is in this folder, so one that is not here is missing.',
     ),
+    languages: listOf(
+      { defaultSnippets: [{ body: '${1:ENU}' }] },
+      'Languages that every text and caption should have, such as `["ENU", "DEU"]`. Without this, no translation is missed.',
+    ),
     rules: {
       description: 'What is different from the usual, rule by rule.',
       properties: Object.fromEntries(

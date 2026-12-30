@@ -24,6 +24,8 @@ export interface CheckSettings {
   testCode?: TestCodeSigns;
   /** Undefined without a rule file: then no code rule counts (F-RUL-1). */
   rules?: RuleSettings;
+  /** That every text should have, such as `ENU`; without any no text lacks one (F-TRN-1). */
+  languages?: readonly string[];
 }
 
 export const everyRule: RuleSettings = { ownNumbers: [], rules: {} };

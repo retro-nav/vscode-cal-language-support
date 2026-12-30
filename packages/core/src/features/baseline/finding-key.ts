@@ -24,7 +24,7 @@ const LONGEST_TEXT = 100;
 const LONGEST_COMMENT = 1000;
 const NO_OBJECT = '';
 /** They mark a language or a whole text, which may have several mistakes: what the message says tells them apart. */
-const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value']);
+const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value', 'missing-translation']);
 
 /** Gives the findings of one document their keys. There may be thousands, so the way to a place is not searched twice. */
 export class FindingKeys {

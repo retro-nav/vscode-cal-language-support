@@ -173,6 +173,17 @@ test('E2: a file that is there from the start counts, and before the settings of
   await opened.shows([ALWAYS, RULE], 'other.cal');
 });
 
+test('G12, F-TRN-1: a text that lacks a language is marked while somebody types, once the file names the languages', async () => {
+  const opened = projectWith();
+  await opened.start();
+  const constant = "    VAR\r\n      Sunk@1000 : TextConst 'ENU=The boat has sunk.';\r\n\r\n    PROCEDURE";
+  await opened.open('case.cal', codeunit(50000).replace('    PROCEDURE', constant));
+  await opened.save('{ "rules": { "commit-in-loop": "off" } }');
+  await opened.shows([ALWAYS]);
+  await opened.save('{ "rules": { "commit-in-loop": "off" }, "languages": ["ENU", "DEU"] }');
+  await opened.shows(['missing-translation', ALWAYS]);
+});
+
 test('Q-COR-5, F-DIA-6: a setting of the editor switches off errors, but no code rule', async () => {
   const opened = projectWith();
   writeFileSync(opened.path(), '{}');

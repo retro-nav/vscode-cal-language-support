@@ -24,6 +24,8 @@ export function newRuleFile(written: WrittenProject): string {
   "encoding": ${inJson(encoding)},
   // true: every object of the database is in this folder, so one that is not here is missing.
   "completeWorkspace": ${inJson(completeWorkspace)},
+  // Languages that every text and caption should have. Without this, no translation is missed.
+  // "languages": ["ENU", "DEU"],
   "rules": {
 ${rules.join(',\n')}
   }

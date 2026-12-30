@@ -17,6 +17,7 @@ import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from '../checks/semantic-problems.ts';
 import { silencingsIn } from './silencing.ts';
 import { TestCode, testCodeSigns } from '../checks/test-code.ts';
+import { missingTranslations } from '../rules/checks/missing-translations.ts';
 import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
 import { typeProblems } from '../checks/type-problems.ts';
 import { unreachableCode } from '../checks/unreachable-code.ts';
@@ -33,11 +34,11 @@ export interface ReportedProblem extends CodeProblem<ReportedProblemCode> {
 export function* problemsToReport(
   doc: CalDocument,
   meanings: Meanings,
-  { testCode: signs = testCodeSigns(), rules }: CheckSettings = {},
+  { testCode: signs = testCodeSigns(), rules, languages = [] }: CheckSettings = {},
 ): Generator<ReportedProblem[]> {
   const routines = new Routines(doc);
   const filter = new ReportFilter(doc, routines);
-  const testCode = new TestCode(doc, routines, signs);
+  const testCode = new TestCode(doc, signs);
   const judge = rules && new RuleJudge(doc, rules);
   const isNormalThere = ({ code, start }: CodeProblem) => isNormalInTests(code) && testCode.has(start);
   const judged = (problem: CodeProblem<ReportedProblemCode>): ReportedProblem[] => {
@@ -57,8 +58,8 @@ export function* problemsToReport(
   for (const routine of routines.all) {
     yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
-  for (const { entry, isField } of entriesIn(doc, { node: doc.root, start: 0 })) {
-    yield reported(optionCaptionProblems(doc, entry, isField));
+  for (const problems of translationProblems(doc, languages)) {
+    yield reported(problems);
   }
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
@@ -77,6 +78,14 @@ export function* problemsToReport(
   for (const routine of routines.all) {
     yield [...unneededSilencings(filter.unneededIn(routine), counts)].flatMap(judged);
   }
+}
+
+/** Of texts that stand outside of statements, as far as they can be judged without knowing any name. */
+function* translationProblems(doc: CalDocument, languages: readonly string[]): Generator<Iterable<CodeProblem>> {
+  for (const { entry, isField } of entriesIn(doc, { node: doc.root, start: 0 })) {
+    yield optionCaptionProblems(doc, entry, isField);
+  }
+  yield* missingTranslations(doc, languages);
 }
 
 /** Nothing about it depends on an object that is missing, exists twice, or has errors. */
@@ -158,11 +167,12 @@ function* unneededSilencings(
   }
 }
 
-/** `option-captions-differ` never stands inside a function. */
+/** The last two are about texts: option captions never stand inside a function, and `{Locked}` says that nobody should translate (DCL-016). */
 const NOT_SILENCED = new Set([
   'incomplete-silencing',
   'cannot-be-silenced',
   'useless-silencing',
   'option-captions-differ',
+  'missing-translation',
 ]);
 const canBeSilenced = (code: string): code is ReportedProblemCode => isReportedCode(code) && !NOT_SILENCED.has(code);

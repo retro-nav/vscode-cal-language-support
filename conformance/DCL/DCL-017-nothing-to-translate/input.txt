@@ -1,0 +1,30 @@
+OBJECT Codeunit 50000 Fleet
+{
+  OBJECT-PROPERTIES
+  {
+    Date=;
+    Time=;
+    Version List=;
+  }
+  PROPERTIES
+  {
+    OnRun=BEGIN
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      Url@1000 : TextConst '@@@={Locked} An address;ENU=harbour/boats';
+      Pair@1001 : TextConst 'ENU="%1 - %2, 100%"';
+      Bar@1002 : TextConst 'ENU=#1##### @2@@@@@';
+      NoText@1003 : TextConst;
+      NoLanguage@1004 : TextConst 'Nothing to load.';
+      OnlyNote@1005 : TextConst '@@@=not used any more';
+      Empty@1006 : TextConst 'ENU=';
+      More@1007 : TextConst 'DEU=Segel;ENU=Sail;FRA=Voile';
+
+    BEGIN
+    END.
+  }
+}

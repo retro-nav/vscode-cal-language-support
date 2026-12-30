@@ -51,6 +51,7 @@ interface Expected {
   semantic?: string[];
   shown?: string[];
   faded?: string[];
+  languages?: string[];
   types?: Record<string, string>;
   impossible?: string[];
 }
@@ -72,6 +73,7 @@ const KEYS = new Set([
   'semantic',
   'shown',
   'faded',
+  'languages',
   'types',
   'impossible',
 ]);
@@ -270,7 +272,10 @@ class Case {
       return;
     }
     const all = [
-      ...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))), { rules: everyRule }),
+      ...problemsToReport(doc, new Meanings(doc, workspaceOf(declarations(doc))), {
+        rules: everyRule,
+        languages: expected.languages,
+      }),
     ].flat();
     const inWords = (problems: typeof all) =>
       problems

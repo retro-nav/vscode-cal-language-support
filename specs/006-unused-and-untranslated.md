@@ -1,6 +1,6 @@
 # 006 Unused and untranslated
 
-Milestone 6. Three of the four [questions](#decided-by-the-owner) are decided; the form of the list is open. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
+Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12-30. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
 
 **Requirements:** F-USE-1 to F-USE-3, F-TRN-1.
 **Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
@@ -36,6 +36,7 @@ Milestone 6. Three of the four [questions](#decided-by-the-owner) are decided; t
 | `unused-function` | a function that is unnamed | hint |
 
 - **They speak only in a check of the whole project:** in `cal-check`, and in the editor after *Check Project*. No key waits for them. In an open document they stay until that file changes, like everything that the project check found.
+- **In the editor what they find is faded** at its name, like an unused variable, also when the project makes a rule a warning.
 - **The place in the baseline** is the object, the field or the function itself. *Unnamed* and *named only* are one finding, so that a change between them is not new.
 - **Moving a use away makes a finding elsewhere:** whoever deletes the last call of a function gets the finding at the function, perhaps in a file that they did not touch. That is wanted.
 
@@ -50,7 +51,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 1. **The project names its languages** in `cal-rules.json`: `"languages": ["ENU", "DEU"]`. Without that line the rule finds nothing. The action that writes the file adds the line as a comment. It is no option of the rule, because it says something about the project, like the code page.
 2. **Judged are** text constants and every property that holds a list of languages, such as `CaptionML`, `ToolTipML` and `OptionCaptionML`.
 3. **One finding for each text and language,** `missing-translation`, at first a warning: *The DEU text is missing, so users read another language.* It is no error, because it compiles (DCL-017). One finding for all missing languages would come back as new whenever one of them was added.
-4. **Silent are**
+4. **The language is marked** that stands there already, `ENU` before others. **Silent are**
    - texts marked `{Locked}`, and those that have only a note (DCL-014, DCL-016);
    - texts without a letter apart from placeholders, such as `%1 - %2`: there is nothing to translate;
    - texts without any language, such as `'Nothing to post.'`, until it is settled what NAV shows there;
@@ -112,10 +113,22 @@ The letter F is left out: requirements begin with it.
 
 Unused keys: SQL Server may use one that no code asks for. Chains of unused code, and what only tests use. Unused controls, columns and option members. Adding a missing language as a quick fix (F-TRN-4), tooltips that are too long, and spelling. Menu problems (F-WSP-10).
 
+## Rules without a case
+
+| Rule | Why |
+| --- | --- |
+| RES-030 | not built yet: steps 4 to 6 |
+| RES-031 | not built yet: steps 4 to 6 |
+| RES-032 | says what the message and the list have to tell |
+| RES-033 | says what to do in doubt; G5 shows it |
+| OBJ-070 | not built yet: step 3 |
+| SEM-054 | only a reason to keep a field: step 5 |
+| SEM-101 | is measured on real code (G10, G11) |
+
 ## Work order
 
 1. **Settle** the questions above and write the rules, with their cases.
-2. **Missing translations:** the smallest part, and useful alone (G12 to G14).
+2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real.
 3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown.
 4. **What only its own object can see** (G8a): one file is enough, so it needs no notes.
 5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
@@ -133,4 +146,5 @@ On 2026-12-30:
 | Are local functions, global variables and text constants that nothing names faded at once, without a rule file? | yes |
 | Must the workspace be declared complete before anything is called unused? | no. The message says *in this project*, and the rules begin as hints |
 | Is a missing translation an error or a warning? | an error only if C/SIDE refuses it. It does not (DCL-017), so a warning |
-| Is a tree in the panel right for the list? | **open:** the owner judges it by a prototype |
+| Is a tree in the panel right for the list? | yes, tried with a prototype: state, object, then field or function; one box for the filter |
+| How does unused code look in the editor? | faded, all of it alike: variables, parameters, functions, fields and objects |

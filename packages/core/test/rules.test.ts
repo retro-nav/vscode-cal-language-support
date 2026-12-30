@@ -91,7 +91,7 @@ test('E1, F-RUL-1: without a rule file no rule counts, and with an empty one eve
 });
 
 test('F-RUL-1: the rules are what compiles and may still be wrong; what C/SIDE refuses is none', () => {
-  expect(ruleCodes).toHaveLength(15);
+  expect(ruleCodes).toHaveLength(16);
   for (const code of ['unknown-name', 'unused-variable', 'unreachable-code', 'obsolete-name', 'incomplete-silencing']) {
     expect(Object.keys(reportedProblems)).toContain(code);
     expect(isRuleCode(code), code).toBe(false);
@@ -161,6 +161,10 @@ test.each<[string, string, RegExp]>([
   ['{ "completeWorkspace": "yes" }', '"yes"', /true or false/],
   ['{ "rule": {} }', '"rule"', /rules/],
   ['[]', '[]', /braces/],
+  ['{ "languages": [] }', '[]', /no text lacks/],
+  ['{ "languages": ["ENU", "enu"] }', '"enu"', /three capital letters/],
+  ['{ "languages": ["ENU", "DEU", "ENU"] }', '"ENU"', /twice/],
+  ['{ "languages": "ENU" }', '"ENU"', /square brackets/],
   ['{ "files": [] }', '[]', /every folder/],
   ['{ "files": 1 }', '1', /in quotes/],
   ['{ "files": ["Objects", 1] }', '1', /in quotes/],

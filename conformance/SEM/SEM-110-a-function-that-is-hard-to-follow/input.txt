@@ -1,0 +1,38 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    PROCEDURE Easy@1(Berth@1000 : Integer) : Boolean;
+    BEGIN
+      IF Berth = 0 THEN
+        EXIT(FALSE);
+      IF Berth > 9 THEN
+        ERROR('No.');
+      EXIT((Berth > 3) AND (Berth < 7) AND (Berth <> 5));
+    END;
+
+    PROCEDURE Hard@2(Berth@1000 : Integer;Tide@1001 : Integer) : Boolean;
+    VAR
+      Hour@1002 : Integer;
+    BEGIN
+      FOR Hour := 1 TO 24 DO
+        IF Berth > 3 THEN
+          CASE Tide OF
+            1:
+              IF Hour > 6 THEN
+                WHILE Berth < 5 DO
+                  Berth := Berth + 1;
+          END
+        ELSE
+          IF (Tide = 2) OR (Tide = 3) THEN
+            Berth := 0;
+      EXIT(Berth = 0);
+    END;
+
+    BEGIN
+    END.
+  }
+}

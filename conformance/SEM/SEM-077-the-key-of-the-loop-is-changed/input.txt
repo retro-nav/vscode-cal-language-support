@@ -1,0 +1,95 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Rank@1();
+    BEGIN
+      Boat.SETCURRENTKEY(Rank);
+      Boat.FINDSET;
+      REPEAT
+        Boat.Rank := 1;
+        Boat.Name := '';
+        Boat.MODIFY;
+      UNTIL Boat.NEXT = 0;
+      WITH Boat DO BEGIN
+        SETCURRENTKEY(Name,Rank);
+        FINDSET;
+        REPEAT
+          Rank += 1;
+          MODIFY;
+        UNTIL NEXT = 0;
+      END;
+    END;
+
+    PROCEDURE Known@2();
+    VAR
+      Boat2@1000 : Record 50000;
+    BEGIN
+      Boat.SETCURRENTKEY(Rank);
+      Boat.FINDSET(TRUE,TRUE);
+      REPEAT
+        Boat.Rank := 1;
+        Boat.MODIFY;
+      UNTIL Boat.NEXT = 0;
+      Boat.FINDSET(TRUE,FALSE);
+      REPEAT
+        Boat.Rank := 1;
+        Boat.MODIFY;
+      UNTIL Boat.NEXT = 0;
+      Boat.FINDSET;
+      REPEAT
+        Boat2 := Boat;
+        Boat2.Rank := 1;
+        Boat2.MODIFY;
+      UNTIL Boat.NEXT = 0;
+      Boat.FINDSET;
+      REPEAT
+        Boat.Rank := 1;
+      UNTIL Boat.NEXT = 0;
+      Boat.RESET;
+      Boat.SETRANGE(Rank,0);
+      Boat.FINDSET;
+      REPEAT
+        Boat.Rank := 1;
+        Boat.MODIFY;
+      UNTIL Boat.NEXT = 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}

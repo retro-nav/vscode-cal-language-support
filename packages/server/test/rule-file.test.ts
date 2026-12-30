@@ -3,7 +3,13 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { DiagnosticSeverity, type ProtocolConnection, type PublishDiagnosticsParams } from 'vscode-languageserver/node';
+import {
+  type CodeAction,
+  DiagnosticSeverity,
+  type ProtocolConnection,
+  type PublishDiagnosticsParams,
+} from 'vscode-languageserver/node';
+import type { ProjectSetting } from '@cal/core';
 import {
   connectEditor,
   initialize,
@@ -407,6 +413,52 @@ test('E4, F-RUL-3: the action writes the file with what is set now, and never to
   await opened.save('{ "broken');
   expect(await create()).toEqual({ uri: opened.uri(), isNew: false });
   expect(readFileSync(opened.path(), 'utf8')).toBe('{ "broken');
+});
+
+test('F-RUL-10: the settings are listed, a change comes as edits, and a mistake has its place', async () => {
+  const opened = projectWith();
+  await opened.start();
+  const ask = (name: string, params?: object) => opened.editor.sendRequest(`cal/ruleFile/${name}`, params);
+  expect(await ask('find')).toBeNull();
+  await ask('create');
+  expect(await ask('find')).toBe(opened.uri());
+  const text = '{\n  "encoding": "auto"\n}';
+  const { settings } = (await ask('settings', { text })) as { settings: ProjectSetting[] };
+  expect(settings.find(({ path }) => path[0] === 'encoding')).toMatchObject({ written: 'auto', group: 'Project' });
+  const range = { start: { line: 1, character: 14 }, end: { line: 1, character: 20 } };
+  expect(await ask('change', { text, path: ['encoding'], value: 'cp852' })).toEqual({
+    edits: [{ range, newText: '"cp852"' }],
+  });
+  const wrong = text.replace('auto', 'cp1');
+  range.end.character = 19;
+  expect(await ask('settings', { text: wrong })).toMatchObject({ range, mistake: expect.stringContaining('cp852') });
+});
+
+test('F-RUL-10: the file that counts is found, not one with a misspelt name', async () => {
+  const opened = projectWith({ folders: 2 });
+  writeFileSync(opened.path(0).replace('cal-rules', 'Cal-Rules'), '{}');
+  await opened.start();
+  expect(await opened.editor.sendRequest('cal/ruleFile/find')).toBeNull();
+  writeFileSync(opened.path(1), '{}');
+  expect(await opened.editor.sendRequest('cal/ruleFile/find')).toBe(opened.uri(1));
+});
+
+test('F-RUL-10: from what a rule finds the light bulb leads to that rule', async () => {
+  const opened = projectWith();
+  await opened.start();
+  await opened.save('{}');
+  await opened.open();
+  await opened.shows([ALWAYS, RULE]);
+  const uri = opened.uriOf('case.cal');
+  const titles = async (code: string) => {
+    const found = opened.diagnostics(uri).filter((problem) => problem.code === code);
+    const context = { diagnostics: found };
+    const params = { textDocument: { uri }, range: found[0].range, context };
+    const actions = await opened.editor.sendRequest<CodeAction[]>('textDocument/codeAction', params);
+    return actions.flatMap(({ command }) => (command ? [[command.command, ...(command.arguments ?? [])]] : []));
+  };
+  expect(await titles(RULE)).toEqual([['cal.projectSettings', RULE]]);
+  expect(await titles(ALWAYS)).toEqual([]);
 });
 
 test('E4: without a folder on this computer nothing is written', async () => {

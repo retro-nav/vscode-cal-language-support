@@ -1,0 +1,48 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Harbour Tests
+{
+  PROPERTIES
+  {
+    Subtype=Test;
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      SureQst@1002 : TextConst 'ENU=Sure?';
+
+    [Test]
+    PROCEDURE Asks@1();
+    BEGIN
+      Boat.INSERT;
+      IF CONFIRM(SureQst) THEN;
+    END;
+
+    BEGIN
+    END.
+  }
+}

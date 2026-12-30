@@ -8,6 +8,8 @@ import {
   type RuleFile,
   type RuleSettings,
   everyRule,
+  familyNames,
+  familyOf,
   isNormalInTests,
   isRuleCode,
   newRuleFile,
@@ -17,6 +19,7 @@ import {
   readRuleFile,
   reportedProblems,
   ruleCodes,
+  usualLimit,
 } from '../src/index.ts';
 import { MOST_GROWTH, growth } from './growth.ts';
 
@@ -93,7 +96,7 @@ test('E1, F-RUL-1: without a rule file no rule counts, and with an empty one eve
 });
 
 test('F-RUL-1: the rules are what compiles and may still be wrong; what C/SIDE refuses is none', () => {
-  expect(ruleCodes).toHaveLength(19);
+  expect(ruleCodes).toHaveLength(39);
   for (const code of ['unknown-name', 'unused-variable', 'unreachable-code', 'obsolete-name', 'incomplete-silencing']) {
     expect(Object.keys(reportedProblems)).toContain(code);
     expect(isRuleCode(code), code).toBe(false);
@@ -113,6 +116,32 @@ test.each<[string, string, (string | undefined)[]]>([
   // The field of table 18 has the same loop as its function, so this looks at the functions alone.
   const withoutField = text.replace(LOOP, '');
   expect(judged(withoutField, settings(`{ "rules": { "commit-in-loop": ${setting} } }`))).toEqual(wanted);
+});
+
+test.each<[string, string, (string | undefined)[]]>([
+  ['off', '"cal:transactions": "off"', []],
+  ['an error', '"cal:transactions": "error"', ['error', 'error']],
+  ['off, but for the rule', '"cal:transactions": "off", "commit-in-loop": "warning"', ['warning', 'warning']],
+  ['off, but for the rule before it', '"commit-in-loop": "warning", "cal:transactions": "off"', ['warning', 'warning']],
+  ['on, but for the rule', '"commit-in-loop": "off", "cal:transactions": "error"', []],
+  [
+    'limited, and the rule says how serious',
+    '"cal:transactions": { "objectTypes": ["Table"] }, "commit-in-loop": "error"',
+    ['error'],
+  ],
+  [
+    'off, and the rule is limited',
+    '"cal:transactions": "off", "commit-in-loop": { "objectTypes": ["Table"] }',
+    ['hint'],
+  ],
+  ['another one', '"ms:design": "off"', ['hint', 'hint']],
+])('H4, F-RUL-7: a family that is %s', (_, rules, wanted) => {
+  const text = codeunit(50000) + table(18, 1).replace(LOOP, '');
+  expect(judged(text, settings(`{ "rules": { ${rules} } }`))).toEqual(wanted);
+});
+
+test('F-RUL-7: every rule has a family, and no family is empty', () => {
+  expect([...new Set(ruleCodes.map(familyOf))].sort()).toEqual([...familyNames].sort());
 });
 
 test('F-RUL-2: only what is ours is judged, also a field of ours in the table of somebody else', () => {
@@ -148,6 +177,15 @@ test.each<[string, string, RegExp]>([
   ['{ "rules": { "unknown-name": "off" } }', '"unknown-name"', /no rule/],
   ['{ "rules": { "toString": "off" } }', '"toString"', /no rule/],
   ['{ "rules": { "commit-in-loop": { "level": "error" } } }', '"level"', /severity, objectTypes, numberRanges/],
+  ['{ "rules": { "ms:desing": "off" } }', '"ms:desing"', /no family 'ms:desing'.*ms:design/],
+  ['{ "rules": { "ms": "off" } }', '"ms"', /no rule 'ms'/],
+  ['{ "rules": { "ms:design": "Off" } }', '"Off"', /"off", "error", "warning", "hint"/],
+  ['{ "rules": { "ms:design": { "limit": 3 } } }', '"limit"', /severity, objectTypes, numberRanges\./],
+  ['{ "rules": { "commit-in-loop": { "limit": 3 } } }', '"limit"', /severity, objectTypes, numberRanges\./],
+  ['{ "rules": { "complex-function": { "limit": 0 } } }', '0', /from 1 on/],
+  ['{ "rules": { "complex-function": { "limit": 2.5 } } }', '2.5', /whole number/],
+  ['{ "rules": { "complex-function": { "limit": "many" } } }', '"many"', /whole number/],
+  ['{ "rules": { "complex-function": { "limits": 3 } } }', '"limits"', /numberRanges, limit/],
   ['{ "rules": { "commit-in-loop": "Error" } }', '"Error"', /"off", "error", "warning", "hint"/],
   ['{ "rules": { "commit-in-loop": { "severity": "off" } } }', '"off"', /"error", "warning", "hint"/],
   ['{ "rules": { "commit-in-loop": false } }', 'false', /"off"/],
@@ -259,12 +297,13 @@ test('Q-COR-4: signs in names of files mean themselves, and letters may be writt
 
 test('E4, F-RUL-3: a new file names every rule, and finds what an empty one finds', () => {
   const text = newRuleFile({});
-  expect(Object.keys(read(text).rules)).toEqual([...ruleCodes]);
+  expect(Object.keys(read(text).rules).sort()).toEqual([...ruleCodes].sort());
   const all = codeunit(50000) + table(18, 1);
   expect(judged(all, settings(text))).toEqual(judged(all, settings('{}')));
   for (const code of ruleCodes) {
     const { look } = reportedProblems[code];
-    expect(read(text).rules[code], code).toEqual({ severity: look });
+    const limit = usualLimit(code);
+    expect(read(text).rules[code], code).toEqual({ severity: look, ...(limit && { limit }) });
   }
 });
 
@@ -288,7 +327,8 @@ test('E4, F-RUL-3: a new file keeps what is set now, and leaves out what nobody 
 });
 
 test('F-RUL-2: the names and values of the file are those of the settings', () => {
-  const { properties } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes.configuration;
+  const { configuration } = JSON.parse(readFileSync('packages/client/package.json', 'utf8')).contributes;
+  const { properties } = configuration[0];
   for (const encoding of properties['cal.encoding'].enum) {
     expect(read(`{ "encoding": "${encoding}" }`)).toMatchObject({ encoding });
   }

@@ -102,7 +102,7 @@ The last two read the opposite way from the first. Getting this backwards resolv
 
 ## Filter strings
 
-**PRP-040** `[MS]` ([filter syntax](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/entering-criteria-in-filters)) Used in `FILTER(…)`, `SETFILTER` and `SETVIEW`: `..` `|` `&` `<>` `>` `>=` `<` `<=` `*` `?` `@` `( )` and `''` to quote. In `SETFILTER`, `%1` inserts a value safely.
+**PRP-040** `[MS]` ([filter syntax](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/entering-criteria-in-filters)) Used in `FILTER(…)`, `SETFILTER` and `SETVIEW`: `..` `|` `&` `<>` `>` `>=` `<` `<=` `*` `?` `@` `( )` and `''` to quote. In `SETFILTER`, `%1` inserts a value. `[OPEN]` Which signs of that value stay signs of a filter is not known ([OQ-19](open-questions.md)).
 
 ## Others
 

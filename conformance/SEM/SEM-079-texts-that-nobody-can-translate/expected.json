@@ -1,0 +1,9 @@
+{
+  "shown": [
+    "42 text-not-translatable 'Boat %1 is late.'",
+    "43 text-not-translatable ' is late.'",
+    "48 needless-strsubstno STRSUBSTNO('Late: %1',Boat.Name)",
+    "48 text-not-translatable 'Late: %1'",
+    "49 needless-strsubstno STRSUBSTNO(SureQst,Boat.Name)"
+  ]
+}

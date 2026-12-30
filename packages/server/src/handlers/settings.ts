@@ -1,3 +1,5 @@
+import { Lines, changeSetting, projectSettings } from '@cal/core';
+import type { EditsAnswer, SettingChange, SettingsAnswer } from '../protocol.ts';
 import type { Session } from '../session/session.ts';
 import { type WrittenSettings, readSettings } from '../session/settings.ts';
 import { publishProblems } from './problems.ts';
@@ -11,6 +13,40 @@ export function registerSettings(session: Session) {
     projectFilesChanged(session);
     return created ?? null;
   });
+  connection.onRequest('cal/ruleFile/find', () => {
+    projectFilesChanged(session); // the editor may tell about a new file only later
+    return session.ruleFiles.counting ?? null;
+  });
+  connection.onRequest<SettingsAnswer, void>('cal/ruleFile/settings', ({ text }: { text: string }) =>
+    listSettings(text, session.written),
+  );
+  connection.onRequest<EditsAnswer, void>('cal/ruleFile/change', (change: SettingChange) => findChange(change));
+}
+
+function listSettings(text: string, written: WrittenSettings): SettingsAnswer {
+  const listed = projectSettings(text, written);
+  if ('settings' in listed) {
+    return listed;
+  }
+  const [{ message, start, end }] = listed.mistakes;
+  return { mistake: message, range: rangeIn(new Lines(text), start, end) };
+}
+
+const rangeIn = (lines: Lines, start: number, end: number) => ({
+  start: lines.position(start),
+  end: lines.position(end),
+});
+
+/** The client makes the change, so that it can be undone there. */
+function findChange({ text, path, value }: SettingChange): EditsAnswer {
+  const change = changeSetting(text, path, value);
+  if ('mistake' in change) {
+    return change;
+  }
+  const lines = new Lines(text);
+  return {
+    edits: change.edits.map(({ start, end, text: newText }) => ({ range: rangeIn(lines, start, end), newText })),
+  };
 }
 
 /** Before the workspace is read, which depends on the code page. */

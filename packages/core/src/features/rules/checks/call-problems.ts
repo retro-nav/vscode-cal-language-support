@@ -1,32 +1,34 @@
-import type { LanguageText } from '../../../declarations/constant.ts';
-import type { ObjectDeclaration } from '../../../declarations/declarations.ts';
+import type { FieldDeclaration } from '../../../declarations/declarations.ts';
 import { certainValueNumbersIn } from '../../../declarations/placeholders.ts';
-import { NOTE } from '../../../declarations/text-constants.ts';
 import type { Placed } from '../../../document/document.ts';
-import { endOf } from '../../../document/place-queries.ts';
-import type { Meaning, Variable } from '../../../meaning/binding/binding.ts';
+import { endOf, isName } from '../../../document/place-queries.ts';
+import type { Meaning } from '../../../meaning/binding/binding.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
 import { foldCase } from '../../../platform/platform.ts';
+import { UNKNOWN, typeOf } from '../../../platform/types.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
+import type { KnownTables } from './record-calls.ts';
+import { type KnownTexts, shownTexts } from './shown-texts.ts';
 
-/** SEM-051, 053, 055, 056, 057, 072 */
+/** SEM-051, 053, 054, 055, 056, 057, 061, 072 */
 export type CallProblemCode =
   | 'field-not-calculated'
   | 'too-many-key-values'
   | 'filter-as-value'
   | 'formula-in-one-language'
   | 'placeholder-without-value'
-  | 'untranslated-name';
+  | 'untranslated-name'
+  | 'temporary-record-for-page'
+  | 'fields-do-not-fit'
+  | 'value-as-filter'
+  | 'text-not-translatable'
+  | 'needless-strsubstno';
 
 type CallProblem = CodeProblem<CallProblemCode>;
 
 /** What the checks need to know beside the names in the code. */
-export interface KnownDeclarations {
-  /** Undefined unless everything about it is known. */
-  table(id: number): ObjectDeclaration | undefined;
-  textsOf(variable: Variable): LanguageText[];
-}
+export interface KnownDeclarations extends KnownTables, KnownTexts {}
 
 type PlatformCall = Extract<Meaning, { is: 'platform function' }>;
 interface Call {
@@ -67,16 +69,11 @@ class CallChecker {
 
   check(code: Placed): CallProblem[] {
     const found: CallProblem[] = [];
-    const waiting = [code];
-    for (let place = waiting.pop(); place; place = waiting.pop()) {
-      if (!place.node.children) {
-        continue;
-      }
-      const call = this.callAt(place);
+    for (const place of this.types.placesIn(code)) {
+      const call = place.node.children && this.callAt(place);
       if (call) {
         found.push(...this.problemsOf(call));
       }
-      waiting.push(...partsOf(place));
     }
     return found;
   }
@@ -103,6 +100,15 @@ class CallChecker {
     if (called.owner === 'Record' && name === 'get') {
       return this.tooManyKeyValues(call);
     }
+    if (called.owner === 'Record' && name === 'transferfields') {
+      return this.fieldsOfOtherTypes(call);
+    }
+    if (called.owner === 'Record' && name === 'setfilter') {
+      return this.valuesAsFilters(call);
+    }
+    if (called.owner === 'Page' && name === 'setrecord') {
+      return this.temporaryRecords(call);
+    }
     if (name === 'setrange') {
       return this.filtersAsValues(call);
     }
@@ -112,7 +118,7 @@ class CallChecker {
     if (name === 'calcdate') {
       return this.formulasInOneLanguage(call);
     }
-    return [...this.placeholderProblems(call), ...(SHOWING.has(name) ? this.untranslatedNames(call.values) : [])];
+    return [...this.placeholderProblems(call), ...(SHOWING.has(name) ? this.shownProblems(call) : [])];
   }
 
   private textOf = (place: Placed) => this.types.textOf(place);
@@ -138,11 +144,49 @@ class CallChecker {
       : [];
   }
 
+  /** SEM-061 */
+  private temporaryRecords({ values }: Call): CallProblem[] {
+    return values
+      .filter((value) => this.types.of(value).temporary)
+      .map((value) => problemAt('temporary-record-for-page', value, [this.textOf(value)]));
+  }
+
+  /** SEM-054. With `FALSE` the primary key stays as it is, and nobody asks here which fields it has. */
+  private fieldsOfOtherTypes({ called, place, values: [from, withKey] }: Call): CallProblem[] {
+    const { id, kind } = from ? this.types.of(from) : UNKNOWN;
+    const [source, target] = [id, called.table].map((table) => (table ? this.known.table(table) : undefined));
+    if (kind !== 'Record' || !source || !target || (withKey && withKey.node.kind !== SyntaxKind.True)) {
+      return [];
+    }
+    const wanted = new Map(target.fields.map((field) => [field.id, field]));
+    for (const field of source.fields) {
+      const other = wanted.get(field.id);
+      if (other && isStored(field) && isStored(other) && !canTake(other, field)) {
+        const types = [field, other].map(({ type }) => typeOf(type).kind);
+        return [problemAt('fields-do-not-fit', place, [`${field.id}`, types[0], types[1]])];
+      }
+    }
+    return [];
+  }
+
   /** SEM-055 */
   private filtersAsValues({ values }: Call): CallProblem[] {
     return values
       .filter((value) => value.node.kind === SyntaxKind.String && FILTER_SIGN.test(this.textOf(value)))
       .map((value) => problemAt('filter-as-value', value, [FILTER_SIGN.exec(this.textOf(value))?.[0] ?? '']));
+  }
+
+  /** SEM-078: only an ordinary field as it is. In a text that is joined, somebody has thought of the filter. */
+  private valuesAsFilters({ values: [, filter, ...inserted] }: Call): CallProblem[] {
+    if (!filter || inserted.length) {
+      return [];
+    }
+    const isPath = isName(filter) || filter.node.kind === SyntaxKind.Postfix;
+    const meaning = isPath ? this.types.certain(filter)?.meaning : undefined;
+    const isText = ['text', 'code'].includes(foldCase(this.types.of(filter).kind));
+    return meaning?.is === 'field' && isText && isStored(meaning.field) && !HOLDS_FILTER.test(meaning.field.name)
+      ? [problemAt('value-as-filter', filter, [this.textOf(filter)])]
+      : [];
   }
 
   // ---- texts
@@ -157,7 +201,7 @@ class CallChecker {
   /** SEM-057. A value too many does no harm, and CRONUS has 93 of them. */
   private placeholderProblems({ name, values }: Call): CallProblem[] {
     const first = FIRST_VALUE.get(name);
-    const texts = values[0] && this.shownTexts(values[0]);
+    const texts = values[0] && shownTexts(values[0], this.types, this.known);
     if (first === undefined || !texts?.length) {
       return [];
     }
@@ -166,15 +210,26 @@ class CallChecker {
     return missing.length ? [problemAt('placeholder-without-value', values[0], [`%${Math.min(...missing)}`])] : [];
   }
 
-  /** In every language, without the note; undefined when nobody knows the text before the program runs. */
-  private shownTexts(place: Placed): string[] | undefined {
-    if (place.node.kind === SyntaxKind.String) {
-      return [this.textOf(place)];
+  private shownProblems({ name, values }: Call): CallProblem[] {
+    const [text] = values;
+    const isFilledIn = text && this.callAt(text)?.name === 'strsubstno';
+    return [
+      ...this.untranslatedNames(values),
+      ...(text ? this.untranslatableTexts(text) : []),
+      ...(isFilledIn ? [problemAt('needless-strsubstno', text, [name.toUpperCase()])] : []),
+    ];
+  }
+
+  /** SEM-079: also inside a text that is joined or filled in on the spot. */
+  private untranslatableTexts(text: Placed): CallProblem[] {
+    if (text.node.kind === SyntaxKind.String) {
+      return WORD.test(this.textOf(text).replace(ADDRESS, '')) ? [problemAt('text-not-translatable', text, [])] : [];
     }
-    const meaning = this.types.certain(place)?.meaning;
-    return meaning?.is === 'variable'
-      ? this.known.textsOf(meaning.variable).flatMap(({ language, text }) => (language === NOTE ? [] : [text]))
-      : undefined;
+    if (text.node.kind === SyntaxKind.Sum || text.node.kind === SyntaxKind.Parenthesized) {
+      return valuesIn(text).flatMap((part) => this.untranslatableTexts(part));
+    }
+    const call = this.callAt(text);
+    return call?.name === 'strsubstno' && call.values[0] ? this.untranslatableTexts(call.values[0]) : [];
   }
 
   /** SEM-072: also inside a text that is joined or filled in on the spot. */
@@ -192,6 +247,20 @@ class CallChecker {
     });
   }
 }
+
+const isStored = ({ class: kind, isDisabled }: FieldDeclaration) => kind === 'Normal' && !isDisabled;
+
+/** The same type, or both of them texts. */
+function canTake(target: FieldDeclaration, source: FieldDeclaration): boolean {
+  const [to, from] = [target, source].map(({ type }) => foldCase(typeOf(type).kind));
+  const isText = (kind: string) => kind === 'text' || kind === 'code';
+  return !to || !from || to === from || (isText(to) && isText(from));
+}
+
+/** Not `kg`, and no address. */
+const WORD = /\p{L}{3}/u;
+const ADDRESS = /\S+:\/\/\S*/g;
+const HOLDS_FILTER = /filter|totaling|formula|range/i;
 
 /** `...` is no range, but three dots. */
 const FILTER_SIGN = /\*|(?<!\.)\.\.(?!\.)/;

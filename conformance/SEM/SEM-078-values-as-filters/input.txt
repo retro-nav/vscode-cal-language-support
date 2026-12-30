@@ -1,0 +1,56 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      Other@1001 : Record 50000;
+      Wanted@1002 : Text[30];
+
+    PROCEDURE Filter@1();
+    BEGIN
+      Boat.SETFILTER(Name,Other.Name);
+      Boat.SETFILTER("No.",Other."No.");
+      Boat.SETFILTER(Name,Other."Pier Filter");
+      Boat.SETFILTER(Name,'%1',Other.Name);
+      Boat.SETFILTER(Name,'<>' + Other.Name);
+      Boat.SETFILTER(Name,Wanted);
+      Boat.SETFILTER(Name,'A*');
+      Boat.SETRANGE(Name,Other.Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

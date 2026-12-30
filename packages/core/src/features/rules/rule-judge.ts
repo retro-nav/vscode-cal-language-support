@@ -3,13 +3,20 @@ import { covers, firstOfKind } from '../../document/place-queries.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
-import { type RuleCode, type Severity, usualSeverity } from './code-rules.ts';
+import { type RuleCode, type Severity, usualLimit, usualSeverity } from './code-rules.ts';
 import type { TestCodeSigns } from '../checks/test-code.ts';
 import { entriesIn } from '../../document/entries.ts';
 import { type NumberRanges, isOwnNumber } from '../looks/ours.ts';
 
 /** What a project says about one rule. What is missing is not limited. */
-export type RuleSetting = 'off' | { severity?: Severity; objectTypes?: string[]; numbers?: NumberRanges };
+export type RuleSetting = 'off' | LimitedRule;
+interface LimitedRule {
+  severity?: Severity;
+  objectTypes?: string[];
+  numbers?: NumberRanges;
+  /** Only for a rule that has a limit. */
+  limit?: number;
+}
 
 /** Which rules count where. Plain data, so that it can be sent to a thread. */
 export interface RuleSettings {
@@ -60,6 +67,12 @@ export function severityFor(settings: RuleSettings, code: RuleCode, { type, isIn
     (!objectTypes || objectTypes.some((wanted) => foldCase(wanted) === foldCase(type))) &&
     [settings.ownNumbers, numbers].every(isInside);
   return isMeant ? severity : undefined;
+}
+
+/** More than this is found. Undefined for a rule that is off, or has no limit. */
+export function limitFor({ rules }: RuleSettings, code: RuleCode): number | undefined {
+  const setting = rules[code] ?? {};
+  return setting === 'off' ? undefined : (setting.limit ?? usualLimit(code));
 }
 
 /** Decides for each place of a document whether a rule counts there, and how much (F-RUL-2). */

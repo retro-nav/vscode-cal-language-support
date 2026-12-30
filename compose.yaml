@@ -252,7 +252,7 @@ services:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: sh -c "node tools/build/grammar.ts && node tools/build/rule-schema.ts && node tools/encodings/build.ts"
+    command: sh -c "node tools/build/grammar.ts && node tools/build/rule-schema.ts && node tools/build/rule-page.ts && node tools/encodings/build.ts"
 
   package:
     <<: *node

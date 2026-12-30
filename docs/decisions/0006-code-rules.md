@@ -21,7 +21,7 @@ The language support needs no rules and contains none. Rules about mistakes, sty
   | --- | --- | --- |
   | `ms` | `design`, `readability`, `localizability`, `ui` | [CodeCop](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/analyzers/codecop), [UICop](https://learn.microsoft.com/en-us/dynamics365/business-central/dev-itpro/developer/analyzers/uicop) and Microsoft's C/AL guidelines, kept in the [archive of NAV patterns](https://alguidelines.dev/docs/) |
   | `alcops` | `application`, `linter`, `platform`, `formatting`, `documentation`, `tests` | [ALCops](https://alcops.dev/docs/analyzers/), successor of LinterCop |
-  | `cal` | to be named | our own, without a model elsewhere |
+  | `cal` | `transactions`, `translations`, `unused` | our own, or sorted by what goes wrong |
 
   A rule belongs to one family; where several sources have it, to that of Microsoft. Its own code has no prefix and stays, also when others renumber, as [LinterCop did](https://alcops.dev/docs/lintercop-migration/). Its description names every original ID. The prefix says where the idea is from, not that it behaves the same.
 - **Certainty:** a rule may express taste, but the facts under it have to be certain (SEM-100).
@@ -50,4 +50,4 @@ The first release comes after milestone 7.
 
 - Whether findings in own fields of Microsoft's tables count as inside a number range. They probably should.
 - The names of the rules.
-- The families of `cal`, and whether [CompanialCop](https://github.com/Companial/CompanialCop) becomes a source. To be settled before milestone 7.
+- Settled on 2026-12-30: the families of `cal`, and that [CompanialCop](https://github.com/Companial/CompanialCop) is no source ([spec of milestone 7](../../specs/007-rule-sets.md#decided-by-the-owner)).

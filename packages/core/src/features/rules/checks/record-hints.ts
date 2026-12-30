@@ -8,14 +8,15 @@ import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 import { type RecordCall, recordCalls } from './record-calls.ts';
 
-/** SEM-066, 073, 080, 081, 082 */
+/** SEM-066, 073, 077, 080, 081, 082 */
 export type RecordHintCode =
   | 'locked-after-reading'
   | 'commit-in-loop'
   | 'count-compared-with-zero'
   | 'calculated-in-loop'
   | 'findfirst-before-loop'
-  | 'findset-without-loop';
+  | 'findset-without-loop'
+  | 'key-changed-in-loop';
 
 type RecordHint = CodeProblem<RecordHintCode>;
 
@@ -31,6 +32,7 @@ export function recordHints(code: CodeWithNames, types: ExpressionTypes): Record
       ...locksAfterReading(ofRecord),
       ...calculationsInLoops(ofRecord, types),
       ...findsBeforeLoops(ofRecord),
+      ...keysChangedInLoops(ofRecord, code.place, types),
     ]),
     ...setsWithoutLoops(ofEachRecord, code, types),
     ...countsComparedWithZero(code.place, types),
@@ -88,6 +90,51 @@ function findsBeforeLoops(calls: RecordCall[]): RecordHint[] {
   return [...found].map(({ place }) => hintAt('findfirst-before-loop', place));
 }
 
+/** `Rec.Status := …` */
+interface FieldAssignment {
+  /** As in `RecordCall`. */
+  record: string;
+  field: string;
+  place: Placed;
+}
+
+/** SEM-077. Who says `FINDSET(TRUE,TRUE)` has thought of it. */
+function keysChangedInLoops(calls: RecordCall[], code: Placed, types: ExpressionTypes): RecordHint[] {
+  if (!calls.some(({ name }) => name === 'setcurrentkey')) {
+    return [];
+  }
+  const loops = new Set(calls.filter(({ name }) => name === 'next').map(({ loop }) => loop));
+  return [...loops].flatMap((loop) => {
+    const before = loop ? calls.filter(({ place }) => place.start < loop.start) : [];
+    const key = before.findLast(({ name }) => name === 'setcurrentkey' || name === 'reset');
+    const search = before.findLast(({ name }) => READING.has(name));
+    const isSaved = calls.some((call) => call.loop === loop && call.name === 'modify');
+    if (!loop || key?.name !== 'setcurrentkey' || !isSaved || search?.values[1]?.node.kind === SyntaxKind.True) {
+      return [];
+    }
+    const fields = new Set(key.values.map((value) => foldCase(types.textOf(value))));
+    const isInLoop = ({ start }: Placed) => start >= loop.start && start < endOf(loop);
+    return fieldAssignments(types.placesIn(code).filter(isInLoop), types)
+      .filter(({ record, field }) => record === key.record && fields.has(field))
+      .map(({ place }) => ({ ...hintAt('key-changed-in-loop', place), details: [types.textOf(place)] }));
+  });
+}
+
+function fieldAssignments(places: Placed[], types: ExpressionTypes): FieldAssignment[] {
+  const found: FieldAssignment[] = [];
+  for (const assignment of places.filter(({ node }) => node.kind === SyntaxKind.Assignment)) {
+    const [target] = partsOf(assignment);
+    const binding = types.certain(target);
+    if (binding?.meaning.is === 'field') {
+      const path = target.node.kind === SyntaxKind.Postfix ? partsOf(target) : [target];
+      const receiver = path.slice(0, -1).map((part) => types.textOf(part));
+      const field = foldCase(types.textOf(path[path.length - 1]).replace(/^\s*\.\s*/, ''));
+      found.push({ record: foldCase(receiver.join('') || (binding.through ?? '')), field, place: target });
+    }
+  }
+  return found;
+}
+
 // ---- the whole function
 
 /** SEM-082: only for a local record that no other function gets, which might read on. */
@@ -117,19 +164,16 @@ function variablesWithoutDot({ names }: CodeWithNames, types: ExpressionTypes): 
 
 /** SEM-080 */
 function countsComparedWithZero(code: Placed, types: ExpressionTypes): RecordHint[] {
-  const found: RecordHint[] = [];
-  const waiting = [code];
-  for (let place = waiting.pop(); place; place = waiting.pop()) {
-    const parts = place.node.children ? partsOf(place) : [];
-    if (place.node.kind === SyntaxKind.Comparison && parts.length === 3 && isCountWithZero(parts, types)) {
-      found.push(hintAt('count-compared-with-zero', place));
-    }
-    waiting.push(...parts);
-  }
-  return found;
+  return types
+    .placesIn(code)
+    .filter((place) => place.node.kind === SyntaxKind.Comparison && isCountWithZero(partsOf(place), types))
+    .map((place) => hintAt('count-compared-with-zero', place));
 }
 
-function isCountWithZero([left, , right]: Placed[], types: ExpressionTypes): boolean {
+function isCountWithZero([left, , right, ...more]: Placed[], types: ExpressionTypes): boolean {
+  if (!right || more.length) {
+    return false;
+  }
   const isZero = (place: Placed) => types.textOf(place) === '0';
   const other = isZero(left) ? right : undefined;
   const counted = isZero(right) ? left : other;

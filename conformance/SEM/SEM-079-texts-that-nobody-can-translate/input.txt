@@ -1,0 +1,61 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      SureQst@1001 : TextConst 'ENU=Sure %1?';
+
+    PROCEDURE Tell@1();
+    BEGIN
+      MESSAGE('Boat %1 is late.',Boat.Name);
+      ERROR(Boat.Name + ' is late.');
+    END;
+
+    PROCEDURE Ask@2();
+    BEGIN
+      IF CONFIRM(STRSUBSTNO('Late: %1',Boat.Name)) THEN;
+      IF CONFIRM(STRSUBSTNO(SureQst,Boat.Name),FALSE) THEN;
+      IF CONFIRM(SureQst,FALSE,Boat.Name) THEN;
+      MESSAGE('%1 (%2)',Boat.Name,1);
+      MESSAGE('%1 kg',Boat.Name);
+      MESSAGE('https://example.com/boats/%1',Boat.Name);
+      MESSAGE(SureQst,STRSUBSTNO('%1',Boat.Name));
+      ERROR('');
+    END;
+
+    BEGIN
+    END.
+  }
+}

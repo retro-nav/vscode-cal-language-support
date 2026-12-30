@@ -1,8 +1,10 @@
 {
   "shown": [
     "45 untranslated-name Boat.FIELDNAME(Name)",
+    "46 text-not-translatable 'Wrong: '",
     "46 untranslated-name Boat.TABLENAME",
     "47 untranslated-name Boat.TABLENAME",
+    "48 needless-strsubstno STRSUBSTNO('%1',Boat.FIELDNAME(Line))",
     "48 untranslated-name Boat.FIELDNAME(Line)"
   ]
 }

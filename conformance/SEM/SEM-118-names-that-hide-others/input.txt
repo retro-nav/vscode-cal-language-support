@@ -1,0 +1,59 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+    VAR
+      Rank@1000 : Integer;
+
+    PROCEDURE Hide@1(Name@1000 : Text[30]);
+    VAR
+      Rank@1001 : Integer;
+      Free@1002 : Integer;
+    BEGIN
+      Rank := STRLEN(Name);
+      Free := Rank;
+      Seen(Free + Rank);
+    END;
+
+    PROCEDURE Seen@2(Number@1000 : Integer);
+    BEGIN
+      Rank := Number;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE NoField@1(Name@1000 : Text[30]);
+    BEGIN
+      MESSAGE(Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

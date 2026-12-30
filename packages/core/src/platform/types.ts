@@ -9,6 +9,8 @@ export interface Type {
   id?: number;
   object?: string;
   options?: string[];
+  /** How many characters a `Text` or `Code` has room for; undefined when it has no limit, or nobody knows it. */
+  length?: number;
   array?: boolean;
   /** Of an array with several. */
   dimensions?: number;
@@ -16,10 +18,12 @@ export interface Type {
 }
 export const UNKNOWN: Type = { kind: '' };
 
+const HOLDS_CHARACTERS = /^(?:text|code)$/i;
+
 /** What so many indexes reach: `A[1,2]` is `A[1][2]` (TYP-020), and in a text it is a `Char` (TYP-021). */
 export function elementOf({ dimensions = 1, ...type }: Type, indexes: number): Type {
   if (!type.array) {
-    return /^(?:text|code)$/i.test(type.kind) && indexes === 1 ? { kind: 'Char' } : UNKNOWN;
+    return HOLDS_CHARACTERS.test(type.kind) && indexes === 1 ? { kind: 'Char' } : UNKNOWN;
   }
   const left = dimensions - indexes;
   if (left < 0) {
@@ -109,6 +113,10 @@ function readType(written: string, options: string): Type {
   type.kind = CATALOG_SPELLING[foldCase(word)] ?? word;
   if (type.kind === 'Option' && options) {
     type.options = optionMembers(options); // without a list nothing is known of its members
+  }
+  const length = HOLDS_CHARACTERS.test(word) && /^\s*\[?\s*(\d+)/.exec(rest.slice(word.length));
+  if (length) {
+    type.length = Number(length[1]);
   }
   if (OBJECT_KINDS[foldCase(word)]) {
     readObjectReference(rest.slice(word.length).trim(), type);

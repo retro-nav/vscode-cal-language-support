@@ -36,7 +36,7 @@
       { "command": "cal.goToObject", "title": "Go to Object…", "category": "C/AL" },
       { "command": "cal.recordCalls", "title": "Who Writes or Reads This Table", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
-      { "command": "cal.setUpRules", "title": "Set Up Code Rules", "category": "C/AL" },
+      { "command": "cal.projectSettings", "title": "Project Settings…", "category": "C/AL", "icon": "$(settings-gear)" },
       { "command": "cal.checkProject", "title": "Check the Whole Project", "category": "C/AL" },
       { "command": "cal.showUnused", "title": "Show Unused Code", "category": "C/AL", "icon": "$(refresh)" },
       { "command": "cal.unused.filter", "title": "Filter Unused Code…", "category": "C/AL", "icon": "$(filter)" },
@@ -56,6 +56,7 @@
         { "command": "cal.unused.showOthers", "when": "view == cal.unused && !cal.showsUnusedOfOthers" },
         { "command": "cal.unused.hideOthers", "when": "view == cal.unused && cal.showsUnusedOfOthers" }
       ],
+      "editor/title": [{ "command": "cal.projectSettings", "when": "resourceFilename == cal-rules.json", "group": "navigation" }],
       "editor/context": [{ "command": "cal.recordCalls", "when": "editorLangId == cal", "group": "navigation@9" }],
       "commandPalette": [
         { "command": "cal.recordCalls", "when": "editorLangId == cal" },
@@ -65,73 +66,99 @@
         { "command": "cal.unused.hideOthers", "when": "cal.showsUnusedOfOthers" }
       ]
     },
-    "configuration": {
-      "title": "C/AL",
-      "properties": {
-        "cal.encoding": {
-          "type": "string", "default": "auto", "scope": "resource",
-          "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
-          "markdownDescription": "The code page of your NAV exports: the OEM code page of the machine that runs C/SIDE. `auto` tells Unicode, 850 and 1252 apart; choose one yourself outside Western Europe."
-        },
-        "cal.completeWorkspace": {
-          "type": "boolean", "default": false,
-          "description": "This workspace holds every object of the database. Then an object that is not here is said to be missing, instead of not known."
-        },
-        "cal.numberRanges": {
-          "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
-          "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from other objects are then shown in italics; code rules do not judge them, and everything else works on them as before. Leave it empty if all objects are yours. What `cal-rules.json` says counts before this."
-        },
-        "cal.tests.numberRanges": {
-          "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
-          "markdownDescription": "The numbers of your own test code, such as `90000..90999`: test libraries are ordinary codeunits. Test codeunits, test runners and Microsoft's test toolkit (130000 to 139999) are recognised anyway. Hints about what is normal in tests, such as a `COMMIT` in a loop, are not shown there."
-        },
-        "cal.tests.versionTags": {
-          "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
-          "markdownDescription": "Tags in `Version List` that mark your own test code. The whole tag has to be the same; upper and lower case do not matter. The tag `Test` is recognised anyway."
-        },
-        "cal.hints.objectNames": {
-          "type": "boolean", "default": true,
-          "markdownDescription": "Show the name of an object behind its number: `Record 18` ‹Customer›."
-        },
-        "cal.hints.textConstants": {
-          "type": "boolean", "default": true,
-          "markdownDescription": "Show what a text constant says where it is used: `ERROR(Text001` ‹%1 is blocked.›`)`."
-        },
-        "cal.hints.parameterNames": {
-          "type": "string", "enum": ["off", "literals", "all"], "default": "off",
-          "enumDescriptions": ["No names.", "Only before values such as TRUE, 5 or 'x'.", "Before every argument that does not say it already."],
-          "markdownDescription": "Show the name of the parameter before an argument: `Post(`‹Preview:› `TRUE)`."
-        },
-        "cal.hints.optionNumbers": {
-          "type": "boolean", "default": false,
-          "markdownDescription": "Show the number of an option: `Status::Released` ‹1›. Filters, SQL and web services need it."
-        },
-        "cal.hints.withRecords": {
-          "type": "boolean", "default": false,
-          "markdownDescription": "Show inside `WITH` which record a name belongs to: `Name` ‹Customer›."
-        },
-        "cal.hints.temporaryRecords": {
-          "type": "boolean", "default": false,
-          "markdownDescription": "Show where a change stays in memory because the record is temporary: `Buffer.INSERT` ‹temporary›."
-        },
-        "cal.lenses.events": {
-          "type": "boolean", "default": true,
-          "description": "Show above a publisher how many functions subscribe to its event, and above a subscriber whose event it is."
-        },
-        "cal.lenses.uses": {
-          "type": "boolean", "default": true,
-          "description": "Show above objects, functions and fields how often they are used. The numbers are counted in the background, and again when files change on the disk. In more than 50 MB of C/AL there are no numbers, only a link to the list."
-        },
-        "cal.problems.off": {
-          "type": "array", "default": [], "uniqueItems": true,
-          "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unused-global", "unused-local-function", "unreachable-code", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
-          "markdownDescription": "Problems that are not shown, by the code that stands beside each one. Code rules are not among them: the file `cal-rules.json` in the root of the project says which of those count. [Write that file, with every rule in it](command:cal.setUpRules)."
+    "configuration": [
+      {
+        "title": "Project", "order": 1,
+        "properties": {
+          "cal.encoding": {
+            "order": 1,
+            "type": "string", "default": "auto", "scope": "resource",
+            "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
+            "markdownDescription": "The code page of your NAV exports. Change it when letters such as ä or ł look wrong: choose the OEM code page of the machine that runs C/SIDE. `auto` tells Unicode, 850 and 1252 apart. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+          },
+          "cal.numberRanges": {
+            "order": 2,
+            "type": "array", "default": [], "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
+            "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from all other objects are then in italics, and code rules judge only yours. Empty: all objects are yours. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+          },
+          "cal.completeWorkspace": {
+            "order": 3,
+            "type": "boolean", "default": false,
+            "markdownDescription": "Turn this on when the folder holds every object of the database. An object that is not here is then reported as missing. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+          },
+          "cal.tests.numberRanges": {
+            "order": 4,
+            "type": "array", "default": [], "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
+            "markdownDescription": "The numbers of your own test code, such as `90000..90999`. What is normal in tests, such as a `COMMIT` in a loop, is not reported there. Test codeunits, test runners and Microsoft's test toolkit are recognised anyway. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+          },
+          "cal.tests.versionTags": {
+            "order": 5,
+            "type": "array", "default": [], "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
+            "markdownDescription": "Tags in `Version List` that mark your own test code. The tag `Test` is recognised anyway. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+          }
+        }
+      },
+      {
+        "title": "In the Code", "order": 2,
+        "properties": {
+          "cal.hints.objectNames": {
+            "order": 1,
+            "type": "boolean", "default": true,
+            "markdownDescription": "The name of an object behind its number: `Record 18 Customer`."
+          },
+          "cal.hints.textConstants": {
+            "order": 2,
+            "type": "boolean", "default": true,
+            "markdownDescription": "What a text constant says, where it is used: `ERROR(Text001 %1 is blocked.)`."
+          },
+          "cal.hints.parameterNames": {
+            "order": 3,
+            "type": "string", "enum": ["off", "literals", "all"], "default": "off",
+            "enumDescriptions": ["No names.", "Only before values such as TRUE, 5 or 'x'.", "Before every argument that does not say it already."],
+            "markdownDescription": "The name of the parameter before an argument: `Post(Preview: TRUE)`."
+          },
+          "cal.hints.optionNumbers": {
+            "order": 4,
+            "type": "boolean", "default": false,
+            "markdownDescription": "The number of an option: `Status::Released 1`. Useful for filters, SQL and web services."
+          },
+          "cal.hints.withRecords": {
+            "order": 5,
+            "type": "boolean", "default": false,
+            "markdownDescription": "The record that a name inside `WITH` belongs to: `Name Customer`."
+          },
+          "cal.hints.temporaryRecords": {
+            "order": 6,
+            "type": "boolean", "default": false,
+            "markdownDescription": "Where a change stays in memory because the record is temporary: `Buffer.INSERT temporary`."
+          },
+          "cal.lenses.uses": {
+            "order": 7,
+            "type": "boolean", "default": true,
+            "markdownDescription": "How often an object, function or field is used, above it. Counted in the background. In more than 50 MB of C/AL there is only a link to the list."
+          },
+          "cal.lenses.events": {
+            "order": 8,
+            "type": "boolean", "default": true,
+            "markdownDescription": "How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber."
+          }
+        }
+      },
+      {
+        "title": "Problems", "order": 3,
+        "properties": {
+          "cal.problems.off": {
+            "order": 1,
+            "type": "array", "default": [], "uniqueItems": true,
+            "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unused-global", "unused-local-function", "unreachable-code", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
+            "markdownDescription": "Problems that the editor does not show, by the code that stands beside each one in the Problems view. `cal-check` on the build server reports them all the same. Code rules are not in this list: they are switched [for the whole project](command:cal.projectSettings)."
+          }
         }
       }
-    }
+    ]
   },
   "devDependencies": { "@types/vscode": "1.100.0", "vscode-languageclient": "12.0.0" }
 }

@@ -1,0 +1,52 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Fleet@1000 : TEMPORARY Record 50000;
+      TempFleet@1001 : TEMPORARY Record 50000;
+      FleetTmp@1002 : TEMPORARY Record 50000;
+      FleetTemplate@1003 : TEMPORARY Record 50000;
+
+    PROCEDURE Fill@1(VAR Buffer@1000 : TEMPORARY Record 50000);
+    BEGIN
+      Buffer := Fleet;
+      TempFleet := FleetTmp;
+      TempFleet := FleetTemplate;
+    END;
+
+    BEGIN
+    END.
+  }
+}

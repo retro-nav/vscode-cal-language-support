@@ -10,6 +10,8 @@ const words = (list: string) => `(?i)(?<![\\w.])(${list.split(' ').join('|')})(?
 const VALUE_END = '(?=;[ \\t]*$)|(?=[ \\t]*\\}[ \\t]*$)|(?=^\\s*\\}[ \\t]*$)';
 /** `: ARRAY [2] OF TEMPORARY Record 18` after a declared name; a CASE line also has a colon, but no number before it. */
 const TYPE = `(?:[ \\t]*(:)[ \\t]*((?i:ARRAY)[ \\t]*\\[[\\d, ]+\\][ \\t]*(?i:OF)[ \\t]+)?((?i:TEMPORARY)[ \\t]+)?(${NAME}))?`;
+/** `Found(Item): EXIT` in a CASE: what follows the colon is a statement, not the type of a return value. */
+const STATEMENT_AFTER_LABEL = '[ \\t]*:[ \\t]*(?i:BEGIN|IF|CASE|FOR|FOREACH|WHILE|REPEAT|WITH|EXIT|ASSERTERROR)(?!\\w)';
 const TRIGGER = '((?:(?:Import|Export)::)?On[A-Z]\\w*)(=)';
 
 const grammar = {
@@ -177,7 +179,7 @@ const grammar = {
           ),
         },
         {
-          match: `\\)${TYPE.slice(0, -1)}`,
+          match: `\\)(?!${STATEMENT_AFTER_LABEL})${TYPE.slice(0, -1)}`,
           captures: captures('punctuation.separator.type', 'storage.modifier', 'storage.modifier', 'support.type'),
         },
         {

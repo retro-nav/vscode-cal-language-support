@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built on the branch `milestone-5` and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built on the branch `milestone-6` and [audited](#audit-of-milestone-6). The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-30: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built and [audited](#audit-of-milestone-6); both are merged into `main` (pull request 5), where the pipeline is green on Linux, Windows and Mac. The spec of [milestone 7](../specs/007-rule-sets.md) is decided; its rules, families and [page of rules](rules.md) are built on the branch `milestone-7` and [audited](#audit-of-milestone-7), but neither pushed nor merged. The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -12,16 +12,16 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | --- | --- | --- |
 | Language rules with evidence | [`docs/language/`](language/README.md) | 10 chapters; the reasons in [why.md](language/why.md) |
 | Platform data | [`catalog/`](../catalog/README.md) | generated: 604 functions, 265 properties, 104 system tables and more |
-| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), [005](../specs/005-project-checks.md), [006](../specs/006-unused-and-untranslated.md) |
+| Requirements | [`specs/product.md`](../specs/product.md) | seven milestones; in detail so far: [001](../specs/001-syntax.md), [002](../specs/002-meaning.md), [003](../specs/003-writing.md), [004](../specs/004-checking.md), [005](../specs/005-project-checks.md), [006](../specs/006-unused-and-untranslated.md), [007](../specs/007-rule-sets.md) |
 | Extension | `packages/core` (parser), `packages/workspace` (index, search, and checking whole projects), `packages/server`, `packages/client` | colours, outline, folding, selection, syntax errors, errors that depend on what names mean, encodings, hover, definition, symbol search, *Go to Object*, hints, occurrences, references, events, completion (code, declarations, properties), signatures, report layouts, record calls, number ranges; tested as a package in VS Code |
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/workspace/src/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
-| Code rules | `packages/core/src/features/rules/` (the file, and where a rule counts), `features/rules/code-rules.ts` (their list); what belongs to the language is in `features/checks`, which may not import them; both meet in `features/reported` | 19 rules, off without `cal-rules.json` ([005](../specs/005-project-checks.md#the-rule-file)) |
+| Code rules | `packages/core/src/features/rules/` (the file, and where a rule counts), `features/rules/code-rules.ts` (their list); what belongs to the language is in `features/checks`, which may not import them; both meet in `features/reported` | 39 rules in eight families, one with a limit, off without `cal-rules.json` ([005](../specs/005-project-checks.md#the-rule-file)). `project-settings.ts` there describes and changes the file, for the command *Project Settings* ([007](../specs/007-rule-sets.md#changing-the-file-from-a-list)) |
 | Unused code | `packages/core/src/features/unused/`, `session/unused-search.ts` and `unused-after-check.ts` in the server, `unused-view.ts` in the client | three rules, and a list with a filter ([006](../specs/006-unused-and-untranslated.md)) |
 | Baseline | `packages/core/src/features/baseline/` | what a project accepts is known by object, place, rule and code; open documents leave it out |
 | Command line | `packages/check/` | `cal-check` checks a project by its rule file and baseline, and writes six kinds of [reports](cal-check.md); delivered as an image |
 | Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/`; `protocol.ts` has the types of our own messages | `main.ts` only puts them together; the client takes the types from `@cal/server/protocol` |
-| Test cases | [`conformance/`](../conformance/README.md) | 331 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 6 has none, unless the spec says why |
+| Test cases | [`conformance/`](../conformance/README.md) | 352 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 7 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
 | Risks | [roadblocks.md](roadblocks.md) | 14, worst first |
@@ -229,7 +229,7 @@ Open, and accepted unless the owner says otherwise:
 
 ## Audit of milestone 6
 
-On 2026-12-30: **ready**, but for the pipeline: that runs only for a pull request and for `main`, so nothing of it has run on Windows and Mac.
+On 2026-12-30: **ready**. The pipeline has since passed on Linux, Windows and Mac.
 
 Each requirement (F-USE-1 to 3, F-TRN-1) and each row of the [acceptance table](../specs/006-unused-and-untranslated.md#acceptance) has a named test, a case or a check: G10 `corpus-unused`, G11 `product-binding`, G13 the cases of DCL-017, G15 `speed-check` and `speed-index`, G16 `corpus-editor`. All 29 rules in scope have a case or a reason. On the final code all tests, the corpus checks for problems, properties, names, fixes, unused code and the editor, the CRONUS checks `product-binding`, `product-types` and `product-evidence`, `test-vscode` and `check-image` found nothing wrong. `corpus-declarations`, `corpus-completion` and `corpus-rename` ran before the last corrections, which do not touch what they look at. `speed-index` ran before them too.
 
@@ -260,7 +260,34 @@ Afterwards the whole repository was looked through once more, not only milestone
 | the types of our messages stood in the server and again in the client, and one had drifted apart | they stand once, in `packages/server/src/protocol.ts` |
 | `ProjectCheck` also ran the search for unused code after a check | a class of its own does, `UnusedAfterCheck` |
 
+## Audit of milestone 7
+
+On 2026-12-30: **ready**, once the pipeline has passed on Linux, Windows and Mac: it has not seen these commits.
+
+F-RUL-7 and each row of the [acceptance table](../specs/007-rule-sets.md#acceptance) has a named test, a case or a check: H1 to H3 the cases of SEM-054 to 119, H4 and H5 `rules.test.ts` and `run.test.ts`, H6 and H7 the older tests of rule file and baseline, which did not change, H8 `product-warnings` and `corpus-problems`, H9 `corpus-editor`, H10 `speed-check` and `speed-server`, H11 `rule-page.test.ts`, H12 `complexity.test.ts`. All 23 rules in scope have a case or a reason. On the final code all tests, the corpus checks, the CRONUS checks `product-binding`, `product-types` and `product-evidence`, `test-vscode` and `check-image` found nothing wrong.
+
+| Found | Now |
+| --- | --- |
+| with every rule on, a whole project took about 30 % more processor time than in milestone 6 | 7.6 % (1,480 against 1,375 s, two rounds of four checks each, old and new in turn; single checks differ by a fifth). The checks share one walk through each function, and prepare nothing that they may not need. The counts in CRONUS stayed the same |
+| the program that reads declarations had grown from 86 to 327 KB, because it took the whole catalog along | 86 KB |
+| after a `CASE` label that ends in `)`, a statement such as `EXIT` was coloured like a type | coloured as a statement |
+
+A review of steps 3 to 5 came before. 14 of its findings are corrected, one was left as it is, and what the rules do not see (`RecordRef`, `+=`) is noted.
+
+One key in an object of 3.5 MB, until its problems are shown: p95 68 to 104 ms in the new version and 70 to 110 ms in the old, in eight runs in turn with other programs of the owner running. The budget of 100 ms was missed once by each. Measured again on a quiet computer before the release.
+
+Open, and accepted unless the owner says otherwise:
+
+- One file of 300 MB needs 2.2 to 2.8 GB instead of 2 GB to be checked, as in milestone 6.
+- The changes for speed are tested and give the same counts, but nobody has reviewed them.
+- The limits of `text-too-long` are proven by the declared lengths, not by a running NAV (D16).
+- A project with a rule file gets new warnings with this version. `cal-check` names the rules that count although the file does not mention them.
+
+After the audit came the command *Project Settings* (F-RUL-10). It was tried by hand in VS Code in the container: creating the file, folder, numbers, a rule, a family, the light bulb, the gear and the settings page. An independent review found eleven faults, among them comments that were deleted and a pattern that could stop the server for seconds; all are corrected.
+
 ## Next steps
+
+Wished for later: `// cal-ignore-rule <rule-name>`, which switches a rule off for the next line (F-RUL-11).
 
 1. Milestone 4, step 6 of its [work order](../specs/004-checking.md#work-order): rename and quick fixes are built. Step 7 is built: call hierarchy, lenses that count uses, deleted objects. Its review found 16 faults, all corrected; deleted objects were built anew. A second review found nine more in the corrections, all corrected with tests where they are about behaviour. A third review, which also covered the recognition of test code (F-TST-2), found six small ones; five are corrected, and one is described in the spec. Step 8: D15 is met, and the lenses are measured and limited; D16 waits for somebody with C/SIDE. The milestone is audited.
 2. Milestone 5: step 1 of its [work order](../specs/005-project-checks.md#work-order) is built, the index in a package of its own, and so are step 2, checking a whole project in threads, and step 3, the rule file `cal-rules.json`: the 14 warnings and hints count only where it exists. Step 4, the baseline `cal-baseline.json`, is built: `features/baseline/` in the core, `session/baseline-file.ts` in the server. Step 5, the command line [`cal-check`](cal-check.md) with its reports and image, is built, and so is step 6, the whole project in the editor (`session/project-check.ts`). The review of step 5 found eleven faults, the worst that files were skipped without a word; all are corrected with tests. The review of step 6 showed that the editor judged open documents and other folders, which no build server sees, so that a baseline could be written wrongly; now it reads the saved project with the code of `cal-check`. A third review of that part proved eleven faults, among them two more ways to lose entries while files change during a check; all are corrected, and these corrections are tested, not reviewed again. Step 7, the audit, is [done](#audit-of-milestone-5).
@@ -268,7 +295,7 @@ Afterwards the whole repository was looked through once more, not only milestone
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Its audit is [done](#audit-of-milestone-6); next is the spec of milestone 7. Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
+[Milestone 6](../specs/006-unused-and-untranslated.md) is built: missing translations; globals, text constants and local functions that nothing uses, faded at once; and what nothing in the project uses, as three rules, in the background after a check, and as a list with a filter. Each step was reviewed; what the reviews found is in its [work order](../specs/006-unused-and-untranslated.md#work-order). Its audit is [done](#audit-of-milestone-6). [Milestone 7](../specs/007-rule-sets.md#work-order) is built and [audited](#audit-of-milestone-7). Next: the pipeline on its pull request, then what stands under [open](#open) before the first release. Menu items count as uses (OBJ-070), but no real menu was found to prove their form. What a text without a language means stays open (OQ-25). `[External]` keeps a function from being called unused (DCL-027), and its absence proves nothing (DCL-028).
 
 ## Local data
 

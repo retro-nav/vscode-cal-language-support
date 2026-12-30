@@ -62,6 +62,15 @@ export function localFunctionsOf({ type, id }: ObjectDeclaration): Set<string> {
   return new Set([...names].map(([, name]) => compiledName(name)));
 }
 
+/** The try functions that their own object calls so, by their name in C#; a listing has no attributes. */
+export function triedFunctionsOf({ type, id }: ObjectDeclaration): Set<string> {
+  const file = `${PRODUCT}/csharp/${foldCase(type)}-${id}.cs`;
+  const code = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  return new Set(
+    [...code.matchAll(/TryInvoke\(\(\) => \{base\.Parent\.@?(\w+)\(/g)].map(([, name]) => compiledName(name)),
+  );
+}
+
 // ---- text constants
 
 const TEXT_CONSTANT =
@@ -128,12 +137,17 @@ function typeOfClass(written: string): Type {
 }
 
 const FIELD_OF_CLASS =
-  /^ {4,6}(?:public|private|internal) (?:static )?(?<type>[\w<>[\],. ]+?) (?<name>@?[\w\\]+)(?: = [^;]*)?;/gm;
+  /^(?<returned> +\[ReturnValue[^\n]*\n(?: +\[NavName[^\n]*\n)?)? {4,6}(?:public|private|internal) (?:static )?(?<type>[\w<>[\],. ]+?) (?<name>@?[\w\\]+)(?: = [^;]*)?;/gm;
 const OPTION = /(?<name>[\w]+)_metadata = NCLOptionMetadata\.Create\(@"(?<members>(?:[^"]|"")*)"\)/g;
-const HANDLE = /(?<name>[\w]+) = new Nav(?<handle>\w+?)Handle\(this, (?<id>\d+)/g;
-const ARRAY_OF_HANDLES = /(?<name>[\w]+) = new NavArray<Nav(?<handle>\w+?)Handle>\(new \w+\.Factory\(this, (?<id>\d+)/g;
+/** `name = NavText.Default(30)`; 0 stands for no limit. */
+const LENGTH = /(?<name>\w+) = Nav(?:Text|Code)\.Default\((?<length>[1-9]\d*)\)/g;
+/** Behind the number of a table stands whether the record is temporary. */
+const HANDLE = /(?<name>[\w]+) = new Nav(?<handle>\w+?)Handle\(this, (?<id>\d+)(?:, (?<flag>true|false))?/g;
+const ARRAY_OF_HANDLES =
+  /(?<name>[\w]+) = new NavArray<Nav(?<handle>\w+?)Handle>\(new \w+\.Factory\(this, (?<id>\d+)(?:, (?<flag>true|false))?/g;
 /** `new NavArray<NavText>(this,NavText.Default(250),3,4)`, `new NavArray<Decimal18>(this,0,3)`: the first value after `this` is what each element holds at first. */
-const ARRAY = /(?<name>\w+) = new NavArray<(?<element>\w+)>\(this, ?[\w.@"]+(?:\([^;]*?\))?(?<sizes>(?:, ?\d+)+)\);/g;
+const ARRAY =
+  /(?<name>\w+) = new NavArray<(?<element>\w+)>\(this, ?[\w.@"]+(?:\((?<length>[^;]*?)\))?(?<sizes>(?:, ?\d+)+)\);/g;
 const PARAMETER = /NavObjectId\(ObjectId = (?<id>\d+)\)\]I?Nav(?<handle>\w+?)Handle (?<name>@?\w+)/g;
 
 export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVariables {
@@ -143,20 +157,35 @@ export function variablesIn(code: string, scope: 'local' | 'global'): CompiledVa
     for (const { groups = {} } of code.matchAll(pattern)) {
       const kind = KINDS_OF_HANDLES[groups.handle];
       if (kind) {
-        add(groups.name, { kind, id: Number(groups.id), ...extra });
+        const temporary = kind === 'Record' && groups.flag === 'true';
+        add(groups.name, { kind, id: Number(groups.id), ...(temporary && { temporary }), ...extra });
       }
     }
   };
   // Every field of the class is a variable.
   for (const { groups = {} } of code.matchAll(FIELD_OF_CLASS)) {
     add(groups.name, typeOfClass(groups.type));
+    const variable = variables.get(groups.name);
+    if (variable && groups.type.startsWith('ByRef<')) {
+      variable.scope = 'parameter';
+      variable.byReference = true;
+    } else if (variable && groups.returned) {
+      variable.scope = 'return value';
+    }
   }
   for (const { groups = {} } of code.matchAll(OPTION)) {
     add(groups.name, typeOf('Option', groups.members.replace(/""/g, '"')));
   }
+  for (const { groups = {} } of code.matchAll(LENGTH)) {
+    const variable = variables.get(groups.name);
+    if (variable) {
+      variable.type.length = Number(groups.length);
+    }
+  }
   for (const { groups = {} } of code.matchAll(ARRAY)) {
     const dimensions = groups.sizes.split(',').length - 1;
-    add(groups.name, { ...typeOfClass(groups.element), array: true, dimensions });
+    const length = Number(groups.length) || undefined;
+    add(groups.name, { ...typeOfClass(groups.element), array: true, dimensions, length });
   }
   addHandles(HANDLE);
   addHandles(ARRAY_OF_HANDLES, { array: true });

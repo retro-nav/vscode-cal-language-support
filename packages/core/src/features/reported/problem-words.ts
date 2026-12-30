@@ -1,6 +1,6 @@
 import { problems } from '../../syntax/green.ts';
 import type { Look, ProblemDescription } from '../checks/code-problem.ts';
-import type { Severity } from '../rules/code-rules.ts';
+import { type Severity, isRuleCode } from '../rules/code-rules.ts';
 import { reportedProblems } from './problem-list.ts';
 
 const DESCRIPTIONS: Record<string, ProblemDescription> = { ...problems, ...reportedProblems };
@@ -17,7 +17,7 @@ const CHAPTERS: Record<string, string> = {
   RES: '09-name-resolution',
   SEM: '10-compile-time-rules',
 };
-const RULES_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/language/';
+const DOCS_URL = 'https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/';
 
 interface Found {
   code: string;
@@ -31,7 +31,11 @@ export const messageOf = ({ code, details = [] }: Found): string =>
 /** The message with `…` for what differs from one finding to the next. */
 export const generalMessageOf = (code: string): string => DESCRIPTIONS[code].message.replace(/\{\d\}/g, '…');
 
-export const pageOf = (code: string): string => `${RULES_URL}${CHAPTERS[DESCRIPTIONS[code].rule.slice(0, 3)]}.md`;
+/** Code rules have a page with examples, the others the chapter with their language rule. */
+export const pageOf = (code: string): string =>
+  isRuleCode(code)
+    ? `${DOCS_URL}rules.md#${code}`
+    : `${DOCS_URL}language/${CHAPTERS[DESCRIPTIONS[code].rule.slice(0, 3)]}.md`;
 
 /** How it is shown: a code rule brings its own severity. */
 export const shownAs = ({ code, severity }: Found): Look | Severity => severity ?? DESCRIPTIONS[code].look ?? 'error';

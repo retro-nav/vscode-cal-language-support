@@ -27,6 +27,11 @@ export class JsonError extends Error {
 const BLANKS_AND_COMMENTS = /(?:\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)*/y;
 const TEXT = /"(?:[^"\\\r\n]|\\.)*"/y;
 const WORD = /[^\s,:[\]{}"/]+/y;
+/** Never fails, so it never tries again: with a comma behind it the same pattern would, twice as long for each blank. */
+export function behindBlanks(text: string, at: number): number {
+  BLANKS_AND_COMMENTS.lastIndex = at;
+  return BLANKS_AND_COMMENTS.test(text) ? BLANKS_AND_COMMENTS.lastIndex : at;
+}
 /** Nobody nests a configuration so deep; without a limit, brackets alone could fill the stack. */
 const DEEPEST = 100;
 
@@ -146,7 +151,7 @@ class JsonReader {
   }
 
   private skipBlanks() {
-    this.match(BLANKS_AND_COMMENTS);
+    this.at = behindBlanks(this.text, this.at);
   }
 
   private match(pattern: RegExp): TextRange | undefined {

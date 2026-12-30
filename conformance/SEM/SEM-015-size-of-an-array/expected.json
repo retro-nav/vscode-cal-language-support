@@ -1,6 +1,7 @@
 {
   "shown": [
     "10 array-too-large Boats",
-    "12 array-too-large Sails"
+    "12 array-too-large Sails",
+    "12 temporary-without-temp Sails"
   ]
 }

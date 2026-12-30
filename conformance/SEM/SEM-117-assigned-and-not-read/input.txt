@@ -1,0 +1,63 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    PROCEDURE Count@1(VAR Given@1000 : Integer) Total : Integer;
+    VAR
+      Old@1001 : Integer;
+      Read@1002 : Integer;
+      i@1003 : Integer;
+      Ok@1004 : Boolean;
+      Fine@1006 : Boolean;
+      Asked@1005 : Integer;
+    BEGIN
+      Old := Boat.Rank;
+      Old += 1;
+      Read := 1;
+      Total := Read;
+      Given := 1;
+      FOR i := 1 TO 3 DO
+        Boat.NEXT;
+      Ok := Boat.INSERT;
+      Fine := NOT Boat.INSERT;
+      Asked := Count(Given);
+    END;
+
+    BEGIN
+    END.
+  }
+}

@@ -118,7 +118,7 @@ test('Q-PER-1: while the user types, what was found stays and moves with the tex
   await editor.sendRequest('cal/state', {});
   expect(errorsOf(uri).map(({ range }) => range.start.line)).toEqual([line + 2]);
   await untilSearched();
-  expect(codesOf(uri)).toEqual(['unknown-name']);
+  expect(codesOf(uri)).toEqual(['unknown-name', 'assigned-not-used']);
 });
 
 test('SEM-100: what another file declares counts at once, and nothing is said about an object that is not there', async () => {
@@ -264,7 +264,7 @@ test('Q-PER-1: a thousand problems are shown, errors first, and one line says ho
   expect(shown.slice(0, -1).every(({ code }) => code === 'unknown-name')).toBe(true);
   expect(shown.at(-1)).toMatchObject({
     severity: DiagnosticSeverity.Information,
-    message: '203 more problems are not shown.',
+    message: '204 more problems are not shown.',
   });
   await change(uri, 2, 8, 'x := := 1;\n');
   await expect.poll(() => codesOf(uri)[0], { timeout: 5000 }).not.toBe('unknown-name');

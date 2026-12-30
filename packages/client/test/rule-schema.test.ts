@@ -1,13 +1,21 @@
 // With the schema VS Code completes and explains `cal-rules.json`. It must know what the server knows, and judge nothing itself.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { newRuleFile, readRuleFile, reportedProblems, ruleCodes, usualSeverity } from '@cal/core';
+import {
+  familyNames,
+  newRuleFile,
+  projectSettings,
+  readRuleFile,
+  reportedProblems,
+  ruleCodes,
+  usualSeverity,
+} from '@cal/core';
 
 const readJson = (name: string) => JSON.parse(readFileSync(`packages/client/${name}`, 'utf8'));
 const schema = readJson('schemas/cal-rules.schema.json');
 
 test('E3: the schema offers every rule and every setting of a new rule file', () => {
-  expect(Object.keys(schema.properties.rules.properties)).toEqual([...ruleCodes]);
+  expect(Object.keys(schema.properties.rules.properties)).toEqual([...familyNames, ...ruleCodes]);
   for (const code of ruleCodes) {
     const { markdownDescription } = schema.properties.rules.properties[code];
     expect(markdownDescription, 'run `generate`').toContain(reportedProblems[code].finds);
@@ -25,6 +33,19 @@ test('E3: a mistake is marked once, by the server: the schema refuses nothing', 
   const choices = JSON.stringify(schema).match(/"anyOf":\[\{"enum":/g) ?? [];
   const lists = JSON.stringify(schema).match(/"enum":/g) ?? [];
   expect(choices).toHaveLength(lists.length);
+});
+
+test('F-RUL-10: each setting that the rule file overrules leads there, and stands among those of the project', () => {
+  const [project, ...others] = readJson('package.json').contributes.configuration;
+  const listed = projectSettings('{}');
+  const paths = 'settings' in listed ? listed.settings.map(({ path }) => `cal.${path.join('.')}`) : [];
+  for (const [name, { markdownDescription }] of Object.entries<{ markdownDescription: string }>(project.properties)) {
+    expect(paths).toContain(name);
+    expect(markdownDescription, name).toContain('`cal-rules.json` comes before this');
+  }
+  for (const { properties } of others) {
+    expect(Object.keys(properties).filter((name) => paths.includes(name))).toEqual([]);
+  }
 });
 
 test('E3: VS Code uses it for the rule file, which may hold comments', () => {

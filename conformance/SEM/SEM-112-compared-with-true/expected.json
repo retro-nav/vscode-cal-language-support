@@ -1,0 +1,7 @@
+{
+  "shown": [
+    "42 compared-with-true Boat.Moored = TRUE",
+    "43 compared-with-true FALSE <> Boat.Moored",
+    "44 compared-with-true Boat.Moored <> TRUE"
+  ]
+}

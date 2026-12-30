@@ -65,17 +65,27 @@ function readMetadata(xml: string, declaration: ObjectDeclaration) {
   switch (declaration.type) {
     case 'Table':
       for (const [field] of xml.matchAll(/<Field [^>]*>/g)) {
-        const { ID, Name = '', Datatype = '', FieldClass = '', OptionString = '' } = attributesOf(field);
+        const {
+          ID,
+          Name = '',
+          Datatype = '',
+          DataLength = '',
+          FieldClass = '',
+          OptionString = '',
+        } = attributesOf(field);
         const id = Number(ID ?? '');
         declaration.fields.push({
           id,
           name: Name,
           at: 0,
-          type: Datatype,
+          type: /^(?:Text|Code)$/.test(Datatype) ? `${Datatype}${DataLength}` : Datatype,
           class: FieldClass,
           options: OptionString,
           caption: '',
         });
+      }
+      if (/ TableType="(?!Normal")/.test(tag)) {
+        declaration.isElsewhere = true;
       }
       declaration.keyLength = /<Key [^>]*?\bKey="([^"]*)"/.exec(xml)?.[1].split(',').length;
       break;

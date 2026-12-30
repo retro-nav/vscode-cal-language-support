@@ -19,6 +19,24 @@ export function unreachableCode(code: Placed, types: ExpressionTypes): CodeProbl
   return flow.unreachable;
 }
 
+/** A single statement that ends the function, the trigger or the loop. */
+export function leavesAtOnce(statement: Placed | undefined, types: ExpressionTypes): boolean {
+  let only = statement;
+  while (only?.node.kind === SyntaxKind.Block) {
+    const inside = statementsOf(only);
+    only = inside.length === 1 ? inside[0] : undefined;
+  }
+  return (
+    only !== undefined &&
+    LEAVING.has(only.node.kind) &&
+    (only.node.kind === SyntaxKind.BreakStatement || new Flow(types).follow(only) === 'out')
+  );
+}
+const LEAVING = new Set<number>([SyntaxKind.ExitStatement, SyntaxKind.BreakStatement, SyntaxKind.Call]);
+
+export const isStatement = ({ node }: Placed) => node.kind >= SyntaxKind.Block && node.kind <= SyntaxKind.Call;
+const statementsOf = (place: Placed) => partsOf(place).filter(isStatement);
+
 class Flow {
   readonly unreachable: CodeProblem<'unreachable-code'>[] = [];
   private readonly types: ExpressionTypes;
@@ -60,7 +78,7 @@ class Flow {
   }
 
   private list(parts: Placed[]): Way {
-    const statements = parts.filter(({ node }) => node.kind >= SyntaxKind.Block && node.kind <= SyntaxKind.Call);
+    const statements = parts.filter(isStatement);
     for (const [i, statement] of statements.entries()) {
       const way = this.follow(statement);
       if (way === 'on') {
@@ -120,11 +138,11 @@ class Flow {
 }
 
 /** The statement behind `THEN`, `ELSE`, `DO` or a colon; none when it is empty. */
-function behind(place: Placed, word: number): Placed | undefined {
+export function behind(place: Placed, word: number): Placed | undefined {
   const parts = partsOf(place);
   const at = parts.findIndex(({ node }) => node.kind === word);
   const next = at < 0 ? undefined : parts[at + 1];
-  return next && next.node.kind >= SyntaxKind.Block && next.node.kind <= SyntaxKind.Call ? next : undefined;
+  return next && isStatement(next) ? next : undefined;
 }
 
 function together(ways: Way[]): Way {

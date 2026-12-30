@@ -7,5 +7,10 @@
     "15 unused-variable \"Old Name\"",
     "17 unused-variable Colour",
     "18 unused-variable Note"
+  ],
+  "shown": [
+    "14 name-hides-another Length",
+    "14 assigned-not-used Length",
+    "29 assigned-not-used Rope"
   ]
 }

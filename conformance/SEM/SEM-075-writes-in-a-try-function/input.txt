@@ -1,0 +1,87 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+      TempBoat@1001 : TEMPORARY Record 50000;
+
+      Elsewhere@1002 : Record 50001;
+
+    [TryFunction]
+    PROCEDURE TryMoor@1(VAR Given@1000 : Record 50000);
+    BEGIN
+      Boat.GET('A');
+      Boat.INSERT;
+      IF Boat.MODIFY(TRUE) THEN;
+      WITH Boat DO
+        DELETEALL;
+      COMMIT;
+      TempBoat.INSERT;
+      Elsewhere.INSERT;
+      Given.INSERT;
+      Moor;
+    END;
+
+    PROCEDURE Moor@2();
+    BEGIN
+      Boat.INSERT;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Table 50001 Far Boat
+{
+  PROPERTIES
+  {
+    TableType=ExternalSQL;
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

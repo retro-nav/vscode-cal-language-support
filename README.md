@@ -13,6 +13,7 @@ Independent project, not affiliated with Microsoft.
 | [cal-check](docs/cal-check.md) | checking C/AL on a build server |
 | [Status and handover](docs/status.md) | where the project stands, what is decided and what is open |
 | [Product requirements](specs/product.md) | what will be built, and in which order |
+| [Code rules](docs/rules.md) | what each rule finds and why, with examples |
 | [Language specification](docs/language/README.md) | what C/AL is: rules with evidence |
 | [Why C/AL is different](docs/language/why.md) | the reason behind each C/AL-specific decision |
 | [Roadblocks](docs/roadblocks.md) | what can stop this project, and what we do about it |
@@ -23,6 +24,7 @@ Independent project, not affiliated with Microsoft.
 | [Tooling inventory](docs/research/tooling-inventory.md) | everything C/AL tools can do, and what we take on |
 | [Engineering lessons](docs/research/engineering-lessons.md) | what makes such tools slow, wrong or silent |
 | [Editor features](docs/research/editor-features.md) | what other language plugins offer, and what C/AL needs |
+| [Settings](docs/research/settings.md) | when developers go to the settings, and what follows for ours |
 | [001 Syntax](specs/001-syntax.md) | the first milestone in detail; then [002 Meaning](specs/002-meaning.md) and [003 Writing](specs/003-writing.md) |
 
 ## Decisions

@@ -1,0 +1,50 @@
+OBJECT Table 50000 Boat
+{
+  PROPERTIES
+  {
+  }
+  FIELDS
+  {
+    { 1 ;   ;No.                 ;Code10          }
+    { 2 ;   ;Name                ;Text30          }
+    { 3 ;   ;Pier Filter         ;Text30          }
+    { 4 ;   ;Moored              ;Boolean         }
+    { 5 ;   ;Rank                ;Integer         }
+  }
+  KEYS
+  {
+    {    ;No.                                     }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+
+OBJECT Codeunit 50001 Harbour Tests
+{
+  PROPERTIES
+  {
+    Subtype=Test;
+  }
+  CODE
+  {
+    VAR
+      Boat@1000 : Record 50000;
+
+    [Test]
+    PROCEDURE Fails@1();
+    BEGIN
+      ASSERTERROR Boat.INSERT;
+      ERROR('Boat %1 is late.',Boat.Name);
+    END;
+
+    BEGIN
+    END.
+  }
+}

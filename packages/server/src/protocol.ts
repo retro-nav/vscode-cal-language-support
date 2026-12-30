@@ -1,7 +1,7 @@
 // What the server and our extension say to each other beside the language server protocol. The extension takes these types, and nothing else, from here.
-import type { Severity } from '@cal/core';
+import type { ProjectSetting, Severity } from '@cal/core';
 import type { UnusedInProject } from '@cal/workspace';
-import type { Location } from 'vscode-languageserver/node';
+import type { Location, Range, TextEdit } from 'vscode-languageserver/node';
 
 // ---- the check of the project
 
@@ -67,6 +67,14 @@ export interface CreatedRuleFile {
   /** False when there was one already; nobody has touched it. */
   isNew: boolean;
 }
+/** What the text of a rule file says, as a list to change (F-RUL-10). */
+export type SettingsAnswer = { settings: ProjectSetting[] } | { mistake: string; range: Range };
+export interface SettingChange {
+  text: string;
+  path: string[];
+  value: string;
+}
+export type EditsAnswer = { edits: TextEdit[] } | { mistake: string };
 
 // ---- lists
 

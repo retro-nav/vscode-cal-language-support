@@ -1,0 +1,22 @@
+{
+  "shown": [
+    "45 text-too-long Boat.\"Long Name\"",
+    "46 text-too-long Given",
+    "47 text-too-long Taken",
+    "48 text-too-long Boat.Pier",
+    "49 text-too-long Brief",
+    "51 text-too-long \"Long Name\"",
+    "54 text-too-long COPYSTR(Boat.\"Long Name\",1,25)",
+    "56 text-too-long COPYSTR(Boat.\"Long Name\",3)",
+    "58 text-too-long COPYSTR(Boat.\"Long Name\",10)",
+    "62 text-too-long '123456789012345678901'",
+    "63 text-too-long ShortTxt",
+    "64 text-too-long ShortTxt",
+    "66 text-too-long ' 1234567890 '",
+    "69 text-too-long Boat.\"No.\" + '-' + Rows[1]",
+    "72 text-too-long (Given)",
+    "73 text-too-long Describe(1)",
+    "76 text-too-long Brief + Given",
+    "90 text-too-long Boat.\"Long Name\""
+  ]
+}

@@ -93,9 +93,9 @@ test('the search is made only when a rule asks for it', () => {
   expect(wantsUnused({ rules: withRules({ ...off, 'unused-field': { severity: 'hint' } }) })).toBe(true);
 });
 
-test('F-DIA-7: a comment in a function cannot silence what the whole project says; its page is that of the names', () => {
+test('F-DIA-7: a comment in a function cannot silence what the whole project says; its page has the rules', () => {
   expect(canBeSilenced('unused-function')).toBe(false);
-  expect(pageOf('unused-function')).toContain('09-name-resolution.md');
+  expect(pageOf('unused-function')).toMatch(/rules\.md#unused-function$/);
 });
 
 test('RES-032, F-USE-3: the description of each rule names what nobody can see', () => {

@@ -1,0 +1,6 @@
+{
+  "shown": [
+    "145 fields-do-not-fit Pier.TRANSFERFIELDS(Boat)",
+    "146 fields-do-not-fit Boat.TRANSFERFIELDS(Pier,TRUE)"
+  ]
+}

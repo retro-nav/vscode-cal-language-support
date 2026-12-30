@@ -2,5 +2,8 @@
   "faded": [
     "29 unused-local-function CountDown",
     "35 unused-local-function \"Leave Port\""
+  ],
+  "shown": [
+    "37 text-not-translatable 'Leave Port now'"
   ]
 }

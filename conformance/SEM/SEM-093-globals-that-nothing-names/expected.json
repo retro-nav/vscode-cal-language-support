@@ -4,5 +4,9 @@
     "32 unused-global \"Old Name\"",
     "33 unused-global Text001",
     "35 unused-global Hidden"
+  ],
+  "shown": [
+    "40 name-hides-another Hidden",
+    "40 assigned-not-used Hidden"
   ]
 }

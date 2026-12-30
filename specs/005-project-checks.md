@@ -56,7 +56,7 @@ Paths are relative to the project, with `/`, on every system. A report holds mes
 | E14 | 290 MB in 10,000 files, and in one file | checked in under 60 s and 2 GB; in the editor, one key meanwhile 100 ms at p95, and stopped within a second |
 | E15 | the new package | depends on neither `vscode` nor `vscode-languageserver`; the server is the same program as before, or every test and measurement of milestones 2 to 4 gives what it gave before |
 
-E14 is a target. What we know: 3.5 MB are checked in one second, so 290 MB take about 85 s of processor time, on three threads some 30 s. Step 2 measures it. Build servers have fewer and slower cores; what the pipeline needs is published, not promised.
+E14 is a target. Reading and checking 315 MB takes about 150 s of processor time, on a busy computer; it was 224 s before the tree was read without generators. Three threads with a core each would need some 50 s. That is a calculation, to be measured when the computer is quiet. Build servers have fewer and slower cores; what the pipeline needs is published, not promised.
 
 ## What is not proven
 
@@ -79,7 +79,7 @@ New rules: only those that exist are moved, so that configuration and baseline a
 ## Work order
 
 1. **Move the index and the search** out of the server (E15): *done* (`packages/workspace`; `dependencies.test.ts` guards what it and the core may import). The bundled programs have the same lines as before, so for the user nothing has changed. The checks of the core were not run again: its code is untouched.
-2. **Check a whole project in threads,** without configuration, and measure it (E14).
+2. **Check a whole project in threads,** without configuration, and measure it (E14): *built* (`checking/` and `jobs/` in `packages/workspace/src`; the search for uses shares the work among threads in the same way). In 220 real files the threads find the same as a check of each file alone (`corpus-check`), and an object that exists twice raises no false error. The time of E14 is **not proven**: on a computer where other programs used five of eight cores it took 95 s in 10,000 files and 76 s in one file, 150 s of processor time, at most 1.8 GB (`speed-check`).
 3. **The rule file:** reading, mistakes, ranges, and the 14 rules on top of it (E1 to E3); then completion and marks in the editor, and the action (E4).
 4. **The baseline** (E5 to E8).
 5. **The command line and the reports** (E9 to E13), and `cal-check` in our own pipeline.

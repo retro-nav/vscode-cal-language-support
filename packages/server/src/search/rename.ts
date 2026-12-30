@@ -25,8 +25,8 @@ import {
   findUsesInFiles,
   LARGE_FILE_BYTES,
   readSource,
-  type SearchControl,
   type SearchedIndex,
+  type WorkControl,
 } from '@cal/workspace';
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
@@ -268,7 +268,7 @@ class Rename {
     );
   }
 
-  private startProgress(): { control: SearchControl; done: () => void } {
+  private startProgress(): { control: WorkControl; done: () => void } {
     const { connection, support, patience } = this.session;
     const { token } = this.question;
     const progress = longWork(connection, 'Looking for uses', support.progress, patience);

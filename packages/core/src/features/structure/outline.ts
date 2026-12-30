@@ -57,7 +57,7 @@ const createItem = (
 
 function objectItem(doc: CalDocument, object: Placed): OutlineItem {
   const [header] = childrenOf(object);
-  const [, type = '', ...rest] = [...childrenOf(header)]
+  const [, type = '', ...rest] = childrenOf(header)
     .filter(
       ({ node }) => !isTrivia(node.kind) && node.kind !== SyntaxKind.LBracket && node.kind !== SyntaxKind.RBracket,
     )
@@ -77,7 +77,7 @@ function sectionItems(doc: CalDocument, section: Placed, objectType: string): Ou
     case 'PROPERTIES':
       return propertyItems(doc, section);
     case 'CODE':
-      return [...childrenOf(section)]
+      return childrenOf(section)
         .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
         .map((place) => routineItem(doc, place));
     default: {

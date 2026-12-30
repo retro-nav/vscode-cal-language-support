@@ -23,5 +23,6 @@ await Promise.all([
   build({ ...common, entryPoints: ['packages/server/src/main.ts'], outfile: `${out}/server.js` }),
   build({ ...common, entryPoints: ['packages/workspace/src/reading/worker.ts'], outfile: `${out}/worker.js` }),
   build({ ...common, entryPoints: ['packages/workspace/src/search/seeker.ts'], outfile: `${out}/seeker.js` }),
+  build({ ...common, entryPoints: ['packages/workspace/src/checking/checker.ts'], outfile: `${out}/checker.js` }),
 ]);
 copyFileSync('LICENSE', 'packages/client/LICENSE');

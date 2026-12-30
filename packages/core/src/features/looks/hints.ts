@@ -196,7 +196,7 @@ type MeaningOf<Is extends Binding['meaning']['is']> = Extract<Binding['meaning']
 const isIdentifier = ({ node }: Placed) => node.kind === SyntaxKind.Ident || node.kind === SyntaxKind.QuotedIdent;
 function calledName(place: Placed): Placed | undefined {
   if (place.node.kind === SyntaxKind.Member) {
-    return [...childrenOf(place)].findLast(isIdentifier);
+    return childrenOf(place).findLast(isIdentifier);
   }
   return isIdentifier(place) ? place : undefined;
 }

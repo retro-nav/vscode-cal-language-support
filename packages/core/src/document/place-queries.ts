@@ -22,17 +22,28 @@ export function* eachOfKind(parent: Placed, kind: number): Generator<Placed> {
 export const childrenOfKind = (parent: Placed, kind: number): Placed[] => [...eachOfKind(parent, kind)];
 
 export function firstOfKind(parent: Placed, kind: number): Placed | undefined {
-  for (const child of childrenOf(parent)) {
-    if (child.node.kind === kind) {
-      return child;
+  let at = parent.start;
+  for (const child of parent.node.children ?? []) {
+    if (child.kind === kind) {
+      return { node: child, start: at };
     }
+    at += child.width;
   }
   return undefined;
 }
 
 /** The children without blanks and comments. */
-export const solidChildrenOf = (parent: Placed): Placed[] =>
-  [...childrenOf(parent)].filter(({ node }) => !isTrivia(node.kind));
+export function solidChildrenOf({ node, start }: Placed): Placed[] {
+  const solid: Placed[] = [];
+  let at = start;
+  for (const child of node.children ?? []) {
+    if (!isTrivia(child.kind)) {
+      solid.push({ node: child, start: at });
+    }
+    at += child.width;
+  }
+  return solid;
+}
 
 /** The name of a property and the first element of its value; a bracket only wraps the value (FMT-031). */
 export function propertyParts(property: Placed): { name: Placed; content: Placed | undefined } {

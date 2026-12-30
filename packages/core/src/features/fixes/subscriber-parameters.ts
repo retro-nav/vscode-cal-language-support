@@ -162,7 +162,7 @@ function writtenIn(doc: CalDocument, list: Placed, meanings: Meanings): WrittenP
   return childrenOfKind(list, SyntaxKind.Parameter).flatMap((place) => {
     const declared = names.find(({ start }) => place.start <= start && start < endOf(place));
     const type = firstOfKind(place, SyntaxKind.Type);
-    const byReference = [...childrenOf(place)].some(({ node }) => node.kind === SyntaxKind.Var);
+    const byReference = childrenOf(place).some(({ node }) => node.kind === SyntaxKind.Var);
     return declared && type ? [{ declared, written: doc.slice(place).trim(), byReference, type: doc.slice(type) }] : [];
   });
 }

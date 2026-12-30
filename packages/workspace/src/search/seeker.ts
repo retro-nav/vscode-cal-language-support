@@ -5,31 +5,19 @@ import {
   CalDocument,
   Lines,
   Meanings,
-  type ObjectDeclaration,
   Routines,
-  type Section,
   SyntaxKind,
-  type Workspace,
   covers,
-  decode,
   childrenOf,
-  detectEncoding,
   foldCase,
   identity,
-  objectTexts,
   unproven,
 } from '@cal/core';
 import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
-import { LARGE_FILE_BYTES, withFile } from '../files/disk.ts';
-import { portToParent } from '../threads.ts';
+import type { RemoteWorkspace } from '../jobs/remote-workspace.ts';
+import { type FileJob, type TextOfFile, serveJobs } from '../jobs/thread-jobs.ts';
 
-export interface Seek {
-  files: string[];
-  /** Only the objects that begin here, in the one large file of this job. */
-  section?: Section;
-  /** Documents that are open: their text counts, and not the file. */
-  texts?: Record<string, string>;
-  encoding?: string;
+export interface Seek extends FileJob {
   /** What is looked for, or several things; without it, every place that spells one of the words, with what it means there. */
   identity?: string | string[];
   words: string[];
@@ -40,8 +28,6 @@ export interface Seek {
   /** The line of source is wanted too. */
   rows?: boolean;
 }
-/** `Table 18`, or `Table:Customer`. */
-export type Key = string;
 /** Line, column and length of each use, and how it is used there (`use-flags.ts`). */
 export interface Uses {
   file: string;
@@ -51,69 +37,8 @@ export interface Uses {
   /** By identity, where only numbers are asked for. */
   counts?: Record<string, number>;
 }
-export type FromSeeker =
-  | { need: Key[] }
-  | {
-      uses?: Uses[];
-      failed?: number;
-      /** How many lines a section has; its places are counted from its beginning. */
-      lines?: number;
-      done: boolean;
-    };
-export type ToSeeker = { seek: Seek } | { known: [Key, ObjectDeclaration | null][] };
-
 type Place = Uses['places'][number];
-interface TextToSearch {
-  text: string;
-  /** The line of the file on which it begins. */
-  line: number;
-}
-
-/** An object names others, those name others again; no code goes deeper than this. */
-const MAX_ROUNDS = 12;
 const MAX_ROW = 200;
-
-const port = portToParent();
-
-/** The objects that the other thread has told us of. What is asked and not known is noted, so that it can be fetched. */
-class RemoteWorkspace implements Workspace {
-  private readonly known = new Map<Key, ObjectDeclaration | null>();
-  private missing = new Set<Key>();
-  private wake = () => {};
-
-  object(type: string, id: number) {
-    return this.find(`${type} ${id}`);
-  }
-  named(type: string, name: string) {
-    return this.find(`${type}:${foldCase(name)}`);
-  }
-  forgetMissing() {
-    this.missing = new Set();
-  }
-  get isMissingSome() {
-    return this.missing.size > 0;
-  }
-  fetchMissing(): Promise<void> {
-    return new Promise((resolve) => {
-      this.wake = resolve;
-      port.postMessage({ need: [...this.missing] } satisfies FromSeeker);
-    });
-  }
-  learn(objects: [Key, ObjectDeclaration | null][]) {
-    for (const [key, object] of objects) {
-      this.known.set(key, object);
-    }
-    this.wake();
-  }
-  private find(key: Key): ObjectDeclaration | undefined {
-    const object = this.known.get(key);
-    if (object === undefined) {
-      this.missing.add(key);
-    }
-    return object ?? undefined;
-  }
-}
-const workspace = new RemoteWorkspace();
 
 /** Binding names is slow, so most texts are ruled out by their letters. */
 function mayHoldUses(text: string, { words, number }: Seek): boolean {
@@ -124,17 +49,12 @@ function mayHoldUses(text: string, { words, number }: Seek): boolean {
   );
 }
 
-async function bindingsIn(doc: CalDocument, { identity: asked, words }: Seek): Promise<Binding[]> {
+function bindingsIn(doc: CalDocument, { identity: asked, words }: Seek, workspace: RemoteWorkspace) {
   const wanted = Array.isArray(asked) ? new Set(asked) : asked;
-  for (let round = 1; ; round++) {
-    workspace.forgetMissing();
+  return workspace.complete((): Binding[] => {
     const meanings = new Meanings(doc, workspace);
-    const found = [...(wanted === undefined ? meanings.spelled(words) : meanings.uses(wanted, words))].flat();
-    if (!workspace.isMissingSome || round >= MAX_ROUNDS) {
-      return found;
-    }
-    await workspace.fetchMissing();
-  }
+    return [...(wanted === undefined ? meanings.spelled(words) : meanings.uses(wanted, words))].flat();
+  });
 }
 
 function howUsed(binding: Binding): number {
@@ -187,12 +107,16 @@ function addCounts(all: Record<string, number>, more: Record<string, number> = {
   }
 }
 
-async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promise<Omit<Uses, 'file'>> {
+async function usesIn(
+  { text, line: firstLine }: TextOfFile,
+  job: Seek,
+  workspace: RemoteWorkspace,
+): Promise<Omit<Uses, 'file'>> {
   if (!mayHoldUses(text, job)) {
     return { places: [] };
   }
   const doc = new CalDocument(text);
-  const bindings = await bindingsIn(doc, job);
+  const bindings = await bindingsIn(doc, job, workspace);
   if (job.counts) {
     return { places: [], counts: countByIdentity(bindings) };
   }
@@ -216,56 +140,19 @@ async function usesIn({ text, line: firstLine }: TextToSearch, job: Seek): Promi
   return { places, isDamaged };
 }
 
-function textsOf(file: string, { texts, section, encoding }: Seek): Iterable<TextToSearch> {
-  const open = texts?.[file];
-  if (open !== undefined) {
-    return [{ text: open, line: 0 }];
-  }
-  const read = withFile<TextToSearch>(file, (size, readBytes) => {
-    if (size >= LARGE_FILE_BYTES || section) {
-      return { later: objectTexts({ size, read: readBytes, configured: encoding }, { section }) };
-    }
-    const bytes = readBytes(0, size);
-    return { now: [{ text: decode(bytes, detectEncoding(bytes, encoding).encoding), line: 0 }] };
-  });
-  return read ?? [];
-}
-
-async function usesInFile(file: string, job: Seek): Promise<Uses & { hasFailed: boolean }> {
-  const found: Uses & { hasFailed: boolean } = { file, places: [], isDamaged: false, hasFailed: false };
+serveJobs<Seek, Uses>(async (file, texts, job, workspace) => {
+  const found: Uses = { file, places: [], isDamaged: false };
   const counts: Record<string, number> = {};
-  try {
-    for (const text of textsOf(file, job)) {
-      const { places, isDamaged, counts: more } = await usesIn(text, job);
-      found.isDamaged ||= isDamaged === true;
-      addCounts(counts, more);
-      for (const place of places) {
-        found.places.push(place);
-      }
-    }
-  } catch (error) {
-    found.hasFailed = (error as NodeJS.ErrnoException).code !== 'ENOENT';
-  }
-  return job.counts ? { ...found, counts } : found;
-}
-
-async function seek(job: Seek) {
-  const all: Uses[] = [];
-  let failed = 0;
-  for (const file of job.files) {
-    const { hasFailed, ...found } = await usesInFile(file, job);
-    failed += Number(hasFailed);
-    if (found.places.length || found.isDamaged || found.counts) {
-      all.push(found);
+  for (const text of texts) {
+    const { places, isDamaged, counts: more } = await usesIn(text, job, workspace);
+    found.isDamaged ||= isDamaged === true;
+    addCounts(counts, more);
+    for (const place of places) {
+      found.places.push(place);
     }
   }
-  port.postMessage({ uses: all, failed, lines: job.section?.lines, done: true } satisfies FromSeeker);
-}
-
-port.on('message', (message: ToSeeker) => {
-  if ('seek' in message) {
-    void seek(message.seek);
-  } else {
-    workspace.learn(message.known);
+  if (job.counts) {
+    return { ...found, counts };
   }
+  return found.places.length || found.isDamaged ? found : undefined;
 });

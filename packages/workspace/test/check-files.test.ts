@@ -1,0 +1,165 @@
+// A whole project is checked in threads, with the same result as in the editor (specs/005: E12, E14).
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { type CheckOptions, Index, LARGE_FILE_BYTES, type WorkControl, checkFiles } from '../src/index.ts';
+import { makeTemporaryFolder, removeFolder } from './folder.ts';
+import { CHECKER, WORKER } from './programs.ts';
+
+const crlf = (text: string) => text.replaceAll('\n', '\r\n');
+const table = (functionName: string) =>
+  crlf(`OBJECT Table 50000 Boat
+{
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10         }
+  }
+  CODE
+  {
+    PROCEDURE ${functionName}@1();
+    BEGIN
+    END;
+
+    BEGIN
+    END.
+  }
+}
+`);
+const caller = (id: number, code: string) =>
+  crlf(`OBJECT Codeunit ${id} Caller ${id}
+{
+  CODE
+  {
+    PROCEDURE Run@1();
+    VAR
+      Boat@1000 : Record 50000;
+    BEGIN
+${code}    END;
+
+    BEGIN
+    END.
+  }
+}
+`);
+const NOT_STOPPED: WorkControl = { stopped: () => false, progress: () => {} };
+
+/** Checks these files after `change` was made to them. */
+async function checked(
+  files: Record<string, string>,
+  {
+    options = {},
+    control = NOT_STOPPED,
+    change = () => {},
+  }: { options?: CheckOptions; control?: WorkControl; change?: (folder: string) => void } = {},
+) {
+  const folder = makeTemporaryFolder();
+  const index = new Index(WORKER);
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      writeFileSync(join(folder, name), text);
+    }
+    await index.start([folder]);
+    expect(await index.ready(20_000)).toBe(true);
+    change(folder);
+    const { files: found, failed } = await checkFiles(index, CHECKER, options, control);
+    const nameOf = (file: string) => file.slice(folder.length + 1);
+    return {
+      found: found.flatMap(({ file, findings }) =>
+        findings.map(({ code, line, character }) => `${nameOf(file)}:${line + 1}:${character + 1} ${code}`),
+      ),
+      failed: [...failed].map(([file, reason]) => ({ file: nameOf(file), reason })),
+    };
+  } finally {
+    index.stop();
+    removeFolder(folder);
+  }
+}
+
+test('SEM-003: a function that another file does not have is found, and one that it has is not', async () => {
+  const { found, failed } = await checked({
+    'boat.txt': table('Sail'),
+    'a.txt': caller(50001, '      Boat.Sail;\n'),
+    'b.txt': caller(50002, '      Boat.Sail;\n      Boat.Fly;\n'),
+  });
+  expect(found).toEqual(['b.txt:10:12 unknown-name']);
+  expect(failed).toEqual([]);
+});
+
+test('SEM-100, OBJ-080: of a table that exists twice, nobody knows what it lacks', async () => {
+  const { found } = await checked({
+    'boat.txt': table('Sail'),
+    'boat2.txt': table('Fly'),
+    'a.txt': caller(50001, '      Boat.Sail;\n      Boat.Fly;\n'),
+  });
+  expect(found).toEqual([]);
+});
+
+test('errors of syntax are found as well', async () => {
+  const { found } = await checked({ 'a.txt': caller(50001, '      IF TRUE EXIT;\n') });
+  expect(found).toEqual([expect.stringMatching(/^a\.txt:9:\d+ /)]);
+});
+
+test('the text of an open document counts, and not its file', async () => {
+  const open = new Map<string, string>();
+  const { found } = await checked(
+    { 'boat.txt': table('Sail'), 'a.txt': caller(50001, '      Boat.Sail;\n') },
+    {
+      options: { open },
+      change: (folder) => {
+        open.set(join(folder, 'a.txt'), caller(50001, '      Boat.Fly;\n'));
+      },
+    },
+  );
+  expect(found).toEqual(['a.txt:9:12 unknown-name']);
+});
+
+test('E14: findings in a file of 16 MB and more, which several threads share, have the right lines', async () => {
+  const comments = `      // ${'x'.repeat(200)}\n`.repeat(400);
+  const largeCaller = (id: number) => caller(50000 + id, `${comments}      Boat.Fly;\n`);
+  const callers = Math.ceil(LARGE_FILE_BYTES / largeCaller(1).length) + 5;
+  const text = table('Sail') + Array.from({ length: callers }, (_, i) => largeCaller(i + 1)).join('');
+  const { found, failed } = await checked({ 'all.txt': text });
+  expect(failed).toEqual([]);
+  expect(found).toEqual(
+    text
+      .split('\r\n')
+      .flatMap((row, line) => (row.includes('Boat.Fly') ? [`all.txt:${line + 1}:12 unknown-name`] : [])),
+  );
+});
+
+test('E9: a file that cannot be read is named, with the reason, and the others are checked', async () => {
+  const { found, failed } = await checked(
+    { 'boat.txt': table('Sail'), 'a.cal': table('Go'), 'b.txt': caller(50002, '      Boat.Nothing(;\n') },
+    {
+      change: (folder) => {
+        rmSync(join(folder, 'a.cal'));
+        mkdirSync(join(folder, 'a.cal'));
+      },
+    },
+  );
+  expect(failed).toEqual([{ file: 'a.cal', reason: expect.stringMatching(/EISDIR|EPERM|EACCES/) }]);
+  expect(found).not.toEqual([]);
+});
+
+test('E14: a check that is stopped ends, and calls no file unreadable', async () => {
+  const files = Object.fromEntries(
+    Array.from({ length: 400 }, (_, i) => [`${i}.txt`, caller(50001 + i, '      Boat.Fly;\n'.repeat(200))]),
+  );
+  let isStopped = false;
+  const progress: [number, number][] = [];
+  const { found, failed } = await checked(
+    { ...files, 'boat.txt': table('Sail') },
+    {
+      control: {
+        stopped: () => isStopped,
+        progress: (done, all) => {
+          progress.push([done, all]);
+          isStopped = true;
+        },
+      },
+    },
+  );
+  expect(progress[0]).toEqual([expect.any(Number), 401]);
+  expect(found.length).toBeLessThan(400 * 200);
+  expect(failed).toEqual([]);
+});

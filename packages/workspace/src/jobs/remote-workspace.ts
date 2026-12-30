@@ -1,0 +1,77 @@
+import type { MessagePort } from 'node:worker_threads';
+import { type ObjectDeclaration, type Workspace, foldCase } from '@cal/core';
+
+/** `Table 18`, or `Table:Customer`. */
+export type Key = string;
+export interface KnownObject {
+  key: Key;
+  object: ObjectDeclaration | null;
+  /** There is another one with this type and number (OBJ-080). */
+  isDoubled?: boolean;
+}
+
+/** An object names others, those name others again; no code goes deeper than this. */
+const MAX_ROUNDS = 12;
+
+const keyOf = (type: string, id: number): Key => `${type} ${id}`;
+
+/** What a thread knows of the workspace: only what the thread with the index has told it. What is asked and not known is noted, so that it can be fetched. */
+export class RemoteWorkspace implements Workspace {
+  private readonly port: MessagePort;
+  private readonly known = new Map<Key, ObjectDeclaration | null>();
+  private readonly doubled = new Map<Key, boolean>();
+  private missing = new Set<Key>();
+  private wake = () => {};
+
+  constructor(port: MessagePort) {
+    this.port = port;
+  }
+
+  object(type: string, id: number) {
+    return this.find(keyOf(type, id));
+  }
+  named(type: string, name: string) {
+    return this.find(`${type}:${foldCase(name)}`);
+  }
+  isDoubled({ type, id }: ObjectDeclaration): boolean {
+    const key = keyOf(type, id);
+    const isDoubled = this.doubled.get(key);
+    if (isDoubled === undefined) {
+      this.missing.add(key);
+    }
+    return isDoubled ?? true; // as long as nobody knows, nothing is certain (SEM-100)
+  }
+
+  /** Asks again until no declaration is missing for the answer. */
+  async complete<Answer>(ask: () => Answer): Promise<Answer> {
+    for (let round = 1; ; round++) {
+      this.missing = new Set();
+      const answer = ask();
+      if (!this.missing.size || round >= MAX_ROUNDS) {
+        return answer;
+      }
+      await this.fetchMissing();
+    }
+  }
+  learn(objects: KnownObject[]) {
+    for (const { key, object, isDoubled = false } of objects) {
+      this.known.set(key, object);
+      this.doubled.set(object ? keyOf(object.type, object.id) : key, isDoubled);
+    }
+    this.wake();
+  }
+
+  private fetchMissing(): Promise<void> {
+    return new Promise((resolve) => {
+      this.wake = resolve;
+      this.port.postMessage({ need: [...this.missing] });
+    });
+  }
+  private find(key: Key): ObjectDeclaration | undefined {
+    const object = this.known.get(key);
+    if (object === undefined) {
+      this.missing.add(key);
+    }
+    return object ?? undefined;
+  }
+}

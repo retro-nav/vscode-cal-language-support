@@ -1,7 +1,7 @@
 // Makes an export of 300 MB from the objects of the open library.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CalDocument, SyntaxKind, type Placed, childrenOf } from '../../core/src/index.ts';
+import { CalDocument, SyntaxKind, type Placed, childrenOf } from '@cal/core';
 
 const LIBRARY = 'corpus/cal-open-library/BaseApp';
 const FILES = 10_000;
@@ -65,6 +65,14 @@ export function makeExport(folder: string): number {
     writeFileSync(join(folder, `${i}.txt`), text, 'latin1');
   }
   return bytes;
+}
+
+/** The same export as one file. */
+export function joinFiles(folder: string, into: string) {
+  mkdirSync(into, { recursive: true });
+  for (const name of readdirSync(folder)) {
+    appendFileSync(join(into, 'all.txt'), readFileSync(join(folder, name)));
+  }
 }
 
 const renumbered = (object: string, i: number) =>

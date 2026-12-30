@@ -19,7 +19,7 @@ type RoutineProblem = CodeProblem<RoutineProblemCode>;
 const PUBLISHERS = ['integration', 'business'];
 /** What C/SIDE rejects in the head and the body of a function, whatever its names mean (SEM-010, 011, 013, 017). */
 export function* routineProblems(doc: CalDocument, routine: Routine): Generator<RoutineProblem> {
-  const parts = [...childrenOf(routine.place)];
+  const parts = childrenOf(routine.place);
   const isDamaged = parts.some(({ node }) => node.kind !== SyntaxKind.Block && node.hasProblem);
   if (isDamaged) {
     return;
@@ -36,7 +36,7 @@ export function* routineProblems(doc: CalDocument, routine: Routine): Generator<
 
 function returnsNothing(doc: CalDocument, { place, property }: Routine): boolean {
   if (place.node.kind === SyntaxKind.TriggerBody) {
-    const name = property && doc.slice([...childrenOf(property)][0]);
+    const name = property && doc.slice(childrenOf(property)[0]);
     return name !== undefined && returnsValue(name.slice(name.lastIndexOf(':') + 1)) === false;
   }
   // A try function returns a Boolean all the same; code in a publisher is reported as a whole.

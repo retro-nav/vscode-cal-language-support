@@ -1,10 +1,10 @@
 // Measures Q-PER-3 and Q-PER-4 (B13, C14, C16, F-LNS-1): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, looks for uses and counts them for lenses, and starts again from its cache. Run `package` first.
 import type { ChildProcess } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { largeObject } from '../../core/speed/large.ts';
 import { SpeedClient, inLine, linesOf, percentile } from './speed-client.ts';
-import { makeExport } from './speed-export.ts';
+import { joinFiles, makeExport } from '../../workspace/speed/export.ts';
 
 const FOLDER = '/tmp/export';
 const FOLDER_WITH_ONE_FILE = '/tmp/whole';
@@ -219,13 +219,6 @@ async function measure(what: string, folder: string): Promise<boolean> {
   results.push(await measureReading(second, `${what}, again`, true));
   second.client.stop();
   return results.every(Boolean);
-}
-
-function joinFiles(folder: string, into: string) {
-  mkdirSync(into, { recursive: true });
-  for (const name of readdirSync(folder)) {
-    appendFileSync(join(into, 'all.txt'), readFileSync(join(folder, name)));
-  }
 }
 
 function copyFiles(folder: string, into: string, count: number) {

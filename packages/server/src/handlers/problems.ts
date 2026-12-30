@@ -1,4 +1,4 @@
-import { type CalDocument, type CodeProblem, type Look, isOnAtFirst, problems, reportedProblems } from '@cal/core';
+import { type CodeProblem, type Look, isOnAtFirst, problems, reportedProblems, syntaxProblems } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, DiagnosticTag } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
@@ -33,12 +33,9 @@ const RULES: Record<string, { rule: string; message: string; look?: Look }> = { 
 /** VS Code shows no more in one file either. Sending thousands with every key would delay it (Q-PER-1). */
 const MAX_SHOWN = 1000;
 
-type SyntaxProblem = ReturnType<CalDocument['problems']>[number];
-
 /** Errors of syntax are found at once; the others are those of the last search. */
 export function publishProblems({ connection, settings, deletedObjects }: Session, document: OpenDocument) {
-  const { text } = document.doc;
-  const found = [...document.doc.problems().map((problem) => withPlace(text, problem)), ...document.problemsOfMeaning];
+  const found = [...syntaxProblems(document.doc), ...document.problemsOfMeaning];
   const problems = found
     .filter(({ code }) => isShown(code, settings))
     .map((problem) => ({ severity: severityOf(problem.code), make: () => toDiagnostic(document, problem) }));
@@ -92,16 +89,4 @@ function toDiagnostic(document: OpenDocument, { code, start, end, details = [] }
     codeDescription: { href: `${RULES_URL}${CHAPTERS[rule.slice(0, 3)]}.md` },
     message: message.replace(/\{(\d)\}/g, (_, index) => details[Number(index)] ?? ''),
   };
-}
-
-/** Where something is missing there is nothing to underline, so the character before it is marked. */
-function withPlace(text: string, { code, start, width, detail = '' }: SyntaxProblem): CodeProblem {
-  const details = [detail];
-  if (width > 0) {
-    return { code, start, end: Math.min(start + width, text.length), details };
-  }
-  const followsText = start > 0 && !/\s/.test(text[start - 1]);
-  return followsText
-    ? { code, start: start - 1, end: start, details }
-    : { code, start, end: Math.min(start + 1, text.length), details };
 }

@@ -151,6 +151,13 @@ services:
     network_mode: none
     command: node packages/server/speed/speed-index.ts
 
+  # All files of 300 MB are checked in threads (E14). Run `package` first.
+  speed-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/speed/speed-check.ts
+
   # The first pass over a file skips bodies: it must find the same declarations as reading everything
   corpus-declarations:
     <<: *node
@@ -172,6 +179,13 @@ services:
     network_mode: none
     environment: [NAMES]
     command: node packages/core/checks/check-problems.ts corpus/cal-open-library
+
+  # A whole project, checked in threads, has the same problems as each file on its own (E12)
+  corpus-check:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/checks/compare-check.ts corpus/cal-open-library
 
   # Mistakes are made in real files, and the quick fixes must repair them (D9)
   corpus-fixes:

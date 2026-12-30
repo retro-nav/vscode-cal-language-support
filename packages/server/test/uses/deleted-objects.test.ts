@@ -47,8 +47,16 @@ const LINE = CALLER.split('\r\n').findIndex((line) => line.includes('Record 5000
 const markAt = (line: number) => [`${line}: Table 50000 T was deleted, and is still named here.`];
 const MARKED = markAt(LINE);
 const within = { timeout: 20_000, interval: 50 };
-/** Longer than changes take to settle. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, 1500));
+const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** Longer than changes take to settle, once the files are read; on a busy computer that alone takes seconds. */
+async function settled() {
+  await pause(100);
+  await vi.waitFor(async () => {
+    const { index } = await editor.sendRequest<{ index: { waiting: number } }>('cal/state', {});
+    expect(index.waiting).toBe(0);
+  }, within);
+  await pause(1500);
+}
 const onDisk = (type: 1 | 2 | 3, name = 'table.txt') =>
   editor.sendNotification('workspace/didChangeWatchedFiles', { changes: [{ uri: uriOf(name), type }] });
 const files = (name: string) => ({ files: [{ uri: uriOf(name) }] });

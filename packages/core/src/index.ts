@@ -23,6 +23,7 @@ export * from './features/checks/reported-problems.ts';
 export { Routines } from './features/checks/routines.ts';
 export { isRunByPlatform } from './features/checks/run-by-platform.ts';
 export * from './features/checks/semantic-problems.ts';
+export { syntaxProblems } from './features/checks/syntax-problems.ts';
 export * from './features/checks/type-problems.ts';
 export * from './features/checks/unreachable-code.ts';
 export * from './meaning/typing/expression-types.ts';

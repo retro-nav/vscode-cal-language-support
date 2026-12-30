@@ -20,7 +20,7 @@ export class Routines {
 
   constructor(doc: CalDocument) {
     const root = { node: doc.root, start: 0 };
-    this.all = [...childrenOf(root)]
+    this.all = childrenOf(root)
       .filter(({ node }) => node.kind === SyntaxKind.ObjectDecl)
       .flatMap((object) => [...routinesIn(object, { object, next: endOf(object) })]);
   }
@@ -54,7 +54,7 @@ function* routinesIn(outer: Placed, around: Omit<Routine, 'place'>): Generator<R
 
 /** The children, each with the place of the next solid one; `behind` is what follows the last. */
 export function withNext(outer: Placed, behind: number): { place: Placed; next: number }[] {
-  const children = [...childrenOf(outer)];
+  const children = childrenOf(outer);
   const found: { place: Placed; next: number }[] = [];
   let next = behind;
   for (const place of children.reverse()) {

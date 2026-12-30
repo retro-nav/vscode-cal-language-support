@@ -4,12 +4,19 @@ export { fileOf, foldersAround, normalized } from './files/paths.ts';
 export { readSource } from './files/source.ts';
 export type { Found, FoundFunction } from './index/object-lookup.ts';
 export { Index } from './index/workspace-index.ts';
+export {
+  type CheckOptions,
+  type CheckResult,
+  type FileFindings,
+  type Finding,
+  checkFiles,
+} from './checking/check-files.ts';
+export type { WorkControl } from './jobs/file-work.ts';
 export type { Uses } from './search/seeker.ts';
 export * from './search/use-flags.ts';
 export {
   type CountsByFile,
   type Search,
-  type SearchControl,
   type SearchedIndex,
   findUsesInFiles,
 } from './search/uses.ts';

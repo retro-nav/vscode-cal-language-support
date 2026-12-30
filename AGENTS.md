@@ -32,7 +32,8 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Make mistakes in real files, and repair them with the quick fixes | `corpus-fixes` |
 | Count what the warnings find in CRONUS | `product-warnings` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |
-| Measure the first index of 300 MB | `speed-index` |
+| Check a whole project in threads, and compare with checking each file alone | `corpus-check` |
+| Measure the first index of 300 MB; checking all of it | `speed-index`; `speed-check` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |
 | Rebuild the colour grammar and code pages; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
 | Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |

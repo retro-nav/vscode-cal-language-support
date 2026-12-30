@@ -184,7 +184,7 @@ export function newLocal(doc: CalDocument, offset: number): ((name: string, type
   if (!block || offset < block.start) {
     return undefined;
   }
-  const parts = [...childrenOf(routine)];
+  const parts = childrenOf(routine);
   const variables = parts.findLast(({ node }) => node.kind === SyntaxKind.VarSection);
   const eol = /\r\n|\n|\r/.exec(doc.text.slice(routine.start))?.[0] ?? '\r\n';
   const insertion = variables ? insertionInto(doc, variables, eol) : insertionBefore(doc, block, eol);
@@ -198,7 +198,7 @@ export function newLocal(doc: CalDocument, offset: number): ((name: string, type
 
 /** For another parameter or variable of a function or trigger. */
 export function freeLocalNumber(doc: CalDocument, routine: Placed): number {
-  const used = [...childrenOf(routine)]
+  const used = childrenOf(routine)
     .filter(
       ({ node }) =>
         node.kind === SyntaxKind.Parameters ||
@@ -218,7 +218,7 @@ function insertionBefore(doc: CalDocument, block: Placed, eol: string): Insertio
 }
 
 function insertionInto(doc: CalDocument, variables: Placed, eol: string): Insertion | undefined {
-  const inside = [...childrenOf(variables)];
+  const inside = childrenOf(variables);
   const last = inside.findLast(({ node }) => node.kind === SyntaxKind.VarDecl);
   if (last) {
     const at = endOfVariable(doc, last);
@@ -230,7 +230,7 @@ function insertionInto(doc: CalDocument, variables: Placed, eol: string): Insert
 
 /** Behind its semicolon and the comments on the same line. A variable without a semicolon is not finished. */
 function endOfVariable(doc: CalDocument, variable: Placed): number | undefined {
-  const semicolon = [...childrenOf(variable)].findLast(({ node }) => node.kind === SyntaxKind.Semicolon);
+  const semicolon = childrenOf(variable).findLast(({ node }) => node.kind === SyntaxKind.Semicolon);
   if (!semicolon) {
     return undefined;
   }
@@ -307,7 +307,7 @@ function isBetweenFunctions(doc: CalDocument, path: Placed[], isClosedAttribute:
 }
 
 function functionNumbers(doc: CalDocument, section: Placed): number[] {
-  return [...childrenOf(section)]
+  return childrenOf(section)
     .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
     .flatMap((routine) => [...eachOfKind(routine, SyntaxKind.DeclarationNumber)])
     .flatMap((number) => integersIn(doc, number));

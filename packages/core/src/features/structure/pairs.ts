@@ -89,18 +89,17 @@ function statementWords(statement: Placed): Placed[] {
   return found;
 }
 
-const childrenOfKind = (place: Placed, kind: number) =>
-  [...childrenOf(place)].filter((child) => child.node.kind === kind);
+const childrenOfKind = (place: Placed, kind: number) => childrenOf(place).filter((child) => child.node.kind === kind);
 
 /** All of one kind in a node, but not in others of the kinds `except`. */
 function allInside(place: Placed, kind: number, except?: Set<number>): Placed[] {
   const found: Placed[] = [];
-  const waiting = [...childrenOf(place)].reverse();
+  const waiting = childrenOf(place).reverse();
   for (let inner = waiting.pop(); inner; inner = waiting.pop()) {
     if (inner.node.kind === kind) {
       found.push(inner);
     } else if (inner.node.children && !except?.has(inner.node.kind)) {
-      waiting.push(...[...childrenOf(inner)].reverse());
+      waiting.push(...childrenOf(inner).reverse());
     }
   }
   return found;

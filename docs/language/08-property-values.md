@@ -15,7 +15,7 @@ Property values contain several small languages. Choosing the wrong one gives fa
 | Yes/No | `AutoIncrement` `Editable` | `Yes` `No`; some also take an expression |
 | Expression | `SourceExpr` `StyleExpr` `CaptionClass` `AutoFormatExpr` `DataCaptionExpr` `TableIDExpr` `IndentationColumnName`, dynamic `Visible` `Enabled` `Editable` | [chapter 04](04-expressions.md) |
 | Object reference | `SourceTable=Table18` `DataItemTable=Table18` `PagePartID=Page21` `RunObject=Page 21` `TableNo=18` `CardPageID` `LookupPageID` | three spellings of an id: joined, spaced, bare; sometimes a name `[OBS]` |
-| Field list | `SumIndexFields` `ReqFilterFields` `DataCaptionFields`, `KEYS` and `FIELDGROUPS` columns | unquoted names separated by `,` |
+| Field list | `SumIndexFields` `ReqFilterFields` `DataCaptionFields` `ODataKeyFields`, `KEYS` and `FIELDGROUPS` columns | unquoted names separated by `,` |
 | Formula | `CalcFormula` `TableRelation` | below |
 | View | `SourceTableView` `DataItemTableView` `RunPageView` `SubPageView` | below |
 | Link | `DataItemLink` `SubPageLink` `RunPageLink` `LinkFields` | below |

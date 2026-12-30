@@ -11,12 +11,12 @@ export type Unused<Thing extends DeclaredThing = DeclaredThing> = Omit<Thing, 'k
 
 const WORDS = /[\p{L}\p{N}_]+/gu;
 
-/** Is there another object with this type and number (OBJ-080)? */
-type IsDoubled = (object: DeclaredThing['object']) => boolean;
+/** Is there another object with this type and number, or name (OBJ-080)? */
+type IsAmbiguous = (object: DeclaredThing['object']) => boolean;
 
 /** Puts together what every file of a project says. All of them have to be added before `unused` is asked. */
 export class ProjectUses<Thing extends DeclaredThing = DeclaredThing> {
-  private readonly isDoubled: IsDoubled;
+  private readonly isAmbiguous: IsAmbiguous;
   private readonly declared: Thing[] = [];
   private readonly used = new Set<string>();
   private readonly named = new Set<string>();
@@ -26,8 +26,8 @@ export class ProjectUses<Thing extends DeclaredThing = DeclaredThing> {
   private readonly fieldNumbers = new Set<number>();
   private readonly texts = new Set<string>();
 
-  constructor(isDoubled: IsDoubled) {
-    this.isDoubled = isDoubled;
+  constructor(isAmbiguous: IsAmbiguous) {
+    this.isAmbiguous = isAmbiguous;
   }
 
   add({ declared, ...uses }: Omit<FileUses, 'declared'> & { declared: Thing[] }) {
@@ -49,7 +49,7 @@ export class ProjectUses<Thing extends DeclaredThing = DeclaredThing> {
   /** Everything that nothing uses, also what there is a reason to keep. */
   *unused(): Generator<Unused<Thing>> {
     for (const thing of this.declared) {
-      if (!this.used.has(thing.identity) && !this.isDoubtful(thing) && !this.isDoubled(thing.object)) {
+      if (!this.used.has(thing.identity) && !this.isDoubtful(thing) && !this.isAmbiguous(thing.object)) {
         const state = this.named.has(thing.identity) ? 'named only' : 'unnamed';
         yield { ...thing, state, kept: thing.kept ?? this.reasonToKeep(thing) };
       }

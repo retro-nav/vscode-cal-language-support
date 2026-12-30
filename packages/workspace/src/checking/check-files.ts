@@ -58,18 +58,21 @@ export async function checkFiles(
       failed.set(item.file, item.failure);
     }
   }
+  // A file that vanished meanwhile is no failure, but it may have used anything.
+  const seen = new Set(found.map(({ item }) => item.file));
+  const isWhole = !failed.size && !control.stopped() && index.paths().every((path) => seen.has(path));
   const files = [...byFile]
     .filter(([, findings]) => findings.length)
     .map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
   return {
     files: files.sort((a, b) => (a.file < b.file ? -1 : 1)),
     failed,
-    ...(uses && !failed.size && !control.stopped() && { unused: unusedIn(found, index) }),
+    ...(uses && isWhole && { unused: unusedIn(found, index) }),
   };
 }
 
 function unusedIn(found: WorkDone<FileFindings>['found'], index: Index): Unused<PlacedThing>[] {
-  const project = new ProjectUses<PlacedThing>((object) => index.isDoubled(object));
+  const project = new ProjectUses<PlacedThing>((object) => index.isAmbiguous(object));
   for (const { item, firstLine } of found) {
     for (const { declared, ...rest } of item.uses ?? []) {
       project.add({ ...rest, declared: declared.map((thing) => ({ ...thing, line: firstLine + thing.line })) });

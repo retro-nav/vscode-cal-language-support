@@ -23,7 +23,7 @@ const PROPERTIES_OF_KIND: Record<Exclude<ValueKind, 'plain'>, string> = {
     'SourceExpr StyleExpr CaptionClass AutoFormatExpr DataCaptionExpr TableIDExpr Visible Enabled Editable HideValue ShowMandatory QuickEntry IndentationColumnName',
   object:
     'SourceTable DataItemTable PagePartID RunObject TableNo CardPageID CardFormID LookupPageID DrillDownPageID LookupFormID DrillDownFormID',
-  fields: 'SumIndexFields ReqFilterFields DataCaptionFields SQLIndex CalcFields',
+  fields: 'SumIndexFields ReqFilterFields DataCaptionFields ODataKeyFields SQLIndex CalcFields',
   formula: 'CalcFormula',
   relation: 'TableRelation',
   view: 'SourceTableView DataItemTableView RunPageView SubPageView RunFormView SubFormView',

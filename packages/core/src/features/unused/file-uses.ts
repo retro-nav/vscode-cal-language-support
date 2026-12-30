@@ -1,15 +1,16 @@
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
-import type { CalDocument, Placed } from '../../document/document.ts';
+import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import type { Binding, Bound } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import { identity } from '../../meaning/identity.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
+import { isLayout } from '../../meaning/scopes/object-sections.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { OBJECT_KINDS, type Type } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
 import { Routines } from '../checks/routines.ts';
-import { isRunByPlatform } from '../checks/run-by-platform.ts';
+import { isObjectRunByPlatform, isRunByPlatform } from '../checks/run-by-platform.ts';
 
 /** Why something is kept although nothing names it, as its own declaration says (RES-031, DCL-027, DCL-032). */
 export type DeclaredReason = 'platform' | 'publisher' | 'external' | 'notification';
@@ -50,9 +51,24 @@ export interface FileUses {
 
 const OLD_TYPES = new Set(['form', 'dataport']);
 const WORDS = /[\p{L}\p{N}_]+/gu;
-const NUMBERS = /(?<![\w.@"])\d{1,10}(?![\w.])/g;
-const FIELD_NUMBERS = /\.FIELD\s*\(\s*(\d+)\s*\)/gi;
-const TEXTS = /'([^'\r\n]{1,128})'/g;
+const NUMBERS = /\d+/g;
+/** What `FIELD` gets, behind its name. */
+const GIVEN_NUMBER = /^\s*\(\s*(\d+)/;
+const LONGEST_CALL = 100;
+const LONGEST_NAME = 128;
+/** A view in a text, as `SETVIEW` takes it, names fields. */
+const VIEW = /\b(?:WHERE|SORTING)\s*\(/i;
+/** Its numbers are the names of objects, which `use` judges, or mean nothing. */
+const NO_LITERALS = new Set<number>([
+  SyntaxKind.ObjectHeader,
+  SyntaxKind.ObjectReference,
+  SyntaxKind.Type,
+  SyntaxKind.Permissions,
+  SyntaxKind.DeclarationNumber,
+  SyntaxKind.DocumentationTrigger,
+  SyntaxKind.LanguageList,
+  SyntaxKind.TextConst,
+]);
 
 /** Notes what a document declares, and what it uses. */
 export function usesOfFile(doc: CalDocument, meanings: Meanings): FileUses {
@@ -88,15 +104,9 @@ class FileUsesReader {
         this.use(name, place);
       }
       this.noteCopies(names);
-      if (place && (place.node.kind === SyntaxKind.Block || place.node.kind === SyntaxKind.ExpressionValue)) {
-        this.noteLiterals(this.doc.slice(place));
-      }
+      this.noteFieldNumbers(names);
     }
-    for (const object of this.routines.objects) {
-      if (this.isUnread(object)) {
-        addAll(this.doubtful, foldCase(this.doc.slice(object)).match(WORDS) ?? []);
-      }
-    }
+    this.noteTokens();
     return {
       declared: this.declared.filter((thing) => !this.used.has(thing.identity)),
       used: [...this.used],
@@ -180,6 +190,9 @@ class FileUsesReader {
 
   /** Whoever runs one of its functions needs the object too. */
   private reasonToKeepObject(object: ObjectDeclaration, place: Placed): DeclaredReason | undefined {
+    if (isObjectRunByPlatform(this.doc, place)) {
+      return 'platform';
+    }
     for (const declaration of object.functions) {
       const routine = this.routines.around(declaration.at);
       const kept = routine?.object === place ? this.reasonToKeep(declaration, routine.place) : undefined;
@@ -242,7 +255,11 @@ class FileUsesReader {
     const { meaning, reason, unsure } = name;
     // The object before the dot is missing, so what stands behind it belongs to that one.
     const isOfMissing =
-      reason === 'member' && meaning.is === 'unknown' && meaning.why !== 'text' && meaning.missing?.id !== undefined;
+      reason === 'member' &&
+      meaning.is === 'unknown' &&
+      meaning.why !== 'text' &&
+      meaning.missing?.kind === 'Record' && // a missing page has fields of a table that nobody knows
+      meaning.missing.id !== undefined;
     const isUnknown = meaning.is === 'unknown' || meaning.is === 'no member' || unsure !== undefined;
     if (isUnknown && !isOfMissing) {
       this.doubtful.add(foldCase(this.doc.text.slice(name.start, name.end).replace(/^"|"$/g, '')));
@@ -264,16 +281,72 @@ class FileUsesReader {
     });
   }
 
-  private noteLiterals(code: string) {
-    addAll(this.numbers, (code.match(NUMBERS) ?? []).map(Number));
-    addAll(
-      this.fieldNumbers,
-      [...code.matchAll(FIELD_NUMBERS)].map(([, number]) => Number(number)),
-    );
-    addAll(
-      this.texts,
-      [...code.matchAll(TEXTS)].map(([, text]) => foldCase(text)),
-    );
+  /** `RecRef.FIELD(2)` */
+  private noteFieldNumbers(names: readonly Binding[]) {
+    for (const { meaning, end } of names) {
+      if (meaning.is === 'platform function' && meaning.function.name === 'FIELD') {
+        const number = GIVEN_NUMBER.exec(this.doc.text.slice(end, end + LONGEST_CALL))?.[1];
+        if (number) {
+          this.fieldNumbers.add(Number(number));
+        }
+      }
+    }
+  }
+
+  /** What stands in the text without being a name, and what nobody reads. */
+  private noteTokens() {
+    const waiting: Placed[] = [{ node: this.doc.root, start: 0 }];
+    for (let place = waiting.pop(); place; place = waiting.pop()) {
+      const { kind, children } = place.node;
+      if (kind === SyntaxKind.ObjectDecl && this.isUnread(place)) {
+        this.noteWords(place);
+      } else if (!children) {
+        this.noteToken(place);
+      } else if (!NO_LITERALS.has(kind) && !isLayout(this.doc, place)) {
+        waiting.push(...childrenOf(place));
+      }
+    }
+  }
+
+  private noteToken(token: Placed) {
+    switch (token.node.kind) {
+      case SyntaxKind.Raw:
+        this.noteWords(token); // a section of older versions, or text outside of every object
+        break;
+      case SyntaxKind.String:
+        this.noteString(token);
+        break;
+      case SyntaxKind.Integer:
+      case SyntaxKind.Text:
+        this.noteNumbers(this.doc.slice(token));
+        break;
+    }
+  }
+
+  private noteString(token: Placed) {
+    const text = this.doc.slice(token).slice(1, -1).replaceAll("''", "'");
+    this.noteNumbers(text);
+    if (VIEW.test(text)) {
+      this.noteWords(token);
+    }
+    if (text && text.length <= LONGEST_NAME) {
+      this.texts.add(foldCase(text));
+    }
+  }
+
+  private noteNumbers(text: string) {
+    addAll(this.numbers, (text.match(NUMBERS) ?? []).map(Number));
+  }
+
+  /** Any of these may be a use. `Table50000` says the number of an object too. */
+  private noteWords(place: Placed) {
+    for (const word of foldCase(this.doc.slice(place)).match(WORDS) ?? []) {
+      this.doubtful.add(word);
+      const number = /\D(\d+)$/.exec(word)?.[1];
+      if (number) {
+        this.doubtful.add(number);
+      }
+    }
   }
 }
 

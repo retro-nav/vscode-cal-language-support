@@ -18,6 +18,7 @@ import {
   reportedProblems,
   ruleCodes,
 } from '../src/index.ts';
+import { MOST_GROWTH, growth } from './growth.ts';
 
 /** What the file says; a mistake in it fails the test. */
 function read(text: string): RuleFile {
@@ -364,27 +365,58 @@ test('FMT-061, SEM-094, SEM-100: whether a local function is used depends on the
   expect(saidAbout(text.replace('\n    BEGIN\n    END.', other('60000')), all)).toEqual([]);
 });
 
-test('Q-PER-4: a name that stands in thousands of texts takes no long step', () => {
-  const messages = "      MESSAGE('Item');\n".repeat(20_000);
-  const text = silenced('', messages).replace('  {\n    PROC', '  {\n    VAR\n      Item@1 : Integer;\n\n    PROC');
+test('SEM-093, SEM-094, RES-033: nothing is faded when text stands outside of every object, as behind a brace too many', () => {
+  const text = `OBJECT Codeunit 50000 Quay
+{
+  CODE
+  {
+    VAR
+      Counter@1000 : Integer;
+
+    LOCAL PROCEDURE Helper@1();
+    BEGIN
+    END;
+  }
+}
+    PROCEDURE Go@2();
+    BEGIN
+      Counter := 1;
+      Helper;
+    END;
+
+    BEGIN
+    END.
+  }
+}
+`;
   const doc = new CalDocument(text);
-  const start = performance.now();
   const found = [
     ...problemsToReport(doc, new Meanings(doc, { object: () => undefined, named: () => undefined })),
   ].flat();
-  expect(found.map(({ code }) => code)).toEqual(['unused-global']);
-  expect(performance.now() - start).toBeLessThan(3000);
+  expect(found.filter(({ code }) => code.startsWith('unused'))).toEqual([]);
+});
+
+test('Q-PER-4: a name that stands in thousands of texts takes no long step', () => {
+  const look = (count: number) => {
+    const messages = "      MESSAGE('Item');\n".repeat(count);
+    const text = silenced('', messages).replace('  {\n    PROC', '  {\n    VAR\n      Item@1 : Integer;\n\n    PROC');
+    const doc = new CalDocument(text);
+    const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+    expect([...problemsToReport(doc, meanings)].flat().map(({ code }) => code)).toEqual(['unused-global']);
+  };
+  expect(growth(look, 1500)).toBeLessThan(MOST_GROWTH);
 });
 
 test('Q-PER-4: reading a relation looks no further than its property', () => {
-  const fields = Array.from(
-    { length: 4000 },
-    (_, i) => `    { ${i + 1};   ;Field${i + 1};Code20;TableRelation=Item }\n`,
-  );
-  const text = `OBJECT Table 50000 Quay\n{\n  PROPERTIES\n  {\n  }\n  FIELDS\n  {\n${fields.join('')}  }\n}\n`;
-  const start = performance.now();
-  expect(new CalDocument(text).problems()).toEqual([]);
-  expect(performance.now() - start).toBeLessThan(3000);
+  const read = (count: number) => {
+    const fields = Array.from(
+      { length: count },
+      (_, i) => `    { ${i + 1};   ;Field${i + 1};Code20;TableRelation=Item }\n`,
+    );
+    const text = `OBJECT Table 50000 Quay\n{\n  PROPERTIES\n  {\n  }\n  FIELDS\n  {\n${fields.join('')}  }\n}\n`;
+    expect(new CalDocument(text).problems()).toEqual([]);
+  };
+  expect(growth(read, 500)).toBeLessThan(MOST_GROWTH);
 });
 
 test('FMT-061, F-TRN-1: a comment does not silence a missing translation; {Locked} does', () => {

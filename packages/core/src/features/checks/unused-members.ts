@@ -1,10 +1,11 @@
 import type { FunctionDeclaration } from '../../declarations/declarations.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
-import { covers, endOf, firstOfKind } from '../../document/place-queries.ts';
+import { covers, endOf } from '../../document/place-queries.ts';
 import type { Binding, Meaning } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
+import { isLayout } from '../../meaning/scopes/object-sections.ts';
 import { foldCase } from '../../platform/platform.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
@@ -29,8 +30,6 @@ interface Member {
 /** By the first word of their names, so that every token is looked at only once. */
 type MembersByWord = Map<string, Member[]>;
 
-/** Images of layouts, which can name columns and labels, but nothing that is declared in code (OBJ-034). */
-const LAYOUTS = new Set(['RDLDATA', 'WORDLAYOUT']);
 /** Prose, where a name means nothing. */
 const PROSE = new Set<number>([
   SyntaxKind.LineComment,
@@ -95,7 +94,9 @@ export class UnusedMembers {
       const word = member.name.match(FIRST_WORD)?.[0] ?? '';
       members.set(word, [...(members.get(word) ?? []), member]);
     }
-    if (!byObject.size) {
+    // Text that stands outside of every object, as behind a brace too many, may belong to any of them.
+    const hasStrayText = this.doc.root.children?.some(({ kind }) => kind === SyntaxKind.NotUnderstood);
+    if (!byObject.size || hasStrayText) {
       return;
     }
     const known = new Map<number, Binding>();
@@ -159,10 +160,7 @@ export class UnusedMembers {
   /** The entries, properties and functions of an object, so that no step takes long. */
   private partsOf(object: Placed): Placed[] {
     return childrenOf(object)
-      .filter((section) => {
-        const name = firstOfKind(section, SyntaxKind.SectionName);
-        return !name || !LAYOUTS.has(this.doc.slice(name));
-      })
+      .filter((section) => !isLayout(this.doc, section))
       .flatMap((section) => (section.node.children ? childrenOf(section) : [section]));
   }
 

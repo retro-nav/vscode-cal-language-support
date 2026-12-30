@@ -17,6 +17,11 @@ export function sectionName(doc: CalDocument, section: Placed): string {
   return name ? doc.slice(name) : '';
 }
 
+/** Images of layouts, which can name columns and labels, but nothing that is declared in code (OBJ-034). */
+const LAYOUTS = new Set(['RDLDATA', 'WORDLAYOUT']);
+export const isLayout = (doc: CalDocument, section: Placed) =>
+  section.node.kind === SyntaxKind.Section && LAYOUTS.has(sectionName(doc, section));
+
 export function sectionsOf(doc: CalDocument, object: Placed): Map<string, Placed> {
   const sections = new Map<string, Placed>();
   for (const section of eachOfKind(object, SyntaxKind.Section)) {

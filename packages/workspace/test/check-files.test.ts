@@ -152,6 +152,14 @@ test('RES-033, G6: when a file cannot be read, nothing is called unused', async 
   expect(unused).toBeUndefined();
 });
 
+test('RES-033, G6: when a file vanishes before it is checked, nothing is called unused', async () => {
+  const { unused } = await checked(
+    { 'boat.txt': table('Sail'), 'a.txt': caller(50001, '      Boat.Sail;\n') },
+    { options: { uses: true }, change: (folder) => rmSync(join(folder, 'a.txt')) },
+  );
+  expect(unused).toBeUndefined();
+});
+
 test('errors of syntax are found as well', async () => {
   const { found } = await checked({ 'a.txt': caller(50001, '      IF TRUE EXIT;\n') });
   expect(found).toEqual([expect.stringMatching(/^a\.txt:9:\d+ /)]);

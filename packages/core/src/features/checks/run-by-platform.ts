@@ -21,7 +21,21 @@ export function isRunByPlatform(doc: CalDocument, { place, object }: Pick<Routin
   const name = firstOfKind(place, SyntaxKind.Ident);
   const isReserved = name !== undefined && RESERVED_FUNCTIONS.includes(foldCase(doc.slice(name)));
   const hasTellingAttribute = attributesOf(doc, place).some((attribute) => !PLAIN_ATTRIBUTES.includes(attribute));
-  return isReserved || hasTellingAttribute || hasSubtype(doc, object) || OBJECT_OF_THE_PLATFORM.test(doc.slice(object));
+  return isReserved || hasTellingAttribute || isObjectRunByPlatform(doc, object);
+}
+
+/** It is asked for every function of an object, and there may be thousands. */
+const knownObjects = new WeakMap<Placed, boolean>();
+
+/** A codeunit that the platform runs by itself, so it may call every function in it. */
+export function isObjectRunByPlatform(doc: CalDocument, object: Placed): boolean {
+  const known = knownObjects.get(object);
+  if (known !== undefined) {
+    return known;
+  }
+  const isRun = hasSubtype(doc, object) || OBJECT_OF_THE_PLATFORM.test(doc.slice(object));
+  knownObjects.set(object, isRun);
+  return isRun;
 }
 
 /** A codeunit for tests, upgrades or the like. */

@@ -9,6 +9,7 @@ import {
   foldCase,
   usesOfFile,
 } from '../src/index.ts';
+import { MOST_GROWTH, growth } from './growth.ts';
 
 /** Every thing that is not used, as `state kind Object.name`, and why it is kept. */
 function unusedIn(...files: string[]): string[] {
@@ -18,7 +19,10 @@ function unusedIn(...files: string[]): string[] {
     object: (type, id) => numbered(type, id)[0],
     named: (type, name) => objects.find((object) => object.type === type && foldCase(object.name) === foldCase(name)),
   };
-  const project = new ProjectUses(({ type, id }) => numbered(type, id).length > 1);
+  const project = new ProjectUses(({ type, id }) => {
+    const { name } = numbered(type, id)[0];
+    return objects.filter((object) => object.type === type && (object.id === id || object.name === name)).length > 1;
+  });
   for (const text of files) {
     const doc = new CalDocument(text);
     project.add(usesOfFile(doc, new Meanings(doc, workspace)));
@@ -191,4 +195,123 @@ test('RES-033, SEM-100, OBJ-080, G5: in doubt it is used', () => {
   const broken = start('Boat."Mast Height" := (1;', BOAT);
   expect(about('Table 50000', unusedIn(table(), broken))).toEqual([]);
   expect(unusedIn(codeunit(50001, procedure('Moor')), codeunit(50001, procedure('Moor')))).toEqual([]);
+});
+
+const HARBOUR = codeunit(50001, procedure('Moor'));
+const old = (type: string, body: string) => `OBJECT ${type} 50010 Old\n{\n${body}\n}\n`;
+
+test('RES-033, SEM-100: text outside of every object may use anything', () => {
+  const caller = start('Harbour.Moor; Boat."Mast Height" := 1;', `Harbour@1001 : Codeunit 50001;\n      ${BOAT}`);
+  const conflict = caller.replace(/^(.*)\n/, '<<<<<<< HEAD\n$1\n=======\n$1 new\n>>>>>>> theirs\n');
+  expect(unusedIn(table(), HARBOUR, conflict).filter((line) => !line.includes('50099'))).toEqual([]);
+});
+
+test('RES-033, Q-COR-6: what nobody reads may use anything: a classic report, and numbers behind a word in a form', () => {
+  const report = old(
+    'Report',
+    '  DATAITEMS\n  {\n    { PROPERTIES\n      {\n        DataItemTable=Table50000;\n        DataItemTableView=SORTING(Mast Height);\n        OnAfterGetRecord=BEGIN Harbour.Moor; END;\n      }\n    }\n  }',
+  );
+  const found = unusedIn(table(), HARBOUR, report);
+  expect(found.filter((line) => /Table 50000|moor/.test(line))).toEqual([]);
+  const form = old('Form', '  PROPERTIES\n  {\n    SourceTable=Table50000;\n    RunObject=Codeunit50001;\n  }');
+  expect(unusedIn(table(), HARBOUR, form).filter((line) => line.includes('object'))).toEqual([]);
+});
+
+test('RES-033: a link to a page that is missing may name a field of any table', () => {
+  const page = `OBJECT Page 50020 Boats
+{
+  PROPERTIES
+  {
+    SourceTable=Table50005;
+    ActionList=ACTIONS
+    {
+      { 1   ;0   ;ActionContainer;
+                  ActionContainerType=RelatedInformation }
+      { 2   ;1   ;Action    ;
+                  RunObject=Page 60000;
+                  RunPageLink=Mast Height=CONST(1) }
+    }
+  }
+  CONTROLS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}
+`;
+  expect(about('mast height', unusedIn(table(), page))).toEqual([]);
+});
+
+test('PRP-002, RES-020: the key of a page for OData names fields', () => {
+  const page =
+    'OBJECT Page 50020 Boats\n{\n  PROPERTIES\n  {\n    SourceTable=Table50000;\n    ODataKeyFields=Mast Height;\n  }\n  CONTROLS\n  {\n  }\n}\n';
+  expect(about('mast height', unusedIn(table(), page))).toEqual([]);
+});
+
+test.each([
+  "Run('','Moor');",
+  "x := ''; Run('Moor');",
+  "Run('''','Moor');",
+  "{ don't } Run('Moor');",
+  `Run('${'x'.repeat(200)}','Moor');`,
+])('DCL-032, G4: the name in %s stands in a text', (body) => {
+  expect(about('moor', unusedIn(HARBOUR, start(body)))).toEqual(['unnamed function Codeunit 50001 moor (text)']);
+});
+
+test.each(['WITH Ref DO x := FIELD(2);', 'x := Ref.FIELD(2 {height});', 'x := Ref.FIELD( 2 );'])(
+  'SEM-054, G4: %s keeps field 2',
+  (body) => {
+    expect(about('mast height', unusedIn(table(), start(body, 'Ref@1000 : RecordRef;')))).toEqual([
+      'unnamed field Table 50000 mast height (number)',
+    ]);
+  },
+);
+
+test('RES-033: a view in a text may name fields', () => {
+  const view = start("Boat.SETVIEW('WHERE(Mast Height=CONST(1))');", BOAT);
+  expect(about('mast height', unusedIn(table(), view))).toEqual([]);
+});
+
+test.each(['IF Id IN [50001..50003] THEN;', 'CASE Id OF 50000..50001: ; END;', "Id.SETFILTER('50001..50003');"])(
+  'G4: in %s stands the number of an object',
+  (body) => {
+    expect(about('object Codeunit 50001', unusedIn(HARBOUR, start(body)))).toEqual([
+      'unnamed object Codeunit 50001 (number)',
+    ]);
+  },
+);
+
+test.each([
+  'RunObjectType=Yacht;RunObjectID=50001',
+  'RunObjectID=50001',
+  'RunObjectType=[Codeunit];RunObjectID=[50001]',
+  'RunObjectID=Codeunit50001',
+])('OBJ-070: a menu item with %s keeps the object', (item) => {
+  const menu = `OBJECT MenuSuite 1090 Dept\n{\n  MENUNODES\n  {\n    { MenuItem ;[{11111111-1111-1111-1111-111111111111}] ;${item} }\n  }\n}\n`;
+  expect(about('unnamed object Codeunit 50001', unusedIn(codeunit(50001, ''), menu))).toEqual([
+    'unnamed object Codeunit 50001 (number)',
+  ]);
+});
+
+test('RES-033, OBJ-080: of two objects with one name nobody knows which one is meant', () => {
+  const other = HARBOUR.replace('Codeunit 50001', 'Codeunit 50002');
+  expect(unusedIn(HARBOUR, other)).toEqual([]);
+});
+
+test('RES-031, DCL-032: the platform runs a codeunit with a subtype, also without any function', () => {
+  expect(unusedIn(codeunit(50001, '', { properties: '    Subtype=TestRunner;\n' }))).toEqual([
+    'unnamed object Codeunit 50001 (platform)',
+  ]);
+});
+
+test('Q-PER-4: an object with thousands of functions takes no long step', () => {
+  const look = (count: number) => {
+    const functions = Array.from({ length: count }, (_, i) => procedure(`F${i}`).replace(/@\d+/, `@${i + 1}`));
+    expect(unusedIn(codeunit(50001, functions.join('')))).toHaveLength(count + 1);
+  };
+  expect(growth(look, 500)).toBeLessThan(MOST_GROWTH);
 });

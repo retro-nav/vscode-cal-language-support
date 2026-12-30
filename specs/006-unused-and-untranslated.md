@@ -12,7 +12,7 @@ Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12
 3. **What only names itself is not used:** a function that calls itself, an object named only in its own code.
 4. **Only direct uses count.** If `A` is never used and calls `B`, only `A` is reported; `B` follows in the next check, once `A` is gone. Two that use only each other are not found.
 5. **Three states** (RES-030). *Unnamed*: nothing refers to it. *Named only*, for objects: it is declared as a variable or stands in `Permissions`, but is never run, called, bound or passed on. *Used*.
-6. **In doubt it is used** (RES-033). A name whose meaning is not known, such as a member of a missing table, counts for everything of that name. So does every word in an object with syntax errors, and in a `Form` or `Dataport`, which NAV 2018 does not have. Of an object that exists twice, nothing is said (OBJ-080).
+6. **In doubt it is used** (RES-033). A name whose meaning is not known, counts for everything of that name; only what stands behind a record of a missing table is certainly not ours. If a page exists twice, a link to it counts for the table of the first one only: a known limit. So does every word in an object with syntax errors, in a `Form` or `Dataport`, which NAV 2018 does not have, in a section of older versions, and in text outside of every object, as a merge conflict leaves it. Of an object that exists twice, nothing is said (OBJ-080), nor of two objects of one type with the same name.
 7. **If a file could not be read, nothing is called unused.** The list says which file it was; `cal-check` ends with 2, as before.
 8. **A reason to keep it silences the rule, not the list.** These are the reasons:
 
@@ -25,6 +25,7 @@ Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12
    | `TRANSFERFIELDS` copies its table by field number (SEM-054) | fields |
    | its number stands in the code: as an argument of `FIELD` on a `RecordRef`; for an object, as a number of its own | fields, objects |
 
+   An object that holds such a function is kept for the same reason. A view in a text, such as `'WHERE(No.=CONST(1))'`, counts as a use of every word in it.
 9. **The message says what was searched, not more:** *Nothing in this project uses function 'Harbour'.* Web services, job queues, layouts stored in the database and extensions are not seen (RES-032). The list says so at the top, and so does the help of each rule. Nothing offers to delete.
 10. **Only what is ours is reported** (F-WSP-12), but uses are searched everywhere.
 
@@ -133,7 +134,7 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 
 1. **Settle** the questions above: *done*. What only C/SIDE or an extension can prove is open (OQ-25, OQ-26).
 2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real. The review found that adding one language made the accepted gaps of the others new again, and that the heading of a report's filter was never read as a list of languages (`ReqFilterHeadingML`); both are fixed.
-3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown. *Built*, but not measured, and shown nowhere yet: `features/unused/` in the core, `uses` in `checkFiles`. `corpus-unused` searches as text what is called unused (G10): of 191 things in 220 real files, the names of 25 stand somewhere else, in a comment, a caption, or as a function of the same name in another object. The first run found one gap: nobody reads what the names in forms of NAV 2009 mean, so every word in a `Form` or `Dataport` now counts as a use. G11 is not done.
+3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown. *Built*, and shown nowhere yet: `features/unused/` in the core, `uses` in `checkFiles`. `corpus-unused` searches as text what is called unused (G10): of 189 things in 220 real files, the names of 23 stand somewhere else, in a comment, a caption, or as a function of the same name in another object. The first run found one gap: nobody reads what the names in forms of NAV 2009 mean, so every word in a `Form` or `Dataport` now counts as a use. An independent review then proved 13 more faults, most of them uses that were missed; all are fixed with tests but the known limit in behaviour 6. G11 is not done.
 4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions, all of them in public files and exports of NAV, none in `cal-open-library`. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.
 5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
 6. **The list and its filter** (G9).

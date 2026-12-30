@@ -89,6 +89,12 @@ export class Index implements Workspace {
     this.refresh();
     return this.lookup.numbered(type, id).length > 1;
   }
+  /** Is there another one with this type and number, or with its name? */
+  isAmbiguous({ type, id }: Pick<ObjectDeclaration, 'type' | 'id'>): boolean {
+    this.refresh();
+    const found = this.lookup.numbered(type, id);
+    return found.length > 1 || found.some(({ object: { name } }) => name && this.lookup.named(type, name).length > 1);
+  }
   /** All objects with this number: two files may have the same one (OBJ-080). Open documents come first, then the order of the paths. */
   objects(type: string, id: number): Found[] {
     this.refresh();

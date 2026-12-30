@@ -1,3 +1,5 @@
+![C/AL Language: Dynamics NAV code in VS Code, checked again on the build server](packages/client/images/banner.png)
+
 # C/AL Language for Dynamics NAV
 
 Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). They read objects exported as text, and need no NAV server and no database.

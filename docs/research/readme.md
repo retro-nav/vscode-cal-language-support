@@ -22,8 +22,13 @@ Read on 2026-12-31: ShellCheck, Ruff, Biome, SQLFluff, LuaLS, rust-analyzer, Go,
 | Biome and ShellCheck say early that they work both in the editor and outside it | names both products in a table before anything else |
 | ShellCheck and SQLFluff show what the checker prints, near the top | shows a real run of `cal-check` on the harbour |
 | ShellCheck and Ruff have a step for the build server, ready to copy; Biome has the command for it | has the step for GitHub, and links to the others |
+| Many open with a picture: SQLFluff and Biome a banner, PHPStan and rust-analyzer a logo, ShellCheck a terminal. Ruff shows a chart of its speed | opens with a banner: the logo, the name, and both products in one line |
 | Ruff shows its configuration file | shows a short `cal-rules.json`, shared by both |
 | Terraform (4,200 words) and ShellCheck (2,600) hold the whole manual | keeps options and reports in [cal-check](../cal-check.md) |
+
+## The logo
+
+A *C* with the letters *al* in its opening, and in it the compass needle of the N of Retro-NAV, in the colours of the organisation. It uses no sign of Microsoft. `icon.svg` and `banner.svg` in `packages/client/images` are the sources; the `.png` files are made from them in a browser, the banner at double size, because the Marketplace takes no SVG. Only `icon.png` goes into the package.
 
 ## The recordings
 

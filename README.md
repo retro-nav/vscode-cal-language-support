@@ -19,6 +19,10 @@ Both share one engine and one rule file, so the build finds what the editor show
 
 ![The description of a FlowField with its formula in words, then a jump to the field in its table](packages/client/images/navigate.gif)
 
+**Find every use.** `Shift+F12` on a field, function or object. Every table has a `No.`; this finds only the one you mean, in code, formulas, relations and keys.
+
+![Every use of the field No. of one table: in a formula, in a relation of another table, and in code](packages/client/images/references.gif)
+
 **Write.** Completion knows the fields of this record and the values of this option, and adds the quotes.
 
 ![Completing a field, and then the value of an option](packages/client/images/complete.gif)

@@ -14,7 +14,13 @@ No NAV server, database or setting is needed. You import and compile in C/SIDE a
 
 ## Find your way
 
-Go to a table, field or function with `F12`, also from a bare number such as `Record 18`. Find every use with `Shift+F12`, in code, formulas, relations and event subscribers. **C/AL: Go to Object…** takes `t18` or `cod80`.
+Go to a table, field or function with `F12`, also from a bare number such as `Record 18`. **C/AL: Go to Object…** takes `t18` or `cod80`.
+
+## Find every use
+
+Press `Shift+F12` before you change a field, function or object. Every table has a `No.`; this finds only the one you mean: in code, formulas, relations, keys and event subscribers. The number of uses stands above each field and function.
+
+![Every use of the field No. of one table: in a formula, in a relation of another table, and in code](images/references.gif)
 
 ## Write
 

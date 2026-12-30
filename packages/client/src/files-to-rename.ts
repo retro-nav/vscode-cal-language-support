@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { encode, knownEncodings } from '@cal/core';
 import { encodingOf } from './encoding.ts';
 
 /** A preview that waits longer than this was forgotten. */
@@ -26,8 +27,9 @@ export class FilesToRename implements vscode.Disposable {
   async open(edit: vscode.WorkspaceEdit): Promise<void> {
     this.forget();
     const uris = edit.entries().map(([uri]) => uri);
-    for (const uri of uris) {
+    for (const [uri, edits] of edit.entries()) {
       await this.openOne(uri);
+      requireLetters(uri, edits);
     }
     const lost = uris.find((uri) => !openDocument(uri));
     if (lost) {
@@ -73,6 +75,18 @@ export class FilesToRename implements vscode.Disposable {
   private forget() {
     clearTimeout(this.forgetting);
     this.encodings.clear();
+  }
+}
+
+/** VS Code would save each letter that the encoding lacks as a question mark. Only here is known in which one a document will be saved. */
+function requireLetters(uri: vscode.Uri, edits: vscode.TextEdit[]) {
+  const encoding = openDocument(uri)?.encoding;
+  if (!encoding || !knownEncodings.includes(encoding)) {
+    return;
+  }
+  const encoded = encode(edits.map(({ newText }) => newText).join(''), encoding);
+  if ('missing' in encoded) {
+    throw new Error(`${nameOf(uri)} is open as ${encoding}, which has no ${encoded.missing.join(' ')}.`);
   }
 }
 

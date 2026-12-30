@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BASELINE_FILE,
@@ -17,6 +17,7 @@ import {
 import { fileNamed } from '../files/named-file.ts';
 import { normalized } from '../files/paths.ts';
 import { ProjectFiles } from '../files/project-files.ts';
+import { replaceFile } from '../files/replace-file.ts';
 
 /** Nobody may take this for a clean project. */
 export class NotAbleToCheck extends Error {
@@ -88,7 +89,7 @@ export function writeBaseline({ folder, baseline, baselinePath }: Project, chang
     throw new NotAbleToCheck([`${baselinePath} was changed by somebody else during the check, so it was left alone.`]);
   }
   try {
-    writeFileSync(baselinePath, changed.toText());
+    replaceFile(baselinePath, changed.toText());
   } catch (error) {
     throw new NotAbleToCheck([`${baselinePath} cannot be written: ${(error as Error).message}`]);
   }

@@ -292,6 +292,37 @@ const tests = {
       }
     }
   },
+  async 'F-REF-1, FMT-060: a rename is refused when an open file cannot hold the letters of the new name'() {
+    const text = [
+      'OBJECT Codeunit 50093 Ship',
+      '{',
+      '  CODE',
+      '  {',
+      '    PROCEDURE Launch@1();',
+      '    BEGIN',
+      '    END;',
+    ]
+      .concat('', '    BEGIN', '    END.', '  }', '}', '')
+      .join('\r\n');
+    const uri = file('letters.cal');
+    const rename = (name) =>
+      vscode.commands.executeCommand('vscode.executeDocumentRenameProvider', uri, new vscode.Position(4, 16), name);
+    fs.writeFileSync(uri.fsPath, text, 'latin1');
+    try {
+      const document = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(document);
+      assert.equal(document.encoding, 'cp850');
+      await until('a name that cp850 can hold', async () => {
+        const edit = await rename('Größe').then(undefined, () => undefined);
+        return edit?.entries().length === 1;
+      });
+      await assert.rejects(rename('Łódź'), /letters\.cal is open as cp850, which has no Ł ź\./);
+      assert.equal(document.isDirty, false);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(uri.fsPath);
+    }
+  },
   async 'F-WSP-2: the button of the warning opens the file again in the right encoding, and leaves the file alone'() {
     const copy = file('wrong.cal');
     const bytes = Buffer.from(fs.readFileSync(file('page.txt').fsPath, 'latin1').replace('Post', 'Größe'), 'utf8');

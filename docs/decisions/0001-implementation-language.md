@@ -34,7 +34,7 @@ Inside `core/src` each folder uses only folders above it, never one below:
 
 `workspace/src` holds what a program without an editor needs as well: `files/`, `reading/` (in threads), `index/`, `search/` (uses). It knows the core and Node, but no editor.
 
-`server/src` in the same way: `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests).
+`server/src` in the same way: `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests). `protocol.ts` has the types of our own messages; the client imports these types, and nothing else, from the server.
 
 ## What the choice must satisfy
 

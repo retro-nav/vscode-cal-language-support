@@ -8,6 +8,8 @@ import type { FileJob, FromThread, JobResult, ToThread } from './thread-jobs.ts'
 
 /** How often a thread that is busy is asked whether somebody still waits for it, in milliseconds. */
 const STOP_CHECK = 100;
+// shortcut: with more files than this that end their thread, the rest is not read; raise it when a real project has so many
+const MOST_LOST_THREADS = 20;
 
 export interface WorkControl {
   /** The work ends early when this says so. */
@@ -45,6 +47,8 @@ class WorkInThreads<Job extends FileJob, Found> {
   private readonly sections = new Map<FileTask, JobResult<Found>>();
   private readonly failed = new Map<string, string>();
   private nextTask = 0;
+  private lostThreads = 0;
+  private lastReason = '';
   private finishedFiles = 0;
 
   constructor(work: FileWork<Job>) {
@@ -55,15 +59,25 @@ class WorkInThreads<Job extends FileJob, Found> {
 
   async run(): Promise<WorkDone<Found>> {
     const threads = Math.min(threadCount(), this.tasks.length);
-    await Promise.all(
-      Array.from({ length: threads }, () => new Promise<void>((resolve) => new WorkingThread(this, resolve))),
-    );
+    await Promise.all(Array.from({ length: threads }, () => this.keepThread()));
     if (!this.isStopped) {
       for (const task of this.tasks.slice(this.nextTask)) {
-        this.lose(task, 'no thread was left to read it');
+        this.fail(task, `not read, because too many threads have ended: ${this.lastReason}`);
       }
     }
     return { found: [...this.found, ...this.foundInSections()], failed: this.failed };
+  }
+
+  /** One thread after another, because a file can end the one that reads it. */
+  private async keepThread() {
+    do {
+      await new Promise<void>((resolve) => new WorkingThread(this, resolve));
+    } while (!this.isStopped && this.nextTask < this.tasks.length && this.lostThreads < MOST_LOST_THREADS);
+  }
+  private fail({ files }: FileTask, reason: string) {
+    for (const file of files) {
+      this.failed.set(file, reason);
+    }
   }
 
   // ---- for its threads
@@ -75,7 +89,7 @@ class WorkInThreads<Job extends FileJob, Found> {
     return startThread(this.work.program);
   }
   takeTask(): FileTask | undefined {
-    return this.isStopped ? undefined : this.tasks[this.nextTask++];
+    return this.isStopped || this.nextTask === this.tasks.length ? undefined : this.tasks[this.nextTask++];
   }
   jobOf({ files, section }: FileTask): Omit<Job, keyof FileJob> & FileJob {
     const { wanted, order } = this.work;
@@ -112,9 +126,14 @@ class WorkInThreads<Job extends FileJob, Found> {
     this.finishedFiles += task.files.length;
     this.work.control.progress(this.finishedFiles, this.fileCount);
   }
-  lose({ files }: FileTask, reason: string) {
-    for (const file of files) {
-      this.failed.set(file, reason);
+  /** Nobody knows which file of the task has ended the thread, so each is tried again alone. */
+  lose(task: FileTask, reason: string) {
+    this.lostThreads++;
+    this.lastReason = reason;
+    if (task.files.length > 1) {
+      this.tasks.push(...task.files.map((file) => ({ files: [file] })));
+    } else {
+      this.fail(task, reason);
     }
   }
 
@@ -191,7 +210,6 @@ class WorkingThread<Job extends FileJob, Found> {
     void this.thread.terminate();
     this.ended();
   }
-  /** A file that ends the thread is a file that could not be read; the others go on. */
   private lost(reason: string) {
     if (this.isOver) {
       return;

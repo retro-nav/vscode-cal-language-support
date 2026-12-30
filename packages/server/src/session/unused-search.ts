@@ -2,31 +2,17 @@ import { isOurThing } from '@cal/core';
 import {
   CHANGED,
   type FoundInProject,
-  NotAbleToCheck,
   type Project,
   type UnusedInProject,
   type WorkControl,
   readProject,
   searchProject,
 } from '@cal/workspace';
+import type { ListedThing, UnusedAnswer } from '../protocol.ts';
 import { uriOf } from '../search/location.ts';
+import { notAble, notAbleBy } from './not-able.ts';
 import { longWork } from './progress.ts';
 import type { Session } from './session.ts';
-
-/** Something that nothing uses, for the list of the editor. */
-export interface ListedThing extends Pick<UnusedInProject, 'kind' | 'object' | 'id' | 'name' | 'state' | 'kept'> {
-  /** Which of `files` it stands in. */
-  file: number;
-  line: number;
-  character: number;
-  length: number;
-  /** By the numbers of the project (F-WSP-12). */
-  isOurs: boolean;
-}
-export type UnusedAnswer =
-  | { outcome: 'found'; files: string[]; things: ListedThing[] }
-  | { outcome: 'stopped' }
-  | { outcome: 'notAble'; reason: string };
 
 interface Running {
   found: Promise<FoundInProject>;
@@ -63,7 +49,7 @@ export class UnusedSearch {
   async list(): Promise<UnusedAnswer> {
     const { connection, projectFolder, support, patience } = this.session;
     if (projectFolder === undefined) {
-      return { outcome: 'notAble', reason: 'Open the folder of the project first.' };
+      return notAble('Open the folder of the project first.');
     }
     const progress = longWork(connection, 'Searching for unused code', support.progress, patience);
     try {
@@ -72,12 +58,9 @@ export class UnusedSearch {
       if (stopped()) {
         return { outcome: 'stopped' };
       }
-      return unused ? this.listOf(unused) : { outcome: 'notAble', reason: reasonFor(failed) };
+      return unused ? this.listOf(unused) : notAble(reasonFor(failed));
     } catch (error) {
-      if (error instanceof NotAbleToCheck) {
-        return { outcome: 'notAble', reason: error.message };
-      }
-      throw error;
+      return notAbleBy(error);
     } finally {
       progress.done();
     }

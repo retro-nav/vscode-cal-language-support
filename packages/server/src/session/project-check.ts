@@ -12,7 +12,6 @@ import {
   type BaselineChange,
   type Finding,
   type FoundInProject,
-  NotAbleToCheck,
   type Project,
   SLICE_MS,
   changedBaseline,
@@ -27,54 +26,15 @@ import {
   writeBaseline,
 } from '@cal/workspace';
 import type { Diagnostic } from 'vscode-languageserver/node';
+import type { ChangeAnswer, CheckAnswer, CheckSummary, NotAble, Stopped } from '../protocol.ts';
 import { uriOf } from '../search/location.ts';
 import { candidateFor, limited } from './diagnostics.ts';
+import { notAble, notAbleBy } from './not-able.ts';
 import type { FoundProblem, OpenDocument } from './open-document.ts';
 import { unusedInDocument } from './unused-in-document.ts';
-import { reasonFor } from './unused-search.ts';
 import { longWork } from './progress.ts';
 import type { Session } from './session.ts';
-
-export interface CheckSummary {
-  /** Of this check: who wants to change the baseline by it, says it again. */
-  check: number;
-  /** Said where a workspace has several, because only one of them is checked. */
-  folder?: string;
-  files: number;
-  /** What the baseline does not accept. */
-  isNew: Record<Severity, number>;
-  /** Of those, how many `cal.problems.off` hides here. The build server reports them all the same. */
-  hidden: number;
-  accepted: number;
-  /** Accepted, and not found any more. */
-  unneeded: number;
-  /** Files that could not be checked. */
-  failed: number;
-  /** Files changed while it ran, so this may not be true any more. */
-  isOutdated: boolean;
-  hasRules: boolean;
-  /** What nothing uses is still searched for, and comes later (specs/006). */
-  isSearchingUnused: boolean;
-}
-interface NotAble {
-  outcome: 'notAble';
-  reason: string;
-}
-interface Stopped {
-  outcome: 'stopped';
-}
-interface ChangedBaseline {
-  outcome: 'changed';
-  before: number;
-  after: number;
-  /** So much code that nothing uses was found only now, and nobody has seen it before. */
-  unseen: number;
-}
-/** What the search for unused code has found after a check, for whoever was told about that. */
-export type UnusedNews =
-  { outcome: 'found'; check: number; isNew: number; unneeded: number } | { outcome: 'notAble'; reason: string };
-export type CheckAnswer = { outcome: 'checked'; summary: CheckSummary } | Stopped | NotAble;
-export type ChangeAnswer = ChangedBaseline | Stopped | NotAble;
+import { type FoundUnused, UnusedAfterCheck } from './unused-after-check.ts';
 
 interface Judged {
   project: Project;
@@ -84,7 +44,6 @@ interface Judged {
 interface Told {
   check: number;
   project: Project;
-  isSearchingUnused: boolean;
   /** Another one when anything else was found, or the baseline is another one. */
   signature: string;
   /** The same for what nothing uses, as soon as that is known. */
@@ -92,15 +51,6 @@ interface Told {
 }
 
 const STOPPED: Stopped = { outcome: 'stopped' };
-const notAble = (reason: string): NotAble => ({ outcome: 'notAble', reason });
-
-function notAbleBy(error: unknown): NotAble {
-  if (error instanceof NotAbleToCheck) {
-    return notAble(error.message);
-  }
-  throw error;
-}
-
 type Findings = Map<string, readonly Finding[]>;
 
 /**
@@ -110,6 +60,7 @@ type Findings = Map<string, readonly Finding[]>;
  */
 export class ProjectCheck {
   private readonly session: Session;
+  private readonly unusedLater: UnusedAfterCheck;
   /** Grows with each check and when nobody wants the result any more; an older one that still runs sees it and ends. */
   private run = 0;
   /** The last check that somebody was told about. */
@@ -128,6 +79,7 @@ export class ProjectCheck {
 
   constructor(session: Session) {
     this.session = session;
+    this.unusedLater = new UnusedAfterCheck(session);
   }
 
   check(): Promise<CheckAnswer> {
@@ -147,13 +99,14 @@ export class ProjectCheck {
     const { project, found } = judged;
     const { console } = this.session.connection;
     const isSearchingUnused = wantsUnused(project.settings) && !found.failed.size;
-    this.told = { check: this.run, project, isSearchingUnused, signature: signatureOf(project, keysOf(found)) };
+    const told: Told = { check: this.run, project, signature: signatureOf(project, keysOf(found)) };
+    this.told = told;
     for (const [file, reason] of found.failed) {
       console.warn(`Not checked: ${file}: ${reason}`);
     }
     this.take(judged);
     if (isSearchingUnused) {
-      this.addUnusedLater(this.told);
+      this.unusedLater.start({ check: told.check, project, take: (unused) => this.takeUnused(told, unused) });
     }
     return { outcome: 'checked', summary: { ...this.summary(judged), isSearchingUnused } };
   }
@@ -223,6 +176,7 @@ export class ProjectCheck {
 
   stop() {
     this.run++;
+    this.unusedLater.forget();
   }
 
   /** Files, or folders that hold some. What was found in them is not certain any more. */
@@ -259,6 +213,7 @@ export class ProjectCheck {
 
   private take({ project, found }: Judged) {
     this.found = new Map(found.files.map(({ file, findings }) => [file, findings]));
+    this.unusedLater.forget(); // that was for the check before
     this.isUnusedMissing = found.unused === undefined && wantsUnused(project.settings);
     this.stamps = found.stamps;
     this.old.clear();
@@ -266,46 +221,15 @@ export class ProjectCheck {
     this.compare();
   }
 
-  /** In a pass of its own, because nobody should wait for it. */
-  private addUnusedLater(told: Told) {
-    const { console } = this.session.connection;
-    this.addUnused(told).catch((error) =>
-      console.error(`The search for unused code failed: ${error instanceof Error ? error.stack : error}`),
-    );
-  }
-
-  private async addUnused(told: Told) {
-    const { run } = this;
-    const { project, check } = told;
-    const { unusedSearch, baselineFile, connection } = this.session;
-    const asker = { stopped: () => run !== this.run, progress: () => {} };
-    const searched = await unusedSearch.find(project, asker).catch(notAbleBy);
-    if (run !== this.run) {
-      return;
-    }
-    told.isSearchingUnused = false;
-    const tell = (news: UnusedNews) => void connection.sendNotification('cal/project/unusedSearched', news);
-    if ('outcome' in searched) {
-      tell(searched);
-      return;
-    }
-    const { unused, failed, stamps } = searched;
-    if (!unused) {
-      tell({ outcome: 'notAble', reason: reasonFor(failed) });
-      return;
-    }
+  private takeUnused(told: Told, { unused, keys, stamps }: FoundUnused) {
     // Those of files that arrived since the check, because what is found in them has to go when they change.
     this.stamps = new Map([...stamps, ...this.stamps]);
     this.hide(changedFiles({ stamps }, this.changed));
     const files = [...this.found].map(([file, findings]) => ({ file, findings: [...findings] }));
     this.found = new Map(withUnused(files, unused).map(({ file, findings }) => [file, findings]));
     this.isUnusedMissing = false;
-    const keys = keysOf({ files: withUnused([], unused) }); // in the order of every other search
-    told.unused = signatureOf(project, keys);
+    told.unused = signatureOf(told.project, keys);
     this.compare();
-    const isNew = baselineFile.accepted.compare(keys).isNew.filter(Boolean).length;
-    const unneeded = baselineFile.accepted.countOf(isAboutProject) - (keys.length - isNew);
-    tell({ outcome: 'found', check, isNew, unneeded });
   }
 
   private shownIn(findings: Findings, uri: string): readonly Finding[] {
@@ -322,14 +246,15 @@ export class ProjectCheck {
       return await answer;
     } finally {
       const hasEndedIt = run !== before && run === this.run && told === this.told;
-      if (hasEndedIt && told?.isSearchingUnused && this.isUnusedMissing) {
-        this.addUnusedLater(told);
+      if (hasEndedIt) {
+        this.unusedLater.resume();
       }
     }
   }
 
   private async judge({ uses } = { uses: false }): Promise<Judged | Stopped | NotAble> {
     const run = ++this.run;
+    this.unusedLater.pause();
     this.changed.clear();
     this.hasBaselineChanged = false;
     const { connection, programs, projectFolder, support, patience } = this.session;

@@ -1,11 +1,12 @@
-import { type Branch, type UnusedFilter, type UnusedThing, branchOf } from './unused-filter.ts';
+import type { ListedThing } from '@cal/server/protocol';
+import { type Branch, type UnusedFilter, branchOf } from './unused-filter.ts';
 
 /** One object in one branch: itself, if nothing uses it, and what in it nothing uses. */
 export interface UnusedObject {
   branch: Branch;
-  object: UnusedThing['object'];
-  self?: UnusedThing;
-  parts: UnusedThing[];
+  object: ListedThing['object'];
+  self?: ListedThing;
+  parts: ListedThing[];
 }
 export interface UnusedBranch {
   branch: Branch;
@@ -16,7 +17,7 @@ export interface UnusedBranch {
 const BRANCHES: readonly Branch[] = ['unnamed', 'named', 'kept'];
 
 /** State, then object, then field or function. Branches without anything are left out. */
-export function treeOf(things: readonly UnusedThing[], isShown: UnusedFilter): UnusedBranch[] {
+export function treeOf(things: readonly ListedThing[], isShown: UnusedFilter): UnusedBranch[] {
   const shown = Map.groupBy(things.filter(isShown), branchOf);
   return BRANCHES.flatMap((branch) => {
     const items = shown.get(branch) ?? [];
@@ -24,7 +25,7 @@ export function treeOf(things: readonly UnusedThing[], isShown: UnusedFilter): U
   });
 }
 
-function objectsOf(items: readonly UnusedThing[], branch: Branch): UnusedObject[] {
+function objectsOf(items: readonly ListedThing[], branch: Branch): UnusedObject[] {
   // Two files may hold the same object.
   const byObject = Map.groupBy(items, ({ object: { type, id }, file }) => `${type} ${id} ${file}`);
   return [...byObject.values()]

@@ -1,24 +1,9 @@
-/** What the language server says about something that nothing uses. */
-export interface UnusedThing {
-  kind: 'object' | 'field' | 'function';
-  /** The object that it is, or belongs to. */
-  object: { type: string; id: number; name: string };
-  /** Of an object or field. */
-  id?: number;
-  name: string;
-  state: 'unnamed' | 'named only';
-  /** Why it is kept all the same. */
-  kept?: 'platform' | 'publisher' | 'external' | 'notification' | 'copied' | 'number' | 'text';
-  file: number;
-  line: number;
-  character: number;
-  length: number;
-  isOurs: boolean;
-}
-export type Branch = 'unnamed' | 'named' | 'kept';
-export type UnusedFilter = (thing: UnusedThing) => boolean;
+import type { ListedThing } from '@cal/server/protocol';
 
-export function branchOf({ state, kept }: UnusedThing): Branch {
+export type Branch = 'unnamed' | 'named' | 'kept';
+export type UnusedFilter = (thing: ListedThing) => boolean;
+
+export function branchOf({ state, kept }: ListedThing): Branch {
   if (kept) {
     return 'kept';
   }

@@ -1,15 +1,9 @@
 import * as vscode from 'vscode';
+import type { ObjectsAnswer } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { type Place, openPlace, relativePath } from './places.ts';
+import { openPlace, relativePath } from './places.ts';
 
-interface Target {
-  title: string;
-  location: Place;
-}
-interface ObjectsAnswer {
-  complete: boolean;
-  objects: Target[];
-}
+type Target = ObjectsAnswer['objects'][number];
 type TargetItem = vscode.QuickPickItem & { target: Target };
 
 /** `t18`, `cod80`, `sales-post`: the server decides what fits, as it does for the symbol search (F-WSP-6). A key binding may bring the text along. */

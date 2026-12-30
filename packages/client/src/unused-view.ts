@@ -1,13 +1,10 @@
 import * as vscode from 'vscode';
+import type { ListedThing, UnusedAnswer } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { type Branch, type UnusedThing, readFilter } from './unused-filter.ts';
+import { type Branch, readFilter } from './unused-filter.ts';
 import { type UnusedBranch, type UnusedObject, treeOf } from './unused-tree.ts';
 
-type UnusedAnswer =
-  | { outcome: 'found'; files: string[]; things: UnusedThing[] }
-  | { outcome: 'stopped' }
-  | { outcome: 'notAble'; reason: string };
-type Node = UnusedBranch | UnusedObject | UnusedThing;
+type Node = UnusedBranch | UnusedObject | ListedThing;
 
 const VIEW = 'cal.unused';
 const HAS_LIST = 'cal.hasUnusedList';
@@ -21,13 +18,13 @@ const BRANCHES: Record<Branch, { label: string; icon: string; isOpen: boolean }>
   named: { label: 'Declared as a variable or named in permissions, but never run', icon: 'question', isOpen: true },
   kept: { label: 'Not named, but kept for a reason', icon: 'shield', isOpen: false },
 };
-const ICONS: Record<UnusedThing['kind'], string> = {
+const ICONS: Record<ListedThing['kind'], string> = {
   object: 'package',
   field: 'symbol-field',
   function: 'symbol-method',
 };
 /** RES-031, DCL-027, DCL-032, SEM-054 */
-const REASONS: Record<NonNullable<UnusedThing['kept']>, string> = {
+const REASONS: Record<NonNullable<ListedThing['kept']>, string> = {
   platform: 'the platform runs it',
   publisher: 'publishes an event, and extensions may subscribe',
   external: 'extensions may call it: [External]',
@@ -44,7 +41,7 @@ export class UnusedView implements vscode.TreeDataProvider<Node>, vscode.Disposa
   readonly onDidChangeTreeData = this.changed.event;
   private readonly view: vscode.TreeView<Node>;
   private readonly commands: vscode.Disposable[];
-  private things: UnusedThing[] = [];
+  private things: ListedThing[] = [];
   private files: string[] = [];
   private searchedAt = '';
   private filter = '';
@@ -162,7 +159,7 @@ export class UnusedView implements vscode.TreeDataProvider<Node>, vscode.Disposa
     return item;
   }
 
-  private partItem(thing: UnusedThing): vscode.TreeItem {
+  private partItem(thing: ListedThing): vscode.TreeItem {
     const { kind, id, name } = thing;
     const item = new vscode.TreeItem(kind === 'field' ? `${id} ${name}` : name);
     item.description = reasonOf(thing) ?? kind;
@@ -171,7 +168,7 @@ export class UnusedView implements vscode.TreeDataProvider<Node>, vscode.Disposa
     return item;
   }
 
-  private openCommand({ file, line, character, length }: UnusedThing): vscode.Command {
+  private openCommand({ file, line, character, length }: ListedThing): vscode.Command {
     const selection = new vscode.Range(line, character, line, character + length);
     return {
       title: 'Open',
@@ -192,4 +189,4 @@ function branchItem({ branch, count }: UnusedBranch, isFiltered: boolean): vscod
   return item;
 }
 
-const reasonOf = ({ kept }: UnusedThing): string | undefined => kept && REASONS[kept];
+const reasonOf = ({ kept }: ListedThing): string | undefined => kept && REASONS[kept];

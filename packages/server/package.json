@@ -1,4 +1,5 @@
 {
   "name": "@cal/server", "version": "0.1.0", "private": true, "license": "AGPL-3.0-or-later", "type": "module",
+  "exports": { "./protocol": "./src/protocol.ts" },
   "dependencies": { "@cal/core": "0.1.0", "@cal/workspace": "0.1.0", "vscode-languageserver": "11.0.2", "vscode-languageserver-textdocument": "1.0.16" }
 }

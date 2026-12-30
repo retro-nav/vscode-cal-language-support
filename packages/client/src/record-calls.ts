@@ -1,21 +1,9 @@
 import * as vscode from 'vscode';
+import type { RecordCall, RecordCallsAnswer } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
-import { type Place, openPlace, relativePath } from './places.ts';
+import { openPlace, relativePath } from './places.ts';
 
-interface RecordCall {
-  place: Place;
-  name: string;
-  does: string;
-  row: string;
-  temporary: boolean;
-  object: string;
-  function?: string;
-}
-interface RecordCallsAnswer {
-  table: string;
-  calls: RecordCall[];
-}
-type CallItem = vscode.QuickPickItem & { place?: Place };
+type CallItem = vscode.QuickPickItem & { place?: RecordCall['place'] };
 
 const GROUPS = [
   { does: 'insert', title: 'Insert' },

@@ -1,10 +1,6 @@
 import * as vscode from 'vscode';
+import type { CreatedRuleFile } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
-
-interface CreatedRuleFile {
-  uri: string;
-  isNew: boolean;
-}
 
 /** Writes `cal-rules.json` with every rule in it, and opens it; one that exists is only opened (F-RUL-3). */
 export async function setUpRules(client: LanguageClient) {

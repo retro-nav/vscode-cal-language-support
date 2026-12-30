@@ -12,18 +12,12 @@ import {
 } from '@cal/core';
 import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside } from '@cal/workspace';
 import { type Connection, type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
+import type { CreatedRuleFile } from '../protocol.ts';
 import { uriOf } from '../search/location.ts';
 import { type FileContent, contentOf, projectFileIn, toDiagnostic } from './project-file.ts';
 
 /** What stands in a rule file, or why it cannot count. */
 type Content = FileContent | { misspelt: true };
-
-/** The answer to who wants a rule file. */
-export interface CreatedRuleFile {
-  uri: string;
-  /** False when there was one already; nobody has touched it. */
-  isNew: boolean;
-}
 
 /**
  * The rule file of the workspace, as it is saved, so that the editor judges like the build server (F-RUL-2). Its mistakes are marked in it,

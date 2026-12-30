@@ -1,13 +1,14 @@
 // The filter and the tree of the list of unused code (specs/006: G9, F-USE-1, F-USE-2).
 import { expect, test } from 'vitest';
-import { type UnusedThing, readFilter } from '../src/unused-filter.ts';
+import type { ListedThing } from '@cal/server/protocol';
+import { readFilter } from '../src/unused-filter.ts';
 import { treeOf } from '../src/unused-tree.ts';
 
 const place = { file: 0, line: 0, character: 0, length: 1, isOurs: true };
 const post = { type: 'Codeunit', id: 50001, name: 'Sales-Post' };
 const boat = { type: 'Table', id: 37, name: 'Boat' };
 const harbour = { type: 'Codeunit', id: 60000, name: 'Harbour' };
-const THINGS: UnusedThing[] = [
+const THINGS: ListedThing[] = [
   { ...place, kind: 'object', object: harbour, id: 60000, name: 'Harbour', state: 'named only' },
   { ...place, kind: 'function', object: post, name: 'Check', state: 'unnamed' },
   { ...place, kind: 'function', object: post, name: 'OnPosted', state: 'unnamed', kept: 'publisher' },

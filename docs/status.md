@@ -17,10 +17,10 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | Meaning of names | `packages/core/src`: `declarations/` (what objects declare), `meaning/scopes/` (what each piece of code sees), `meaning/binding/` (code and properties); `meaning/meanings.ts` answers for all features | code, expressions, formulas, relations, links and views; arguments of attributes too |
 | Index of the workspace | `packages/workspace/src/` | reads in threads, several of them in one large file; follows files and folders; unsaved text wins; `cache.ts` keeps what it found for the next session |
 | Code rules | `packages/core/src/features/rules/` (the file, and where a rule counts), `features/rules/code-rules.ts` (their list); what belongs to the language is in `features/checks`, which may not import them; both meet in `features/reported` | 19 rules, off without `cal-rules.json` ([005](../specs/005-project-checks.md#the-rule-file)) |
-| Unused code | `packages/core/src/features/unused/`, `session/unused-search.ts` in the server, `unused-view.ts` in the client | three rules, and a list with a filter ([006](../specs/006-unused-and-untranslated.md)) |
+| Unused code | `packages/core/src/features/unused/`, `session/unused-search.ts` and `unused-after-check.ts` in the server, `unused-view.ts` in the client | three rules, and a list with a filter ([006](../specs/006-unused-and-untranslated.md)) |
 | Baseline | `packages/core/src/features/baseline/` | what a project accepts is known by object, place, rule and code; open documents leave it out |
 | Command line | `packages/check/` | `cal-check` checks a project by its rule file and baseline, and writes six kinds of [reports](cal-check.md); delivered as an image |
-| Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/` | `main.ts` only puts them together |
+| Requests of the editor | `packages/server/src`: `session/`, and one module per group of requests in `handlers/`; `protocol.ts` has the types of our own messages | `main.ts` only puts them together; the client takes the types from `@cal/server/protocol` |
 | Test cases | [`conformance/`](../conformance/README.md) | 331 cases written; `conformance-check` fails when a rule named in the specs of milestones 1 to 6 has none, unless the spec says why |
 | Ways of working | [`AGENTS.md`](../AGENTS.md#ways-of-working), `.claude/` | 2 agents, 5 skills, permission rules; `conformance-check` checks cases and looks for copied code |
 | Other tools and lessons | [`docs/research/`](research/tooling-inventory.md) | features, comparison with other languages, engineering lessons |
@@ -229,7 +229,7 @@ Open, and accepted unless the owner says otherwise:
 
 ## Audit of milestone 6
 
-On 2026-12-30: **ready**, but for the pipeline: the branch is not pushed, so nothing of it has run on Windows and Mac.
+On 2026-12-30: **ready**, but for the pipeline: that runs only for a pull request and for `main`, so nothing of it has run on Windows and Mac.
 
 Each requirement (F-USE-1 to 3, F-TRN-1) and each row of the [acceptance table](../specs/006-unused-and-untranslated.md#acceptance) has a named test, a case or a check: G10 `corpus-unused`, G11 `product-binding`, G13 the cases of DCL-017, G15 `speed-check` and `speed-index`, G16 `corpus-editor`. All 29 rules in scope have a case or a reason. On the final code all tests, the corpus checks for problems, properties, names, fixes, unused code and the editor, the CRONUS checks `product-binding`, `product-types` and `product-evidence`, `test-vscode` and `check-image` found nothing wrong. `corpus-declarations`, `corpus-completion` and `corpus-rename` ran before the last corrections, which do not touch what they look at. `speed-index` ran before them too.
 
@@ -249,6 +249,16 @@ Open, and accepted unless the owner says otherwise:
 - With half a million unused things one key waits up to 7 s at the end of the search, and it takes 3.8 GB. Those files are generated; no real project is known to come near.
 - How often a real, whole project gets a false finding is not known: nobody has tried one.
 - The corrections after the last review are tested, not reviewed again.
+
+Afterwards the whole repository was looked through once more, not only milestone 6. Five things were corrected; the first three were reproduced before:
+
+| Found | Now |
+| --- | --- |
+| a rename could write letters into an open file that its code page lacks (`Łódź` in cp850); only closed files were checked | refused, and the letters are named. The client checks it, because only it knows in which encoding a document will be saved |
+| `cal-baseline.json` was written over the old one, so a full disk left half a file | the new text stands beside it as `cal-baseline.json.new` until it is complete, then takes its place |
+| a file that ended its thread took up to 39 others with it, and three such files ended the whole check | a new thread reads the others. After 20 lost threads the rest is named as not read |
+| the types of our messages stood in the server and again in the client, and one had drifted apart | they stand once, in `packages/server/src/protocol.ts` |
+| `ProjectCheck` also ran the search for unused code after a check | a class of its own does, `UnusedAfterCheck` |
 
 ## Next steps
 

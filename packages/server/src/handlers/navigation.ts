@@ -1,5 +1,6 @@
 import { findObject } from '@cal/core';
 import type { CancellationToken } from 'vscode-languageserver/node';
+import type { ObjectsAnswer } from '../protocol.ts';
 import {
   functionLocation,
   declarationLocations,
@@ -75,7 +76,7 @@ function registerSearch(session: Session) {
     return token.isCancellationRequested ? [] : (await find(query, true, token)).map(symbolInformation);
   });
   /** For *Go to object* (F-WSP-6). */
-  connection.onRequest('cal/objects', async ({ query }: { query: string }, token) => {
+  connection.onRequest('cal/objects', async ({ query }: { query: string }, token): Promise<ObjectsAnswer> => {
     const complete = await session.index.ready(0);
     const hits = await find(query, false, token);
     return {

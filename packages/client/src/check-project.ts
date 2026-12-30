@@ -1,25 +1,6 @@
 import * as vscode from 'vscode';
+import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
-
-interface CheckSummary {
-  check: number;
-  folder?: string;
-  files: number;
-  isNew: { error: number; warning: number; hint: number };
-  hidden: number;
-  accepted: number;
-  unneeded: number;
-  failed: number;
-  isOutdated: boolean;
-  hasRules: boolean;
-  isSearchingUnused: boolean;
-}
-type CheckAnswer =
-  { outcome: 'checked'; summary: CheckSummary } | { outcome: 'stopped' } | { outcome: 'notAble'; reason: string };
-type UnusedNews =
-  { outcome: 'found'; check: number; isNew: number; unneeded: number } | { outcome: 'notAble'; reason: string };
-type ChangeAnswer =
-  { outcome: 'changed'; before: number; after: number; unseen: number } | { outcome: 'notAble'; reason: string };
 
 const SHOW = 'Show Problems';
 const ACCEPT = 'Accept What Is New';

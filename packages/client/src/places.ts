@@ -1,27 +1,13 @@
 import * as vscode from 'vscode';
-import type { LanguageClient } from 'vscode-languageclient/node';
+import type { LanguageClient, Location, Position, Range } from 'vscode-languageclient/node';
 
-/** Positions, ranges and places as the server sends them. */
-export interface PlainPosition {
-  line: number;
-  character: number;
-}
-export interface PlainRange {
-  start: PlainPosition;
-  end: PlainPosition;
-}
-export interface Place {
-  uri: string;
-  range: PlainRange;
-}
-
-const positionOf = ({ line, character }: PlainPosition) => new vscode.Position(line, character);
-const rangeOf = ({ start, end }: PlainRange) => new vscode.Range(positionOf(start), positionOf(end));
+const positionOf = ({ line, character }: Position) => new vscode.Position(line, character);
+const rangeOf = ({ start, end }: Range) => new vscode.Range(positionOf(start), positionOf(end));
 
 const NOTHING = 'Nothing in this workspace';
 
 /** What a lens leads to: one place is opened, several are listed. */
-export async function showPlaces(uri: string, from: PlainPosition, places: Place[], whenNone = NOTHING) {
+export async function showPlaces(uri: string, from: Position, places: Location[], whenNone = NOTHING) {
   await vscode.commands.executeCommand(
     'editor.action.goToLocations',
     vscode.Uri.parse(uri),
@@ -33,8 +19,8 @@ export async function showPlaces(uri: string, from: PlainPosition, places: Place
 }
 
 /** The list behind a number of uses, searched when somebody asks for it. */
-export async function showUses(client: LanguageClient, uri: string, at: PlainPosition, whenNone?: string) {
-  const places = await client.sendRequest<Place[] | null>('textDocument/references', {
+export async function showUses(client: LanguageClient, uri: string, at: Position, whenNone?: string) {
+  const places = await client.sendRequest<Location[] | null>('textDocument/references', {
     textDocument: { uri },
     position: at,
     context: { includeDeclaration: false },
@@ -42,7 +28,7 @@ export async function showUses(client: LanguageClient, uri: string, at: PlainPos
   await showPlaces(uri, at, places ?? [], whenNone);
 }
 
-export async function openPlace({ uri, range }: Place) {
+export async function openPlace({ uri, range }: Location) {
   const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
   await vscode.window.showTextDocument(document, { selection: rangeOf(range) });
 }

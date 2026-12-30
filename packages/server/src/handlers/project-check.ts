@@ -1,6 +1,5 @@
 import type { BaselineChange } from '@cal/workspace';
-import type { ChangeAnswer, CheckAnswer } from '../session/project-check.ts';
-import type { UnusedAnswer } from '../session/unused-search.ts';
+import type { ChangeAnswer, CheckAnswer, UnusedAnswer } from '../protocol.ts';
 import type { Session } from '../session/session.ts';
 import { projectFilesChanged } from './settings.ts';
 

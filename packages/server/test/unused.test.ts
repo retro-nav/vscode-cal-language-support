@@ -5,8 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { CodeAction, ProtocolConnection, PublishDiagnosticsParams } from 'vscode-languageserver/node';
 import { run } from '../../check/src/run.ts';
-import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '../src/session/project-check.ts';
-import type { UnusedAnswer } from '../src/session/unused-search.ts';
+import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedAnswer, UnusedNews } from '../src/protocol.ts';
 import {
   CHECKER,
   SEEKER,

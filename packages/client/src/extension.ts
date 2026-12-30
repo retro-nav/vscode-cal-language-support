@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
-import { LanguageClient, TransportKind } from 'vscode-languageclient/node';
+import { LanguageClient, type Position, TransportKind } from 'vscode-languageclient/node';
 import { checkAgain, documentOpened, useProjectEncoding } from './encoding.ts';
 import { goToObject } from './go-to-object.ts';
 import { warnAboutOtherOwner } from './other-owners.ts';
-import { type PlainPosition, showPlaces, showUses } from './places.ts';
+import { showPlaces, showUses } from './places.ts';
 import { checkProject, tellAboutUnused } from './check-project.ts';
 import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
@@ -27,7 +27,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', (query?: unknown) => goToObject(started, query)),
     vscode.commands.registerCommand('cal.showPlaces', showPlaces),
-    vscode.commands.registerCommand('cal.showUses', (uri: string, at: PlainPosition, whenNone?: string) =>
+    vscode.commands.registerCommand('cal.showUses', (uri: string, at: Position, whenNone?: string) =>
       showUses(started, uri, at, whenNone),
     ),
     vscode.commands.registerCommand('cal.recordCalls', () => recordCalls(started)),

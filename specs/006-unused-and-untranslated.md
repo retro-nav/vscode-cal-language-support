@@ -75,7 +75,7 @@ Each of these goes through `cal-rule` before code relies on it.
 | --- | --- | --- |
 | What does a text constant without a language mean? | the help, and compiled code | silent |
 | Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | a reason to keep |
-| How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | read it as described; an item that is not understood keeps every object whose number stands in it |
+| How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | **Settled as far as it can be:** read as described, so that hover, references and lenses know these uses (case of OBJ-070). No real file was found. An item that is not understood keeps every object whose number stands in it |
 
 ## Acceptance
 
@@ -121,7 +121,6 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 | RES-031 | not built yet: steps 4 to 6 |
 | RES-032 | says what the message and the list have to tell |
 | RES-033 | says what to do in doubt; G5 shows it |
-| OBJ-070 | not built yet: step 3 |
 | SEM-054 | only a reason to keep a field: step 5 |
 | SEM-101 | is measured on real code (G10, G11) |
 

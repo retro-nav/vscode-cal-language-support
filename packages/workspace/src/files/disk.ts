@@ -15,10 +15,9 @@ export function withFile<T>(
   path: string,
   use: (size: number, read: Reader) => { now: Iterable<T> } | { later: Iterable<T> },
 ): Iterable<T> | undefined {
-  const file = openSync(path, 'r');
+  const { file, size } = openFile(path);
   let later: Iterable<T> | undefined;
   try {
-    const { size } = fstatSync(file);
     const read: Reader = (from, to) => readBytes(file, from, to);
     if (!/\.cal$/i.test(path) && !beginsLikeCal(read(0, Math.min(size, HEAD)))) {
       return undefined;
@@ -41,12 +40,27 @@ const SEARCHED = 1 << 16;
 
 /** Whether a file that is no C/AL was meant to be some. */
 export function hasObjectBelow(path: string): boolean {
-  const file = openSync(path, 'r');
+  const { file, size } = openFile(path);
   try {
-    const head = readBytes(file, 0, Math.min(fstatSync(file).size, SEARCHED));
+    const head = readBytes(file, 0, Math.min(size, SEARCHED));
     return hasLaterObject(decode(head, detectEncoding(head).encoding));
   } finally {
     closeSync(file);
+  }
+}
+
+/** Windows opens a folder too, and says that it has 0 bytes: it would count as an empty file. */
+function openFile(path: string): { file: number; size: number } {
+  const file = openSync(path, 'r');
+  try {
+    const stats = fstatSync(file);
+    if (!stats.isFile()) {
+      throw new Error('it is not a file');
+    }
+    return { file, size: stats.size };
+  } catch (error) {
+    closeSync(file);
+    throw error;
   }
 }
 

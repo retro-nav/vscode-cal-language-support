@@ -148,15 +148,25 @@ test('E14: findings in a file of 16 MB and more, which several threads share, ha
 
 test('E9: a file that cannot be read is named, with the reason, and the others are checked', async () => {
   const { found, failed } = await checked(
-    { 'boat.txt': table('Sail'), 'a.cal': table('Go'), 'b.txt': caller(50002, '      Boat.Nothing(;\n') },
+    {
+      'boat.txt': table('Sail'),
+      'a.cal': table('Go'),
+      'b.txt': caller(50002, '      Boat.Nothing(;\n'),
+      'notes.txt': 'No C/AL',
+    },
     {
       change: (folder) => {
-        rmSync(join(folder, 'a.cal'));
-        mkdirSync(join(folder, 'a.cal'));
+        for (const name of ['a.cal', 'notes.txt']) {
+          rmSync(join(folder, name));
+          mkdirSync(join(folder, name));
+        }
       },
     },
   );
-  expect(failed).toEqual([{ file: 'a.cal', reason: expect.stringMatching(/EISDIR|EPERM|EACCES/) }]);
+  expect(failed).toEqual([
+    { file: 'a.cal', reason: expect.stringContaining('it is not a file') },
+    { file: 'notes.txt', reason: expect.stringContaining('it is not a file') },
+  ]);
   expect(found).not.toEqual([]);
 });
 

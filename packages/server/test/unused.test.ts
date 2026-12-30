@@ -5,10 +5,11 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { ProtocolConnection, PublishDiagnosticsParams } from 'vscode-languageserver/node';
 import { run } from '../../check/src/run.ts';
-import type { ChangeAnswer, CheckAnswer, CheckSummary } from '../src/session/project-check.ts';
+import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '../src/session/project-check.ts';
 import type { UnusedAnswer } from '../src/session/unused-search.ts';
 import {
   CHECKER,
+  SEEKER,
   WORKER,
   connectEditor,
   initialize,
@@ -44,6 +45,7 @@ const FILES = {
 
 let folder = '';
 let editor: ProtocolConnection;
+let news: UnusedNews[] = [];
 const published = new Map<string, PublishDiagnosticsParams>();
 const uri = (name: string) => pathToFileURL(join(folder, name)).href;
 const shown = (name: string) => published.get(uri(name))?.diagnostics ?? [];
@@ -55,22 +57,26 @@ const unused = (name: string) =>
 beforeEach(() => {
   folder = makeTemporaryFolder();
   published.clear();
+  news = [];
 });
 afterEach(() => {
   editor.dispose();
   removeFolder(folder);
 });
 
-async function start(files: Record<string, string>) {
+async function start(files: Record<string, string>, capabilities: object = {}) {
   for (const [name, text] of Object.entries(files)) {
     writeFileSync(join(folder, name), text);
   }
-  editor = connectEditor();
+  editor = connectEditor(SEEKER, 0);
   editor.onNotification('textDocument/publishDiagnostics', (params: PublishDiagnosticsParams) => {
     published.set(params.uri, params);
   });
+  editor.onNotification('cal/project/unusedSearched', (told: UnusedNews) => {
+    news.push(told);
+  });
   editor.listen();
-  await initialize(editor, [folder]);
+  await initialize(editor, [folder], capabilities);
   await editor.sendNotification('initialized', {});
   await waitUntilRead(editor);
 }
@@ -97,6 +103,7 @@ const onBuildServer = () =>
     say: () => {},
   });
 const WITHOUT_CALL = { ...FILES, 'a.cal': codeunit(50000, 'Start', '', '    [External]\n') };
+const OFF = '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }';
 /** Without the call the variable of both is unused, which every file says about itself. */
 const VARIABLES = 2;
 
@@ -164,6 +171,77 @@ test('RES-030: in an open document it stays, moves with the text, and goes when 
   await expect.poll(() => unused('b.cal')).toEqual(['6:15 unused-function']);
   await save('b.cal', text.replace('{', '\r\n{'));
   await expect.poll(() => unused('b.cal')).toEqual([]);
+});
+
+test('F-RUL-8: who has checked is told when unused code is new, or accepted for nothing', async () => {
+  await start(WITHOUT_CALL);
+  const { check: number } = await check();
+  await expect.poll(() => news).toEqual([{ outcome: 'found', check: number, isNew: 1, unneeded: 0 }]);
+  await change('accept', number);
+  await save('a.cal', FILES['a.cal']);
+  news = [];
+  const { check: next } = await check();
+  await expect.poll(() => news).toEqual([{ outcome: 'found', check: next, isNew: 0, unneeded: 1 }]);
+});
+
+test('RES-030: the search goes on when the user stops accepting', async () => {
+  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
+  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) }, { window: { workDoneProgress: true } });
+  let isAccepting = false;
+  editor.onRequest('window/workDoneProgress/create', () => null);
+  editor.onNotification('$/progress', ({ token, value }: { token: string; value: { kind: string } }) => {
+    if (isAccepting && value.kind === 'begin') {
+      void editor.sendNotification('window/workDoneProgress/cancel', { token });
+    }
+  });
+  const { check: number } = await check();
+  isAccepting = true;
+  expect(await change('accept', number)).toEqual({ outcome: 'stopped' });
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});
+
+test('Q-COR-5: accepted unused code is unneeded when its rules are off, as on the build server', async () => {
+  await start(WITHOUT_CALL);
+  await change('accept', (await check()).check);
+  await save('cal-rules.json', OFF);
+  expect(await check()).toMatchObject({ unneeded: 1, isSearchingUnused: false });
+});
+
+test('RES-033, SEM-100: what is used again is not faded in an open document, although it was accepted', async () => {
+  await start(WITHOUT_CALL);
+  await change('accept', (await check()).check);
+  await openDocument(editor, uri('b.cal'), WITHOUT_CALL['b.cal']);
+  await save('a.cal', FILES['a.cal']);
+  await check();
+  await expect.poll(() => news.length).toBe(1);
+  await save('cal-baseline.json', '{ "version": 1, "accepted": {} }');
+  await list(); // a round trip, after everything was published
+  expect(unused('b.cal')).toEqual([]);
+});
+
+test('RES-033: a file that arrives while the search runs counts', async () => {
+  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
+  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) });
+  const running = list();
+  await new Promise((next) => setTimeout(next, 150));
+  writeFileSync(join(folder, 'c.cal'), codeunit(50002, 'Go', CALL));
+  const answer = await running;
+  expect(answer.outcome === 'found' && answer.things.map(({ name }) => name)).not.toContain('Moor');
+});
+
+test('RES-030: a change of the settings leaves it where the text has moved it', async () => {
+  await start(WITHOUT_CALL);
+  await openDocument(editor, uri('b.cal'), WITHOUT_CALL['b.cal']);
+  await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+  const at = { line: 1, character: 0 };
+  await editor.sendNotification('textDocument/didChange', {
+    textDocument: { uri: uri('b.cal'), version: 2 },
+    contentChanges: [{ range: { start: at, end: at }, text: '\r\n' }],
+  });
+  await editor.sendNotification('workspace/didChangeConfiguration', { settings: { cal: {} } });
+  await list();
+  expect(unused('b.cal')).toEqual(['6:15 unused-function']);
 });
 
 test('RES-030: it is there when its file is opened, and once', async () => {

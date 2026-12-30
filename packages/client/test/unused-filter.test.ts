@@ -43,12 +43,19 @@ test.each([
   ['unnamed', ['Check', 'Boat', 'Mast Height', 'PostBoat']],
   ['named', ['Harbour']],
   ['kept', ['OnPosted']],
+  ['<>kept codeunit', ['Harbour', 'Check', 'PostBoat']],
+  ['table|report', ['Boat', 'Mast Height']],
+  ['<>table', ['Harbour', 'Check', 'OnPosted', 'PostBoat']],
+  ['field|kept', ['OnPosted', 'Mast Height']],
+  ['"mast height"|check', ['Check', 'Mast Height']],
+  ['<>"mast height" table', ['Boat']],
+  ['*post* *boat*', ['PostBoat']],
   ['codeunit unnamed <>60000 function', ['Check']],
 ])('G9, F-USE-2: %s', (written, names) => {
   expect(shown(written)).toEqual(names);
 });
 
-test.each(['5..6..7', '>=50000', '50000..x', '..', '1||2', '<>', '"mast'])(
+test.each(['5..6..7', '>=50000', '50000..x', '..', '1||2', '|', 'post|', '<>', '"mast', '*post*&*sales*', '=5'])(
   'F-USE-2: what is no filter is said and not taken for a name: %s',
   (written) => {
     expect(typeof readFilter(written)).toBe('string');

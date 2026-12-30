@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   type FindingKey,
   type Severity,
-  foldCase,
   isAboutProject,
   isReportedCode,
   isRuleCode,
@@ -31,6 +30,8 @@ import type { Diagnostic } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
 import { candidateFor, limited } from './diagnostics.ts';
 import type { FoundProblem, OpenDocument } from './open-document.ts';
+import { unusedInDocument } from './unused-in-document.ts';
+import { reasonFor } from './unused-search.ts';
 import { longWork } from './progress.ts';
 import type { Session } from './session.ts';
 
@@ -69,6 +70,9 @@ interface ChangedBaseline {
   /** So much code that nothing uses was found only now, and nobody has seen it before. */
   unseen: number;
 }
+/** What the search for unused code has found after a check, for whoever was told about that. */
+export type UnusedNews =
+  { outcome: 'found'; check: number; isNew: number; unneeded: number } | { outcome: 'notAble'; reason: string };
 export type CheckAnswer = { outcome: 'checked'; summary: CheckSummary } | Stopped | NotAble;
 export type ChangeAnswer = ChangedBaseline | Stopped | NotAble;
 
@@ -79,6 +83,7 @@ interface Judged {
 /** What somebody was told, to know it again. */
 interface Told {
   check: number;
+  project: Project;
   /** Another one when anything else was found, or the baseline is another one. */
   signature: string;
   /** The same for what nothing uses, as soon as that is known. */
@@ -111,8 +116,8 @@ export class ProjectCheck {
   private found: Findings = new Map();
   private isNew: Findings = new Map();
   private unneeded = 0;
-  /** What nothing uses stands among what was found. */
-  private isUnusedKnown = false;
+  /** What nothing uses is not among what was found, although a rule asks for it. */
+  private isUnusedMissing = false;
   private stamps: FoundInProject['stamps'] = new Map();
   /** Files that changed since they were checked. What was found there is not shown, but still counts for what is new elsewhere. */
   private readonly old = new Set<string>();
@@ -131,16 +136,14 @@ export class ProjectCheck {
     }
     const { project, found } = judged;
     const { console } = this.session.connection;
-    this.told = { check: this.run, signature: signatureOf(project, keysOf(found)) };
+    this.told = { check: this.run, project, signature: signatureOf(project, keysOf(found)) };
     for (const [file, reason] of found.failed) {
       console.warn(`Not checked: ${file}: ${reason}`);
     }
-    this.take(found);
+    this.take(judged);
     const isSearchingUnused = wantsUnused(project.settings) && !found.failed.size;
     if (isSearchingUnused) {
-      this.addUnused(project, this.told).catch((error) =>
-        console.error(`The search for unused code failed: ${error instanceof Error ? error.stack : error}`),
-      );
+      this.addUnusedLater(this.told);
     }
     return { outcome: 'checked', summary: { ...this.summary(judged), isSearchingUnused } };
   }
@@ -150,9 +153,15 @@ export class ProjectCheck {
     if (this.told?.check !== check) {
       return notAble('This check is not the last one, or the rules have changed since. Check the project again first.');
     }
-    const { signature, unused } = this.told;
-    const judged = await this.judge({ uses: true });
+    const { told } = this;
+    const { signature, unused } = told;
+    const answer = this.judge({ uses: true });
+    const { run } = this;
+    const judged = await answer;
     if ('outcome' in judged) {
+      if (run === this.run && this.isUnusedMissing) {
+        this.addUnusedLater(told); // this check has ended the search
+      }
       return judged;
     }
     const { project, found } = judged;
@@ -174,7 +183,7 @@ export class ProjectCheck {
     const fresh = project.baseline.compare(ofUnused).isNew.filter(Boolean).length;
     const unseen = unused === undefined && change === 'accept' ? fresh : 0;
     const changed = changedBaseline(project, change, keys);
-    this.take(found);
+    this.take(judged);
     if (!changed) {
       return { outcome: 'changed', before, after: before, unseen };
     }
@@ -206,6 +215,7 @@ export class ProjectCheck {
     this.found = new Map();
     this.isNew = new Map();
     this.publish(files);
+    this.publish(this.openFiles());
   }
 
   stop() {
@@ -241,22 +251,12 @@ export class ProjectCheck {
 
   /** What nothing in the project uses. No document can say it about itself, so it stays while the document is open, until that is saved. */
   unusedIn(document: OpenDocument): FoundProblem[] {
-    return this.shownIn(this.found, document.uri).flatMap((finding) => {
-      const { code, details, severity, key } = finding;
-      const range = rangeOf(finding);
-      const start = document.offset(range.start);
-      const end = document.offset(range.end);
-      // Text that is not saved may have moved it.
-      const isThere = foldCase(document.doc.text.slice(start, end)).includes(key.text);
-      return isReportedCode(code) && isAboutProject(code) && isThere
-        ? [{ code, details, severity, key, start, end }]
-        : [];
-    });
+    return unusedInDocument(document, this.shownIn(this.found, document.uri));
   }
 
-  private take(found: FoundInProject) {
+  private take({ project, found }: Judged) {
     this.found = new Map(found.files.map(({ file, findings }) => [file, findings]));
-    this.isUnusedKnown = found.unused !== undefined;
+    this.isUnusedMissing = found.unused === undefined && wantsUnused(project.settings);
     this.stamps = found.stamps;
     this.old.clear();
     this.hide(changedFiles(found, this.changed));
@@ -264,18 +264,36 @@ export class ProjectCheck {
   }
 
   /** In a pass of its own, because nobody should wait for it. */
-  private async addUnused(project: Project, told: Told) {
+  private addUnusedLater(told: Told) {
+    const { console } = this.session.connection;
+    this.addUnused(told).catch((error) =>
+      console.error(`The search for unused code failed: ${error instanceof Error ? error.stack : error}`),
+    );
+  }
+
+  private async addUnused(told: Told) {
     const { run } = this;
-    const { unusedSearch } = this.session;
-    const { unused } = await unusedSearch.find(project, { stopped: () => run !== this.run, progress: () => {} });
-    if (run !== this.run || !unused) {
+    const { project, check } = told;
+    const { unusedSearch, baselineFile, connection } = this.session;
+    const asker = { stopped: () => run !== this.run, progress: () => {} };
+    const { unused, failed } = await unusedSearch.find(project, asker);
+    if (run !== this.run) {
+      return;
+    }
+    const tell = (news: UnusedNews) => void connection.sendNotification('cal/project/unusedSearched', news);
+    if (!unused) {
+      tell({ outcome: 'notAble', reason: reasonFor(failed) });
       return;
     }
     const files = [...this.found].map(([file, findings]) => ({ file, findings: [...findings] }));
     this.found = new Map(withUnused(files, unused).map(({ file, findings }) => [file, findings]));
-    this.isUnusedKnown = true;
-    told.unused = signatureOf(project, keysOf({ files: withUnused([], unused) })); // in the order of every other search
+    this.isUnusedMissing = false;
+    const keys = keysOf({ files: withUnused([], unused) }); // in the order of every other search
+    told.unused = signatureOf(project, keys);
     this.compare();
+    const isNew = baselineFile.accepted.compare(keys).isNew.filter(Boolean).length;
+    const unneeded = baselineFile.accepted.countOf(isAboutProject) - (keys.length - isNew);
+    tell({ outcome: 'found', check, isNew, unneeded });
   }
 
   private shownIn(findings: Findings, uri: string): readonly Finding[] {
@@ -315,9 +333,12 @@ export class ProjectCheck {
       ({ file }) => file,
     );
     this.isNew = new Map([...fresh].map(([file, items]) => [file, items.map(({ finding }) => finding)]));
-    this.unneeded = unneeded - (this.isUnusedKnown ? 0 : accepted.countOf(isAboutProject));
-    this.publish(new Set([...before.keys(), ...this.isNew.keys()]));
+    this.unneeded = unneeded - (this.isUnusedMissing ? accepted.countOf(isAboutProject) : 0);
+    // An open document also has what was accepted, so it may need another look.
+    this.publish(new Set([...before.keys(), ...this.isNew.keys(), ...this.openFiles()]));
   }
+
+  private openFiles = () => [...this.session.documents.keys()].map(fileOf);
 
   private hide(files: readonly string[]) {
     for (const file of files) {

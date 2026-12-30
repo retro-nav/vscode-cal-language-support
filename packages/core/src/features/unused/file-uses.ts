@@ -1,4 +1,5 @@
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
+import { textConstant } from '../../declarations/constant.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import type { Binding, Bound } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
@@ -66,7 +67,6 @@ const NO_LITERALS = new Set<number>([
   SyntaxKind.DeclarationNumber,
   SyntaxKind.DocumentationTrigger,
   SyntaxKind.LanguageList,
-  SyntaxKind.TextConst,
 ]);
 
 /** Notes what a document declares, and what it uses. */
@@ -310,7 +310,11 @@ class FileUsesReader {
     for (let place = waiting.pop(); place; place = waiting.pop()) {
       const { kind, children } = place.node;
       if (kind === SyntaxKind.ObjectDecl && this.isUnread(place)) {
-        this.noteWords(place);
+        this.noteWords(this.doc.slice(place));
+      } else if (kind === SyntaxKind.TextConst) {
+        for (const { text } of textConstant(this.doc, place)) {
+          this.noteNames(text);
+        }
       } else if (!children) {
         this.noteToken(place);
       } else if (!NO_LITERALS.has(kind) && !isLayout(this.doc, place)) {
@@ -322,7 +326,7 @@ class FileUsesReader {
   private noteToken(token: Placed) {
     switch (token.node.kind) {
       case SyntaxKind.Raw:
-        this.noteWords(token); // a section of older versions, or text outside of every object
+        this.noteWords(this.doc.slice(token)); // a section of older versions, or text outside of every object
         break;
       case SyntaxKind.String:
         this.noteString(token);
@@ -337,8 +341,13 @@ class FileUsesReader {
   private noteString(token: Placed) {
     const text = this.doc.slice(token).slice(1, -1).replaceAll("''", "'");
     this.noteNumbers(text);
+    this.noteNames(text);
+  }
+
+  /** A view names fields, and a whole text may name a function. Numbers in a caption mean nothing. */
+  private noteNames(text: string) {
     if (VIEW.test(text)) {
-      this.noteWords(token);
+      this.noteWords(text);
     }
     if (text && text.length <= LONGEST_NAME) {
       this.texts.add(foldCase(text));
@@ -350,8 +359,8 @@ class FileUsesReader {
   }
 
   /** Any of these may be a use. `Table50000` says the number of an object too. */
-  private noteWords(place: Placed) {
-    for (const word of foldCase(this.doc.slice(place)).match(WORDS) ?? []) {
+  private noteWords(text: string) {
+    for (const word of foldCase(text).match(WORDS) ?? []) {
       this.doubtful.add(word);
       const number = /\D(\d+)$/.exec(word)?.[1];
       if (number) {

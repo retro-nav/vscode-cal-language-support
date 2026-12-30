@@ -134,7 +134,8 @@ export class UnusedSearch {
   }
 }
 
-function reasonFor(failed: ReadonlyMap<string, string>): string {
+/** Why nothing can be called unused. */
+export function reasonFor(failed: ReadonlyMap<string, string>): string {
   const named = [...failed].slice(0, MOST_NAMED).map(([file, reason]) => `${file}: ${reason}`);
   const more = failed.size > MOST_NAMED ? ` and ${failed.size - MOST_NAMED} more` : '';
   return `Not every file could be read, and any of the others may use what seems unused. ${named.join('; ')}${more}`;

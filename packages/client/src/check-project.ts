@@ -16,6 +16,8 @@ interface CheckSummary {
 }
 type CheckAnswer =
   { outcome: 'checked'; summary: CheckSummary } | { outcome: 'stopped' } | { outcome: 'notAble'; reason: string };
+type UnusedNews =
+  { outcome: 'found'; check: number; isNew: number; unneeded: number } | { outcome: 'notAble'; reason: string };
 type ChangeAnswer =
   { outcome: 'changed'; before: number; after: number; unseen: number } | { outcome: 'notAble'; reason: string };
 
@@ -40,12 +42,38 @@ export async function checkProject(client: LanguageClient) {
   }
   const { summary } = answer;
   const choice = await vscode.window.showInformationMessage(wordsFor(summary), ...choicesFor(summary));
+  await follow(client, choice, summary.check);
+}
+
+/** The search for unused code is over, after the check: only who can do something about it is told. */
+export async function tellAboutUnused(client: LanguageClient, news: UnusedNews) {
+  if (news.outcome === 'notAble') {
+    void vscode.window.showWarningMessage(`C/AL: Nothing can be called unused. ${news.reason}`);
+    return;
+  }
+  const { check, isNew, unneeded } = news;
+  if (!isNew && !unneeded) {
+    return;
+  }
+  const words = [
+    isNew && `${counted(isNew, 'thing')} that nothing in this project uses ${isNew === 1 ? 'is' : 'are'} new.`,
+    unneeded && `${counted(unneeded, 'accepted one is', 'accepted ones are')} used now, or gone.`,
+  ];
+  const choice = await vscode.window.showInformationMessage(
+    `C/AL: ${words.filter(Boolean).join(' ')}`,
+    ...(isNew ? [SHOW, ACCEPT] : []),
+    ...(unneeded ? [UPDATE] : []),
+  );
+  await follow(client, choice, check);
+}
+
+async function follow(client: LanguageClient, choice: string | undefined, check: number) {
   if (choice === SHOW) {
     await vscode.commands.executeCommand('workbench.actions.view.problems');
   } else if (choice === AGAIN) {
     await checkProject(client);
   } else if (choice) {
-    await changeBaseline(client, { change: choice === ACCEPT ? 'accept' : 'update', check: summary.check });
+    await changeBaseline(client, { change: choice === ACCEPT ? 'accept' : 'update', check });
   }
 }
 

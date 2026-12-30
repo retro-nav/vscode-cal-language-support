@@ -3,7 +3,8 @@ import { sep } from 'node:path';
 import { type CheckSettings, type Unused, unusedFinding } from '@cal/core';
 import { type FileFindings, type Finding, type PlacedThing, checkFiles, inText } from '../checking/check-files.ts';
 import { isCalNow } from '../files/disk.ts';
-import { everyFile } from '../files/project-files.ts';
+import { listFiles } from '../files/folders.ts';
+import { type FileChoice, everyFile } from '../files/project-files.ts';
 import { Index } from '../index/workspace-index.ts';
 import type { WorkControl } from '../jobs/file-work.ts';
 import type { Stamp } from '../reading/worker.ts';
@@ -73,8 +74,10 @@ export async function searchProject(
     const found = await checkFiles(index, programs.checker, { settings, problems, uses }, control);
     const stamps = index.stampsOfFiles();
     const cal = new Set(index.paths());
+    // A new file may use what seems unused.
+    const arrived = uses ? await arrivedSince(stamps, folder, files ?? everyFile) : [];
     const failed = new Map([
-      ...(await changedSince(stamps))
+      ...[...(await changedSince(stamps)), ...arrived]
         .filter((path) => cal.has(path) || isCalNow(path))
         .map((path): [string, string] => [path, CHANGED]),
       ...found.failed,
@@ -127,6 +130,16 @@ export function isAsRead({ stamps }: Pick<FoundInProject, 'stamps'>, file: strin
 
 const fits = (stamp: Stamp | undefined, now: Stats | undefined) =>
   stamp ? now?.size === stamp.size && now.mtimeMs === stamp.time : !now?.isFile();
+
+async function arrivedSince(stamps: FoundInProject['stamps'], folder: string, choice: FileChoice): Promise<string[]> {
+  const files = await listFiles(folder, {
+    isWanted: () => true,
+    mayHold: (inner) => choice.mayHold(inner),
+    failed: () => {}, // the index has said so already
+    linkFound: () => {},
+  });
+  return (files ?? []).filter((file) => choice.accepts(file) && !stamps.has(file));
+}
 
 /** Files that are not as they were read. The editor may ask, so nothing waits for the disk (Q-PER-4). */
 async function changedSince(stamps: FoundInProject['stamps']): Promise<string[]> {

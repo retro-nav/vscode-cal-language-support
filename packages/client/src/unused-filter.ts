@@ -25,22 +25,26 @@ export function branchOf({ state, kept }: UnusedThing): Branch {
   return state === 'unnamed' ? 'unnamed' : 'named';
 }
 
-/** Parts are joined by blanks. A name with blanks stands in quotes. */
-const PARTS = /"[^"]*"|[^\s"]+/g;
-const NUMBER = /^(?:<>)?\d+$/;
+/** Parts are joined by blanks. What has blanks or signs of its own stands in quotes. */
+const PARTS = /(?:"[^"]*"|[^\s"])+/g;
+const ALTERNATIVES = /(?:"[^"]*"|[^|"])*/g;
+const NUMBER = /^\d+$/;
 const RANGE = /^(\d*)\.\.(\d*)$/;
 const OBJECT_TYPE = /^(table|page|report|codeunit|query|xmlport)$/;
 const KIND = /^(object|field|function)$/;
 const BRANCH = /^(unnamed|named|kept)$/;
 
-/** `50000..99999|37`, `<>0`, `*post*`, `table`, `field`, `kept`. All parts have to fit. A text says what cannot be understood. */
+/**
+ * `50000..99999|37`, `<>0`, `*post*`, `table|page`, `field`, `<>kept`. All parts have to fit, and one of the alternatives in each. A text
+ * says what cannot be understood: nobody may take it for a name that is not there.
+ */
 export function readFilter(written: string): UnusedFilter | string {
-  const filters: UnusedFilter[] = [];
   if ((written.match(/"/g)?.length ?? 0) % 2) {
     return 'A quote is not closed.';
   }
+  const filters: UnusedFilter[] = [];
   for (const part of written.match(PARTS) ?? []) {
-    const filter = part.startsWith('"') ? byName(part.slice(1, -1)) : readPart(part);
+    const filter = readPart(part);
     if (typeof filter === 'string') {
       return filter;
     }
@@ -50,15 +54,53 @@ export function readFilter(written: string): UnusedFilter | string {
 }
 
 function readPart(part: string): UnusedFilter | string {
-  const alternatives = part.split('|');
-  if (alternatives.every((one) => NUMBER.test(one) || (RANGE.test(one) && one !== '..'))) {
-    return byNumber(alternatives);
+  const alternatives: UnusedFilter[] = [];
+  for (const one of alternativesOf(part)) {
+    const isNot = one.startsWith('<>');
+    const filter = readOne(isNot ? one.slice(2) : one);
+    if (typeof filter === 'string') {
+      return filter;
+    }
+    alternatives.push(isNot ? (thing) => !filter(thing) : filter);
   }
-  if (/^(<>)?[\d.|]+$|^[<>=]+(?:\d|$)|\d\.\.|\.\.\d/.test(part)) {
-    return `'${part}' is no filter for numbers. Write 50000..99999, 37|38 or <>0.`;
+  return (thing) => alternatives.some((fits) => fits(thing));
+}
+
+/** At every `|` outside of quotes; an empty one stays, so that it is refused. */
+function alternativesOf(part: string): string[] {
+  const alternatives: string[] = [];
+  for (let at = 0; at <= part.length; at++) {
+    ALTERNATIVES.lastIndex = at;
+    const one = ALTERNATIVES.exec(part)?.[0] ?? '';
+    alternatives.push(one);
+    at += one.length;
   }
-  const word = part.toLowerCase();
-  return byWord(word) ?? byName(part);
+  return alternatives;
+}
+
+function readOne(one: string): UnusedFilter | string {
+  const quoted = /^"([^"]*)"$/.exec(one);
+  if (quoted) {
+    return byName(quoted[1]);
+  }
+  if (!one) {
+    return 'Something is missing beside | or <>.';
+  }
+  if (NUMBER.test(one)) {
+    return ({ object }) => object.id === Number(one);
+  }
+  const range = RANGE.exec(one);
+  if (range && one !== '..') {
+    const [from, to] = [Number(range[1]), range[2] ? Number(range[2]) : Infinity];
+    return ({ object: { id } }) => id >= from && id <= to;
+  }
+  if (/^[\d.]+$|\d\.\.|\.\.\d/.test(one)) {
+    return `'${one}' is no number. Write 50000..99999, 37|38 or <>0.`;
+  }
+  if (/[&<>="]/.test(one)) {
+    return `'${one}' is not understood. A blank joins two filters, and a name with signs stands in quotes.`;
+  }
+  return byWord(one.toLowerCase()) ?? byName(one);
 }
 
 function byWord(word: string): UnusedFilter | undefined {
@@ -71,31 +113,13 @@ function byWord(word: string): UnusedFilter | undefined {
   return BRANCH.test(word) ? (thing) => branchOf(thing) === word : undefined;
 }
 
-/** By the number of the object, as it stands in the list. */
-const byNumber =
-  (alternatives: string[]): UnusedFilter =>
-  ({ object }) =>
-    alternatives.some((one) => fitsNumber(object.id, one));
-
-function fitsNumber(id: number, one: string): boolean {
-  const range = RANGE.exec(one);
-  if (range) {
-    return id >= Number(range[1]) && id <= (range[2] ? Number(range[2]) : Infinity);
-  }
-  return one.startsWith('<>') ? id !== Number(one.slice(2)) : id === Number(one);
-}
-
-/** By the name of the thing or of its object, as NAV compares: `*` is any text, `?` any letter, and capitals only count for nothing. */
+/** By the name of the thing or of its object: `*` is any text and `?` any letter, and upper and lower case are the same. */
 function byName(written: string): UnusedFilter {
-  const alternatives = written.split('|').map((one) => {
-    const isNot = one.startsWith('<>');
-    const pattern = (isNot ? one.slice(2) : one)
-      .replace(/^@/, '')
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replaceAll('*', '.*')
-      .replaceAll('?', '.');
-    return { isNot, pattern: new RegExp(`^${pattern}$`, 'iu') };
-  });
-  return ({ name, object }) =>
-    alternatives.some(({ isNot, pattern }) => isNot !== [name, object.name].some((text) => pattern.test(text)));
+  const pattern = written
+    .replace(/^@/, '')
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replaceAll('*', '.*')
+    .replaceAll('?', '.');
+  const wanted = new RegExp(`^${pattern}$`, 'iu');
+  return ({ name, object }) => wanted.test(name) || wanted.test(object.name);
 }

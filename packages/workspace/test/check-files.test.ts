@@ -243,6 +243,28 @@ test('F-RUL-5: a file that vanishes or changes during the check was not checked'
   expect(failed).toEqual(['a.cal', 'b.cal']);
 });
 
+test('RES-033: a C/AL file that arrives while uses are collected may use anything, so nothing is unused', async () => {
+  const folder = makeTemporaryFolder();
+  try {
+    writeFileSync(join(folder, 'boat.cal'), table('Sail'));
+    const arrive = (name: string, text: string) => ({
+      ...NOT_STOPPED,
+      progress: () => writeFileSync(join(folder, name), text),
+    });
+    const search = (control: WorkControl) =>
+      searchProject({ worker: WORKER, checker: CHECKER }, readProject(folder), control, {
+        problems: false,
+        uses: true,
+      });
+    expect((await search(arrive('letter.txt', 'Dear Sir'))).unused).not.toHaveLength(0);
+    const { unused, failed } = await search(arrive('late.cal', caller(50001, '      Boat.Sail;\n')));
+    expect(unused).toBeUndefined();
+    expect([...failed.keys()].map((file) => file.slice(folder.length + 1))).toEqual(['late.cal']);
+  } finally {
+    removeFolder(folder);
+  }
+});
+
 test('F-RUL-5: a file that is no C/AL may change or vanish during the check, unless it becomes C/AL', async () => {
   const files = { 'a.cal': caller(50001, ''), 'build.txt': 'Step 1', 'gone.txt': 'Step 1', 'later.txt': 'Step 1' };
   const failed = await failedAfter(files, (path) => {

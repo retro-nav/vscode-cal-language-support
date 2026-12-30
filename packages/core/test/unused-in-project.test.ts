@@ -108,6 +108,14 @@ test('RES-030, G1: what nothing names is unnamed, and a use in another file chan
   expect(unusedIn(table(), harbour, caller)).toHaveLength(2);
 });
 
+test('RES-033, DCL-010: a view and a whole name in a text constant count as in any text, and a number does not', () => {
+  const text = (value: string) => start('MESSAGE(Sunk);', `Sunk@1002 : TextConst 'ENU=${value}';`);
+  expect(unusedIn(table(), text('WHERE(Mast Height=CONST(1))')).join()).not.toContain('mast height');
+  const harbour = codeunit(50001, procedure('Moor'));
+  expect(about('moor', unusedIn(harbour, text('Moor')))).toEqual(['unnamed function Codeunit 50001 moor (text)']);
+  expect(about('Table', unusedIn(table(), text('50000')))).toContain('unnamed object Table 50000');
+});
+
 test('OBJ-070, RES-020, G1: a menu, a key and a run by number are uses', () => {
   const menu = `OBJECT MenuSuite 1090 Dept
 {

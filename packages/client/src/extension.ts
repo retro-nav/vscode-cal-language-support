@@ -4,7 +4,7 @@ import { checkAgain, documentOpened, useProjectEncoding } from './encoding.ts';
 import { goToObject } from './go-to-object.ts';
 import { warnAboutOtherOwner } from './other-owners.ts';
 import { type PlainPosition, showPlaces, showUses } from './places.ts';
-import { checkProject } from './check-project.ts';
+import { checkProject, tellAboutUnused } from './check-project.ts';
 import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
@@ -34,6 +34,7 @@ export async function activate(context: vscode.ExtensionContext) {
     started.onNotification('cal/encoding', ({ encoding }: { encoding: string | null }) =>
       useProjectEncoding(encoding ?? undefined, log),
     ),
+    started.onNotification('cal/project/unusedSearched', (news) => tellAboutUnused(started, news)),
     vscode.commands.registerCommand('cal.setUpRules', () => setUpRules(started)),
     vscode.commands.registerCommand('cal.checkProject', () => checkProject(started)),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context, started)),

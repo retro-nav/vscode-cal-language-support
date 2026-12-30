@@ -8,6 +8,7 @@ export {
   encode,
   knownCodePages,
   knownEncodings,
+  hasLaterObject,
   looksLikeCal,
 } from './files/encoding.ts';
 export { Green, type NodeProblem, type ProblemCode, problems } from './syntax/green.ts';

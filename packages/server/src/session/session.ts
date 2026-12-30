@@ -137,6 +137,11 @@ export class Session {
     return folder === undefined ? this.localFolders() : [folder];
   }
 
+  /** The folder that a build server would check: rule file and baseline speak only for it. */
+  get projectFolder(): string | undefined {
+    return this.ruleFiles.folder ?? this.baselineFile.folder ?? this.localFolders()[0];
+  }
+
   /** All that is known to be wrong in a file that is not open. An open document shows its problems itself. */
   publishClosedFile(uri: string) {
     const isOpen = [...this.documents.keys()].some((open) => fileOf(open) === fileOf(uri));

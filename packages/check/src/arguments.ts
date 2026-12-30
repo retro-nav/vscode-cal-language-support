@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import type { Severity } from '@cal/core';
+import type { BaselineChange } from '@cal/workspace';
 import { type FormatName, formatNames, isFormatName } from './reports/formats.ts';
 
 export interface WantedReport {
@@ -7,8 +8,6 @@ export interface WantedReport {
   /** Undefined: the output of the program. */
   file?: string;
 }
-/** What the baseline becomes: `update` only loses entries, `accept` only gets some (F-RUL-4). */
-export type BaselineChange = 'update' | 'accept';
 export interface Order {
   folder: string;
   change?: BaselineChange;

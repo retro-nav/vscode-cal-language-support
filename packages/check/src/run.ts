@@ -1,10 +1,17 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Baseline, Severity } from '@cal/core';
 import manifest from '../package.json' with { type: 'json' };
 import { HELP, type Order, UsageError, readArguments } from './arguments.ts';
-import { FindingSearch, type FoundInFiles, type ReportedFinding, type ThreadPrograms } from './find.ts';
-import { NotAbleToCheck, type Project, folderAt, readProject } from './project.ts';
+import {
+  type CheckPrograms,
+  NotAbleToCheck,
+  type Project,
+  changedBaseline,
+  folderAt,
+  readProject,
+} from '@cal/workspace';
+import { FindingSearch, type FoundInFiles, type ReportedFinding } from './find.ts';
 import { formats } from './reports/formats.ts';
 
 /** What a build server decides by (F-RUL-5). */
@@ -12,7 +19,7 @@ export const EXIT = { clean: 0, found: 1, notAble: 2 } as const;
 type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 export interface Surroundings {
-  programs: ThreadPrograms;
+  programs: CheckPrograms;
   currentFolder: string;
   /** For reports, which other programs read. */
   output(text: string): void;
@@ -58,15 +65,32 @@ class Check {
   }
 
   async run(): Promise<ExitCode> {
+    try {
+      return await this.check();
+    } catch (error) {
+      if (!(error instanceof NotAbleToCheck)) {
+        throw error;
+      }
+      this.surroundings.say(`${error.message}\n`);
+      // A build server that keeps its folder would show the report of the run before.
+      for (const { format, file } of this.order.reports) {
+        if (file !== undefined) {
+          this.write(this.pathOf(file), formats[format](this.contentOf([], false)));
+        }
+      }
+      return EXIT.notAble;
+    }
+  }
+
+  private async check(): Promise<ExitCode> {
     const { order, surroundings } = this;
-    this.removeOldReports();
     const project = readProject(folderAt(this.pathOf(order.folder)));
     const search = new FindingSearch(surroundings.programs, surroundings.currentFolder);
     const found =
       order.from === undefined
         ? await search.ofProject(project)
         : await search.elsewhere(folderAt(this.pathOf(order.from)), project);
-    const baseline = this.changedBaseline(project, found);
+    const baseline = this.baselineFor(project, found);
     const { isNew, unneeded } = baseline.compare(found.findings.map(({ key }) => key));
     const fresh = found.findings.filter((_, i) => isNew[i]);
     this.report(fresh, found);
@@ -80,40 +104,38 @@ class Check {
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
   private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
 
-  /** A build server that keeps its folder would show the report of the run before. */
-  private removeOldReports() {
-    for (const { file } of this.order.reports) {
-      if (file !== undefined) {
-        const path = this.pathOf(file);
-        onDisk(`${path} cannot be written`, () => rmSync(path, { force: true }));
-      }
-    }
-  }
-
   /** What could not be read may still hold what was accepted, so then nothing is written. */
-  private changedBaseline({ baseline, baselinePath }: Project, { findings, failures }: FoundInFiles): Baseline {
+  private baselineFor(project: Project, { findings, failures }: FoundInFiles): Baseline {
     const { change } = this.order;
+    const { baseline, baselinePath } = project;
+    const { say } = this.surroundings;
     if (!change) {
       return baseline;
     }
     if (failures.length) {
-      this.surroundings.say('The baseline was not changed, because not everything could be checked.\n');
+      say('The baseline was not changed, because not everything could be checked.\n');
       return baseline;
     }
     const keys = findings.map(({ key }) => key);
-    const changed = change === 'accept' ? baseline.extended(keys) : baseline.updated(keys);
-    const text = changed.toText();
-    if (text === baseline.toText() || (!changed.size && !existsSync(baselinePath))) {
-      this.surroundings.say('The baseline stays as it is.\n');
+    const changed = changedBaseline(project, change, keys);
+    if (!changed) {
+      say('The baseline stays as it is.\n');
       return baseline;
     }
-    this.write(baselinePath, text);
-    this.surroundings.say(`The baseline had ${baseline.size} findings, and has ${changed.size} now.\n`);
+    this.write(baselinePath, changed.toText());
+    say(`The baseline had ${baseline.size} findings, and has ${changed.size} now.\n`);
     return changed;
   }
 
+  private contentOf = (findings: ReportedFinding[], isComplete: boolean) => ({
+    findings,
+    isComplete,
+    fails: this.fails,
+    version: manifest.version,
+  });
+
   private report(findings: ReportedFinding[], { failures }: FoundInFiles) {
-    const content = { findings, isComplete: !failures.length, fails: this.fails, version: manifest.version };
+    const content = this.contentOf(findings, !failures.length);
     for (const { format, file } of this.order.reports) {
       const text = formats[format](content);
       if (file === undefined) {
@@ -128,10 +150,12 @@ class Check {
   }
 
   private write(path: string, text: string) {
-    onDisk(`${path} cannot be written`, () => {
+    try {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, text);
-    });
+    } catch (error) {
+      throw new NotAbleToCheck([`${path} cannot be written: ${(error as Error).message}`]);
+    }
   }
 
   private summarize(
@@ -158,13 +182,5 @@ class Check {
     if (project.unnamedRules.length) {
       say(`On, though cal-rules.json does not name them: ${project.unnamedRules.join(', ')}.\n`);
     }
-  }
-}
-
-function onDisk(failure: string, work: () => void) {
-  try {
-    work();
-  } catch (error) {
-    throw new NotAbleToCheck([`${failure}: ${(error as Error).message}`]);
   }
 }

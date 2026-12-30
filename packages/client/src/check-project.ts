@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 
 interface CheckSummary {
+  check: number;
+  folder?: string;
   files: number;
   isNew: { error: number; warning: number; hint: number };
   hidden: number;
@@ -41,22 +43,23 @@ export async function checkProject(client: LanguageClient) {
   } else if (choice === AGAIN) {
     await checkProject(client);
   } else if (choice) {
-    await changeBaseline(client, choice === ACCEPT ? 'accept' : 'update');
+    await changeBaseline(client, { change: choice === ACCEPT ? 'accept' : 'update', check: summary.check });
   }
 }
 
 function wordsFor(summary: CheckSummary): string {
-  const { files, isNew, hidden, accepted, unneeded, failed, isOutdated, hasRules } = summary;
+  const { folder, files, isNew, hidden, accepted, unneeded, failed, isOutdated, hasRules } = summary;
   const found = newOnes(summary)
     ? `${counted(isNew.error, 'error')}, ${counted(isNew.warning, 'warning')} and ${counted(isNew.hint, 'hint')} are new.`
     : 'Nothing new.';
   return [
-    `C/AL: ${counted(files, 'file')} checked. ${found}`,
-    hidden && `${hidden} of them are not shown, because cal.problems.off names them.`,
+    `C/AL: ${counted(files, 'file')} checked${folder ? ` in ${folder}` : ''}. ${found}`,
+    hidden && `Not shown here, because cal.problems.off names them: ${hidden}.`,
     accepted && `The baseline accepts ${accepted}.`,
     unneeded && `${counted(unneeded, 'accepted one is', 'accepted ones are')} not found any more.`,
     failed && `${counted(failed, 'file')} could not be checked; the output C/AL says why.`,
-    isOutdated && 'Something changed meanwhile, so check again.',
+    isOutdated && 'Files changed meanwhile, so check again.',
+    hasUnsaved() && 'Only saved files are checked, and some are not saved.',
     !hasRules && 'No code rule counts without cal-rules.json.',
   ]
     .filter(Boolean)
@@ -73,17 +76,14 @@ function choicesFor(summary: CheckSummary): string[] {
   ];
 }
 
-async function changeBaseline(client: LanguageClient, change: 'accept' | 'update') {
-  const isUnsaved = vscode.workspace.textDocuments.some(({ isDirty, languageId }) => isDirty && languageId === 'cal');
-  if (isUnsaved) {
-    void vscode.window.showWarningMessage(
-      'C/AL: Save your files and check again first: the baseline has to fit what is saved.',
-    );
-    return;
-  }
-  const answer = await client.sendRequest<ChangeAnswer>('cal/baseline/change', { change });
-  if (answer.outcome === 'notAble') {
-    void vscode.window.showWarningMessage(`C/AL: The baseline was not changed. ${answer.reason}`);
+const hasUnsaved = () =>
+  vscode.workspace.textDocuments.some(({ isDirty, languageId }) => isDirty && languageId === 'cal');
+
+async function changeBaseline(client: LanguageClient, wanted: { change: 'accept' | 'update'; check: number }) {
+  const answer = await client.sendRequest<ChangeAnswer>('cal/baseline/change', wanted);
+  if (answer.outcome !== 'changed') {
+    const reason = answer.outcome === 'notAble' ? answer.reason : 'It was stopped.';
+    void vscode.window.showWarningMessage(`C/AL: The baseline was not changed. ${reason}`);
     return;
   }
   const { before, after } = answer;

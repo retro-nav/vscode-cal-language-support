@@ -1,5 +1,5 @@
 // cal-check as a build server runs it (specs/005: E2, E3, E3a, E5 to E9, E12).
-import { chmodSync, symlinkSync } from 'node:fs';
+import { chmodSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import extension from '../../client/package.json' with { type: 'json' };
@@ -220,8 +220,10 @@ test('F-RUL-5: a file that was meant to be C/AL and does not begin like it was n
   const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'b.txt': wrong, 'readme.txt': 'Read me first' });
   await opened.check('--accept');
   const accepted = opened.read(BASELINE);
-  for (const before of ['<<<<<<< HEAD\r\n', '// exported by hand\r\n']) {
-    opened.write('b.txt', before + wrong);
+  const bracketed = wrong.replace('OBJECT Codeunit 50001 Case 50001', 'OBJECT [Codeunit 50001 Case]');
+  const nameless = wrong.replace(' Case 50001', '');
+  for (const text of [wrong, bracketed, nameless, `// exported by hand\r\n${wrong}`]) {
+    opened.write('b.txt', `<<<<<<< HEAD\r\n${text}`);
     const { code, said } = await opened.check('--update');
     expect(code).toBe(2);
     expect(said).toContain('Not checked: b.txt: something stands before its first object');
@@ -271,5 +273,17 @@ test('F-RUL-6: a report of the run before does not stay when the project cannot 
   expect(opened.has('r.xml')).toBe(true);
   opened.write('cal-rules.json', '{');
   expect((await opened.check('--format', 'junit=r.xml')).code).toBe(2);
-  expect(opened.has('r.xml')).toBe(false);
+  expect(opened.read('r.xml')).toContain('some files could not be checked');
+});
+
+test('FMT-002: a note that speaks of objects is no C/AL', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'b.txt': 'Order:\nObject table 18 is exported first.\n' });
+  expect((await opened.check()).code).toBe(0);
+});
+
+test.skipIf(process.platform === 'win32')('F-RUL-6: a report may go to a link, which stays', async () => {
+  const opened = projectWith({ 'a.cal': codeunit(50000, ''), 'real.xml': 'old' });
+  symlinkSync(join(opened.folder, 'real.xml'), join(opened.folder, 'link.xml'));
+  await opened.check('--format', 'junit=link.xml');
+  expect(readFileSync(join(opened.folder, 'real.xml'), 'utf8')).toContain('nothing new was found');
 });

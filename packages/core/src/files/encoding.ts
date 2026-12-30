@@ -196,7 +196,13 @@ function upperHalf(encoding: string): string {
 export const knownCodePages = Object.keys(codePages);
 export const knownEncodings = ['utf8', 'utf8bom', 'utf16le', 'utf16be', ...knownCodePages];
 
-const OBJECT_HEADER =
-  /^\ufeff?\s*OBJECT[ \t]+\[?[ \t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \t]+\d+(?:[ \t]|\]|\r|\n|$)/i;
+/** Behind the word `OBJECT` (FMT-010, FMT-012). */
+const TYPE_AND_NUMBER =
+  '[ \\t]+\\[?[ \\t]*(?:Table|Page|Report|Codeunit|Query|XMLport|MenuSuite|Form|Dataport)[ \\t]+\\d+(?:[ \\t]|\\]|\\r|\\n|$)';
+const OBJECT_HEADER = new RegExp(`^\\ufeff?\\s*OBJECT${TYPE_AND_NUMBER}`, 'i');
+/** As NAV writes it, with the first word in capital letters: a note may well speak of `object table 18`. */
+const LATER_HEADER = new RegExp(`^[ \\t]*OBJECT${TYPE_AND_NUMBER}`, 'm');
 /** Is this text file C/AL? Its first line that is not blank decides (FMT-002, FMT-010, FMT-012). */
 export const looksLikeCal = (start: string) => OBJECT_HEADER.test(start);
+/** An object may come behind something else, such as the mark of a merge or a note: such a file was meant to be C/AL. */
+export const hasLaterObject = (start: string) => LATER_HEADER.test(start);

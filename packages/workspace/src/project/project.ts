@@ -1,9 +1,10 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   BASELINE_FILE,
   Baseline,
   type CheckSettings,
+  type FindingKey,
   type JsonMistake,
   Lines,
   RULE_FILE,
@@ -13,9 +14,11 @@ import {
   readRuleFile,
   ruleCodes,
 } from '@cal/core';
-import { ProjectFiles, fileNamed, normalized } from '@cal/workspace';
+import { fileNamed } from '../files/named-file.ts';
+import { normalized } from '../files/paths.ts';
+import { ProjectFiles } from '../files/project-files.ts';
 
-/** Exit code 2: nobody may take this for a clean project. */
+/** Nobody may take this for a clean project. */
 export class NotAbleToCheck extends Error {
   readonly reasons: readonly string[];
 
@@ -24,6 +27,9 @@ export class NotAbleToCheck extends Error {
     this.reasons = reasons;
   }
 }
+
+/** What the baseline becomes: `update` only loses entries, `accept` only gets some (F-RUL-4). */
+export type BaselineChange = 'update' | 'accept';
 
 export interface Project {
   folder: string;
@@ -63,6 +69,17 @@ export function readProject(folder: string): Project {
     baseline: readAccepted(folder, baselinePath),
     unnamedRules: file ? ruleCodes.filter((code) => !Object.hasOwn(file.rules, code)) : [],
   };
+}
+
+/** Undefined when the file stays as it is. `keys` are of all that was found. */
+export function changedBaseline(
+  { baseline, baselinePath }: Project,
+  change: BaselineChange,
+  keys: readonly FindingKey[],
+): Baseline | undefined {
+  const changed = change === 'accept' ? baseline.extended(keys) : baseline.updated(keys);
+  const isSame = changed.toText() === baseline.toText() || (!changed.size && !existsSync(baselinePath));
+  return isSame ? undefined : changed;
 }
 
 function readRules(folder: string, path: string): RuleFile | undefined {

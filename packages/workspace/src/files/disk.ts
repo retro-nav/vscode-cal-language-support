@@ -1,5 +1,5 @@
 import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
-import { decode, detectEncoding, looksLikeCal } from '@cal/core';
+import { decode, detectEncoding, hasLaterObject, looksLikeCal } from '@cal/core';
 
 /** From this size on, a file is read in parts. */
 export const LARGE_FILE_BYTES = 1 << 24;
@@ -38,14 +38,13 @@ export function withFile<T>(
 
 /** So far a header is looked for in a file that does not begin with one. */
 const SEARCHED = 1 << 16;
-const HEADER = /^[ \t]*OBJECT (?:Table|Form|Page|Report|Dataport|XMLport|Codeunit|Query|MenuSuite) \d+ /im;
 
-/** Whether an object comes behind something else, such as the mark of a merge or a note: such a file was meant to be C/AL. */
+/** Whether a file that is no C/AL was meant to be some. */
 export function hasObjectBelow(path: string): boolean {
   const file = openSync(path, 'r');
   try {
     const head = readBytes(file, 0, Math.min(fstatSync(file).size, SEARCHED));
-    return HEADER.test(decode(head, detectEncoding(head).encoding));
+    return hasLaterObject(decode(head, detectEncoding(head).encoding));
   } finally {
     closeSync(file);
   }

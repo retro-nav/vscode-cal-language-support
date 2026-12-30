@@ -1,14 +1,16 @@
-import { type CheckSettings, type FindingKey, type Severity, messageOf, severityInReport } from '@cal/core';
-import { type FileChoice, type Finding, Index, checkFiles, everyFile, isInside, normalized } from '@cal/workspace';
+import { type FindingKey, type Severity, messageOf, severityInReport } from '@cal/core';
+import {
+  type CheckPrograms,
+  type Finding,
+  type FoundInProject,
+  type Project,
+  isInside,
+  normalized,
+  searchProject,
+} from '@cal/workspace';
 import { createHash } from 'node:crypto';
 import { relative, sep } from 'node:path';
-import { NotAbleToCheck, type Project } from './project.ts';
 
-/** The programs of the threads: one reads the files, the other checks them. */
-export interface ThreadPrograms {
-  worker: string;
-  checker: string;
-}
 /** With lines and characters counted from 1. */
 export interface ReportedFinding {
   code: string;
@@ -34,67 +36,33 @@ export interface FoundInFiles {
   leftOut: string[];
 }
 
-const PATIENCE_MS = 1000;
+/** Threads end by themselves, so this does too. */
+const UNTIL_THE_END = { stopped: () => false, progress: () => {} };
 
 /** Everything that is wrong in the files of a folder. */
 export class FindingSearch {
-  private readonly programs: ThreadPrograms;
+  private readonly programs: CheckPrograms;
   /** Paths in reports begin here when the project lies inside of it: CI platforms count from the root of the repository. */
   private readonly from: string;
 
-  constructor(programs: ThreadPrograms, currentFolder: string) {
+  constructor(programs: CheckPrograms, currentFolder: string) {
     this.programs = programs;
     this.from = normalized(currentFolder);
   }
 
-  ofProject(project: Project): Promise<FoundInFiles> {
-    return this.search(project.folder, project, project.files);
+  async ofProject(project: Project): Promise<FoundInFiles> {
+    return this.toReport(await searchProject(this.programs, project, UNTIL_THE_END), project.folder);
   }
 
   /** The files of another folder, all of them, by the rules of the project. */
   async elsewhere(folder: string, { settings, encoding }: Project): Promise<FoundInFiles> {
-    const found = await this.search(folder, { settings, encoding, patterns: [] });
-    return { ...found, findings: ofOneVersion(found.findings) };
+    const found = await searchProject(this.programs, { folder, settings, encoding }, UNTIL_THE_END);
+    const report = this.toReport(found, folder);
+    return { ...report, findings: ofOneVersion(report.findings) };
   }
 
-  private async search(
-    folder: string,
-    { settings, encoding, patterns }: Pick<Project, 'settings' | 'encoding' | 'patterns'>,
-    files?: Project['files'],
-  ): Promise<FoundInFiles> {
-    const index = new Index(this.programs.worker);
-    try {
-      await this.read(index, { folder, encoding, choice: files ?? everyFile });
-      const areIdle = files?.areIdle(index.paths(), index.unread()) ?? [];
-      const idle = patterns.filter((_, i) => areIdle[i]);
-      if (idle.length) {
-        throw new NotAbleToCheck(idle.map((pattern) => `No C/AL file fits "${pattern}" in "files".`));
-      }
-      if (!index.paths().length && !index.unread().length) {
-        throw new NotAbleToCheck([`There is no C/AL file in ${folder}.`]);
-      }
-      return await this.check(index, folder, settings);
-    } finally {
-      index.stop();
-    }
-  }
-
-  private async read(index: Index, wanted: { folder: string; encoding: string | undefined; choice: FileChoice }) {
-    await index.start([wanted.folder], wanted.encoding, false, wanted.choice);
-    while (!(await index.ready(PATIENCE_MS))) {
-      // Threads end by themselves, so this does too.
-    }
-  }
-
-  private async check(index: Index, folder: string, settings: CheckSettings): Promise<FoundInFiles> {
-    const { files, failed } = await checkFiles(
-      index,
-      this.programs.checker,
-      { settings },
-      { stopped: () => false, progress: () => {} },
-    );
+  private toReport({ files, fileCount, failed, leftOut }: FoundInProject, folder: string): FoundInFiles {
     const shown = (path: string) => this.shownPath(path, folder);
-    const leftOut = [...index.linksLeftOut(), ...index.others().filter((path) => !failed.has(path))];
     const inOrder = files
       .map(({ file, findings }) => ({ file: shown(file), findings }))
       .sort((a, b) => compareTexts(a.file, b.file));
@@ -103,7 +71,7 @@ export class FindingSearch {
       findings: inOrder.flatMap(({ file, findings }) =>
         findings.map((finding) => toReported(file, finding, fingerprints)),
       ),
-      fileCount: index.paths().length,
+      fileCount,
       failures: [...failed].map(([path, reason]) => `${shown(path)}: ${reason}`).sort(compareTexts),
       leftOut: leftOut.map(shown).sort(compareTexts),
     };

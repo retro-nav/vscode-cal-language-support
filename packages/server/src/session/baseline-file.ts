@@ -1,5 +1,4 @@
-import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { BASELINE_FILE, Baseline, type JsonMistake, Lines, readBaseline } from '@cal/core';
 import { fileOf, isInside } from '@cal/workspace';
 import type { Connection } from 'vscode-languageserver/node';
@@ -16,7 +15,6 @@ export class BaselineFile {
   private path: string | undefined;
   private content: FileContent | undefined;
   private marked: string | undefined;
-  private hasMistake = false;
   /** With a mistake in the file it stays as it was: a conflict in a merge must not show thousands of old findings. */
   accepted = new Baseline();
 
@@ -24,6 +22,11 @@ export class BaselineFile {
   constructor(connection: Connection, folders: () => string[]) {
     this.connection = connection;
     this.folders = folders;
+  }
+
+  /** Where it stands, if there is one. */
+  get folder(): string | undefined {
+    return this.path && dirname(this.path);
   }
 
   /** The file, or a folder that may have held it. */
@@ -48,24 +51,8 @@ export class BaselineFile {
     }
     this.path = path;
     this.content = content;
-    const mistakes = content ? this.take(content) : [];
-    this.hasMistake = mistakes.length > 0;
-    this.mark(mistakes, content);
+    this.mark(content ? this.take(content) : [], content);
     return true;
-  }
-
-  /** Why nobody can say what is new. */
-  get obstacle(): string | undefined {
-    return this.hasMistake ? `${BASELINE_FILE} has a mistake. Repair it first: it is marked there.` : undefined;
-  }
-
-  /** Without a file and without anything to accept none is made. `read` takes it from there. */
-  write(baseline: Baseline) {
-    const [folder] = this.folders();
-    const path = this.path ?? (folder && join(folder, BASELINE_FILE));
-    if (path && (this.path || baseline.size)) {
-      writeFileSync(path, baseline.toText());
-    }
   }
 
   private take(content: FileContent): JsonMistake[] {

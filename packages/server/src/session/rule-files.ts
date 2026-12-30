@@ -94,14 +94,6 @@ export class RuleFiles {
     return this.source && dirname(this.source);
   }
 
-  /** Why the project cannot be judged by it. */
-  get obstacle(): string | undefined {
-    if (this.found.size && !this.rules) {
-      return `${RULE_FILE} has a mistake. Repair it first: it is marked there.`;
-    }
-    return this.idle.length ? `A pattern in ${RULE_FILE} finds no C/AL file. It is marked there.` : undefined;
-  }
-
   /** For the problem report. */
   get state(): 'none' | 'counts' | 'has mistakes' {
     if (this.rules) {

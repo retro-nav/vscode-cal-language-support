@@ -1,5 +1,19 @@
-import { type Severity, isReportedCode, isRuleCode, severityInReport } from '@cal/core';
-import { type Finding, SLICE_MS, checkFiles, fileOf, foldersAround } from '@cal/workspace';
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { type Baseline, type FindingKey, type Severity, isReportedCode, isRuleCode, severityInReport } from '@cal/core';
+import {
+  type BaselineChange,
+  type Finding,
+  type FoundInProject,
+  NotAbleToCheck,
+  type Project,
+  SLICE_MS,
+  changedBaseline,
+  fileOf,
+  foldersAround,
+  readProject,
+  searchProject,
+} from '@cal/workspace';
 import type { Diagnostic } from 'vscode-languageserver/node';
 import { uriOf } from '../search/location.ts';
 import { candidateFor, limited } from './diagnostics.ts';
@@ -7,11 +21,11 @@ import type { FoundProblem, OpenDocument } from './open-document.ts';
 import { longWork } from './progress.ts';
 import type { Session } from './session.ts';
 
-/** How long to wait at a time while files are read. */
-const READING_MS = 1000;
-
-export type BaselineChange = 'accept' | 'update';
 export interface CheckSummary {
+  /** Of this check: who wants to change the baseline by it, says it again. */
+  check: number;
+  /** Said where a workspace has several, because only one of them is checked. */
+  folder?: string;
   files: number;
   /** What the baseline does not accept. */
   isNew: Record<Severity, number>;
@@ -22,110 +36,114 @@ export interface CheckSummary {
   unneeded: number;
   /** Files that could not be checked. */
   failed: number;
-  /** Something changed while it ran, so this may not be true any more. */
+  /** Files changed while it ran, so this may not be true any more. */
   isOutdated: boolean;
   hasRules: boolean;
 }
-export type CheckAnswer =
-  { outcome: 'checked'; summary: CheckSummary } | { outcome: 'stopped' } | { outcome: 'notAble'; reason: string };
-export type ChangeAnswer =
-  { outcome: 'changed'; before: number; after: number } | { outcome: 'notAble'; reason: string };
+interface NotAble {
+  outcome: 'notAble';
+  reason: string;
+}
+interface Stopped {
+  outcome: 'stopped';
+}
+export type CheckAnswer = { outcome: 'checked'; summary: CheckSummary } | Stopped | NotAble;
+export type ChangeAnswer = { outcome: 'changed'; before: number; after: number } | Stopped | NotAble;
 
-const notAble = (reason: string) => ({ outcome: 'notAble', reason }) as const;
-type Findings = Map<string, Finding[]>;
+interface Judged {
+  project: Project;
+  found: FoundInProject;
+  /** Another one when anything else was found, or the baseline is another one. */
+  signature: string;
+}
+
+const STOPPED: Stopped = { outcome: 'stopped' };
+const notAble = (reason: string): NotAble => ({ outcome: 'notAble', reason });
+type Findings = Map<string, readonly Finding[]>;
 
 /**
- * The check of the whole project, which somebody asks for, with what `cal-check` finds (F-RUL-8). What is new stays among the problems of files
- * that are not open, until they change. An open document shows its own problems, as they are now.
+ * The check of the whole project, which somebody asks for. It reads the saved files as `cal-check` does and nothing that the editor knows, or
+ * a baseline could accept what no build finds (F-RUL-8, Q-COR-5). What is new stays among the problems of files that are not open. An open
+ * document shows its own problems, as they are now.
  */
 export class ProjectCheck {
   private readonly session: Session;
   /** Grows with each check and when nobody wants the result any more; an older one that still runs sees it and ends. */
   private run = 0;
-  /** So many changes were made in open documents and in files. */
-  private changes = 0;
-  /** The state of all texts that `found` is about; undefined before the first check. */
-  private checked: string | undefined;
+  /** The last check that somebody was told about. */
+  private told: { check: number; signature: string } | undefined;
   private found: Findings = new Map();
   private isNew: Findings = new Map();
-  private failed: ReadonlyMap<string, string> = new Map();
   private unneeded = 0;
+  /** Files and folders that changed while a check runs. */
+  private readonly changed = new Set<string>();
 
   constructor(session: Session) {
     this.session = session;
   }
 
-  /** Unsaved text counts, as everywhere in the editor. */
   async check(): Promise<CheckAnswer> {
-    const run = ++this.run;
-    const { index, connection, programs, support, patience } = this.session;
-    while (index.busy && run === this.run) {
-      await index.ready(READING_MS);
+    const judged = await this.judge();
+    if ('outcome' in judged) {
+      return judged;
     }
-    if (run !== this.run) {
-      return { outcome: 'stopped' };
+    const { found, project, signature } = judged;
+    const { console } = this.session.connection;
+    this.told = { check: this.run, signature };
+    for (const [file, reason] of found.failed) {
+      console.warn(`Not checked: ${file}: ${reason}`);
     }
-    const obstacle = this.obstacle();
-    if (obstacle) {
-      return notAble(obstacle);
-    }
-    const texts = this.currentTexts();
-    const { testCode, rules } = this.session.settings;
-    const progress = longWork(connection, 'Checking the project', support.progress, patience);
-    const stopped = () => run !== this.run || progress.stopped();
-    try {
-      const { files, failed } = await checkFiles(
-        index,
-        programs.checker,
-        { open: this.openTexts(), settings: { testCode, rules } },
-        { stopped, progress: progress.report },
-      );
-      if (stopped()) {
-        return { outcome: 'stopped' };
-      }
-      this.checked = texts;
-      this.failed = failed;
-      this.found = new Map(files.map(({ file, findings }) => [file, findings]));
-    } finally {
-      progress.done();
-    }
-    for (const [file, reason] of this.failed) {
-      connection.console.warn(`Not checked: ${file}: ${reason}`);
-    }
-    this.compareAgain();
-    return { outcome: 'checked', summary: this.summary() };
+    this.found = new Map(found.files.map(({ file, findings }) => [file, findings]));
+    this.compareWith(project.baseline);
+    const summary = this.summary(judged);
+    this.forgetChanged([...this.changed]);
+    return { outcome: 'checked', summary };
   }
 
-  /** What the baseline has to become so that it fits the last check; nothing is written here. */
-  baselineAfter(change: BaselineChange) {
-    const reason = this.obstacle() ?? this.gap();
-    if (reason) {
-      return notAble(reason);
+  /** Checks once more, because nobody announces every change of a file, and writes only if all is as somebody has seen it. */
+  async changeBaseline(change: BaselineChange, check: number): Promise<ChangeAnswer> {
+    if (this.told?.check !== check) {
+      return notAble('This check is not the last one, or the rules have changed since. Check the project again first.');
     }
-    const { accepted } = this.session.baselineFile;
-    const keys = [...this.found.values()].flat().map(({ key }) => key);
-    return { baseline: change === 'accept' ? accepted.extended(keys) : accepted.updated(keys) };
+    const { signature } = this.told;
+    const judged = await this.judge();
+    if ('outcome' in judged) {
+      return judged;
+    }
+    const { project, found } = judged;
+    if (found.failed.size) {
+      return notAble('Not every file could be checked, so nobody knows what is in the others.');
+    }
+    if (judged.signature !== signature) {
+      return notAble('Something has changed since the check. Check the project again first.');
+    }
+    const before = project.baseline.size;
+    const changed = changedBaseline(project, change, keysOf(found));
+    if (!changed) {
+      return { outcome: 'changed', before, after: before };
+    }
+    try {
+      writeFileSync(project.baselinePath, changed.toText());
+    } catch (error) {
+      return notAble(`${project.baselinePath} cannot be written: ${(error as Error).message}`);
+    }
+    return { outcome: 'changed', before, after: changed.size };
   }
 
   /** The baseline is another one. */
   compareAgain() {
-    const { accepted } = this.session.baselineFile;
-    const all = [...this.found].flatMap(([file, findings]) => findings.map((finding) => ({ file, finding })));
-    const { isNew, unneeded } = accepted.compare(all.map(({ finding }) => finding.key));
-    const before = this.isNew;
-    const fresh = Map.groupBy(
-      all.filter((_, i) => isNew[i]),
-      ({ file }) => file,
-    );
-    this.isNew = new Map([...fresh].map(([file, items]) => [file, items.map(({ finding }) => finding)]));
-    this.unneeded = unneeded;
-    this.publish(new Set([...before.keys(), ...this.isNew.keys()]));
+    this.compareWith(this.session.baselineFile.accepted);
+  }
+
+  /** What the editor hides may be something else. */
+  showAgain() {
+    this.publish(this.isNew.keys());
   }
 
   /** The rules or the files of the project are others, so nothing that was found is certain any more. */
   forget() {
     this.stop();
-    this.checked = undefined;
+    this.told = undefined;
     const files = [...this.isNew.keys()];
     this.found = new Map();
     this.isNew = new Map();
@@ -136,27 +154,13 @@ export class ProjectCheck {
     this.run++;
   }
 
-  documentChanged(uri: string) {
-    this.changes++;
-    this.forgetFile(fileOf(uri));
-  }
-
-  /** Files, or folders that hold some. */
+  /** Files, or folders that hold some. What was found in them is not certain any more. */
   filesChanged(uris: string[]) {
-    if (this.checked === undefined) {
-      return;
+    const paths = uris.map(fileOf);
+    for (const path of paths) {
+      this.changed.add(path);
     }
-    const changed = new Set(uris.map(fileOf));
-    const hasChanged = (file: string) => [file, ...foldersAround(file)].some((path) => changed.has(path));
-    const { index } = this.session;
-    if ([...changed].some((file) => index.includes(file)) || index.paths().some(hasChanged)) {
-      this.changes++; // the index reads them later
-    }
-    const gone = [...this.found.keys()].filter(hasChanged);
-    for (const file of gone) {
-      this.forgetFile(file);
-    }
-    this.publish(gone);
+    this.forgetChanged(paths);
   }
 
   diagnosticsIn(uri: string): Diagnostic[] {
@@ -175,55 +179,72 @@ export class ProjectCheck {
     });
   }
 
-  private forgetFile(file: string) {
-    this.found.delete(file);
-    this.isNew.delete(file);
+  private async judge(): Promise<Judged | Stopped | NotAble> {
+    const run = ++this.run;
+    this.changed.clear();
+    const { connection, programs, projectFolder, support, patience } = this.session;
+    if (projectFolder === undefined) {
+      return notAble('Open the folder of the project first.');
+    }
+    const progress = longWork(connection, 'Checking the project', support.progress, patience);
+    const stopped = () => run !== this.run || progress.stopped();
+    try {
+      const project = readProject(projectFolder);
+      const found = await searchProject(programs, project, { stopped, progress: progress.report });
+      return stopped() ? STOPPED : { project, found, signature: signatureOf(project, found) };
+    } catch (error) {
+      if (error instanceof NotAbleToCheck) {
+        return notAble(error.message);
+      }
+      throw error;
+    } finally {
+      progress.done();
+    }
+  }
+
+  private compareWith(baseline: Baseline) {
+    const all = [...this.found].flatMap(([file, findings]) => findings.map((finding) => ({ file, finding })));
+    const { isNew, unneeded } = baseline.compare(all.map(({ finding }) => finding.key));
+    const before = this.isNew;
+    const fresh = Map.groupBy(
+      all.filter((_, i) => isNew[i]),
+      ({ file }) => file,
+    );
+    this.isNew = new Map([...fresh].map(([file, items]) => [file, items.map(({ finding }) => finding)]));
+    this.unneeded = unneeded;
+    this.publish(new Set([...before.keys(), ...this.isNew.keys()]));
+  }
+
+  private forgetChanged(paths: readonly string[]) {
+    const changed = new Set(paths);
+    const gone = [...this.found.keys()].filter((file) =>
+      [file, ...foldersAround(file)].some((path) => changed.has(path)),
+    );
+    for (const file of gone) {
+      this.found.delete(file);
+      this.isNew.delete(file);
+    }
+    this.publish(gone);
   }
 
   private isHidden = (code: string) => !isRuleCode(code) && this.session.settings.problemsOff.has(code);
 
-  /** Why the project cannot be checked: where `cal-check` ends with 2. */
-  private obstacle(): string | undefined {
-    const { index, ruleFiles, baselineFile } = this.session;
-    if (index.status.state === 'stopped') {
-      return 'The reading of the workspace was stopped. Read it again first.';
-    }
-    const mistake = ruleFiles.obstacle ?? baselineFile.obstacle;
-    if (mistake) {
-      return mistake;
-    }
-    return index.paths().length ? undefined : 'There is no C/AL file in this workspace.';
-  }
-
-  /** Why the last check says too little to write a baseline by it. */
-  private gap(): string | undefined {
-    if (this.checked === undefined || this.checked !== this.currentTexts()) {
-      return 'Something has changed since the last check. Check the project again first.';
-    }
-    return this.failed.size ? 'Not every file could be checked, so nobody knows what is in the others.' : undefined;
-  }
-
-  private currentTexts = () => `${this.session.index.fileGeneration} ${this.changes}`;
-
-  /** `cal-check` sees no file that does not belong to the project. */
-  private openTexts(): Map<string, string> {
-    const { documents, index } = this.session;
-    const open = [...documents.values()].filter(({ uri }) => uri.startsWith('file:') && index.includes(fileOf(uri)));
-    return new Map(open.map(({ uri, doc }) => [fileOf(uri), doc.text]));
-  }
-
-  private summary(): CheckSummary {
+  private summary({ project, found }: Judged): CheckSummary {
+    const { index } = this.session;
     const fresh = [...this.isNew.values()].flat();
     const count = (severity: Severity) => fresh.filter((finding) => severityInReport(finding) === severity).length;
+    const hasFileChanged = [...this.changed].some((path) => index.includes(path) || this.found.has(path));
     return {
-      files: this.session.index.paths().length,
+      check: this.run,
+      ...(this.session.localFolders().length > 1 && { folder: project.folder }),
+      files: found.fileCount,
       isNew: { error: count('error'), warning: count('warning'), hint: count('hint') },
       hidden: fresh.filter(({ code }) => this.isHidden(code)).length,
       accepted: [...this.found.values()].reduce((sum, { length }) => sum + length, -fresh.length),
       unneeded: this.unneeded,
-      failed: this.failed.size,
-      isOutdated: this.checked !== this.currentTexts(),
-      hasRules: this.session.settings.rules !== undefined,
+      failed: found.failed.size,
+      isOutdated: hasFileChanged,
+      hasRules: project.settings.rules !== undefined,
     };
   }
 
@@ -242,6 +263,17 @@ export class ProjectCheck {
     };
     next();
   }
+}
+
+const keysOf = ({ files }: FoundInProject): FindingKey[] =>
+  files.flatMap(({ findings }) => findings.map(({ key }) => key));
+
+function signatureOf({ baseline }: Project, found: FoundInProject): string {
+  const hash = createHash('sha256').update(baseline.toText());
+  for (const { object, place, code, text } of keysOf(found)) {
+    hash.update(JSON.stringify([object, place, code, text]));
+  }
+  return hash.digest('hex');
 }
 
 const rangeOf = ({ line, character, endLine, endCharacter }: Finding) => ({

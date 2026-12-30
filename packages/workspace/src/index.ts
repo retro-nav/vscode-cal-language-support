@@ -13,6 +13,15 @@ export {
   type Finding,
   checkFiles,
 } from './checking/check-files.ts';
+export {
+  type BaselineChange,
+  NotAbleToCheck,
+  type Project,
+  changedBaseline,
+  folderAt,
+  readProject,
+} from './project/project.ts';
+export { type CheckPrograms, type FoundInProject, searchProject } from './project/project-search.ts';
 export type { WorkControl } from './jobs/file-work.ts';
 export type { Uses } from './search/seeker.ts';
 export * from './search/use-flags.ts';

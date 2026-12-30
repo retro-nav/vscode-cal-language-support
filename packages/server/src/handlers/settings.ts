@@ -37,7 +37,7 @@ export function projectFilesChanged(session: Session) {
 function changeSettings(session: Session, written: WrittenSettings = {}) {
   session.written = written;
   applySettings(session);
-  session.projectCheck.forget();
+  session.projectCheck.showAgain();
 }
 
 function takeSettings(session: Session) {

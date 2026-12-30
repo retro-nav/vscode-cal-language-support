@@ -44,6 +44,7 @@ const codes = (name: string) => published.get(uri(name))?.diagnostics.map(({ cod
 beforeEach(() => {
   folder = makeTemporaryFolder();
   published.clear();
+  last = 0;
 });
 afterEach(() => {
   editor.dispose();
@@ -54,7 +55,7 @@ function write(name: string, text: string) {
   mkdirSync(dirname(path(name)), { recursive: true });
   writeFileSync(path(name), text);
 }
-async function start(files: Record<string, string>) {
+async function start(files: Record<string, string>, folders = [folder]) {
   for (const [name, text] of Object.entries(files)) {
     write(name, text);
   }
@@ -63,7 +64,7 @@ async function start(files: Record<string, string>) {
     published.set(params.uri, params);
   });
   editor.listen();
-  await initialize(editor, [folder]);
+  await initialize(editor, folders);
   await editor.sendNotification('initialized', {});
   await waitUntilRead(editor);
 }
@@ -75,16 +76,19 @@ async function save(name: string, text: string) {
   await waitUntilRead(editor);
 }
 const check = () => editor.sendRequest<CheckAnswer>('cal/project/check');
-const change = (what: 'accept' | 'update') => editor.sendRequest<ChangeAnswer>('cal/baseline/change', { change: what });
+let last = 0;
+const change = (what: 'accept' | 'update', seen = last) =>
+  editor.sendRequest<ChangeAnswer>('cal/baseline/change', { change: what, check: seen });
 async function summary() {
   const answer = await check();
   if (answer.outcome !== 'checked') {
     throw new Error(JSON.stringify(answer));
   }
+  last = answer.summary.check;
   return answer.summary;
 }
-const onBuildServer = () =>
-  run([], {
+const onBuildServer = (project = '.') =>
+  run([project], {
     programs: { worker: WORKER, checker: CHECKER },
     currentFolder: folder,
     output: () => {},
@@ -101,6 +105,7 @@ test('F-RUL-8: what is new in files that nobody has opened stands among the prob
   await start(TWO);
   expect(codes('a.cal')).toEqual([]);
   expect(await summary()).toEqual({
+    check: expect.any(Number),
     files: 2,
     isNew: { error: 1, warning: 1, hint: 0 },
     hidden: 0,
@@ -135,11 +140,13 @@ test('F-RUL-8, E7: updating removes what is repaired, and accepts nothing', asyn
   expect(await summary()).toMatchObject({ isNew: { error: 1 }, accepted: 1, unneeded: 0 });
 });
 
-test('F-RUL-8: the baseline is not changed by a check that is older than the files, nor without one', async () => {
+test('F-RUL-8: the baseline is changed only by the last check, and only while it is still true', async () => {
   await start(TWO);
   expect(await change('accept')).toMatchObject({ outcome: 'notAble' });
+  const { check: first } = await summary();
   await summary();
-  await save('b.cal', codeunit(50001, ''));
+  expect(await change('accept', first)).toMatchObject({ outcome: 'notAble' });
+  write('b.cal', codeunit(50001, '')); // and nobody announces it
   expect(await change('accept')).toMatchObject({ outcome: 'notAble' });
   expect(existsSync(path('cal-baseline.json'))).toBe(false);
 });
@@ -149,7 +156,10 @@ test('F-RUL-8, E3: where cal-check ends with 2, the reason is said and nothing i
   await save('cal-rules.json', '{ "rules": { "comit-in-loop": "off" } }');
   expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('cal-rules.json') });
   await save('cal-rules.json', '{ "files": ["Nothing"] }');
-  expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('finds no C/AL file') });
+  expect(await check()).toMatchObject({
+    outcome: 'notAble',
+    reason: expect.stringContaining('No C/AL file fits "Nothing"'),
+  });
   await save('cal-rules.json', '{}');
   await save('cal-baseline.json', '{ "version": 9 }');
   expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('cal-baseline.json') });
@@ -163,25 +173,66 @@ test('F-RUL-8, E3: where cal-check ends with 2, the reason is said and nothing i
   expect(await check()).toMatchObject({ outcome: 'notAble' });
 });
 
-test('F-RUL-8: unsaved text counts, and an open document shows its own problems at once', async () => {
+test('F-RUL-8, Q-COR-5: only what is saved counts, as on the build server', async () => {
   await start(TWO);
   await openDocument(editor, uri('b.cal'), codeunit(50001, ''));
-  expect(await summary()).toMatchObject({ isNew: { error: 0, warning: 1 } });
+  expect(await summary()).toMatchObject({ isNew: { error: 1, warning: 1 } });
+  await change('accept');
+  expect(await onBuildServer()).toBe(0);
+});
+
+test('F-RUL-8: a problem does not vanish when its file is opened, and is back when it is closed without saving', async () => {
+  await start(TWO);
+  await summary();
   await expect.poll(() => codes('a.cal')).toEqual(['commit-in-loop']);
-  await openDocument(editor, uri('a.cal'), codeunit(50000, COMMIT));
-  // The first list that comes for it holds the finding: nothing may vanish when somebody clicks on it.
-  const first = await new Promise<PublishDiagnosticsParams>((resolve) => {
-    editor.onNotification('textDocument/publishDiagnostics', (params: PublishDiagnosticsParams) => {
-      published.set(params.uri, params);
-      if (params.uri === uri('a.cal')) {
-        resolve(params);
-      }
-    });
+  const seen: unknown[][] = [];
+  editor.onNotification('textDocument/publishDiagnostics', (params: PublishDiagnosticsParams) => {
+    published.set(params.uri, params);
+    if (params.uri === uri('a.cal')) {
+      seen.push(params.diagnostics.map(({ code }) => code));
+    }
   });
-  expect(first.diagnostics.map(({ code }) => code)).toEqual(['commit-in-loop']);
+  await openDocument(editor, uri('a.cal'), codeunit(50000, COMMIT));
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
+  expect(seen[0]).toEqual(['commit-in-loop']);
+  const contentChanges = [{ text: codeunit(50000, '') }];
+  await editor.sendNotification('textDocument/didChange', {
+    textDocument: { uri: uri('a.cal'), version: 2 },
+    contentChanges,
+  });
+  await expect.poll(() => codes('a.cal')).toEqual([]);
   await editor.sendNotification('textDocument/didClose', { textDocument: { uri: uri('a.cal') } });
+  await expect.poll(() => codes('a.cal')).toEqual(['commit-in-loop']);
+});
+
+test('F-RUL-8, Q-COR-5: of several folders the one with the rules is checked, as the build server does', async () => {
+  const caller = codeunit(50000, '      Other.Missing;\n').replace(
+    '();',
+    '();\r\n    VAR\r\n      Other@1000 : Codeunit 50001;',
+  );
+  for (const [name, text] of Object.entries({
+    'one/cal-rules.json': '{}',
+    'one/a.cal': caller,
+    'one/b.cal': codeunit(50001, ''),
+    'two/b.cal': codeunit(50001, ''),
+    'two/c.cal': codeunit(50002, '      Nowhere := 1;\n'),
+  })) {
+    write(name, text);
+  }
+  await start({}, [path('one'), path('two')]);
+  expect(await summary()).toMatchObject({ files: 2, isNew: { error: 1 }, folder: path('one') });
+  await change('accept');
+  expect(await onBuildServer('one')).toBe(0);
+});
+
+test('F-RUL-8: what changes during a check is not shown, and the check says that it is old', async () => {
+  await start(TWO);
+  const running = summary();
+  write('b.cal', codeunit(50001, ''));
+  await changed('b.cal');
+  expect(await running).toMatchObject({ isOutdated: true });
   await waitUntilRead(editor);
-  expect(codes('a.cal')).toEqual(['commit-in-loop']);
+  expect(codes('b.cal')).toEqual([]);
 });
 
 test('F-RUL-8, SEM-100: a file that changes loses what was found in it, and other rules make everything uncertain', async () => {

@@ -33,7 +33,6 @@ export function registerDocuments(session: Session) {
       session.refresher.schedule();
     }
     session.deletedObjects.documentChanged(uri);
-    session.projectCheck.documentChanged(uri);
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
@@ -51,6 +50,7 @@ export function registerDocuments(session: Session) {
     session.publishClosedFile(uri);
   });
   connection.onDidSaveTextDocument(({ textDocument: { uri } }) => {
+    session.projectCheck.filesChanged([uri]);
     const document = documents.get(uri);
     if (document) {
       session.deletedObjects.documentSaved(document);

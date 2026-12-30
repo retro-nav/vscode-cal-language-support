@@ -5,7 +5,7 @@ import type { FindingKey } from './finding-key.ts';
 /** Stands beside the rule file and holds the findings that a project accepts (F-RUL-4). */
 export const BASELINE_FILE = 'cal-baseline.json';
 
-/** Grows when `FindingKey` changes, so that an old file is refused and not silently without effect. */
+/** Grows when `FindingKey` changes after the first release, so that an old file is refused and not silently without effect. */
 const VERSION = 1;
 
 /** How often something was accepted. */

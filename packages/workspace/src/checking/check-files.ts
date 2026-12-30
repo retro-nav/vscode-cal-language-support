@@ -1,30 +1,34 @@
-import type { CheckSettings } from '@cal/core';
+import { type CheckSettings, ProjectUses, type Unused } from '@cal/core';
 import { hasObjectBelow } from '../files/disk.ts';
 import type { Index } from '../index/workspace-index.ts';
-import { type WorkControl, workOnFiles } from '../jobs/file-work.ts';
+import { type WorkControl, type WorkDone, workOnFiles } from '../jobs/file-work.ts';
 import type { Check } from './checker.ts';
-import type { FileFindings, Finding } from './findings.ts';
+import type { FileFindings, Finding, PlacedThing } from './findings.ts';
 
-export type { FileFindings, Finding } from './findings.ts';
+export type { FileFindings, Finding, PlacedThing } from './findings.ts';
 
 export interface CheckOptions {
   /** The text of open documents, as it is at the beginning. */
   open?: ReadonlyMap<string, string>;
   /** What the project says; without rules no code rule counts. */
   settings?: CheckSettings;
+  /** Also find what nothing uses. */
+  uses?: boolean;
 }
 export interface CheckResult {
   /** In the order of the paths, and in each file from top to bottom. */
   files: FileFindings[];
   /** Files and folders that could not be checked, or not all of them, and why. */
   failed: ReadonlyMap<string, string>;
+  /** Where it is asked for, and every file could be read (RES-033). */
+  unused?: Unused<PlacedThing>[];
 }
 
 /** Everything that the editor would show in the files of the workspace, but for what is only unused or old in objects of others. Every file has to be read before. */
 export async function checkFiles(
   index: Index,
   program: string,
-  { open = new Map(), settings = {} }: CheckOptions,
+  { open = new Map(), settings = {}, uses }: CheckOptions,
   control: WorkControl,
 ): Promise<CheckResult> {
   if (!(await index.ready())) {
@@ -35,17 +39,11 @@ export async function checkFiles(
     files: index,
     objects: index,
     wanted: { open },
-    order: { settings },
+    order: { settings, uses },
     control,
   });
-  for (const path of index.unread()) {
+  for (const [path, reason] of notRead(index)) {
     if (!open.has(path)) {
-      failed.set(path, 'it could not be read');
-    }
-  }
-  for (const path of index.others()) {
-    const reason = open.has(path) ? undefined : whyNotCal(path);
-    if (reason) {
       failed.set(path, reason);
     }
   }
@@ -63,7 +61,34 @@ export async function checkFiles(
   const files = [...byFile]
     .filter(([, findings]) => findings.length)
     .map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
-  return { files: files.sort((a, b) => (a.file < b.file ? -1 : 1)), failed };
+  return {
+    files: files.sort((a, b) => (a.file < b.file ? -1 : 1)),
+    failed,
+    ...(uses && !failed.size && !control.stopped() && { unused: unusedIn(found) }),
+  };
+}
+
+function unusedIn(found: WorkDone<FileFindings>['found']): Unused<PlacedThing>[] {
+  const project = new ProjectUses<PlacedThing>();
+  for (const { item, firstLine } of found) {
+    for (const { declared, ...rest } of item.uses ?? []) {
+      project.add({ ...rest, declared: declared.map((thing) => ({ ...thing, line: firstLine + thing.line })) });
+    }
+  }
+  return [...project.unused()];
+}
+
+/** Files that the index does not have, although they are or may be C/AL, and why. */
+function* notRead(index: Index): Generator<[path: string, reason: string]> {
+  for (const path of index.unread()) {
+    yield [path, 'it could not be read'];
+  }
+  for (const path of index.others()) {
+    const reason = whyNotCal(path);
+    if (reason) {
+      yield [path, reason];
+    }
+  }
 }
 
 /** Undefined for a file that has nothing to do with C/AL. */

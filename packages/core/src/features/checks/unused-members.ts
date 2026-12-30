@@ -99,8 +99,8 @@ export class UnusedMembers {
       return;
     }
     const known = new Map<number, Binding>();
-    for (const bindings of meanings.all()) {
-      for (const binding of bindings) {
+    for (const { names } of meanings.all()) {
+      for (const binding of names) {
         known.set(binding.start, binding);
       }
       yield [];

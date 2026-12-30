@@ -1,6 +1,8 @@
 import {
   CalDocument,
   type CodeProblem,
+  type DeclaredThing,
+  type FileUses,
   type FindingKey,
   FindingKeys,
   Lines,
@@ -23,11 +25,24 @@ export interface Finding {
   key: FindingKey;
 }
 type FoundProblem = CodeProblem & Pick<Finding, 'severity'>;
+/** With the line and column of its name. */
+export interface PlacedThing extends DeclaredThing {
+  file: string;
+  line: number;
+  character: number;
+}
+/** What the meaning of the names in a text says. */
+export interface Judged {
+  problems: FoundProblem[];
+  uses?: FileUses;
+}
 export interface FileFindings {
   file: string;
   findings: Finding[];
   /** Why some of it could not be checked; what was found is there all the same. */
   failure?: string;
+  /** Of each of its texts, where it is asked for. */
+  uses?: (Omit<FileUses, 'declared'> & { declared: PlacedThing[] })[];
 }
 
 interface ReadText {
@@ -56,7 +71,7 @@ function toFinding(problem: FoundProblem, { keys, lines, firstLine }: ReadText):
 export async function findingsIn(
   file: string,
   texts: Iterable<TextOfFile>,
-  problemsOfMeaning: (doc: CalDocument) => Promise<FoundProblem[]>,
+  judge: (doc: CalDocument) => Promise<Judged>,
 ): Promise<FileFindings> {
   const result: FileFindings = { file, findings: [] };
   for (const { text, line } of texts) {
@@ -69,7 +84,15 @@ export async function findingsIn(
     };
     add(syntaxProblems(doc));
     try {
-      add(await problemsOfMeaning(doc));
+      const { problems, uses } = await judge(doc);
+      add(problems);
+      if (uses) {
+        const declared = uses.declared.map((thing) => {
+          const from = read.lines.position(thing.start);
+          return { ...thing, file, line: line + from.line, character: from.character };
+        });
+        result.uses = [...(result.uses ?? []), { ...uses, declared }];
+      }
     } catch (error) {
       result.failure ??= `the check failed: ${error}`;
     }

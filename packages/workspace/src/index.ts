@@ -11,6 +11,7 @@ export {
   type CheckResult,
   type FileFindings,
   type Finding,
+  type PlacedThing,
   checkFiles,
 } from './checking/check-files.ts';
 export {

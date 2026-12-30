@@ -22,7 +22,7 @@ function peakMegabytes(): number {
   return Number(kilobytes) / 1024;
 }
 
-async function measure(folder: string): Promise<boolean> {
+async function measure(folder: string, uses: boolean): Promise<boolean> {
   const start = performance.now();
   const secondsSince = () => (performance.now() - start) / 1000;
   const index = new Index(WORKER);
@@ -32,10 +32,10 @@ async function measure(folder: string): Promise<boolean> {
   }
   const read = secondsSince();
   const readMegabytes = peakMegabytes();
-  const { files, failed } = await checkFiles(
+  const { files, failed, unused } = await checkFiles(
     index,
     CHECKER,
-    { settings: { rules: everyRule } },
+    { settings: { rules: everyRule }, uses },
     { stopped: () => false, progress: () => {} },
   );
   const seconds = secondsSince();
@@ -43,7 +43,7 @@ async function measure(folder: string): Promise<boolean> {
   const count = files.reduce((sum, { findings }) => sum + findings.length, 0);
   const { user, system } = process.cpuUsage();
   console.log(
-    `${folder}: read in ${read.toFixed(1)} s (${readMegabytes.toFixed(0)} MB), checked after ${seconds.toFixed(1)} s; ${((user + system) / 1e6).toFixed(0)} s of processor time, at most ${megabytes.toFixed(0)} MB; ${count} findings in ${files.length} files, ${failed.size} failed`,
+    `${folder}: read in ${read.toFixed(1)} s (${readMegabytes.toFixed(0)} MB), checked after ${seconds.toFixed(1)} s; ${((user + system) / 1e6).toFixed(0)} s of processor time, at most ${megabytes.toFixed(0)} MB; ${count} findings in ${files.length} files, ${failed.size} failed${unused ? `; ${unused.length} unused` : ''}`,
   );
   for (const [file, reason] of [...failed].slice(0, 5)) {
     console.log(`  ${file}: ${reason}`);
@@ -52,13 +52,16 @@ async function measure(folder: string): Promise<boolean> {
   return seconds < BUDGET.seconds && megabytes < BUDGET.megabytes && !failed.size && count > 0;
 }
 
-const [folder] = process.argv.slice(2);
+const [folder, uses] = process.argv.slice(2);
 if (folder) {
-  process.exit((await measure(folder)) ? 0 : 1);
+  process.exit((await measure(folder, uses === 'uses')) ? 0 : 1);
 }
 
+/** Without and with what nothing uses, one after the other (specs/006: G15). */
 const measureAlone = (path: string) =>
-  spawnSync(process.execPath, [import.meta.filename, path], { stdio: 'inherit' }).status === 0;
+  ['', 'uses']
+    .map((uses) => spawnSync(process.execPath, [import.meta.filename, path, uses], { stdio: 'inherit' }).status === 0)
+    .every(Boolean);
 console.log(`${(makeExport(FOLDER) / 1e6).toFixed(0)} MB`);
 const areFilesFast = measureAlone(FOLDER);
 joinFiles(FOLDER, FOLDER_WITH_ONE_FILE);

@@ -33,6 +33,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Count what the warnings find in CRONUS | `product-warnings` |
 | Check that completion offers every name that stands in real files | `corpus-completion` |
 | Check a whole project in threads, and compare with checking each file alone | `corpus-check` |
+| Search as text what is called unused in real files | `corpus-unused` |
 | Compare the editor with `cal-check` in real files; run `cal-check` from its image, after `package` | `corpus-editor`; `check-image` |
 | Measure the first index of 300 MB; checking all of it | `speed-index`; `speed-check` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |

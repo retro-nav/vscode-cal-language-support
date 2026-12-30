@@ -71,7 +71,7 @@ async function checked(
     await index.start([folder]);
     expect(await index.ready(20_000)).toBe(true);
     change(folder);
-    const { files: found, failed } = await checkFiles(index, CHECKER, options, control);
+    const { files: found, failed, unused } = await checkFiles(index, CHECKER, options, control);
     const nameOf = (file: string) => file.slice(folder.length + 1);
     return {
       found: found.flatMap(({ file, findings }) =>
@@ -80,6 +80,9 @@ async function checked(
         ),
       ),
       failed: [...failed].map(([file, reason]) => ({ file: nameOf(file), reason })),
+      unused: unused?.map(
+        ({ file, line, character, kind, name }) => `${nameOf(file)}:${line + 1}:${character + 1} ${kind} ${name}`,
+      ),
     };
   } finally {
     index.stop();
@@ -119,6 +122,34 @@ test('E1, E2, Q-COR-5: a code rule counts in the threads only with a rule file, 
   };
   const { found } = await checked(files, { options: { settings: { rules } } });
   expect(found.filter((place) => place.includes('commit'))).toEqual(['a.txt:10:9 commit-in-loop error']);
+});
+
+test('RES-030, G1, G7: what nothing uses is found over all files, and only where it is asked for', async () => {
+  const files = { 'boat.txt': table('Sail'), 'a.txt': caller(50001, '      Boat.Sail;\n') };
+  expect((await checked(files)).unused).toBeUndefined();
+  const { unused } = await checked(files, { options: { uses: true } });
+  expect(unused?.sort()).toEqual([
+    'a.txt:1:23 object caller 50001',
+    'a.txt:5:15 function run',
+    'boat.txt:5:16 field no.',
+  ]);
+  const { unused: later } = await checked({ ...files, 'a.txt': caller(50001, '') }, { options: { uses: true } });
+  expect(later).toContain('boat.txt:9:15 function sail');
+});
+
+test('RES-033, G6: when a file cannot be read, nothing is called unused', async () => {
+  const { failed, unused } = await checked(
+    { 'boat.txt': table('Sail'), 'a.cal': table('Go') },
+    {
+      options: { uses: true },
+      change: (folder) => {
+        rmSync(join(folder, 'a.cal'));
+        mkdirSync(join(folder, 'a.cal'));
+      },
+    },
+  );
+  expect(failed).toHaveLength(1);
+  expect(unused).toBeUndefined();
 });
 
 test('errors of syntax are found as well', async () => {
@@ -267,7 +298,7 @@ test('E9, E12: a check that fails on one object loses nothing else, and says so'
   const ofMeaning = vi
     .fn()
     .mockRejectedValueOnce(new Error('a mistake of ours'))
-    .mockResolvedValueOnce([{ code: 'unknown-name', start: 0, end: 6 }]);
+    .mockResolvedValueOnce({ problems: [{ code: 'unknown-name', start: 0, end: 6 }] });
   const texts = [
     { text: broken, line: 0 },
     { text: table('Sail'), line: 100 },

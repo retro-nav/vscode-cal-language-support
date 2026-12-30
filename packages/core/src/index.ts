@@ -32,6 +32,8 @@ export * from './features/reported/problem-list.ts';
 export * from './features/reported/problem-words.ts';
 export * from './features/rules/code-rules.ts';
 export * from './features/reported/reported-problems.ts';
+export * from './features/unused/file-uses.ts';
+export * from './features/unused/unused-in-project.ts';
 export { Routines } from './features/checks/routines.ts';
 export { isRunByPlatform } from './features/checks/run-by-platform.ts';
 export * from './features/checks/semantic-problems.ts';

@@ -187,6 +187,13 @@ services:
     network_mode: none
     command: node packages/workspace/checks/compare-check.ts corpus/cal-open-library
 
+  # Every name that is called unused is searched as text, and each place where it stands is shown, to be explained (G10)
+  corpus-unused:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node packages/workspace/checks/check-unused.ts corpus/cal-open-library corpus/public corpus/nav-exports
+
   # The editor shows in real files what cal-check reports (E12)
   corpus-editor:
     <<: *node

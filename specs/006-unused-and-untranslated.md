@@ -1,13 +1,13 @@
 # 006 Unused and untranslated
 
-Milestone 6. **Draft of 2026-12-30:** the owner has not decided the [questions](#for-the-owner-to-decide) yet. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
+Milestone 6. Three of the four [questions](#decided-by-the-owner) are decided; the form of the list is open. Follows [005](005-project-checks.md). Two questions that only the whole project can answer: what does nothing use any more, and which texts lack a language? Both are answered as rules, with the ranges, the baseline and the reports of milestone 5.
 
 **Requirements:** F-USE-1 to F-USE-3, F-TRN-1.
-**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `016`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
+**Rules:** `RES-020` to `024`, `RES-030` to `033`, `DCL-010` to `017`, `DCL-032`, `OBJ-034`, `OBJ-070`, `OBJ-080`, `OBJ-081`, `SEM-054`, `SEM-100`, `SEM-101`, and new ones for what is [to be settled first](#to-be-settled-first).
 
 ## Unused code
 
-1. **Judged are** objects, fields, and functions that other objects can call. What only its own object can see is [question 1](#for-the-owner-to-decide).
+1. **Judged by the rules are** objects, fields, and functions that other objects can call. **What only its own object can see** belongs to the language support, like unused local variables: local functions, global variables and text constants that nothing names are faded at once, without a rule file. Kept are what the platform runs (DCL-032), globals that an event passes on (DCL-042), and everything in an object with a syntax error.
 2. **A use is what references find** (RES-020), by the same code (Q-COR-5): code, properties, formulas, relations, keys, layouts, subscribers. New is the menu: an object that a `MENUNODES` item names is used (OBJ-070). Lenses and references count it from then on as well.
 3. **What only names itself is not used:** a function that calls itself, an object named only in its own code.
 4. **Only direct uses count.** If `A` is never used and calls `B`, only `A` is reported; `B` follows in the next check, once `A` is gone. Two that use only each other are not found.
@@ -41,7 +41,7 @@ Milestone 6. **Draft of 2026-12-30:** the owner has not decided the [questions](
 
 ### The list (F-USE-1, F-USE-2)
 
-A command, **C/AL: Show Unused Code**, opens a tree in the panel: state, then object, then field or function. Behind each stands its reason. What a reason keeps has a branch of its own, so that somebody can see why nothing was reported. A click opens the place.
+A command, **C/AL: Show Unused Code**, opens a tree in the panel: state, then object, then field or function. What was kept has its reason behind it. What a reason keeps has a branch of its own, so that somebody can see why nothing was reported. A click opens the place.
 
 A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to number, name, type and state. The list shows our objects; a switch shows the others too. It is as old as the check that made it, and says when that was.
 
@@ -49,7 +49,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 1. **The project names its languages** in `cal-rules.json`: `"languages": ["ENU", "DEU"]`. Without that line the rule finds nothing. The action that writes the file adds the line as a comment. It is no option of the rule, because it says something about the project, like the code page.
 2. **Judged are** text constants and every property that holds a list of languages, such as `CaptionML`, `ToolTipML` and `OptionCaptionML`.
-3. **One finding for each text and language,** `missing-translation`, at first a warning: *The DEU text is missing.* One finding for all missing languages would come back as new whenever one of them was added.
+3. **One finding for each text and language,** `missing-translation`, at first a warning: *The DEU text is missing, so users read another language.* It is no error, because it compiles (DCL-017). One finding for all missing languages would come back as new whenever one of them was added.
 4. **Silent are**
    - texts marked `{Locked}`, and those that have only a note (DCL-014, DCL-016);
    - texts without a letter apart from placeholders, such as `%1 - %2`: there is nothing to translate;
@@ -72,7 +72,6 @@ Each of these goes through `cal-rule` before code relies on it.
 
 | Question | Where to look | Until then |
 | --- | --- | --- |
-| What does NAV show when the language of the user is missing? | Microsoft's *Multilanguage Development*; it does not change the rule, only what the help says | say nothing about it |
 | What does a text constant without a language mean? | the help, and compiled code | silent |
 | Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | a reason to keep |
 | How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | read it as described; an item that is not understood keeps every object whose number stands in it |
@@ -97,6 +96,7 @@ The letter F is left out: requirements begin with it.
 | G12 | `languages` missing; two languages, one of them missing in a constant, a caption and an option caption | nothing; three findings, in the editor and on the command line |
 | G13 | each silent case of missing translations | silence |
 | G14 | `"languages": ["enu"]`, `["ENU","ENU"]`, `[]` | marked at its place; exit code 2 |
+| G8a | a local function, a global variable and a text constant that nothing names, without a rule file; the same with each reason to keep them | faded; silence |
 | G15 | 300 MB in 10,000 files and in one file | at most a quarter more time than the same check without these rules, measured one after the other; the memory is published |
 | G16 | 220 real files | editor and command line find the same (`corpus-editor`) |
 
@@ -110,24 +110,27 @@ The letter F is left out: requirements begin with it.
 
 ## Not in this milestone
 
-Global variables, text constants and local functions, unless question 1 is answered with yes. Unused keys: SQL Server may use one that no code asks for. Chains of unused code, and what only tests use. Unused controls, columns and option members. Adding a missing language as a quick fix (F-TRN-4), tooltips that are too long, and spelling. Menu problems (F-WSP-10).
+Unused keys: SQL Server may use one that no code asks for. Chains of unused code, and what only tests use. Unused controls, columns and option members. Adding a missing language as a quick fix (F-TRN-4), tooltips that are too long, and spelling. Menu problems (F-WSP-10).
 
 ## Work order
 
 1. **Settle** the questions above and write the rules, with their cases.
 2. **Missing translations:** the smallest part, and useful alone (G12 to G14).
 3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown.
-4. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
-5. **The list and its filter** (G9).
-6. The audit.
+4. **What only its own object can see** (G8a): one file is enough, so it needs no notes.
+5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16).
+6. **The list and its filter** (G9).
+7. The audit.
 
 Each step is reviewed before the next begins.
 
-## For the owner to decide
+## Decided by the owner
 
-| # | Question | Advice |
-| :-: | --- | --- |
-| 1 | Should local functions, global variables and text constants that nothing names be faded too, like unused local variables today: at once and without a rule file? | yes. Only their own object can use them, so apart from what the platform runs and what events pass on it is nearly certain, and one file is enough to know it |
-| 2 | Must the workspace be declared complete before anything is called unused? | no. Few projects would ever see a finding, and the message says *in this project*. But then a function that only a missing object calls is reported, so the rules begin as hints and break no build |
-| 3 | Is a tree in the panel right for the list? | yes. The *Problems* view cannot filter by number, nor show what was kept and why |
-| 4 | Is a missing translation a warning? By default a warning ends `cal-check` with 1 | yes: whoever names a language wants it, and the baseline accepts the old gaps |
+On 2026-12-30:
+
+| Question | Decision |
+| --- | --- |
+| Are local functions, global variables and text constants that nothing names faded at once, without a rule file? | yes |
+| Must the workspace be declared complete before anything is called unused? | no. The message says *in this project*, and the rules begin as hints |
+| Is a missing translation an error or a warning? | an error only if C/SIDE refuses it. It does not (DCL-017), so a warning |
+| Is a tree in the panel right for the list? | **open:** the owner judges it by a prototype |

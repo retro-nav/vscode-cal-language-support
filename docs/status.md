@@ -233,7 +233,7 @@ Open, and accepted unless the owner says otherwise:
 
 The owner chose this order on 2026-12-30. Moved to *later*: menus, because nobody can prove how they are exported; unused keys, because SQL Server may use one that no code asks for; tests by name; the test and translation helpers.
 
-The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is a draft; four questions in it wait for the owner. Its first step is to settle what NAV does with a missing language, `[External]` functions and menus.
+The [spec of milestone 6](../specs/006-unused-and-untranslated.md) is written; the owner still has to judge the form of its list by a prototype. Its first step is to settle `[External]` functions, texts without a language, and menus.
 
 ## Local data
 

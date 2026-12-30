@@ -50,6 +50,7 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | DCL-046 | 3 | nothing: it is tested through the server (`links.test.ts`), because it is about links and not about one file |
 | DCL-047 | 4 | the same |
 | DCL-002 | 4 | the flow of values |
+| DCL-017 | 6 | the rule for missing translations |
 | DCL-022 | 4 | semantic errors |
 | DCL-026 | 4 | the flow of values |
 | LEX-004 | 4 | checking a new name (F-REF-1) |

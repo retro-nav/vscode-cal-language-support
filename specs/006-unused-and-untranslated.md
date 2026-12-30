@@ -64,7 +64,8 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 ## How it is computed
 
-- **In the editor it comes later.** *Check Project* shows its problems as soon as it has them. What nothing uses is then searched in the background, in a pass of its own that can be stopped, and appears when it is ready. Nobody waits for it, and until then the list says that it is being made.
+- **In the editor it comes later.** *Check Project* shows its problems as soon as it has them. What nothing uses is then searched in the background, in a pass of its own without a message, and appears when it is ready.
+- **Whoever asks sees progress.** *Show Unused Code* is such a question, like *Find All References*, rename and *Check Project*: it shows how many files are done, and it can be stopped. If the background is searching already, the command joins that search instead of beginning another one.
 - **In `cal-check` it is one pass,** because a build needs the whole answer. While a thread checks a file, it also notes what the file declares, which identities it uses and from where, and which names it could not understand. The main thread puts this together at the end.
 - **It is made only when wanted:** if all three rules are off and nobody asked for the list, a check costs what it costs today.
 - **The list and the rules use the same result,** and the reasons are those of the lenses.
@@ -150,5 +151,5 @@ On 2026-12-30:
 | Must the workspace be declared complete before anything is called unused? | no. The message says *in this project*, and the rules begin as hints |
 | Is a missing translation an error or a warning? | an error only if C/SIDE refuses it. It does not (DCL-017), so a warning |
 | Is a tree in the panel right for the list? | yes, tried with a prototype: state, object, then field or function; one box for the filter |
-| Must the editor say at once what nothing uses? | no: it may come later, in the background |
+| Must the editor say at once what nothing uses? | no: what nobody asked for, such as counting uses, runs in the background. What the user starts, such as *Find All References*, shows progress |
 | How does unused code look in the editor? | faded, all of it alike: variables, parameters, functions, fields and objects |

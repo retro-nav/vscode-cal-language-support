@@ -45,8 +45,7 @@ export async function findInWorkspace(
     index,
     { ...search, open },
     { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
-  );
-  progress.done();
+  ).finally(() => progress.done());
   const gap = describeGap({
     unread: failed + index.status.failed,
     isStopped: progress.stopped(),

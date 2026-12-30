@@ -35,7 +35,7 @@ Checks the C/AL files of a project, as its cal-rules.json says. Without a folder
   --accept --from <folder>  the same for the files of another folder, such as Microsoft's originals
   --help, --version
 
-Ends with 0: nothing new was found; 1: something new was found; 2: the project could not be checked.
+Ends with 0: nothing new was found that --fail-on names; 1: something was; 2: the project could not be checked.
 `;
 
 export function readArguments(args: string[]): Order | 'help' | 'version' {
@@ -48,6 +48,10 @@ export function readArguments(args: string[]): Order | 'help' | 'version' {
   }
   if (positionals.length > 1) {
     throw new UsageError(`Only one folder can be checked at a time, and here are ${positionals.length}.`);
+  }
+  // An empty variable of a build script must not become the current folder.
+  if (positionals[0] === '' || values.from === '') {
+    throw new UsageError('The name of the folder is empty.');
   }
   if (values.update && values.accept) {
     throw new UsageError('--update and --accept are two decisions: make one after the other.');

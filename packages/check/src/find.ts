@@ -30,6 +30,8 @@ export interface FoundInFiles {
   fileCount: number;
   /** Why something could not be checked. */
   failures: string[];
+  /** Links, and files that are no C/AL although their name would allow it. */
+  leftOut: string[];
 }
 
 const PATIENCE_MS = 1000;
@@ -37,7 +39,7 @@ const PATIENCE_MS = 1000;
 /** Everything that is wrong in the files of a folder. */
 export class FindingSearch {
   private readonly programs: ThreadPrograms;
-  /** Paths in reports begin here when the files lie inside of it: CI platforms count from the root of the repository. */
+  /** Paths in reports begin here when the project lies inside of it: CI platforms count from the root of the repository. */
   private readonly from: string;
 
   constructor(programs: ThreadPrograms, currentFolder: string) {
@@ -50,8 +52,9 @@ export class FindingSearch {
   }
 
   /** The files of another folder, all of them, by the rules of the project. */
-  elsewhere(folder: string, { settings, encoding }: Project): Promise<FoundInFiles> {
-    return this.search(folder, { settings, encoding, patterns: [] });
+  async elsewhere(folder: string, { settings, encoding }: Project): Promise<FoundInFiles> {
+    const found = await this.search(folder, { settings, encoding, patterns: [] });
+    return { ...found, findings: ofOneVersion(found.findings) };
   }
 
   private async search(
@@ -91,6 +94,7 @@ export class FindingSearch {
       { stopped: () => false, progress: () => {} },
     );
     const shown = (path: string) => this.shownPath(path, folder);
+    const leftOut = [...index.linksLeftOut(), ...index.others().filter((path) => !failed.has(path))];
     const inOrder = files
       .map(({ file, findings }) => ({ file: shown(file), findings }))
       .sort((a, b) => compareTexts(a.file, b.file));
@@ -101,16 +105,26 @@ export class FindingSearch {
       ),
       fileCount: index.paths().length,
       failures: [...failed].map(([path, reason]) => `${shown(path)}: ${reason}`).sort(compareTexts),
+      leftOut: leftOut.map(shown).sort(compareTexts),
     };
   }
 
   private shownPath(path: string, folder: string): string {
-    const base = isInside(path, this.from) ? this.from : folder;
+    const base = folder === this.from || isInside(folder, this.from) ? this.from : folder;
     return relative(base, path).replaceAll(sep, '/') || '.';
   }
 }
 
 const compareTexts = (a: string, b: string) => Number(a > b) - Number(a < b);
+
+/** The originals may be there in several versions. What each of them has once, the project may have once. */
+function ofOneVersion(findings: ReportedFinding[]): ReportedFinding[] {
+  const equal = Map.groupBy(findings, ({ key }) => JSON.stringify([key.object, key.place, key.code, key.text]));
+  return [...equal.values()].flatMap((ones) => {
+    const files = [...Map.groupBy(ones, ({ file }) => file).values()];
+    return files.reduce((most, inFile) => (inFile.length > most.length ? inFile : most));
+  });
+}
 
 function toReported(file: string, finding: Finding, fingerprints: Fingerprints): ReportedFinding {
   const { code, line, character, endLine, endCharacter, key } = finding;

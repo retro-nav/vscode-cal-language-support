@@ -62,6 +62,11 @@ export function* problemsToReport(
   }
   for (const piece of meanings.pieces()) {
     yield reported(meaningProblems(piece, { doc, meanings, routines }));
+    for (const name of piece.declared) {
+      if (!isSettled(name, meanings)) {
+        filter.doubt(name.start);
+      }
+    }
     for (const { place, names } of piece.code) {
       if (!names.every((name) => isSettled(name, meanings))) {
         filter.doubt(place.start);

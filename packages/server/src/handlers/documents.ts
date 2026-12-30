@@ -18,6 +18,7 @@ export function registerDocuments(session: Session) {
       session.refresher.schedule(); // the others may name what it declares
     }
     session.deletedObjects.documentOpened(document);
+    document.showProblems(session.projectCheck.problemsIn(document));
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
   });
@@ -32,6 +33,7 @@ export function registerDocuments(session: Session) {
       session.refresher.schedule();
     }
     session.deletedObjects.documentChanged(uri);
+    session.projectCheck.documentChanged(uri);
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
     publishProblems(session, document);
     session.problemSearch.documentChanged(uri);
@@ -46,7 +48,7 @@ export function registerDocuments(session: Session) {
     session.refresher.schedule();
     session.problemSearch.documentChanged();
     session.deletedObjects.documentClosed(uri);
-    void connection.sendDiagnostics({ uri, diagnostics: session.deletedObjects.marksIn(uri) });
+    session.publishClosedFile(uri);
   });
   connection.onDidSaveTextDocument(({ textDocument: { uri } }) => {
     const document = documents.get(uri);

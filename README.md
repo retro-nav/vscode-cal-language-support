@@ -10,6 +10,7 @@ Independent project, not affiliated with Microsoft.
 
 | Read | For |
 | --- | --- |
+| [cal-check](docs/cal-check.md) | checking C/AL on a build server |
 | [Status and handover](docs/status.md) | where the project stands, what is decided and what is open |
 | [Product requirements](specs/product.md) | what will be built, and in which order |
 | [Language specification](docs/language/README.md) | what C/AL is: rules with evidence |

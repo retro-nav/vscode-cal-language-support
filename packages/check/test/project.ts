@@ -41,12 +41,15 @@ export class TestProject {
   has(name: string) {
     return existsSync(join(this.folder, name));
   }
-  async check(...args: string[]) {
+  check(...args: string[]) {
+    return this.checkIn('.', ...args);
+  }
+  async checkIn(currentFolder: string, ...args: string[]) {
     let output = '';
     let said = '';
     const code = await run(args, {
       programs: { worker: WORKER, checker: CHECKER },
-      currentFolder: this.folder,
+      currentFolder: join(this.folder, currentFolder),
       output: (text) => {
         output += text;
       },

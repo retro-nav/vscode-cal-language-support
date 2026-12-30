@@ -44,6 +44,7 @@ export class Index implements Workspace {
   private readonly unreadable = new Set<string>();
   /** While everything is read again: the files that have not been seen yet. */
   private unseen = new Set<string>();
+  private readonly links = new Set<string>();
   private folders: string[] = [];
   private encoding: string | undefined;
   private choice: FileChoice = everyFile;
@@ -118,6 +119,14 @@ export class Index implements Workspace {
   /** Files and folders that could not be read, so that nobody knows what is in them. */
   unread() {
     return [...this.unreadable];
+  }
+  /** Files that a name such as `.txt` would allow, and that do not begin like C/AL (FMT-002). */
+  others() {
+    return [...this.stamps.keys()].filter((file) => !this.files.has(file));
+  }
+  /** Links to files and folders, as they were found when the folders were looked through. Nobody follows them. */
+  linksLeftOut() {
+    return [...this.links];
   }
   /** The size of a file when it was read. */
   size(file: string) {
@@ -227,6 +236,7 @@ export class Index implements Workspace {
     const { run } = this;
     this.unseen = new Set(this.files.keys());
     this.unreadable.clear();
+    this.links.clear();
     this.walks++;
     try {
       const kept = this.cache && !this.isCacheUsed && !anew ? loadCache(this.cache, this.program, encoding) : undefined;
@@ -346,6 +356,7 @@ export class Index implements Workspace {
       isWanted: () => run === this.run,
       mayHold: (inner) => this.choice.mayHold(inner),
       failed: (unreadable, error) => this.folderFailed(unreadable, error),
+      linkFound: (link) => this.links.add(link),
     });
     if (!all) {
       return;

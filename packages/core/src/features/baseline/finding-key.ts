@@ -23,8 +23,8 @@ const LONGEST_TEXT = 100;
 /** Before its blanks are joined. */
 const LONGEST_COMMENT = 1000;
 const NO_OBJECT = '';
-/** They mark only a language, which does not tell one mistake from another. */
-const TOLD_BY_DETAILS = new Set(['placeholders-differ']);
+/** They mark a language or a whole text, which may have several mistakes: what the message says tells them apart. */
+const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value']);
 
 /** Gives the findings of one document their keys. There may be thousands, so the way to a place is not searched twice. */
 export class FindingKeys {
@@ -59,7 +59,8 @@ export class FindingKeys {
         innermost = place;
       }
     }
-    const text = TOLD_BY_DETAILS.has(code) ? details.join(' ') : this.codeBetween(innermost, start, end);
+    const marked = this.codeBetween(innermost, start, end);
+    const text = TOLD_BY_DETAILS.has(code) ? `${details.join(' ')} ${marked}` : marked;
     return { object, place: places.join(' / '), code, text: onOneLine(text).slice(0, LONGEST_TEXT) };
   }
 

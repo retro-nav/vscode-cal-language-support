@@ -11,10 +11,10 @@ import {
   createProtocolConnection,
 } from 'vscode-languageserver/node';
 import { serve } from '../src/serve.ts';
-import { SEEKER, WORKER } from '../../workspace/test/programs.ts';
+import { CHECKER, SEEKER, WORKER } from '../../workspace/test/programs.ts';
 
 export { makeTemporaryFolder, removeFolder } from '../../workspace/test/folder.ts';
-export { SEEKER, WORKER };
+export { CHECKER, SEEKER, WORKER };
 export const withCrLf = (text: string) => text.replaceAll('\n', '\r\n');
 
 /** The caller registers its handlers first, and then calls `listen`. */
@@ -23,8 +23,7 @@ export function connectEditor(seeker = SEEKER, patience?: number): ProtocolConne
   const toEditor = new PassThrough();
   serve(
     createConnection(new StreamMessageReader(toServer), new StreamMessageWriter(toEditor)),
-    WORKER,
-    seeker,
+    { worker: WORKER, seeker, checker: CHECKER },
     patience,
   );
   return createProtocolConnection(new StreamMessageReader(toEditor), new StreamMessageWriter(toServer));

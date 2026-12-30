@@ -351,6 +351,7 @@ test('FMT-061, SEM-100: a comment is not called useless where another object is 
   for (const text of [
     withVariable('R@1000 : Record 18', '// cal-off too-many-key-values: a', 'R.GET(1,2,3);'),
     withVariable('R@1000 : Record 18', '// cal-off unknown-name: a', 'R.VALIDATE(Foo);'),
+    withVariable('R@1000 : Record 50099', '// cal-off obsolete-name: a', 'CLEAR(R);'),
     withVariable('C@1000 : Codeunit 90', '// cal-off too-few-arguments: a', 'C.Run2(1);'),
     silenced('// cal-off unknown-name: a', 'Foo := 1;').replace(
       '  {\n    PROC',

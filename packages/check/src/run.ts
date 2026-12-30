@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Baseline, Severity } from '@cal/core';
 import manifest from '../package.json' with { type: 'json' };
@@ -23,6 +23,9 @@ export interface Surroundings {
 const RANK: Record<Severity | 'never', number> = { never: 0, error: 1, warning: 2, hint: 3 };
 /** GitHub takes no more in one run: https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support */
 const MOST_IN_SARIF = 25_000;
+
+/** Of the files that were left out. */
+const MOST_NAMED = 5;
 
 export async function run(args: string[], surroundings: Surroundings): Promise<ExitCode> {
   try {
@@ -56,6 +59,7 @@ class Check {
 
   async run(): Promise<ExitCode> {
     const { order, surroundings } = this;
+    this.removeOldReports();
     const project = readProject(folderAt(this.pathOf(order.folder)));
     const search = new FindingSearch(surroundings.programs, surroundings.currentFolder);
     const found =
@@ -76,10 +80,24 @@ class Check {
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
   private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
 
+  /** A build server that keeps its folder would show the report of the run before. */
+  private removeOldReports() {
+    for (const { file } of this.order.reports) {
+      if (file !== undefined) {
+        const path = this.pathOf(file);
+        onDisk(`${path} cannot be written`, () => rmSync(path, { force: true }));
+      }
+    }
+  }
+
   /** What could not be read may still hold what was accepted, so then nothing is written. */
   private changedBaseline({ baseline, baselinePath }: Project, { findings, failures }: FoundInFiles): Baseline {
     const { change } = this.order;
-    if (!change || failures.length) {
+    if (!change) {
+      return baseline;
+    }
+    if (failures.length) {
+      this.surroundings.say('The baseline was not changed, because not everything could be checked.\n');
       return baseline;
     }
     const keys = findings.map(({ key }) => key);
@@ -110,23 +128,25 @@ class Check {
   }
 
   private write(path: string, text: string) {
-    try {
+    onDisk(`${path} cannot be written`, () => {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, text);
-    } catch (error) {
-      throw new NotAbleToCheck([`${path} cannot be written: ${(error as Error).message}`]);
-    }
+    });
   }
 
   private summarize(
     fresh: ReportedFinding[],
-    { fileCount, failures }: FoundInFiles,
+    { fileCount, failures, leftOut }: FoundInFiles,
     { accepted, unneeded, project }: { accepted: number; unneeded: number; project: Project },
   ) {
     const { say } = this.surroundings;
     const count = (wanted: Severity) => fresh.filter(({ severity }) => severity === wanted).length;
     for (const failure of failures) {
       say(`Not checked: ${failure}\n`);
+    }
+    if (leftOut.length) {
+      const more = leftOut.length > MOST_NAMED ? ` and ${leftOut.length - MOST_NAMED} more` : '';
+      say(`No C/AL, or links, which are not followed: ${leftOut.slice(0, MOST_NAMED).join(', ')}${more}.\n`);
     }
     say(`${fileCount} files. New: ${count('error')} errors, ${count('warning')} warnings, ${count('hint')} hints.\n`);
     if (accepted) {
@@ -138,5 +158,13 @@ class Check {
     if (project.unnamedRules.length) {
       say(`On, though cal-rules.json does not name them: ${project.unnamedRules.join(', ')}.\n`);
     }
+  }
+}
+
+function onDisk(failure: string, work: () => void) {
+  try {
+    work();
+  } catch (error) {
+    throw new NotAbleToCheck([`${failure}: ${(error as Error).message}`]);
   }
 }

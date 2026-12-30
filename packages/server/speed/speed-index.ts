@@ -1,6 +1,6 @@
-// Measures Q-PER-3 and Q-PER-4 (B13, C14, C16, F-LNS-1): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, looks for uses and counts them for lenses, and starts again from its cache. Run `package` first.
+// Measures Q-PER-3 and Q-PER-4 (B13, C14, C16, E14, F-LNS-1): the packaged server reads 300 MB while somebody types in an object of 3.5 MB, looks for uses and counts them for lenses, starts again from its cache, and checks the whole project. Run `package` first.
 import type { ChildProcess } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { largeObject } from '../../core/speed/large.ts';
 import { SpeedClient, inLine, linesOf, percentile } from './speed-client.ts';
@@ -10,7 +10,7 @@ const FOLDER = '/tmp/export';
 const FOLDER_WITH_ONE_FILE = '/tmp/whole';
 const FOLDER_WITH_LENSES = '/tmp/part';
 const OBJECT = 'file:///large.cal';
-const BUDGET = { firstSeconds: 15, restartSeconds: 3, megabytes: 1500, keyMilliseconds: 100 };
+const BUDGET = { firstSeconds: 15, restartSeconds: 3, megabytes: 1500, keyMilliseconds: 100, stopMilliseconds: 1000 };
 /** A name that every file has, and one that few have. */
 const SEARCHED = ['ERROR', 'GETLASTERRORTEXT'];
 /** The most that the server shows in one document. */
@@ -146,6 +146,52 @@ async function measureUses(session: Session, word: string): Promise<boolean> {
   return usualKey < BUDGET.keyMilliseconds && uses.length > 0;
 }
 
+interface CheckAnswer {
+  outcome: string;
+  summary?: { files: number; isNew: { error: number; warning: number; hint: number }; failed: number };
+}
+
+/** Checks the whole project with every rule while somebody types, and stops a second check (E14). */
+async function measureCheck(folder: string): Promise<boolean> {
+  const rules = join(folder, 'cal-rules.json');
+  writeFileSync(rules, '{}');
+  const session = new Session();
+  await session.open(folder, `${folder}.bin`);
+  await measureReading(session, '  before the check', true);
+  const { client } = session;
+  const check = () => client.ask<CheckAnswer>('cal/project/check', {});
+  const keys: number[] = [];
+  const start = performance.now();
+  const secondsBefore = processorSeconds(client.server);
+  let answer: CheckAnswer | undefined;
+  void check().then((given) => {
+    answer = given;
+  });
+  do {
+    keys.push(await session.pressKey());
+    await pause(30);
+  } while (!answer);
+  const seconds = (performance.now() - start) / 1000;
+  const processor = processorSeconds(client.server) - secondsBefore;
+  for (let i = 0; i < 20; i++) {
+    keys.push(await session.pressKey()); // what was found is still being sent
+  }
+  const stopped = check();
+  await pause(3000);
+  const stopStart = performance.now();
+  void check().catch(() => {}); // it ends with the server
+  const { outcome } = await stopped;
+  const stopTime = performance.now() - stopStart;
+  const usualKey = p95(keys);
+  console.log(
+    `  checked in ${seconds.toFixed(1)} s (${processor.toFixed(1)} s of processor time): ${JSON.stringify(answer)}; a key meanwhile p95 ${usualKey.toFixed(0)} ms, longest ${Math.max(...keys).toFixed(0)} ms (${keys.length}); ${outcome} after ${stopTime.toFixed(0)} ms; at most ${peakMemory(client.server).toFixed(0)} MB in all`,
+  );
+  client.stop();
+  rmSync(rules);
+  const isWhole = answer.outcome === 'checked' && !answer.summary?.failed && outcome === 'stopped';
+  return isWhole && usualKey < BUDGET.keyMilliseconds && stopTime < BUDGET.stopMilliseconds;
+}
+
 interface Lens {
   command?: { title: string };
 }
@@ -218,6 +264,7 @@ async function measure(what: string, folder: string): Promise<boolean> {
   await second.open(folder, cache);
   results.push(await measureReading(second, `${what}, again`, true));
   second.client.stop();
+  results.push(await measureCheck(folder));
   return results.every(Boolean);
 }
 

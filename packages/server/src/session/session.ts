@@ -7,6 +7,7 @@ import { UseCounts } from '../search/use-counts.ts';
 import { DeletedObjects } from './deleted-objects.ts';
 import { ProblemSearch } from './problem-search.ts';
 import { showProgress } from './progress.ts';
+import { ProjectCheck } from './project-check.ts';
 import { Refresher } from './refresher.ts';
 import { RuleFiles } from './rule-files.ts';
 import {
@@ -20,10 +21,11 @@ import {
 /** An answer waits this long for the index at most (Q-PER-5). */
 export const MAX_WAIT_MS = 1500;
 
-/** The programs of the threads: one reads the workspace, the other looks for uses. */
+/** The programs of the threads: one reads the workspace, one looks for uses, and one checks the project. */
 export interface ThreadPrograms {
   worker: string;
   seeker: string;
+  checker: string;
 }
 export interface TextPlace {
   textDocument: { uri: string };
@@ -46,6 +48,7 @@ export class Session {
   readonly refresher: Refresher;
   readonly problemSearch: ProblemSearch;
   readonly deletedObjects: DeletedObjects;
+  readonly projectCheck = new ProjectCheck(this);
   readonly useCounts = new UseCounts(this);
   readonly ruleFiles: RuleFiles;
   readonly baselineFile: BaselineFile;
@@ -132,6 +135,15 @@ export class Session {
   private projectFolders(): string[] {
     const { folder } = this.ruleFiles;
     return folder === undefined ? this.localFolders() : [folder];
+  }
+
+  /** All that is known to be wrong in a file that is not open. An open document shows its problems itself. */
+  publishClosedFile(uri: string) {
+    const isOpen = [...this.documents.keys()].some((open) => fileOf(open) === fileOf(uri));
+    if (!isOpen) {
+      const diagnostics = [...this.deletedObjects.marksIn(uri), ...this.projectCheck.diagnosticsIn(uri)];
+      void this.connection.sendDiagnostics({ uri, diagnostics });
+    }
   }
 
   /** The old side of a comparison is a document too, but nothing of it is true now. */

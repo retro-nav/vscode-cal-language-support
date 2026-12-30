@@ -9,6 +9,8 @@ export interface ListingEvents {
   mayHold(folder: string): boolean;
   /** This folder could not be read; the others are. */
   failed(folder: string, error: unknown): void;
+  /** A link is not followed: it may lead in circles. */
+  linkFound(path: string): void;
 }
 
 /** The files of a folder and all folders in it that may be C/AL; undefined when nobody needs them any more. */
@@ -24,7 +26,7 @@ export async function listFiles(root: string, events: ListingEvents): Promise<st
       return undefined;
     }
     for (const entry of entries) {
-      addEntry(join(folder, entry.name), entry, { folders, files, mayHold: events.mayHold });
+      addEntry(join(folder, entry.name), entry, { folders, files, events });
     }
   }
   return files;
@@ -33,21 +35,22 @@ export async function listFiles(root: string, events: ListingEvents): Promise<st
 interface Listed {
   folders: string[];
   files: string[];
-  mayHold(folder: string): boolean;
+  events: ListingEvents;
 }
 
-/** Links are not followed: they may lead in circles. */
-function addEntry(path: string, entry: Dirent, { folders, files, mayHold }: Listed) {
+function addEntry(path: string, entry: Dirent, { folders, files, events }: Listed) {
   if (isHidden(entry.name)) {
     return;
   }
   if (entry.isDirectory()) {
     const folder = normalized(path);
-    if (mayHold(folder)) {
+    if (events.mayHold(folder)) {
       folders.push(folder);
     }
   } else if (entry.isFile() && mayBeCal(entry.name)) {
     files.push(normalized(path));
+  } else if (entry.isSymbolicLink()) {
+    events.linkFound(path);
   }
 }
 

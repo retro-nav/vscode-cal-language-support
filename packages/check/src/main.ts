@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { realpathSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { EXIT, run } from './run.ts';
 
@@ -6,6 +6,15 @@ import { EXIT, run } from './run.ts';
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => process.exit(EXIT.notAble));
 }
+
+// Whatever breaks, such as an output that takes no more: 1 would mean that something was found.
+process.on('uncaughtException', (error) => {
+  try {
+    writeSync(process.stderr.fd, `${error.stack}\n`);
+  } finally {
+    process.exit(EXIT.notAble);
+  }
+});
 
 const folder = dirname(realpathSync(process.argv[1]));
 run(process.argv.slice(2), {

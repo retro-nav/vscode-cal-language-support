@@ -110,6 +110,11 @@ export class OpenDocument {
     this.searchedState = this.derive(true, generation);
   }
 
+  /** Found by somebody else, and true until this document has been searched. */
+  showProblems(found: FoundProblem[]) {
+    this.foundProblems = found;
+  }
+
   /** What was found stays until the next search is over. */
   searchAgain() {
     this.searchedState = undefined;

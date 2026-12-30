@@ -191,8 +191,15 @@ test('F-RUL-4: a translation that loses one more placeholder is new', () => {
       Text001@1000 : TextConst 'DAN=${danish};ENU=%1 of %2';
 `);
   const [accepted] = keysOf(constant('%1'), 'placeholders-differ');
-  expect(accepted).toMatchObject({ place: 'text001', text: 'dan lacks %2' });
+  expect(accepted).toMatchObject({ place: 'text001', text: 'dan lacks %2 dan' });
   expect(Baseline.of([accepted]).compare(keysOf(constant('ingen'), 'placeholders-differ')).isNew).toEqual([true]);
+});
+
+test('F-RUL-4, SEM-057: another value that is missing in the same text is new', () => {
+  const message = (values: string) =>
+    keysOf(codeunit(go(`      MESSAGE('a %1 b %2'${values});\n`)), 'placeholder-without-value');
+  const [accepted] = message(',1');
+  expect(Baseline.of([accepted]).compare(message('')).isNew).toEqual([true]);
 });
 
 test('Q-PER-1: a baseline is asked quickly whether it accepts anything of a kind in an object', () => {

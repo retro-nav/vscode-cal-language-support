@@ -424,6 +424,27 @@ const tests = {
       }
     }
   },
+  async 'F-RUL-8: the command checks files that nobody has opened, and shows what is new among the problems'() {
+    const uri = file('cal-rules.json');
+    const checked = file('checked.cal');
+    const source = fs.readFileSync(file('else.cal').fsPath, 'latin1').replace('50000', '50078');
+    const problems = () => vscode.languages.getDiagnostics(checked);
+    try {
+      fs.writeFileSync(uri.fsPath, '{}');
+      fs.writeFileSync(checked.fsPath, source, 'latin1');
+      await sleep(1000); // the editor says that there are new files
+      void vscode.commands.executeCommand('cal.checkProject'); // ends when its message is answered
+      await until('the problems of a closed file', () => problems().length);
+      await vscode.commands.executeCommand('notifications.clearAll');
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(checked));
+      await until('the problems of the open file', () => problems().length);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      for (const made of [uri, checked]) {
+        fs.rmSync(made.fsPath, { force: true });
+      }
+    }
+  },
   async 'F-WSP-6: Go to Object opens the object that was typed'() {
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file('page.txt')));
     await vscode.commands.executeCommand('cal.goToObject', 't50002');

@@ -65,6 +65,7 @@ export function registerLifecycle(session: Session) {
     if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri) || session.baselineFile.mayConcern(uri))) {
       projectFilesChanged(session);
     }
+    session.projectCheck.filesChanged(changes.map(({ uri }) => uri));
     void session.index.filesChanged(
       changes.map(({ uri, type }) => ({ uri, deleted: type === FileChangeType.Deleted })),
     );
@@ -76,6 +77,7 @@ export function registerLifecycle(session: Session) {
     session.problemSearch.stop();
     session.useCounts.stop();
     session.deletedObjects.stop();
+    session.projectCheck.stop();
     session.index.stop();
   });
 }
@@ -114,6 +116,7 @@ function followFolders(session: Session) {
       console.warn(`The order of the folders is not known: ${error}`);
     }
     projectFilesChanged(session);
+    session.projectCheck.forget();
     session.readWorkspace();
   });
 }

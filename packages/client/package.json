@@ -37,6 +37,7 @@
       { "command": "cal.recordCalls", "title": "Who Writes or Reads This Table", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.setUpRules", "title": "Set Up Code Rules", "category": "C/AL" },
+      { "command": "cal.checkProject", "title": "Check the Whole Project", "category": "C/AL" },
       { "command": "cal.reportProblem", "title": "Report a Problem", "category": "C/AL" },
       { "command": "cal.checkEncoding", "title": "Check the Encoding of This File", "category": "C/AL" }
     ],

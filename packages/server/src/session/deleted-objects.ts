@@ -287,8 +287,7 @@ export class DeletedObjects {
     for (const file of files) {
       const document = open.get(file);
       if (!document) {
-        const uri = uriOf(file);
-        void this.session.connection.sendDiagnostics({ uri, diagnostics: this.marksIn(uri) });
+        this.session.publishClosedFile(uriOf(file));
       } else if (isOpenWanted) {
         this.publish(document);
       }

@@ -1,5 +1,5 @@
 // cal-check as a build server runs it (specs/005: E2, E3, E3a, E5 to E9, E12).
-import { chmodSync } from 'node:fs';
+import { chmodSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import extension from '../../client/package.json' with { type: 'json' };
@@ -213,4 +213,63 @@ test('E10: several reports at once, into files and the output', async () => {
   expect(output).toMatch(/^a\.txt:7:7: /);
   expect(JSON.parse(opened.read('out/quality.json'))).toHaveLength(1);
   expect(JSON.parse(opened.read('x.sarif')).runs[0].results).toHaveLength(1);
+});
+
+test('F-RUL-5: a file that was meant to be C/AL and does not begin like it was not checked', async () => {
+  const wrong = codeunit(50001, '      Nowhere := 1;\n');
+  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'b.txt': wrong, 'readme.txt': 'Read me first' });
+  await opened.check('--accept');
+  const accepted = opened.read(BASELINE);
+  for (const before of ['<<<<<<< HEAD\r\n', '// exported by hand\r\n']) {
+    opened.write('b.txt', before + wrong);
+    const { code, said } = await opened.check('--update');
+    expect(code).toBe(2);
+    expect(said).toContain('Not checked: b.txt: something stands before its first object');
+    expect(said).toContain('The baseline was not changed');
+    expect(said).toContain('which are not followed: readme.txt.');
+    expect(opened.read(BASELINE)).toBe(accepted);
+  }
+});
+
+// Windows lets only some users make links.
+test.skipIf(process.platform === 'win32')('F-RUL-5: links are not followed, and that is said', async () => {
+  const opened = projectWith({ 'mine/a.txt': codeunit(50000, ''), 'b.txt': codeunit(50001, '') });
+  symlinkSync(join(opened.folder, 'b.txt'), join(opened.folder, 'mine/link.txt'));
+  expect((await opened.check('mine')).said).toContain('which are not followed: mine/link.txt.');
+});
+
+test('F-RUL-4: an empty name of a folder accepts nothing', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, '      Nowhere := 1;\n') });
+  expect((await opened.check('--accept', '--from=')).code).toBe(2);
+  expect((await opened.check('', '--accept')).code).toBe(2);
+  expect(opened.has(BASELINE)).toBe(false);
+});
+
+test('E8: originals in two versions accept as much as one of them has', async () => {
+  const original = codeunit(80, '      Nowhere := 1;\n');
+  const opened = projectWith({
+    'mine/cod80.txt': codeunit(80, '      Nowhere := 1;\n      Nowhere := 1;\n'),
+    'original/w1/c.txt': original,
+    'original/dk/c.txt': original,
+  });
+  expect((await opened.check('mine', '--accept', '--from', 'original')).code).toBe(0);
+  const { code, output } = await opened.check('mine');
+  expect(code).toBe(1);
+  expect(output.match(/^\S+/gm)).toEqual(['mine/cod80.txt:8:7:']);
+});
+
+test('F-RUL-6: every file has a path of its own, also when the check starts in a folder of the project', async () => {
+  const wrong = codeunit(50000, '      Nowhere := 1;\n');
+  const opened = projectWith({ 'p/a.txt': wrong, 'p/Objects/a.txt': wrong.replaceAll('50000', '50001') });
+  const { output } = await opened.checkIn('p/Objects', '..');
+  expect(output.match(/^[^:]+/gm)).toEqual(['Objects/a.txt', 'a.txt']);
+});
+
+test('F-RUL-6: a report of the run before does not stay when the project cannot be checked', async () => {
+  const opened = projectWith({ 'a.txt': codeunit(50000, '') });
+  await opened.check('--format', 'junit=r.xml');
+  expect(opened.has('r.xml')).toBe(true);
+  opened.write('cal-rules.json', '{');
+  expect((await opened.check('--format', 'junit=r.xml')).code).toBe(2);
+  expect(opened.has('r.xml')).toBe(false);
 });

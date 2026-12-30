@@ -27,11 +27,17 @@ export function projectFilesChanged(session: Session) {
   if (haveRulesChanged || hasBaselineChanged) {
     applySettings(session);
   }
+  if (haveRulesChanged) {
+    session.projectCheck.forget();
+  } else if (hasBaselineChanged) {
+    session.projectCheck.compareAgain();
+  }
 }
 
 function changeSettings(session: Session, written: WrittenSettings = {}) {
   session.written = written;
   applySettings(session);
+  session.projectCheck.forget();
 }
 
 function takeSettings(session: Session) {

@@ -1,11 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`E13: reports are the same on every system, byte for byte 1`] = `
-"B/c.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
+"B.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
 a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
 a/z.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
 b/a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
-::error file=B/c.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
+::error file=B.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
 ::error file=a.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
 ::error file=a/z.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
 ::error file=b/a.txt,line=7,col=7,title=unknown-name::There is no 'Nowhere' that can be used here.
@@ -54,7 +54,7 @@ b/a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "B/c.txt"
+                  "uri": "B.txt"
                 },
                 "region": {
                   "startLine": 7,
@@ -158,7 +158,7 @@ b/a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
     "fingerprint": "967a0c6b6577c0044d0874055d5fb2a7",
     "severity": "major",
     "location": {
-      "path": "B/c.txt",
+      "path": "B.txt",
       "lines": {
         "begin": 7
       }
@@ -201,15 +201,15 @@ b/a.txt:7:7: error unknown-name: There is no 'Nowhere' that can be used here.
     }
   }
 ]
-##vso[task.logissue type=error;sourcepath=B/c.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
+##vso[task.logissue type=error;sourcepath=B.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
 ##vso[task.logissue type=error;sourcepath=a.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
 ##vso[task.logissue type=error;sourcepath=a/z.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
 ##vso[task.logissue type=error;sourcepath=b/a.txt;linenumber=7;columnnumber=7;code=unknown-name;]There is no 'Nowhere' that can be used here.
 <?xml version="1.0" encoding="UTF-8"?>
 <testsuites tests="4" failures="4" skipped="0">
   <testsuite name="cal-check" tests="4" failures="4" skipped="0">
-    <testcase classname="B/c.txt" name="unknown-name (7:7)">
-      <failure message="There is no 'Nowhere' that can be used here.">B/c.txt:7:7: error unknown-name</failure>
+    <testcase classname="B.txt" name="unknown-name (7:7)">
+      <failure message="There is no 'Nowhere' that can be used here.">B.txt:7:7: error unknown-name</failure>
     </testcase>
     <testcase classname="a.txt" name="unknown-name (7:7)">
       <failure message="There is no 'Nowhere' that can be used here.">a.txt:7:7: error unknown-name</failure>

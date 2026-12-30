@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASELINE_FILE, Baseline, type JsonMistake, Lines, readBaseline } from '@cal/core';
 import { fileOf, isInside } from '@cal/workspace';
@@ -15,6 +16,7 @@ export class BaselineFile {
   private path: string | undefined;
   private content: FileContent | undefined;
   private marked: string | undefined;
+  private hasMistake = false;
   /** With a mistake in the file it stays as it was: a conflict in a merge must not show thousands of old findings. */
   accepted = new Baseline();
 
@@ -34,7 +36,8 @@ export class BaselineFile {
 
   /** False when all is as it was. */
   read(): boolean {
-    const [file] = this.folders().flatMap((folder) => projectFileIn(folder, BASELINE_FILE) ?? []);
+    const files = this.folders().flatMap((folder) => projectFileIn(folder, BASELINE_FILE) ?? []);
+    const file = files.find(({ isMisspelt }) => !isMisspelt) ?? files[0];
     const path = file?.path;
     const content = file && (file.isMisspelt ? { failure: MISSPELT } : contentOf(file.path));
     if (path === this.path && JSON.stringify(content) === JSON.stringify(this.content)) {
@@ -45,8 +48,24 @@ export class BaselineFile {
     }
     this.path = path;
     this.content = content;
-    this.mark(content ? this.take(content) : [], content);
+    const mistakes = content ? this.take(content) : [];
+    this.hasMistake = mistakes.length > 0;
+    this.mark(mistakes, content);
     return true;
+  }
+
+  /** Why nobody can say what is new. */
+  get obstacle(): string | undefined {
+    return this.hasMistake ? `${BASELINE_FILE} has a mistake. Repair it first: it is marked there.` : undefined;
+  }
+
+  /** Without a file and without anything to accept none is made. `read` takes it from there. */
+  write(baseline: Baseline) {
+    const [folder] = this.folders();
+    const path = this.path ?? (folder && join(folder, BASELINE_FILE));
+    if (path && (this.path || baseline.size)) {
+      writeFileSync(path, baseline.toText());
+    }
   }
 
   private take(content: FileContent): JsonMistake[] {

@@ -19,9 +19,9 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 | Code | Means |
 | :-: | --- |
-| 0 | nothing new, or nothing as serious as `--fail-on` |
-| 1 | something new |
-| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read, or no C/AL files at all |
+| 0 | nothing new that is as serious as `--fail-on` says |
+| 1 | something new that is |
+| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, or no C/AL files at all |
 
 ## Options
 
@@ -35,6 +35,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 | `--accept` | adds to the baseline what is new |
 | `--accept --from <folder>` | the same for the files of another folder: with Microsoft's original objects, only what your changes brought is new |
 
+- Other `.txt` and `.nav` files that are no C/AL are named and left out. So are links, which are not followed.
 - Paths in a report begin at the current folder, so start it in the root of the repository, and name the project's folder if that is another one.
 - Findings in objects outside your `numberRanges` are left out, except errors.
 - What the editor shows faded or struck through, such as unused variables, is a hint in a report.

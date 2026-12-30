@@ -130,12 +130,32 @@ test('E13: reports are the same on every system, byte for byte', async () => {
     'b/a.txt': codeunit(50000, wrong),
     'a/z.txt': codeunit(50001, wrong),
     'a.txt': codeunit(50002, wrong),
-    'B/c.txt': codeunit(50003, wrong),
+    'B.txt': codeunit(50003, wrong),
   });
   try {
     const args = formatNames.flatMap((format) => ['--format', format]);
     const { output } = await project.check(...args);
     expect(output.replaceAll(/"version": "\d+\.\d+\.\d+"/g, '"version": "x"')).toMatchSnapshot();
+  } finally {
+    project.remove();
+  }
+});
+
+test('E10: a report for the tests says when it is incomplete, and counts right', () => {
+  const report = formats.junit({ findings: [], isComplete: false, fails: () => true, version: '1' });
+  expect(report).toContain('tests="1" failures="0" skipped="1"');
+});
+
+test('E10: a name in the code cannot give Azure DevOps a command', async () => {
+  const code = codeunit(50000, '').replace(
+    '();',
+    '();\r\n    VAR\r\n      "##vso[task.complete result=Succeeded;]x"@1000 : Integer;',
+  );
+  const project = new TestProject({ 'a.txt': code });
+  try {
+    const { output } = await project.check('--format', 'azure');
+    expect(output).toContain('unused-variable');
+    expect(output).not.toMatch(/##vso\[/);
   } finally {
     project.remove();
   }

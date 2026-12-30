@@ -1,4 +1,5 @@
 import type { CheckSettings } from '@cal/core';
+import { hasObjectBelow } from '../files/disk.ts';
 import type { Index } from '../index/workspace-index.ts';
 import { type WorkControl, workOnFiles } from '../jobs/file-work.ts';
 import type { Check } from './checker.ts';
@@ -42,6 +43,12 @@ export async function checkFiles(
       failed.set(path, 'it could not be read');
     }
   }
+  for (const path of index.others()) {
+    const reason = open.has(path) ? undefined : whyNotCal(path);
+    if (reason) {
+      failed.set(path, reason);
+    }
+  }
   const byFile = new Map<string, Finding[]>();
   for (const { item, firstLine } of found) {
     const findings = byFile.get(item.file) ?? [];
@@ -57,6 +64,15 @@ export async function checkFiles(
     .filter(([, findings]) => findings.length)
     .map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
   return { files: files.sort((a, b) => (a.file < b.file ? -1 : 1)), failed };
+}
+
+/** Undefined for a file that has nothing to do with C/AL. */
+function whyNotCal(path: string): string | undefined {
+  try {
+    return hasObjectBelow(path) ? 'something stands before its first object, so it does not count as C/AL' : undefined;
+  } catch (error) {
+    return `it could not be read: ${(error as Error).message}`;
+  }
 }
 
 const inText = (a: Finding, b: Finding) =>

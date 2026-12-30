@@ -17,10 +17,16 @@ const inXml = (text: string) =>
 
 /** Test results, for the tab `Tests` of Azure DevOps. A finding that does not make the check fail is a test that was skipped. */
 export const junitReport: WriteReport = (content) => {
-  const { findings, fails } = content;
+  const { findings, fails, isComplete } = content;
+  const cases = findings.map((finding) => caseOf(finding, content));
+  if (!isComplete) {
+    cases.push(INCOMPLETE);
+  } else if (!cases.length) {
+    cases.push(CLEAN); // without any test the platform would warn that there are no results
+  }
   const failures = findings.filter(({ severity }) => fails(severity)).length;
-  const counts = `tests="${Math.max(1, findings.length)}" failures="${failures}" skipped="${findings.length - failures}"`;
-  const cases = findings.length ? findings.map((finding) => caseOf(finding, content)) : [emptyCase(content)];
+  const skipped = findings.length - failures + Number(!isComplete);
+  const counts = `tests="${cases.length}" failures="${failures}" skipped="${skipped}"`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <testsuites ${counts}>
   <testsuite name="cal-check" ${counts}>
@@ -28,6 +34,9 @@ ${cases.join('')}  </testsuite>
 </testsuites>
 `;
 };
+
+const CLEAN = '    <testcase classname="cal-check" name="nothing new was found"/>\n';
+const INCOMPLETE = '    <testcase classname="cal-check" name="some files could not be checked"><skipped/></testcase>\n';
 
 function caseOf(finding: ReportedFinding, { fails }: ReportContent): string {
   const { code, message, severity, file, line, character } = finding;
@@ -38,9 +47,3 @@ function caseOf(finding: ReportedFinding, { fails }: ReportContent): string {
     </testcase>
 `;
 }
-
-/** Without any test the platform would warn that there are no results. */
-const emptyCase = ({ isComplete }: ReportContent) =>
-  isComplete
-    ? '    <testcase classname="cal-check" name="nothing new was found"/>\n'
-    : '    <testcase classname="cal-check" name="some files could not be checked"><skipped/></testcase>\n';

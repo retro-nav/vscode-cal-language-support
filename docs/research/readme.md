@@ -32,4 +32,4 @@ A *C* with the letters *al* in its opening, and in it the compass needle of the 
 
 ## The recordings
 
-They are in `packages/client/images`, and not in the package: the Marketplace loads them from GitHub, so **they are seen only once the repository is public**. They were made in the VS Code of `test-vscode`, 1000 by 570 pixels, with its *Screencast Mode* showing the keys. No NAV or CRONUS object may be seen in them.
+They are in `packages/client/images`, and not in the package: the Marketplace loads them from GitHub, so **they are seen only once the repository is public**. The service `record` makes them, after `package`, in the VS Code of `test-vscode`, with its *Screencast Mode* showing the keys; `docker compose --profile tools run --rm record node tools/recorder/record.ts fix` makes one. `tools/recorder/scenes.ts` says what happens in each, and `tools/recorder/harbour` holds the objects. Look at the result in `dist/recordings`, then copy it to `packages/client/images`. No NAV or CRONUS object may be seen in them.

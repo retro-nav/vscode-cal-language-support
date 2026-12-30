@@ -1,0 +1,35 @@
+OBJECT Table 50002 Harbour Fee
+{
+  OBJECT-PROPERTIES
+  {
+    Date=01-12-26;
+    Time=12:00:00;
+    Version List=HARBOUR1.00;
+  }
+  PROPERTIES
+  {
+    CaptionML=ENU=Harbour Fee;
+  }
+  FIELDS
+  {
+    { 1   ;   ;Entry No.           ;Integer       ;CaptionML=ENU=Entry No. }
+    { 2   ;   ;Boat No.            ;Code20        ;TableRelation=Boat.No.;
+                                                   CaptionML=ENU=Boat No. }
+    { 3   ;   ;Amount              ;Decimal       ;CaptionML=ENU=Amount }
+    { 4   ;   ;Open                ;Boolean       ;CaptionML=ENU=Open }
+  }
+  KEYS
+  {
+    {    ;Entry No.                               ;Clustered=Yes }
+    {    ;Boat No.,Open                           ;SumIndexFields=Amount }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

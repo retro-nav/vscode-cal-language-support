@@ -4,3 +4,5 @@
 conformance/**/input.txt -text
 # Microsoft's files, exactly as published.
 corpus/** -text
+# C/SIDE exports with CRLF, so the harbour has it too.
+tools/recorder/harbour/** -text

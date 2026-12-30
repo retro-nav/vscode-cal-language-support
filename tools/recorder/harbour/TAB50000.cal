@@ -1,0 +1,42 @@
+OBJECT Table 50000 Boat
+{
+  OBJECT-PROPERTIES
+  {
+    Date=01-12-26;
+    Time=12:00:00;
+    Version List=HARBOUR1.00;
+  }
+  PROPERTIES
+  {
+    CaptionML=ENU=Boat;
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code20        ;CaptionML=ENU=No. }
+    { 2   ;   ;Name                ;Text50        ;CaptionML=ENU=Name }
+    { 3   ;   ;Open Fees           ;Decimal       ;FieldClass=FlowField;
+                                                   CalcFormula=Sum("Harbour Fee".Amount WHERE (Boat No.=FIELD(No.),
+                                                                                                Open=CONST(Yes)));
+                                                   CaptionML=ENU=Open Fees;
+                                                   Editable=No }
+    { 4   ;   ;Status              ;Option        ;CaptionML=ENU=Status;
+                                                   OptionCaptionML=ENU=At Sea,Moored,In Repair;
+                                                   OptionString=At Sea,Moored,In Repair }
+    { 5   ;   ;Length (m)          ;Decimal       ;CaptionML=ENU=Length (m) }
+    { 6   ;   ;Berth No.           ;Code10        ;TableRelation=Berth;
+                                                   CaptionML=ENU=Berth No. }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

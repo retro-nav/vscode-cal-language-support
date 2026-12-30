@@ -38,6 +38,7 @@ Resuming work? Read [`docs/status.md`](docs/status.md) first, and keep it up to 
 | Measure the first index of 300 MB; checking all of it | `speed-index`; `speed-check` |
 | Measure on 3.5 MB: the parser; the packaged server | `speed`; `speed-server` |
 | Rebuild the colour grammar, the code pages, the schema of the rule file and `docs/rules.md`; build the `.vsix`; test it in VS Code | `generate`, `package`, `test-vscode` |
+| Record the pictures of the readmes again, into `dist/recordings` | `record`, after `package` |
 | Check conformance cases, and that nothing was copied from CRONUS | `docker compose --profile tools run --rm conformance-check` |
 
 ## Ways of working

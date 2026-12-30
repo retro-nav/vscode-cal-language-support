@@ -287,3 +287,20 @@ services:
     command: xvfb-run -a node tools/vscode-test/run.ts
     volumes:
       - .:/work:ro
+
+  # The recordings in the readmes, into dist/recordings: `record`, or `record node tools/recorder/record.ts fix` for one. Run `package` first.
+  record:
+    build:
+      context: tools/recorder
+      additional_contexts:
+        vscode: service:test-vscode
+    init: true
+    profiles: [tools]
+    network_mode: none
+    shm_size: 1gb
+    working_dir: /work
+    environment:
+      VSCODE_PATH: /vscode/code
+    command: node tools/recorder/record.ts
+    volumes:
+      - .:/work

@@ -95,9 +95,10 @@ async function requireWholeWorkspace(session: Session, name: Binding) {
   if (!hasFolder) {
     throw new RenameRefused('Other objects may use this name. Open the folder with all objects first.');
   }
-  const { failed } = index.status;
-  if (failed) {
-    throw new RenameRefused(`${countFiles(failed)} could not be read, and may use this name.`);
+  const [unread, ...others] = index.unread();
+  if (unread !== undefined) {
+    const files = others.length ? `${unread} and ${others.length} more` : unread;
+    throw new RenameRefused(`Not everything could be read, and this name may be used there: ${files}`);
   }
 }
 const countFiles = (count: number) => (count === 1 ? 'One file' : `${count} files`);

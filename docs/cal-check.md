@@ -21,7 +21,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 | :-: | --- |
 | 0 | nothing new that is as serious as `--fail-on` says |
 | 1 | something new that is |
-| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, or no C/AL files at all |
+| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
 
 ## Options
 

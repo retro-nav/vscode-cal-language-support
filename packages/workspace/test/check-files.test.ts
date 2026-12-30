@@ -1,5 +1,5 @@
 // A whole project is checked in threads, with the same result as in the editor (specs/005: E12, E14).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { promises as fs, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Baseline, type FindingKey, everyRule, numberRanges } from '@cal/core';
 import { expect, test, vi } from 'vitest';
@@ -211,6 +211,22 @@ test('F-RUL-5: a file that is no C/AL may change or vanish during the check, unl
     writeFileSync(path('later.txt'), caller(50002, ''));
   });
   expect(failed).toEqual(['later.txt']);
+});
+
+test('F-RUL-5: a project whose only file is deleted before it is read is not called clean', async () => {
+  const folder = makeTemporaryFolder();
+  writeFileSync(join(folder, 'a.cal'), caller(50001, ''));
+  const stat = vi.spyOn(fs, 'stat').mockImplementationOnce(() => {
+    rmSync(join(folder, 'a.cal'));
+    return Promise.reject(new Error('it is gone'));
+  });
+  try {
+    const search = searchProject({ worker: WORKER, checker: CHECKER }, readProject(folder), NOT_STOPPED);
+    await expect(search).rejects.toThrow('There is no C/AL file');
+  } finally {
+    stat.mockRestore();
+    removeFolder(folder);
+  }
 });
 
 test('E9: what the index could not read is named too, unless its text is open', async () => {

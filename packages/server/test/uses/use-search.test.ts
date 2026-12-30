@@ -99,6 +99,12 @@ test('RES-020: a list says that something could not be read', async () => {
     });
     expect(list.length).toBeGreaterThan(0);
     expect(messages).toEqual([expect.stringContaining('1 file could not be searched')]);
+    const rename = editor.sendRequest('textDocument/rename', {
+      textDocument: { uri: boatUri },
+      position: positionOfPlace(marksIn('boat.txt', '»')[0]),
+      newName: 'Full Name',
+    });
+    await expect(rename).rejects.toThrow(`may be used there: ${join(folder, 'gone')}`);
   } finally {
     editor.dispose();
     removeFolder(folder);

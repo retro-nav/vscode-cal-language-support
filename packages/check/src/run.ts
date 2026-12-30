@@ -98,8 +98,8 @@ class Check {
       }
       try {
         this.write(path, formats[format](this.contentOf([], false)));
-      } catch (error) {
-        this.surroundings.say(`${(error as Error).message}\n`); // the others are written all the same
+      } catch {
+        // `report` writes it again, and says why it cannot be
       }
     }
   }

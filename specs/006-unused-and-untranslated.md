@@ -54,7 +54,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 4. **The language is marked** that stands there already, `ENU` before others. **Silent are**
    - texts marked `{Locked}`, and those that have only a note (DCL-014, DCL-016);
    - texts without a letter apart from placeholders, such as `%1 - %2`: there is nothing to translate;
-   - texts without any language, such as `'Nothing to post.'`, until it is settled what NAV shows there;
+   - texts without any language, such as `'Nothing to post.'`, because nobody has proven what NAV shows there (OQ-25);
    - test code (OBJ-066).
 5. **A language with an empty text is missing.** One that is not in the list is no mistake.
 6. **A caption that does not exist at all is not reported:** most controls take it from their field. This is a limit, and the help of the rule says so.
@@ -73,7 +73,7 @@ Each of these goes through `cal-rule` before code relies on it.
 
 | Question | Where to look | Until then |
 | --- | --- | --- |
-| What does a text constant without a language mean? | the help, and compiled code | silent |
+| What does a text constant without a language mean? | the help, and compiled code | **not to be settled without C/SIDE** (OQ-25), and found in no real file: silent |
 | Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | a reason to keep |
 | How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | **Settled as far as it can be:** read as described, so that hover, references and lenses know these uses (case of OBJ-070). No real file was found. An item that is not understood keeps every object whose number stands in it |
 

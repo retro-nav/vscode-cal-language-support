@@ -176,6 +176,7 @@ async function measureCheck(folder: string): Promise<boolean> {
   for (let i = 0; i < 20; i++) {
     keys.push(await session.pressKey()); // what was found is still being sent
   }
+  const isListFast = await measureUnused(session);
   const stopped = check();
   await pause(3000);
   const stopStart = performance.now();
@@ -189,7 +190,31 @@ async function measureCheck(folder: string): Promise<boolean> {
   client.stop();
   rmSync(rules);
   const isWhole = answer.outcome === 'checked' && !answer.summary?.failed && outcome === 'stopped';
-  return isWhole && usualKey < BUDGET.keyMilliseconds && stopTime < BUDGET.stopMilliseconds;
+  return isWhole && isListFast && usualKey < BUDGET.keyMilliseconds && stopTime < BUDGET.stopMilliseconds;
+}
+
+/** After a check the search for unused code runs in the background, and the list waits for the same search (specs/006: G15). */
+async function measureUnused(session: Session): Promise<boolean> {
+  const { client } = session;
+  const keys: number[] = [];
+  const start = performance.now();
+  let list: { things?: unknown[] } | undefined;
+  void client.ask<{ things?: unknown[] }>('cal/unused/find', {}).then((answer) => {
+    list = answer;
+  });
+  do {
+    keys.push(await session.pressKey());
+    await pause(30);
+  } while (!list);
+  const seconds = (performance.now() - start) / 1000;
+  for (let i = 0; i < 20; i++) {
+    keys.push(await session.pressKey());
+  }
+  const usualKey = p95(keys);
+  console.log(
+    `  ${list.things?.length} unused things listed ${seconds.toFixed(1)} s later; a key meanwhile p95 ${usualKey.toFixed(0)} ms, longest ${Math.max(...keys).toFixed(0)} ms (${keys.length}); at most ${peakMemory(client.server).toFixed(0)} MB in all`,
+  );
+  return usualKey < BUDGET.keyMilliseconds && (list.things?.length ?? 0) > 0;
 }
 
 interface Lens {

@@ -199,8 +199,10 @@ export class UnusedMembers {
 /** Does the name of this member stand at this place of a token? */
 function names({ code, name }: Member, { token, text, at }: { token: Placed; text: string; at: number }): boolean {
   if (token.node.kind === SyntaxKind.String) {
-    // A button of a notification names its function in a text (DCL-032).
-    return code === 'unused-local-function' && (text === `'${name}'` || text.endsWith(`=${name}'`));
+    // A button of a notification names its function in a text, or in one language of a constant (DCL-032).
+    return (
+      code === 'unused-local-function' && [`'${name}'`, `=${name}'`, `=${name};`].some((named) => text.includes(named))
+    );
   }
   return text.startsWith(name, at) && isWholeWord(text, at, name.length);
 }

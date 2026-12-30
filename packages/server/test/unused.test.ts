@@ -200,6 +200,33 @@ test('RES-030: the search goes on when the user stops accepting', async () => {
   await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
 });
 
+test('RES-030: the search goes on when the user stops another check', async () => {
+  const many = Array.from({ length: 200 }, (_, i) => [`x${i}.cal`, codeunit(60000 + i, `Go${i}`)]);
+  await start({ ...WITHOUT_CALL, ...Object.fromEntries(many) }, { window: { workDoneProgress: true } });
+  let isStopping = false;
+  editor.onRequest('window/workDoneProgress/create', () => null);
+  editor.onNotification('$/progress', ({ token, value }: { token: string; value: { kind: string } }) => {
+    if (isStopping && value.kind === 'begin') {
+      void editor.sendNotification('window/workDoneProgress/cancel', { token });
+    }
+  });
+  await check();
+  isStopping = true;
+  expect(await editor.sendRequest<CheckAnswer>('cal/project/check')).toEqual({ outcome: 'stopped' });
+  await expect.poll(() => unused('b.cal')).toEqual(['5:15 unused-function']);
+});
+
+test('SEM-100: in an open document the unused function is marked, and not a used one whose name begins alike', async () => {
+  const longer = '    PROCEDURE MoorAll@2();\r\n    BEGIN\r\n    END;\r\n\r\n';
+  const text = FILES['b.cal'].replace('    PROCEDURE Moor@1', `${longer}    PROCEDURE Moor@1`);
+  await start({ ...FILES, 'a.cal': FILES['a.cal'].replace('Harbour.Moor;', 'Harbour.MoorAll;'), 'b.cal': text });
+  await check();
+  await expect.poll(() => unused('b.cal')).toEqual(['9:15 unused-function']);
+  await openDocument(editor, uri('b.cal'), text);
+  await list();
+  expect(unused('b.cal')).toEqual(['9:15 unused-function']);
+});
+
 test('Q-COR-5: accepted unused code is unneeded when its rules are off, as on the build server', async () => {
   await start(WITHOUT_CALL);
   await change('accept', (await check()).check);

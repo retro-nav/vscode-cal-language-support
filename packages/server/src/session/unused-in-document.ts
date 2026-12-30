@@ -1,4 +1,4 @@
-import { type FindingKey, type ObjectDeclaration, foldCase, isAboutProject, isReportedCode } from '@cal/core';
+import { type FindingKey, type ObjectDeclaration, onOneLine, isAboutProject, isReportedCode } from '@cal/core';
 import type { Finding } from '@cal/workspace';
 import type { FoundProblem, OpenDocument } from './open-document.ts';
 
@@ -19,7 +19,7 @@ export function unusedInDocument(document: OpenDocument, findings: readonly Find
 
 /** Undefined when it is not there any more, or has another name. */
 function placeOf({ code, place, text }: FindingKey, object: ObjectDeclaration | undefined): number | undefined {
-  const isSame = ({ name }: { name: string }) => foldCase(name).trim().replace(/\s+/g, ' ').startsWith(text);
+  const isSame = ({ name }: { name: string }) => onOneLine(name) === text;
   switch (code) {
     case 'unused-object':
       return object && isSame(object) ? object.at : undefined;

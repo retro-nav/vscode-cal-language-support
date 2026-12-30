@@ -39,6 +39,8 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 - Paths in a report begin at the current folder, so start it in the root of the repository, and name the project's folder if that is another one.
 - Findings in objects outside your `numberRanges` are left out, except errors.
 - What the editor shows faded or struck through, such as unused variables, is a hint in a report.
+- *Unused* means that nothing in the project uses it. Web services, job queues, layouts in the database and extensions are not seen, so these findings are hints at first. If one file cannot be read, nothing is called unused.
+- With `--accept --from`, use a folder with one version of the originals: of an object that is there twice nobody can say whether it is unused.
 - A build should never use `--accept`: it would accept every mistake.
 
 ## GitHub Actions

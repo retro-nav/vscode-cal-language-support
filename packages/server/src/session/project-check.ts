@@ -84,6 +84,7 @@ interface Judged {
 interface Told {
   check: number;
   project: Project;
+  isSearchingUnused: boolean;
   /** Another one when anything else was found, or the baseline is another one. */
   signature: string;
   /** The same for what nothing uses, as soon as that is known. */
@@ -136,12 +137,12 @@ export class ProjectCheck {
     }
     const { project, found } = judged;
     const { console } = this.session.connection;
-    this.told = { check: this.run, project, signature: signatureOf(project, keysOf(found)) };
+    const isSearchingUnused = wantsUnused(project.settings) && !found.failed.size;
+    this.told = { check: this.run, project, isSearchingUnused, signature: signatureOf(project, keysOf(found)) };
     for (const [file, reason] of found.failed) {
       console.warn(`Not checked: ${file}: ${reason}`);
     }
     this.take(judged);
-    const isSearchingUnused = wantsUnused(project.settings) && !found.failed.size;
     if (isSearchingUnused) {
       this.addUnusedLater(this.told);
     }
@@ -153,15 +154,9 @@ export class ProjectCheck {
     if (this.told?.check !== check) {
       return notAble('This check is not the last one, or the rules have changed since. Check the project again first.');
     }
-    const { told } = this;
-    const { signature, unused } = told;
-    const answer = this.judge({ uses: true });
-    const { run } = this;
-    const judged = await answer;
+    const { signature, unused } = this.told;
+    const judged = await this.judge({ uses: true });
     if ('outcome' in judged) {
-      if (run === this.run && this.isUnusedMissing) {
-        this.addUnusedLater(told); // this check has ended the search
-      }
       return judged;
     }
     const { project, found } = judged;
@@ -301,8 +296,16 @@ export class ProjectCheck {
     return this.old.has(file) ? [] : (findings.get(file) ?? []);
   }
 
-  private async judge({ uses } = { uses: false }): Promise<Judged | Stopped | NotAble> {
+  private async judge(wanted = { uses: false }): Promise<Judged | Stopped | NotAble> {
     const run = ++this.run;
+    const judged = await this.searched(run, wanted);
+    if ('outcome' in judged && run === this.run && this.told?.isSearchingUnused && this.isUnusedMissing) {
+      this.addUnusedLater(this.told); // this one has ended the search that somebody still waits for
+    }
+    return judged;
+  }
+
+  private async searched(run: number, { uses }: { uses: boolean }): Promise<Judged | Stopped | NotAble> {
     this.changed.clear();
     this.hasBaselineChanged = false;
     const { connection, programs, projectFolder, support, patience } = this.session;

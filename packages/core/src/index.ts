@@ -89,5 +89,5 @@ export {
   type Comparison,
   readBaseline,
 } from './features/baseline/baseline.ts';
-export { type FindingKey, FindingKeys } from './features/baseline/finding-key.ts';
+export { type FindingKey, FindingKeys, onOneLine } from './features/baseline/finding-key.ts';
 export type { JsonMistake } from './features/json/json-checker.ts';

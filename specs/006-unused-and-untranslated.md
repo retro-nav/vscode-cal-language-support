@@ -48,7 +48,7 @@ Milestone 6. The owner decided the [questions](#decided-by-the-owner) on 2026-12
 
 A command, **C/AL: Show Unused Code**, opens a tree in the panel: state, then object, then field or function. What was kept has its reason behind it. What a reason keeps has a branch of its own, so that somebody can see why nothing was reported. A click opens the place.
 
-A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to number, name, type and state; a blank joins several, and a name with blanks stands in quotes. The number is that of the object, and a name fits the thing or its object. The list shows our objects; a switch shows the others too. It is as old as the check that made it, and says when that was.
+A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to number, name, type and state, with `|` and `<>` for each; a blank joins several, and a name with blanks stands in quotes. What is not understood, such as `&`, is refused with a message. The number is that of the object, and a name fits the thing or its object. The list shows our objects; a switch shows the others too. It is as old as the check that made it, and says when that was.
 
 ## Missing translations
 
@@ -67,9 +67,9 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 ## How it is computed
 
-- **In the editor it comes later.** *Check Project* shows its problems as soon as it has them. What nothing uses is then searched in the background, in a pass of its own without a message, and appears when it is ready.
+- **In the editor it comes later.** *Check Project* shows its problems as soon as it has them. What nothing uses is then searched in the background, in a pass of its own that shows no progress, and appears when it is ready. A second message comes only when somebody can do something: unused code is new, accepted unused code is used again, or the search could not be finished.
 - **Whoever asks sees progress.** *Show Unused Code* is such a question, like *Find All References*, rename and *Check Project*: it shows how many files are done, and it can be stopped. If the background is searching already, the command joins that search instead of beginning another one.
-- **If files change while it runs,** it begins again, three times at most: a use may have gone or come.
+- **If files change or arrive while it runs,** it begins again, up to three searches in all: a use may have gone or come. A file that is saved meanwhile shows its own finding after the next check.
 - **In `cal-check` it is one pass,** because a build needs the whole answer. While a thread checks a file, it also notes what the file declares, which identities it uses and from where, and which names it could not understand. The main thread puts this together at the end.
 - **It is made only when wanted:** if all three rules are off and nobody asked for the list, a check costs what it costs today.
 - **The list and the rules use the same result,** and the reasons are those of the lenses.
@@ -100,7 +100,7 @@ The letter F is left out: requirements begin with it.
 | G8 | no number ranges; ours only | everything is judged; findings only in ours, and uses in Microsoft's objects count |
 | G9 | the list with `50000..59999`, `<>0`, `*post*`, a type and a state | exactly those |
 | G10 | 220 real files | every word that is called unnamed is searched as text; each place where it stands all the same is explained |
-| G11 | CRONUS (local) | no field that its compiled C# uses is called unnamed |
+| G11 | CRONUS (local) | no field that its compiled C# uses is called unnamed: shown by `product-binding`, which compares every field that a name is bound to with the one that NAV's compiler used. Uses are collected from the same bindings |
 | G12 | `languages` missing; two languages, one of them missing in a constant, a caption and an option caption | nothing; three findings, in the editor and on the command line |
 | G13 | each silent case of missing translations | silence |
 | G14 | `"languages": ["enu"]`, `["ENU","ENU"]`, `[]` | marked at its place; exit code 2 |
@@ -113,6 +113,7 @@ The letter F is left out: requirements begin with it.
 | What | What we do |
 | --- | --- |
 | That something is really unused. No source can prove it: code outside of the export is invisible | the message names the limit, the rules begin as hints, and nothing deletes |
+| Unused code in originals that exist in several versions (`--accept --from`): each object is there twice, so nothing is said about it (OBJ-080), and nothing accepted | name one version of the originals, or set `numberRanges` |
 | How many false findings a real project gets. Our files come from many projects, so most of their callers are missing | G10 and G11 show missed uses only; ask a user with a whole export before the release |
 | The export of a menu | see above |
 
@@ -137,10 +138,10 @@ Unused keys: SQL Server may use one that no code asks for. Chains of unused code
 
 1. **Settle** the questions above: *done*. What only C/SIDE or an extension can prove is open (OQ-25, OQ-26).
 2. **Missing translations:** *built* (G12 to G14; `missing-translations.ts`). With `ENU`, `DEU` and `RUS` as languages, 220 real files have 3,190 gaps; those looked at are all real. The review found that adding one language made the accepted gaps of the others new again, and that the heading of a report's filter was never read as a list of languages (`ReqFilterHeadingML`); both are fixed.
-3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown. *Built*, and shown nowhere yet: `features/unused/` in the core, `uses` in `checkFiles`. `corpus-unused` searches as text what is called unused (G10): of 189 things in 220 real files, the names of 23 stand somewhere else, in a comment, a caption, or as a function of the same name in another object. The first run found one gap: nobody reads what the names in forms of NAV 2009 mean, so every word in a `Form` or `Dataport` now counts as a use. An independent review then proved 13 more faults, most of them uses that were missed; all are fixed with tests but the known limit in behaviour 6. G11 is not done.
+3. **What a file uses:** notes from the threads, menus included. Measure first (G15), then prove (G10, G11), before anything is shown. *Built*, and shown nowhere yet: `features/unused/` in the core, `uses` in `checkFiles`. `corpus-unused` searches as text what is called unused (G10): of 189 things in 220 real files, the names of 23 stand somewhere else, in a comment, a caption, or as a function of the same name in another object. The first run found one gap: nobody reads what the names in forms of NAV 2009 mean, so every word in a `Form` or `Dataport` now counts as a use. An independent review then proved 13 more faults, most of them uses that were missed; all are fixed with tests but the known limit in behaviour 6. G11: of 161,235 fields in the code of CRONUS none is bound wrongly. G15: with uses, 10,000 files took 61 s instead of 47 (181 s of processor time instead of 165), and at most 1.7 GB instead of 1.4; one file 51 s instead of 64 (183 s of processor time instead of 181), and 2.8 GB instead of 2.4. Other programs were running, so the processor time is the better measure: 1 to 10 % more.
 4. **What only its own object can see:** *built* before step 3 (G8a, SEM-093, SEM-094; `unused-members.ts`), because one file is enough. In 220 real files it fades 34 globals and 5 local functions, all of them in public files and exports of NAV, none in `cal-open-library`. A text search found 37 of these names nowhere else in their object; the other two stand only in a comment and as a local variable. The other way round, it found none that was missed, except in objects of NAV 2009 (`Form`), whose meaning nobody reads.
 5. **The three rules,** with reasons, baseline and reports (G1 to G8, G16): *built* (`unused-finding.ts` in the core, `unused-search.ts` in the server; `unused-finding.test.ts`, and `unused.test.ts` in `check` and `server`).
-6. **The list and its filter** (G9): *built* (`unused-view.ts`, `unused-tree.ts` and `unused-filter.ts` in the client; `unused-filter.test.ts`).
+6. **The list and its filter** (G9): *built* (`unused-view.ts`, `unused-tree.ts` and `unused-filter.ts` in the client; `unused-filter.test.ts`). A review of steps 5 and 6 found twelve faults. The worst called something unused that is used: when a file arrived during the search, when an accepted finding came back in an open document, and when a view stood in a text constant. Ten are corrected with tests; two are described as limits: the one about files saved meanwhile, and originals in several versions.
 7. The audit.
 
 Each step is reviewed before the next begins.

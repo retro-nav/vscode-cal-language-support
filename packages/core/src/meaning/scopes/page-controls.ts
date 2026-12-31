@@ -2,7 +2,7 @@ import type { Placed } from '../../document/document.ts';
 import type { NameDeclarer } from './name-declarer.ts';
 import type { ObjectContext, SidesOfProperty } from './object-context.ts';
 import { entriesOf, readEntry, referencedPage } from './object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { type Type, UNKNOWN } from '../../platform/types.ts';
 
 /** Notes the names of the controls of a page or request page, and what the links of its parts belong to. */
@@ -56,7 +56,7 @@ function declareControl(
   context.controls.set(foldCase(name), { name, at: place.start, part: partId });
   declarer.declare(
     place,
-    { is: 'control', name, at: place.start, type: UNKNOWN },
+    { is: 'control', name, at: place.start },
     partId === undefined ? UNKNOWN : { kind: 'Part', id: partId },
   );
 }

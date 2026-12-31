@@ -1,6 +1,6 @@
 // Which files belong to a project: `Objects/**/*.cal`, from the folder of its rule file on.
 
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 const CAL_FILE = /^(?:cal|txt|nav)$/i;
 /** The extension of a last part such as `*.cal`; none when that has a wildcard itself. */

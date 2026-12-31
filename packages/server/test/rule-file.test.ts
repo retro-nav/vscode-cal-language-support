@@ -81,7 +81,7 @@ class Project {
     });
   }
   path(folder = 0) {
-    return join(this.folders[folder], 'cal-rules.json');
+    return join(this.folders[folder], 'cal-rules.yaml');
   }
   uri(folder = 0) {
     return pathToFileURL(this.path(folder)).href;
@@ -225,7 +225,7 @@ test('F-RUL-2: a mistake does not change the code page, and an index in the wron
   const opened = projectWith();
   writeFileSync(opened.path(), '{ "encoding": "cp852" }');
   await opened.start();
-  await opened.save('{ "encoding": "cp852", }');
+  await opened.save('{ "encoding": "cp852"');
   await opened.marks(1);
   await opened.save('{}');
   await opened.marks(0);
@@ -240,21 +240,24 @@ test('E3: a byte order mark moves no mark', async () => {
   expect(opened.diagnostics(opened.uri())[0].range.start).toEqual({ line: 0, character: 13 });
 });
 
-test('Q-COR-4: a file spelt otherwise, which a Linux build server would not find, does not count and says so', async () => {
-  const opened = projectWith();
-  const path = opened.path().replace('cal-rules', 'Cal-Rules');
-  writeFileSync(path, '{}');
-  await opened.start();
-  await opened.open();
-  const marks = () => opened.diagnostics(pathToFileURL(path).href).map(({ message }) => message);
-  await expect.poll(marks, { timeout: 5000 }).toEqual([expect.stringContaining('small letters')]);
-  await opened.shows([ALWAYS]);
-});
+test.each(['Cal-Rules.yaml', 'cal-rules.yml'])(
+  'Q-COR-4: a file spelt otherwise, which the build server does not take, does not count and says so: %s',
+  async (name) => {
+    const opened = projectWith();
+    const path = opened.path().replace('cal-rules.yaml', name);
+    writeFileSync(path, '{}');
+    await opened.start();
+    await opened.open();
+    const marks = () => opened.diagnostics(pathToFileURL(path).href).map(({ message }) => message);
+    await expect.poll(marks, { timeout: 5000 }).toEqual([expect.stringContaining('has to be cal-rules.yaml')]);
+    await opened.shows([ALWAYS]);
+  },
+);
 
 test('F-RUL-2: the order of the folders decides, also when one is added in front', async () => {
   const opened = projectWith({ folders: 2 });
   const [first, second] = [0, 1].map((folder) => ({
-    uri: opened.uri(folder).replace('/cal-rules.json', ''),
+    uri: opened.uri(folder).replace('/cal-rules.yaml', ''),
     name: 'x',
   }));
   writeFileSync(opened.path(0), '{}');
@@ -282,8 +285,8 @@ test('F-RUL-1: a folder that is deleted takes its rules along', async () => {
 
 test('F-RUL-2, F-WSP-4: only the files that the project names are read and judged', async () => {
   const opened = projectWith();
-  const objects = opened.path().replace('cal-rules.json', 'Objects');
-  const old = opened.path().replace('cal-rules.json', 'Old');
+  const objects = opened.path().replace('cal-rules.yaml', 'Objects');
+  const old = opened.path().replace('cal-rules.yaml', 'Old');
   for (const folder of [objects, old]) {
     mkdirSync(folder);
     writeFileSync(join(folder, 'one.cal'), codeunit(folder === old ? 50002 : 50001, 'One'));
@@ -347,7 +350,7 @@ test('F-RUL-2: a mistake does not change which files are read', async () => {
   write(join(opened.path(), '..'), 'Old/a.cal', 50002);
   writeFileSync(opened.path(), '{ "files": "Objects" }');
   await opened.start();
-  await opened.save('{ "files": "Objects", }');
+  await opened.save('{ "files": "Objects"');
   await opened.marks(1);
   await waitUntilRead(opened.editor);
   expect(await readFiles(opened)).toBe(1);
@@ -407,7 +410,7 @@ test('E4, F-RUL-3: the action writes the file with what is set now, and never to
   const create = () => opened.editor.sendRequest('cal/ruleFile/create');
   expect(await create()).toEqual({ uri: opened.uri(), isNew: true });
   const text = readFileSync(opened.path(), 'utf8');
-  expect(text).toContain('"50000..50099"');
+  expect(text).toContain('- 50000..50099');
   await opened.shows([ALWAYS, RULE]);
   expect(opened.diagnostics(opened.uri())).toEqual([]);
   await opened.save('{ "broken');
@@ -422,16 +425,19 @@ test('F-RUL-10: the settings are listed, a change comes as edits, and a mistake 
   expect(await ask('find')).toBeNull();
   await ask('create');
   expect(await ask('find')).toBe(opened.uri());
-  const text = '{\n  "encoding": "auto"\n}';
+  const text = '# ours\nencoding: auto\n';
   const { settings } = (await ask('settings', { text })) as { settings: ProjectSetting[] };
   expect(settings.find(({ path }) => path[0] === 'encoding')).toMatchObject({ written: 'auto', group: 'Project' });
-  const range = { start: { line: 1, character: 14 }, end: { line: 1, character: 20 } };
+  const range = { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } };
   expect(await ask('change', { text, path: ['encoding'], value: 'cp852' })).toEqual({
-    edits: [{ range, newText: '"cp852"' }],
+    edits: [{ range, newText: 'encoding: cp852\n' }],
   });
   const wrong = text.replace('auto', 'cp1');
-  range.end.character = 19;
-  expect(await ask('settings', { text: wrong })).toMatchObject({ range, mistake: expect.stringContaining('cp852') });
+  const mark = { start: { line: 1, character: 10 }, end: { line: 1, character: 13 } };
+  expect(await ask('settings', { text: wrong })).toMatchObject({
+    range: mark,
+    mistake: expect.stringContaining('cp852'),
+  });
 });
 
 test('F-RUL-10: the file that counts is found, not one with a misspelt name', async () => {
@@ -462,11 +468,12 @@ test('F-RUL-10: from what a rule finds the light bulb leads to that rule', async
 });
 
 test('E4: without a folder on this computer nothing is written', async () => {
+  const wasThere = existsSync('cal-rules.yaml'); // of somebody who tries the extension on this repository
   const opened = projectWith({ folders: 0 });
   await initialize(opened.editor, []);
   await opened.editor.sendNotification('initialized', {});
   expect(await opened.editor.sendRequest('cal/ruleFile/create')).toBeNull();
-  expect(existsSync('cal-rules.json')).toBe(false);
+  expect(existsSync('cal-rules.yaml')).toBe(wasThere);
 });
 
 const BASELINE = 'cal-baseline.json';

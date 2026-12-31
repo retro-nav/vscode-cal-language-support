@@ -24,14 +24,13 @@ Names, signatures and applicability tables are data, not prose: see [`catalog/`]
 
 ## Evidence
 
-Every rule carries a tag. Only a rule tagged `[MS]` or `[PRODUCT]`, or confirmed in C/SIDE, may become an *error* diagnostic. Rules without a tag are our own decisions.
+A tag says which source proves a rule. Only a rule tagged `[MS]` or `[PRODUCT]`, or confirmed in C/SIDE, may become an *error* diagnostic. A rule without a tag, or a part marked *from practice*, has no such proof: it is known from practical work with NAV, or is our own decision. It needs a fixture written by us.
 
 | Tag | Meaning |
 | --- | --- |
 | `[MS]` | documented by Microsoft in the NAV 2018 help; link given |
 | `[CORPUS]` | seen in Microsoft's MIT-licensed [cal-open-library](https://github.com/microsoft/cal-open-library) |
 | `[PRODUCT]` | seen in NAV 2018 itself: C/SIDE's symbol file, the CRONUS demo database, the C# that NAV compiled from it, or the exports Microsoft ships with it ([how to get it](../../tools/product/README.md)) |
-| `[OBS]` | known from practical work with NAV code and tooling, but found in none of the sources above; needs a fixture written by us |
 | `[OPEN]` | uncertain or contradictory; has an entry in [open questions](open-questions.md) |
 
 Documentation examples are not proof of syntax: the help contains typos (`HASCONNECTIONTYPE` for `HASTABLECONNECTION`, a missing `END` in the assignment topic). Where the help and compiled code disagree, compiled code wins.

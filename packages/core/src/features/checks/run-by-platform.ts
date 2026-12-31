@@ -1,9 +1,9 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { firstOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectProperty } from './object-properties.ts';
-import { attributesOf } from './routine-problems.ts';
+import { attributesOf } from './routines.ts';
 import type { Routine } from './routines.ts';
 
 /** The platform calls them, by these names (DCL-032). */

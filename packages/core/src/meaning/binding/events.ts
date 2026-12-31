@@ -1,19 +1,12 @@
-import {
-  type Binding,
-  type Bound,
-  type Meaning,
-  type Workspace,
-  bound,
-  findObject,
-  declaredNamesOf,
-} from './binder.ts';
 import { type AttributeParts, attributeParts } from '../../declarations/attributes.ts';
 import { type ObjectDeclaration, unquoted } from '../../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { kindOfObject } from './object-lookup.ts';
-import { type TriggerEvent, foldCase, triggerEvent } from '../../platform/platform.ts';
+import { kindOfObject, findObject, declaredNamesOf } from './object-lookup.ts';
+import { type TriggerEvent, triggerEvent } from '../../platform/platform.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { wordTable } from '../../platform/word-table.ts';
+import { foldCase } from '../../text/fold-case.ts';
+import { type Binding, type Bound, type Meaning, type Workspace, bound } from './binding.ts';
 
 const PUBLISHER_TYPES = wordTable({
   table: 'Table',

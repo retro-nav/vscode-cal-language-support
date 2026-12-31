@@ -1,15 +1,32 @@
 // Proves language rules from CRONUS: compares C/AL with the C# that NAV's own compiler made of it.
 import { countCompiled } from './compiled-code.ts';
-import { compiledBody, compiledOf, listingOf, metadataOf, sourceOf } from './cronus.ts';
-import { countExits } from './exits.ts';
+import { compiledBody, compiledOf, hasListing, listingOf, metadataOf, numbersOf, sourceOf } from './cronus.ts';
+import { countNames } from './data-item-names.ts';
+import { countExits, countLeavingCalls } from './exits.ts';
 import { countLinks } from './links.ts';
 import { countColumnsNamedByField, countCountingColumns, hasNumberedColumnFilter } from './query-columns.ts';
+import { countSubscribers } from './subscribers.ts';
 
 const compiled = countCompiled();
 const links = countLinks();
 const exits = countExits();
 const columnNames = countColumnsNamedByField();
 const countingColumns = countCountingColumns();
+const names = countNames();
+const leaving = countLeavingCalls();
+const events = countSubscribers();
+const tables = numbersOf('table').map((table) => metadataOf(`table-${table}`));
+const reports = numbersOf('report').map((report) => metadataOf(`report-${report}`));
+const menu = metadataOf('menusuite-1010');
+const countIn = (texts: string[], pattern: RegExp) =>
+  texts.reduce((sum, text) => sum + (text.match(pattern)?.length ?? 0), 0);
+const decimalFormats = countIn(reports, /<IsDecimalFormatter>1</g);
+const fieldGroups = countIn(tables, / GroupName="/g);
+const otherFieldGroups = countIn(tables, / GroupName="(?!DropDown"|Brick")/g);
+const integerFormats = countIn(reports, /<FieldType>Integer<(?:(?!<\/DataItemField>)[\s\S])*<DecimalFormatter>/g);
+const decimalColumns = countIn(reports, /<FieldType>Decimal</g);
+const menuItems = countIn([menu], / RunObjectType="\w+" TargetID="\d+"/g);
+const reportsWithBasic = reports.filter((report) => /<Code>[^<]*\n(?:Public |End |Dim |Shared )/.test(report)).length;
 
 /** How often a formula of this field takes the upper end of a filter only (PRP-017). */
 function upperLimitsIn(field: string): number {
@@ -181,6 +198,95 @@ const checks: [rule: string, what: string, isProven: boolean][] = [
     'DCL-012',
     `the translator's note is stored as language 1: ${compiled.translatorNotes} times`,
     compiled.translatorNotes > 1000,
+  ],
+  [
+    'PRP-031',
+    `a link calls its data item by name: ${names.reportByName} of ${names.reportByName + names.reportOtherwise} in reports, ${names.queryByName} of ${names.queryByName + names.queryOtherwise} in queries, ${names.queryFurtherAway} of them not the one just before`,
+    names.reportByName > 1000 &&
+      names.reportOtherwise <= 1 &&
+      names.queryByName > 100 &&
+      names.queryOtherwise === 0 &&
+      names.queryFurtherAway > 0,
+  ],
+  [
+    'PRP-031',
+    `LinkTable is the variable name of an element: ${names.xmlportByVariable} times, ${names.xmlportOtherwise} times not; ${names.xmlportNotElement} times no element has that name in the XML`,
+    names.xmlportByVariable > 30 && names.xmlportOtherwise === 0 && names.xmlportNotElement > 10,
+  ],
+  [
+    'RES-015',
+    `a data item is named in the code of ${names.reportsNamingItems} reports and by ${names.columnsNamingItems} columns, a table element in the code of ${names.xmlportsNamingElements} XMLports`,
+    names.reportsNamingItems > 200 && names.columnsNamingItems > 50 && names.xmlportsNamingElements > 5,
+  ],
+  [
+    'DCL-041',
+    `parameters of ${events.subscribers} subscribers have the names of the publisher's: ${events.sameName}, ${events.otherPlace} of them at another place; ${events.otherName} do not`,
+    events.sameName > 600 && events.otherPlace > 50 && events.otherName === 0,
+  ],
+  [
+    'DCL-047',
+    `${events.withoutVar} of them leave out the publisher's VAR, among them that of the approval of customers, and ${events.addedVar} adds one`,
+    events.withoutVar > 10 &&
+      events.addedVar === 1 &&
+      /^OnSendCustomerForApproval\(VAR Customer : /m.test(listingOf('codeunit-1535')) &&
+      /^RunWorkflowOnSendCustomerForApproval\(Customer : /m.test(listingOf('codeunit-1520')),
+  ],
+  [
+    'DCL-026',
+    'EXIT without a value returns the named value: ConflictDetected of codeunit 5303',
+    /return ;/.test(compiledBody('codeunit-5303', 'ConflictDetected')) &&
+      /return \(\\u03b2scope\.isConflict\);/.test(compiledOf('codeunit-5303')),
+  ],
+  [
+    'STM-043',
+    `SKIP, BREAK and QUIT leave by themselves, in a function too: ${leaving.withReturn} of ${leaving.calls} calls have a return behind them`,
+    leaving.calls > 1000 &&
+      leaving.withReturn === 0 &&
+      /CurrReport\.Break\(\);/.test(compiledBody('report-715', 'PrintSalesDisc')),
+  ],
+  [
+    'PRP-054',
+    'empty members count: Page and Query behind eight empty ones are 8 and 9 on page 6710',
+    /@",,,,,,,,Page,Query"/.test(compiledOf('page-6710')) &&
+      /SourceObjectType = SourceObjectType::Query/.test(listingOf('page-6710')) &&
+      /sourceObjectType==9/.test(compiledOf('page-6710')) &&
+      /sourceObjectType==8/.test(compiledOf('page-6710')),
+  ],
+  [
+    'PRP-055',
+    'comparisons are split at &, each with a member of its own: 5 and 6 in table 5090; and a member may contain &',
+    /FilterType="FILTER" FilterValue="&lt;&gt;5&amp;&lt;&gt;6"/.test(metadataOf('table-5090')) &&
+      tables.some((table) => /OptionString="[^"]*\w &amp; \w/.test(table)),
+  ],
+  [
+    'PRP-007',
+    'keywords stand in names: field End Date, members Title Case and Begin-Total',
+    tables.some((table) => / Name="End Date"/.test(table)) &&
+      tables.some((table) => /OptionString="[^"]*Title Case/.test(table)) &&
+      tables.some((table) => /OptionString="[^"]*Begin-Total/.test(table)),
+  ],
+  [
+    'OBJ-013',
+    `${otherFieldGroups} of ${fieldGroups} field groups is not called DropDown or Brick`,
+    fieldGroups > 200 && otherFieldGroups === 1,
+  ],
+  [
+    'OBJ-034',
+    `each of ${decimalColumns} Decimal columns gets a second field, called after it with Format: ${decimalFormats}, and ${integerFormats} Integer columns do`,
+    decimalFormats > 3000 &&
+      decimalFormats === decimalColumns &&
+      integerFormats === 0 &&
+      reports.some((report) => /<DecimalFormatter>(\w+)Format<[\s\S]*?<FriendlyFieldName>\1Format</.test(report)),
+  ],
+  [
+    'OBJ-035',
+    `Visual Basic starts in column 1 in ${reportsWithBasic} of ${reports.length} layouts`,
+    reportsWithBasic > 600,
+  ],
+  [
+    'OBJ-070',
+    `${menuItems} menu items name an object by type and number, and the MenuSuite has no code`,
+    menuItems > 1500 && !hasListing('menusuite-1010'),
   ],
   ['LEX-004', `the longest name has ${compiled.longestName} characters`, compiled.longestName === 128],
 ];

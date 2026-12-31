@@ -1,5 +1,6 @@
+import { literalValue } from '../syntax/text-literal.ts';
 import { unquoted } from '../declarations/names.ts';
-import { foldCase } from './platform.ts';
+import { foldCase } from '../text/fold-case.ts';
 import { wordTable } from './word-table.ts';
 
 /** A type as far as names depend on it. `kind` is written as in the catalog: `Record`, `Codeunit`, `Text` … */
@@ -106,7 +107,7 @@ function readType(written: string, options: string): Type {
   }
   if (rest.startsWith("'")) {
     type.kind = 'Option';
-    type.options = optionMembers(rest.replace(/^'|'$/g, '').replace(/''/g, "'"));
+    type.options = optionMembers(literalValue(rest));
     return type;
   }
   const word = /^[A-Za-z]+/.exec(rest)?.[0] ?? '';

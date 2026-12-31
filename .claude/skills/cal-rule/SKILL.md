@@ -18,7 +18,7 @@ Question: $ARGUMENTS
    | proven by Microsoft's help | `[MS]` with a link |
    | proven by CRONUS or its C# | `[PRODUCT]`, and add a check to [evidence.ts](../../../tools/product/evidence.ts) so that it can be proven again |
    | seen in `cal-open-library` | `[CORPUS]` |
-   | reported, but in no source | `[OBS]` |
+   | reported, but in no source | no tag |
    | contradictory, or only C/SIDE can tell | `[OPEN]`, with an entry in open questions: safe behaviour until then, and how to settle it |
    | an open question is answered | move it to *Settled* and point to the rule. Search the project for its ID and correct every place that still calls it open |
 

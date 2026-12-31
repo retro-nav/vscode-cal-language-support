@@ -18,9 +18,9 @@ beforeEach(() => {
 afterEach(() => removeFolder(folder));
 
 const filesOf = (patterns: string[], folders = [folder]) =>
-  new ProjectFiles(join(folder, 'cal-rules.json'), patterns, folders);
+  new ProjectFiles(join(folder, 'cal-rules.yaml'), patterns, folders);
 async function read(index: Index, choice: FileChoice, folders = [folder]): Promise<string[]> {
-  await index.start(folders, undefined, false, choice);
+  await index.start(folders, { choice });
   expect(await index.ready(20_000)).toBe(true);
   return index
     .paths()
@@ -58,16 +58,16 @@ test('F-RUL-2: another folder of the workspace is read whole, also inside of the
 test('SEM-100, E3a: a pattern finds nothing only if nothing unreadable may be meant', () => {
   const files = filesOf(['Objects', 'Object', 'Old/*.cal']);
   const [objects, old] = [join(folder, 'Objects', 'a.cal'), join(folder, 'Old')];
-  expect(files.areIdle([objects], [])).toEqual([false, true, true]);
-  expect(files.areIdle([], [objects, old])).toEqual([false, true, false]);
-  expect(files.areIdle([], [folder])).toEqual([false, false, false]);
+  expect(files.idlePatterns([objects], [])).toEqual(['Object', 'Old/*.cal']);
+  expect(files.idlePatterns([], [objects, old])).toEqual(['Object']);
+  expect(files.idlePatterns([], [folder])).toEqual([]);
 });
 
 test('Q-PER-4: 10,000 files and 40 patterns delay no key', () => {
   const paths = Array.from({ length: 10_000 }, (_, i) => join(folder, `Module${i % 100}`, 'Objects', `COD${i}.cal`));
   const files = filesOf(Array.from({ length: 40 }, (_, i) => `Modul${i}/**/*.cal`));
-  files.areIdle(paths, []);
+  files.idlePatterns(paths, []);
   const start = performance.now();
-  expect(files.areIdle(paths, [])).not.toContain(false);
+  expect(files.idlePatterns(paths, [])).toHaveLength(40);
   expect(performance.now() - start).toBeLessThan(400);
 });

@@ -1,7 +1,9 @@
 import type { ProblemDescription } from '../checks/code-problem.ts';
 import type { RuleFamily } from './rule-families.ts';
 
-export type Severity = 'error' | 'warning' | 'hint';
+/** The worst first. */
+export const SEVERITIES = ['error', 'warning', 'hint'] as const;
+export type Severity = (typeof SEVERITIES)[number];
 
 interface RuleDescription extends ProblemDescription {
   family: RuleFamily;
@@ -13,6 +15,10 @@ interface RuleDescription extends ProblemDescription {
   isNormalInTests?: true;
   /** Only a check of the whole project can answer it, and what it finds is faded (RES-030). */
   isAboutProject?: true;
+  /** It marks a declaration or the head of a function, and no comment in the body stands above those. */
+  marksDeclaration?: true;
+  /** By what a baseline knows it again, when the marked code does not tell: the details of its message, alone or with that code. */
+  toldBy?: 'details' | 'code and details';
   /** More than this is found, unless the project says another number. Rules without one take none. */
   limit?: number;
   /** What it looks for. */
@@ -116,6 +122,7 @@ export const codeRules = {
     message: 'There is no value for {0}, so it stays in the text.',
     look: 'warning',
     finds: 'texts with a placeholder, such as %2, that gets no value',
+    toldBy: 'code and details', // one text may have several mistakes
   },
   'placeholders-differ': {
     rule: 'SEM-057',
@@ -123,6 +130,8 @@ export const codeRules = {
     message: 'Unlike the original, the {0} text {1}.',
     look: 'warning',
     finds: 'translations with other placeholders than the original',
+    marksDeclaration: true,
+    toldBy: 'code and details', // one text may have several mistakes
   },
   'option-captions-differ': {
     rule: 'SEM-058',
@@ -131,6 +140,7 @@ export const codeRules = {
     message: '{0} has {1} captions for {2} options.',
     look: 'warning',
     finds: 'more or fewer option captions than options',
+    neverSilenced: true, // captions never stand in a function
   },
   'missing-translation': {
     rule: 'DCL-017',
@@ -141,6 +151,8 @@ export const codeRules = {
     isNormalInTests: true,
     finds:
       'texts and captions that lack one of the "languages" of the project, but not controls and fields without any caption',
+    neverSilenced: true, // `{Locked}` says that nobody should translate a text (DCL-016)
+    toldBy: 'details', // the marked language changes when somebody adds one
   },
   'untranslated-name': {
     rule: 'SEM-072',
@@ -240,6 +252,7 @@ export const codeRules = {
     message: "'{0}' gets a value, and nothing reads it.",
     look: 'hint',
     finds: 'local variables that get values, and that nothing reads',
+    marksDeclaration: true,
   },
   'name-hides-another': {
     rule: 'SEM-118',
@@ -248,6 +261,7 @@ export const codeRules = {
     message: "'{0}' is also the name of {1}, which this hides.",
     look: 'hint',
     finds: 'local variables and parameters with the name of a global variable or a field',
+    marksDeclaration: true,
   },
   'asserterror-outside-tests': {
     rule: 'SEM-115',
@@ -288,6 +302,7 @@ export const codeRules = {
     message: "'{0}' is a temporary record, and its name does not say so.",
     look: 'hint',
     finds: 'temporary records without Temp in their name',
+    marksDeclaration: true,
   },
   'needless-begin': {
     rule: 'SEM-113',
@@ -305,6 +320,7 @@ export const codeRules = {
     look: 'hint',
     limit: 15,
     finds: 'functions and triggers with many conditions and loops in one another',
+    marksDeclaration: true,
   },
   'unused-object': {
     rule: 'RES-030',
@@ -338,6 +354,7 @@ export const codeRules = {
     message: "Nothing is found here that this comment silences: '{0}'.",
     look: 'hint',
     finds: 'comments // cal-off and // cal-ignore-rule that silence nothing any more',
+    neverSilenced: true,
   },
 } satisfies Record<string, RuleDescription>;
 
@@ -354,6 +371,11 @@ export const isNormalInTests = (code: string): boolean =>
 
 /** Found only in a check of the whole project: an open document cannot say it about itself. */
 export const isAboutProject = (code: string): boolean => isRuleCode(code) && descriptions[code].isAboutProject === true;
+
+export const marksDeclaration = (code: RuleCode): boolean => descriptions[code].marksDeclaration === true;
+
+export const toldBy = (code: string): RuleDescription['toldBy'] =>
+  isRuleCode(code) ? descriptions[code].toldBy : undefined;
 
 export const usualSeverity = (code: RuleCode): Severity => descriptions[code].look;
 

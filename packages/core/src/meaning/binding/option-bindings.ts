@@ -1,6 +1,6 @@
-import { type Binding, type Meaning, bound } from './binder.ts';
+import { type Binding, type Meaning, bound } from './binding.ts';
 import { unquoted } from '../../declarations/declarations.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { Type } from '../../platform/types.ts';
 
 /** Text between the signs of a filter. */

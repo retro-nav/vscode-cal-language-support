@@ -3,8 +3,9 @@ import { hiddenBy } from './call-forms.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import { isFunctionPrefix } from './introducing-words.ts';
 import { findObject, declaredNamesOf } from './object-lookup.ts';
-import { type PlatformFunction, foldCase, platformFunction, platformMethod } from '../../platform/platform.ts';
+import { type PlatformFunction, platformFunction, platformMethod } from '../../platform/platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from '../../platform/types.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** The record of a WITH statement around the code. */
 interface WithOperand {
@@ -191,7 +192,7 @@ export class NameLookup {
     const column = names.columns.get(key);
     if (column) {
       const { name, at } = column;
-      found.push(bound({ is: 'column', name, at, type: UNKNOWN, object: owner }, reason));
+      found.push(bound({ is: 'column', name, at, object: owner }, reason));
     }
     return found;
   }
@@ -235,7 +236,7 @@ export class NameLookup {
     if (control) {
       const { name: declaredName, at, part } = control;
       const type = { kind: 'Part', id: part };
-      return bound({ is: 'control', name: declaredName, at, type: UNKNOWN }, 'member', type);
+      return bound({ is: 'control', name: declaredName, at }, 'member', type);
     }
     const own = declaredNamesOf(object).functions.get(foldCase(name));
     const method = platformMethod('Page', name);

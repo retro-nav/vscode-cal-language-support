@@ -212,12 +212,23 @@ test('Q-COR-3: a file that ends its thread is given up, and the others are read'
   const program = join(workspace.folder, 'program.ts');
   writeFileSync(
     program,
-    `import { parentPort } from 'node:worker_threads';\nparentPort.on('message', job => { if (!job) return; if (job.files.some(x => x.path.includes('bad'))) process.exit(1); parentPort.postMessage({ done: true, parts: job.files.map(x => ({ ...x, state: 'read', objects: [{ type: 'Table', id: 1, name: x.path.slice(-5, -4), at: 0, table: 1, fields: [], functions: [], columns: [] }] })) }); });\n`,
+    `import { parentPort } from 'node:worker_threads';\nparentPort.on('message', ({ job }) => { if (!job) return; if (job.files.some(x => x.path.includes('bad'))) process.exit(1); parentPort.postMessage({ done: true, parts: job.files.map(x => ({ ...x, state: 'read', objects: [{ type: 'Table', id: 1, name: x.path.slice(-5, -4), at: 0, table: 1, fields: [], functions: [], columns: [] }] })) }); });\n`,
   );
   const readByProgram = makeWorkspace({ 'a.txt': '', 'b.txt': '', 'bad.txt': '', 'c.txt': '' }, program);
   await readByProgram.read();
   expect(readByProgram.names()).toEqual(['a', 'b', 'c']);
   expect(readByProgram.index.status.failed).toBe(1);
+});
+
+test('F-RUL-2, FMT-003: without a code page after there was one, every file is read again and its code page found out', async () => {
+  const table = Buffer.from(tableText(1, 'L\x94we'), 'latin1');
+  const { folder, index } = makeWorkspace({ 'a.txt': table });
+  await index.start([folder], { encoding: 'windows1252' });
+  await waitUntilReady(index);
+  expect(namesIn(index)).toEqual(['L\u201dwe']);
+  await index.start([folder], {});
+  await waitUntilReady(index);
+  expect(namesIn(index)).toEqual(['L\u00f6we']);
 });
 
 test('Q-COR-4: one file has one name, however its address is written', () => {
@@ -369,7 +380,7 @@ test('F-WSP-5, C14: after a restart only what has changed is read', async () => 
   expect(next.names).toEqual(['Four', 'One', 'Second']);
   expect(next.index.object('Table', 1)?.fields).toMatchObject([{ name: 'F' }]);
   expect(next.index.status).toMatchObject({ state: 'ready', files: 3, objects: 3, failed: 0 });
-  await next.index.start(undefined, undefined, true);
+  await next.index.start(undefined, { anew: true });
   await waitUntilReady(next.index); // the command reads everything
   expect(namesIn(next.index)).toEqual(['Four', 'Second', 'Uno']);
 });

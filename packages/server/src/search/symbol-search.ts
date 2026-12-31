@@ -1,12 +1,13 @@
+import { SLICE_MS } from '../session/time-slice.ts';
 import { type SymbolInformation, SymbolKind } from 'vscode-languageserver/node';
-import { type ObjectDeclaration, foldCase } from '@cal/core';
-import { type Found, type Index, SLICE_MS } from '@cal/workspace';
+import { OBJECT_TYPES, type ObjectDeclaration, foldCase } from '@cal/core';
+import type { Found, Index } from '@cal/workspace';
 import { locationOf } from './location.ts';
 
 const MAX_HITS = 200;
 /** Shorter words before a name are more likely a part of it. */
 const MIN_TYPE_LETTERS = 3;
-const TYPES = ['Table', 'Page', 'Report', 'Codeunit', 'Query', 'XMLport', 'MenuSuite', 'Form', 'Dataport'];
+const TYPES: readonly string[] = OBJECT_TYPES;
 /** Abbreviations that are no beginning of their type. */
 const ABBREVIATIONS = new Map([
   ['cu', 'Codeunit'],

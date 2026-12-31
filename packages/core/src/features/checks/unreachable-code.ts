@@ -1,7 +1,8 @@
+import { behind, isStatement, statementsOf } from './statements.ts';
 import type { Placed } from '../../document/document.ts';
 import { endOf, isName } from '../../document/place-queries.ts';
 import { type ExpressionTypes, partsOf } from '../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
 
@@ -33,9 +34,6 @@ export function leavesAtOnce(statement: Placed | undefined, types: ExpressionTyp
   );
 }
 const LEAVING = new Set<number>([SyntaxKind.ExitStatement, SyntaxKind.BreakStatement, SyntaxKind.Call]);
-
-export const isStatement = ({ node }: Placed) => node.kind >= SyntaxKind.Block && node.kind <= SyntaxKind.Call;
-const statementsOf = (place: Placed) => partsOf(place).filter(isStatement);
 
 class Flow {
   readonly unreachable: CodeProblem<'unreachable-code'>[] = [];
@@ -135,14 +133,6 @@ class Flow {
     const meaning = receiver && this.types.certain(receiver)?.meaning;
     return meaning?.is === 'variable' && meaning.variable.scope === 'system';
   }
-}
-
-/** The statement behind `THEN`, `ELSE`, `DO` or a colon; none when it is empty. */
-export function behind(place: Placed, word: number): Placed | undefined {
-  const parts = partsOf(place);
-  const at = parts.findIndex(({ node }) => node.kind === word);
-  const next = at < 0 ? undefined : parts[at + 1];
-  return next && isStatement(next) ? next : undefined;
 }
 
 function together(ways: Way[]): Way {

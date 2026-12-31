@@ -8,7 +8,7 @@ import { unquoted } from '../../declarations/names.ts';
 import { findObject } from '../binding/object-lookup.ts';
 import { isYes, propertyOf, referencedNumber, sectionName, sectionsOf } from './object-sections.ts';
 import { eachOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { Type } from '../../platform/types.ts';
 import type { Sides } from '../binding/values.ts';
 

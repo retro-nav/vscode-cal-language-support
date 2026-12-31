@@ -1,31 +1,22 @@
+import { isSeenWhole } from '../../meaning/binding/call-forms.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
 import type { Binding } from '../../meaning/binding/binding.ts';
 import type { CodeWithNames, Meanings, Piece } from '../../meaning/meanings.ts';
 import { ExpressionTypes } from '../../meaning/typing/expression-types.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
-import { callProblems } from '../rules/checks/call-problems.ts';
-import { complexFunctions } from '../rules/checks/complexity.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type CheckSettings, RuleJudge, limitFor } from '../rules/rule-judge.ts';
 import { obsoleteNames } from '../checks/obsolete-names.ts';
-import { entriesIn } from '../../document/entries.ts';
 import { type Severity, isNormalInTests, isRuleCode } from '../rules/code-rules.ts';
 import { type ReportedProblemCode, isReportedCode, lookOf } from './problem-list.ts';
-import { recordHints } from '../rules/checks/record-hints.ts';
-import { attributesOf, routineProblems } from '../checks/routine-problems.ts';
+import { routineProblems } from '../checks/routine-problems.ts';
 import { Routines } from '../checks/routines.ts';
 import { ReportFilter } from './report-filter.ts';
 import { nameProblems } from '../checks/semantic-problems.ts';
+import { type CodeSurroundings, codeByRules, namesByRules, textsByRules } from '../rules/rule-problems.ts';
 import { type Silencing, silencingsIn } from './silencing.ts';
 import { TestCode, testCodeSigns } from '../checks/test-code.ts';
-import { missingTranslations } from '../rules/checks/missing-translations.ts';
-import { optionCaptionProblems, placeholderProblems } from '../rules/checks/translation-problems.ts';
-import { styleHints } from '../rules/checks/style-hints.ts';
-import { variableHints } from '../rules/checks/variable-hints.ts';
-import { textsTooLong } from '../rules/checks/text-lengths.ts';
 import { typeProblems } from '../checks/type-problems.ts';
-import { transactionProblems, writesWhenTrying } from '../rules/checks/write-transactions.ts';
 import { unreachableCode } from '../checks/unreachable-code.ts';
 import { UnusedMembers } from '../checks/unused-members.ts';
 import { unusedNames } from '../checks/unused-names.ts';
@@ -68,7 +59,7 @@ export function* problemsToReport(
   for (const routine of routines.all) {
     yield [...reported(routineProblems(doc, routine)), ...silencingProblems(doc, routine.place)];
   }
-  for (const problems of rules ? translationProblems(doc, languages) : []) {
+  for (const problems of rules ? textsByRules(doc, languages) : []) {
     yield reported(problems);
   }
   for (const piece of meanings.pieces()) {
@@ -87,14 +78,6 @@ export function* problemsToReport(
   }
 }
 
-/** Of texts that stand outside of statements, as far as they can be judged without knowing any name. */
-function* translationProblems(doc: CalDocument, languages: readonly string[]): Generator<Iterable<CodeProblem>> {
-  for (const { entry, isField } of entriesIn(doc, { node: doc.root, start: 0 })) {
-    yield optionCaptionProblems(doc, entry, isField);
-  }
-  yield* missingTranslations(doc, languages);
-}
-
 /** Where something is named that another object decides, and that object cannot be seen. */
 function* unsettledIn({ declared, code }: Piece, meanings: Meanings): Generator<number> {
   for (const name of declared) {
@@ -110,8 +93,9 @@ function* unsettledIn({ declared, code }: Piece, meanings: Meanings): Generator<
 }
 
 /** Nothing about it depends on an object that is missing, exists twice, or has errors. */
-function isSettled({ meaning, unsure, mayDiffer }: Binding, meanings: Meanings): boolean {
-  if (unsure || mayDiffer || meaning.is === 'unknown') {
+function isSettled(name: Binding, meanings: Meanings): boolean {
+  const { meaning } = name;
+  if (!isSeenWhole(name) || meaning.is === 'unknown') {
     return false;
   }
   if (meaning.is === 'object' || meaning.is === 'trigger event') {
@@ -128,14 +112,9 @@ export function problemsOfProject(doc: CalDocument, meanings: Meanings, settings
     .filter(({ code, start }) => lookOf(code) === undefined || !judge || judge.isOurs(start));
 }
 
-interface Surroundings {
-  doc: CalDocument;
-  meanings: Meanings;
-  routines: Routines;
+interface Surroundings extends CodeSurroundings {
   /** Without the project's rule file nothing that a rule finds is shown. */
   hasRules: boolean;
-  /** Of a function that is still easy to follow; undefined when nobody asks. */
-  mostPoints?: number;
 }
 
 function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<CodeProblem> {
@@ -156,7 +135,7 @@ function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<C
     yield { code, start, end, details: [doc.text.slice(start, end), ...details] };
   }
   if (surroundings.hasRules) {
-    yield* namesByRules(piece, doc, typesOf);
+    yield* namesByRules(doc, piece, typesOf);
   }
   for (const code of piece.code) {
     const { place } = code;
@@ -168,54 +147,6 @@ function* meaningProblems(piece: Piece, surroundings: Surroundings): Generator<C
     for (const { start, end, code: problem, types } of typeProblems(place, known)) {
       yield { code: problem, start, end, details: [doc.text.slice(start, end), ...types.map(({ kind }) => kind)] };
     }
-  }
-}
-
-function* namesByRules(
-  piece: Piece,
-  doc: CalDocument,
-  typesOf: (code: CodeWithNames) => ExpressionTypes,
-): Generator<CodeProblem> {
-  for (const { meaning } of piece.declared) {
-    if (meaning.is === 'variable' && meaning.variable.constant) {
-      yield* placeholderProblems(doc, meaning.variable.constant);
-    }
-  }
-  yield* variableHints(piece, typesOf);
-}
-
-function* codeByRules(code: CodeWithNames, types: ExpressionTypes, surroundings: Surroundings): Generator<CodeProblem> {
-  const { place } = code;
-  const { meanings } = surroundings;
-  yield* callProblems(place, types, meanings);
-  yield* textsTooLong(place, types, meanings);
-  yield* transactionProblems(code, types, meanings);
-  yield* writesInTryFunction(code, types, surroundings);
-  yield* recordHints(code, types);
-  yield* styleHints(place, types);
-  yield* complexityProblems(code, types, surroundings);
-}
-
-function* complexityProblems(
-  code: CodeWithNames,
-  types: ExpressionTypes,
-  { doc, routines, mostPoints }: Surroundings,
-): Generator<CodeProblem> {
-  const routine =
-    mostPoints && code.place.node.kind === SyntaxKind.Block ? routines.around(code.place.start) : undefined;
-  if (routine && mostPoints) {
-    yield* complexFunctions(doc, { routine, code, types, limit: mostPoints });
-  }
-}
-
-function* writesInTryFunction(
-  { place }: CodeWithNames,
-  types: ExpressionTypes,
-  { doc, routines, meanings }: Surroundings,
-): Generator<CodeProblem> {
-  const routine = routines.around(place.start);
-  if (routine && attributesOf(doc, routine.place).includes('tryfunction')) {
-    yield* writesWhenTrying(place, types, meanings);
   }
 }
 

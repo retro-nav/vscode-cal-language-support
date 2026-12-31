@@ -13,6 +13,26 @@ Both share one engine and one rule file, so the build finds what the editor show
 
 **Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open. You can [try both](#try-it) today.
 
+## How they work together
+
+The Git repository of your project connects them. The extension and `cal-check` never talk to each other: both read the same files with the same engine.
+
+```mermaid
+flowchart LR
+  nav["C/SIDE"] -->|"export as text"| repo["<b>Git repository</b><br/>C/AL objects<br/>cal-rules.yaml<br/>cal-baseline.json"]
+  repo <-->|"read and edit"| editor["<b>VS Code extension</b><br/>on your computer"]
+  repo -->|"check"| check["<b>cal-check</b> image<br/>on the build server"]
+  editor --> marks["marks findings<br/>while you type"]
+  check --> result["passes or fails<br/>the build"]
+```
+
+1. You export objects, and edit them in VS Code. The extension marks mistakes at once.
+2. You commit the objects together with `cal-rules.yaml` and `cal-baseline.json`, and push.
+3. The build server runs `cal-check` on the same files, and shows what it finds in GitHub, GitLab or Azure DevOps. What `cal-baseline.json` accepts does not fail the build.
+4. You import the objects into C/SIDE and compile them there, as before.
+
+Each works without the other. Without `cal-rules.yaml` both report only errors.
+
 ## In the editor
 
 **Find your way.** Hover says what a field is, with its formula in words; `F12` goes to its table.
@@ -49,7 +69,7 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 4 more are accepted by the baseline.
 ```
 
-- **Start with old code.** `cal-check --accept` writes what is found today into `cal-baseline.json`. From then on only new findings count.
+- **Start with old code.** `cal-check --accept` writes what is found today into the baseline, `cal-baseline.json`. Commit it, and only new findings count, on the build server and in the editor. After repairs, `cal-check --update` removes what is gone. In VS Code, **C/AL: Check the Whole Project** offers both. [How to create and maintain it](docs/cal-check.md#the-baseline)
 - **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
 - **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
 
@@ -63,18 +83,70 @@ The image comes with the first release. [Set-up for GitLab and Azure DevOps, all
 
 ## One rule file for both
 
-39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.json`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike:
+39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.yaml`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike.
 
-```json
-{
-  "files": ["Objects/**/*.cal"],
-  "numberRanges": ["50000..99999"],
-  "rules": {
-    "text-too-long": "error",
-    "commit-in-loop": "off"
-  }
-}
+### What `cal-rules.yaml` can say
+
+Write only what differs from the usual. Everything is optional, and an empty file already switches all rules on. This example has every setting once:
+
+```yaml
+files: # folders or patterns
+  - Objects/**/*.cal
+numberRanges: # your own objects and fields
+  - 50000..99999
+encoding: cp850
+languages: [ENU, DEU]
+completeWorkspace: false
+tests: # your own test code
+  numberRanges: [90000..90999]
+  versionTags: [MYTEST]
+
+rules:
+  text-too-long: error
+  commit-in-loop: off # our jobs restart where they stopped
+  ms:readability: off # a whole family
+  complex-function:
+    severity: warning
+    limit: 25
+    objectTypes: [Codeunit, Page]
+    numberRanges: [50000..59999]
 ```
+
+| Name | Says | Without it |
+| --- | --- | --- |
+| `files` | where the C/AL files are, from the folder of this file on: `Objects` is all that is in it, `Objects/*.cal` only the files of that folder, `Objects/**/*.cal` those of its subfolders too | every folder is searched |
+| `numberRanges` | which objects and fields are yours; rules judge nothing else | everything is yours |
+| `encoding` | the code page of the exports: `auto`, `cp437`, `cp737`, `cp775`, `cp850`, `cp852`, `cp855`, `cp857`, `cp858`, `cp866`, `windows1250`, `windows1251`, `windows1252`, `windows1253`, `windows1254`, `windows1257` | `auto`: tells Unicode, 850 and 1252 apart |
+| `languages` | which languages every text and caption should have, with three capital letters | translations are not checked |
+| `completeWorkspace` | `true`: the whole database is here, so hover says of other objects that they do not exist | `false` |
+| `tests` | which objects are your test code, such as helper codeunits, beside those recognised anyway. These rules are silent there: `asserterror-outside-tests`, `commit-in-loop`, `question-in-transaction`, `write-in-try-function`, `text-not-translatable`, `untranslated-name`, `missing-translation` | subtype `Test` or `TestRunner`, numbers 130000..139999, and the tag `Test` in *Version List* |
+| `tests.numberRanges` | by the numbers of the objects | none |
+| `tests.versionTags` | by whole tags in *Version List* | none |
+| `rules` | what is different for a rule or a family of rules | every rule is on, as serious as usual |
+
+A rule or family is `off`, `hint`, `warning` or `error`. Or it has lines of its own, each of them optional:
+
+| Name | Says | Without it |
+| --- | --- | --- |
+| `severity` | `hint`, `warning` or `error` | as the family says, or as usual |
+| `objectTypes` | counts only in these: `Table`, `Page`, `Report`, `Codeunit`, `Query`, `XMLport`, `MenuSuite`, `Form`, `Dataport` | all types |
+| `numberRanges` | counts only for these objects and fields | all that are yours |
+| `limit` | only for `complex-function`: more than this is found | 15 |
+
+What a rule says for itself counts before its family. These are all of them:
+
+| Family | Usually a warning | Usually a hint |
+| --- | --- | --- |
+| `ms:design` | [`field-not-calculated`](docs/rules.md#field-not-calculated), [`text-too-long`](docs/rules.md#text-too-long), [`placeholder-without-value`](docs/rules.md#placeholder-without-value) | [`findfirst-before-loop`](docs/rules.md#findfirst-before-loop), [`findset-without-loop`](docs/rules.md#findset-without-loop), [`needless-strsubstno`](docs/rules.md#needless-strsubstno), [`assigned-not-used`](docs/rules.md#assigned-not-used), [`name-hides-another`](docs/rules.md#name-hides-another), [`asserterror-outside-tests`](docs/rules.md#asserterror-outside-tests) |
+| `ms:localizability` | [`formula-in-one-language`](docs/rules.md#formula-in-one-language), [`option-captions-differ`](docs/rules.md#option-captions-differ), [`untranslated-name`](docs/rules.md#untranslated-name), [`text-not-translatable`](docs/rules.md#text-not-translatable) | – |
+| `ms:readability` | – | [`nested-with`](docs/rules.md#nested-with), [`compared-with-true`](docs/rules.md#compared-with-true), [`temporary-without-temp`](docs/rules.md#temporary-without-temp), [`needless-begin`](docs/rules.md#needless-begin) |
+| `alcops:platform` | [`write-in-try-function`](docs/rules.md#write-in-try-function), [`fields-do-not-fit`](docs/rules.md#fields-do-not-fit), [`too-many-key-values`](docs/rules.md#too-many-key-values), [`filter-as-value`](docs/rules.md#filter-as-value) | [`temporary-record-for-page`](docs/rules.md#temporary-record-for-page), [`calculated-in-loop`](docs/rules.md#calculated-in-loop), [`value-as-filter`](docs/rules.md#value-as-filter) |
+| `alcops:linter` | [`missing-translation`](docs/rules.md#missing-translation) | [`count-compared-with-zero`](docs/rules.md#count-compared-with-zero), [`object-by-number`](docs/rules.md#object-by-number), [`complex-function`](docs/rules.md#complex-function) |
+| `cal:transactions` | [`page-in-transaction`](docs/rules.md#page-in-transaction), [`run-result-in-transaction`](docs/rules.md#run-result-in-transaction) | [`question-in-transaction`](docs/rules.md#question-in-transaction), [`locked-after-reading`](docs/rules.md#locked-after-reading), [`commit-in-loop`](docs/rules.md#commit-in-loop), [`key-changed-in-loop`](docs/rules.md#key-changed-in-loop) |
+| `cal:translations` | [`placeholders-differ`](docs/rules.md#placeholders-differ) | – |
+| `cal:unused` | – | [`unused-object`](docs/rules.md#unused-object), [`unused-field`](docs/rules.md#unused-field), [`unused-function`](docs/rules.md#unused-function), [`useless-silencing`](docs/rules.md#useless-silencing) |
+
+A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
 ## Try it
 
@@ -113,8 +185,10 @@ docker compose --profile tools build check-image
 
 ## Licence
 
+Copyright © 2026 C/AL Language for Dynamics NAV contributors
+
 [GNU AGPL 3.0 or later](LICENSE). Use it freely, also at work; the C/AL code you edit with it stays entirely yours. If you build this software into another product, that product must be open source too. [Details](docs/decisions/0005-licence.md)
 
-The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension.
+The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension. The packages of others that are in the extension and in `cal-check` are listed with their licences in `THIRD-PARTY-NOTICES.txt`, which both contain.
 
 Independent project, not affiliated with Microsoft.

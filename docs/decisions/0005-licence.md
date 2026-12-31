@@ -35,7 +35,8 @@ The aim: anybody may **use** the extension, and whoever **builds a product from 
 
 ## Consequences
 
-- Every dependency must be compatible: MIT, BSD, ISC, Apache 2.0, MPL 2.0 and LGPL are. Check before adding one.
+- Every dependency must be compatible: MIT, BSD, ISC, Apache 2.0, MPL 2.0, LGPL and Blue Oak 1.0.0 are. The build stops at a package in our bundles with another licence, or without a licence text (`tools/build/third-party.ts`).
 - We may only license what is ours: [ADR 0004](0004-provenance.md) applies without exception.
 - Contributors keep their copyright and contribute under the same licence. Changing the licence later needs the agreement of all of them, unless they gave permission in advance.
-- `package.json` states `"license": "AGPL-3.0-or-later"`, and the `.vsix` contains the licence text.
+- `package.json` states `"license": "AGPL-3.0-or-later"`, and the `.vsix` contains the licence text. It and the image of `cal-check` also contain `THIRD-PARTY-NOTICES.txt`, with the licences of the packages in them. The build writes it from what is really in the bundles.
+- The copyright line is `Copyright © 2026 C/AL Language for Dynamics NAV contributors`. It stands in the readmes; `LICENSE` is the unchanged text of the AGPL.

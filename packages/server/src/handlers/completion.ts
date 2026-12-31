@@ -20,8 +20,10 @@ import { functionEntries, statementEntries } from '../completion/completion-snip
 import { typeEntries } from '../completion/completion-types.ts';
 import { propertyText } from '../hover/hover.ts';
 import type { OpenDocument } from '../session/open-document.ts';
-import { MAX_WAIT_MS, type Session, type TextPlace } from '../session/session.ts';
-import { describeName, markdown } from './hover.ts';
+import type { Session } from '../session/session.ts';
+import { describeName } from '../hover/describe-name.ts';
+import { markdown } from '../hover/markdown.ts';
+import { MAX_WAIT_MS, type TextPlace } from '../session/workbench.ts';
 
 type ValueAt = PropertyAt & { is: 'value' };
 /** Something else stands behind the cursor before the value ends. */

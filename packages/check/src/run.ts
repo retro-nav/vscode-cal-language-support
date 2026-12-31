@@ -1,6 +1,6 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Baseline, Severity } from '@cal/core';
+import { type Baseline, SEVERITIES, type Severity } from '@cal/core';
 import manifest from '../package.json' with { type: 'json' };
 import { HELP, type Order, UsageError, readArguments } from './arguments.ts';
 import {
@@ -28,7 +28,6 @@ export interface Surroundings {
   say(text: string): void;
 }
 
-const RANK: Record<Severity | 'never', number> = { never: 0, error: 1, warning: 2, hint: 3 };
 /** GitHub takes no more in one run: https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support */
 const MOST_IN_SARIF = 25_000;
 
@@ -78,7 +77,7 @@ class Check {
     const { isNew, unneeded } = baseline.compare(found.findings.map(({ key }) => key));
     const fresh = found.findings.filter((_, i) => isNew[i]);
     this.report(fresh, found);
-    this.summarize(fresh, found, { accepted: found.findings.length - fresh.length, unneeded, project });
+    this.summarize(fresh, found, { accepted: found.findings.length - fresh.length, unneeded });
     if (found.failures.length) {
       return EXIT.notAble;
     }
@@ -86,7 +85,10 @@ class Check {
   }
 
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
-  private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
+  private fails = (severity: Severity) => {
+    const { failOn } = this.order;
+    return failOn !== 'never' && SEVERITIES.indexOf(severity) <= SEVERITIES.indexOf(failOn);
+  };
 
   /** Whatever ends this program, every report says that it is incomplete, and none is left from the run before. */
   private beginReports() {
@@ -161,7 +163,7 @@ class Check {
   private summarize(
     fresh: ReportedFinding[],
     { fileCount, failures, leftOut }: FoundInFiles,
-    { accepted, unneeded, project }: { accepted: number; unneeded: number; project: Project },
+    { accepted, unneeded }: { accepted: number; unneeded: number },
   ) {
     const { say } = this.surroundings;
     const count = (wanted: Severity) => fresh.filter(({ severity }) => severity === wanted).length;
@@ -178,9 +180,6 @@ class Check {
     }
     if (unneeded && !failures.length && this.order.from === undefined) {
       say(`${unneeded} accepted ones are not found any more: --update removes them from the baseline.\n`);
-    }
-    if (project.unnamedRules.length) {
-      say(`On, though cal-rules.json does not name them: ${project.unnamedRules.join(', ')}.\n`);
     }
   }
 }

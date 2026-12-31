@@ -1,8 +1,8 @@
+import { attributeParts } from '../../declarations/attributes.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, endOf, itemAround } from '../../document/place-queries.ts';
-import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
-
-const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
+import { SyntaxKind, isRoutine, isTrivia } from '../../syntax/kinds.ts';
 
 /** A function or trigger. */
 export interface Routine {
@@ -36,7 +36,7 @@ export class Routines {
 function* routinesIn(outer: Placed, around: Omit<Routine, 'place'>): Generator<Routine> {
   for (const { place, next } of withNext(outer, around.next)) {
     const { kind, children } = place.node;
-    if (ROUTINES.has(kind)) {
+    if (isRoutine(kind)) {
       yield { ...around, place, next };
     } else if (children) {
       yield* routinesIn(place, { ...around, next, ...(kind === SyntaxKind.Property && { property: place }) });
@@ -57,3 +57,7 @@ export function withNext(outer: Placed, behind: number): { place: Placed; next: 
   }
   return found.reverse();
 }
+
+/** The names of its attributes, in lower case. */
+export const attributesOf = (doc: CalDocument, place: Placed): string[] =>
+  childrenOfKind(place, SyntaxKind.Attribute).map((attribute) => foldCase(attributeParts(doc, attribute).name));

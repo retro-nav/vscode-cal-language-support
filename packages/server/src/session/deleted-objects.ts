@@ -1,11 +1,13 @@
-import { foldCase, hasSoundHeaders } from '@cal/core';
+import { foldCase, hasSoundHeaders, identityOfObject } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
-import { uriOf } from '../search/location.ts';
-import { DECLARED, fileOf, foldersAround, type Found, type Uses } from '@cal/workspace';
+import { rangeOf } from '../search/location.ts';
+import { type Found, type Use, fileOf, foldersAround, uriOf } from '@cal/workspace';
 import { titleOf } from '../search/symbol-search.ts';
 import type { DeletedObject, OpenDocument } from './open-document.ts';
 import { searchFiles } from '../search/uses-in-files.ts';
-import type { Session } from './session.ts';
+import type { ProblemPublisher } from './problem-publisher.ts';
+import { isHiddenProblem } from './settings.ts';
+import type { Workbench } from './workbench.ts';
 
 const SETTLE_MS = 300;
 export const DELETED_OBJECT = 'deleted-object';
@@ -24,8 +26,8 @@ const hasFile = (uri: string) => fileOf(uri) !== uri;
  * opened. All else, as a branch switch or a number that was saved while it was being typed, marks nothing.
  */
 export class DeletedObjects {
-  private readonly session: Session;
-  private readonly publish: (document: OpenDocument) => void;
+  private readonly workbench: Workbench;
+  private readonly problems: ProblemPublisher;
   /** Until the object is in a file again. While only an open document has it, nothing is marked. */
   private readonly deleted = new Map<string, DeletedObject>();
   /** What the file of each open document had when it was opened, or as soon as that was known. */
@@ -46,16 +48,16 @@ export class DeletedObjects {
   /** Grows with each search; an older one that still runs sees it and ends. */
   private run = 0;
 
-  constructor(session: Session, publish: (document: OpenDocument) => void) {
-    this.session = session;
-    this.publish = publish;
+  constructor(workbench: Workbench, problems: ProblemPublisher) {
+    this.workbench = workbench;
+    this.problems = problems;
   }
 
   marksIn(uri: string): Diagnostic[] {
-    if (this.session.settings.problemsOff.has(DELETED_OBJECT)) {
+    if (isHiddenProblem(DELETED_OBJECT, this.workbench.settings)) {
       return [];
     }
-    const document = this.session.documents.get(uri);
+    const document = this.workbench.documents.get(uri);
     const marks = document
       ? document.deletedNames.map(({ start, end, object }) => ({ range: document.range(start, end), object }))
       : (this.marks.get(fileOf(uri)) ?? []);
@@ -65,7 +67,7 @@ export class DeletedObjects {
   // ---- what happens in the editor
 
   filesWillGo(uris: string[]) {
-    const { index } = this.session;
+    const { index } = this.workbench;
     for (const uri of uris) {
       this.leaving.set(fileOf(uri), []);
     }
@@ -83,12 +85,12 @@ export class DeletedObjects {
       this.leaving.delete(path);
     }
     // The news about the disk may come later than this.
-    void this.session.index.filesChanged(uris.map((uri) => ({ uri, deleted: true })));
+    void this.workbench.index.filesChanged(uris.map((uri) => ({ uri, deleted: true })));
     this.schedule();
   }
 
   documentSaved(document: OpenDocument) {
-    const { index } = this.session;
+    const { index } = this.workbench;
     const known = this.atOpening.get(document.uri);
     // While files are read, what is known of this one may be from before a branch switch.
     const isCertain = !index.busy && hasSoundHeaders(document.doc);
@@ -129,7 +131,7 @@ export class DeletedObjects {
     this.timer = setTimeout(() => {
       this.look().catch((error) => {
         this.searching = '';
-        this.session.connection.console.error(`Looking for deleted objects failed: ${error}`);
+        this.workbench.logFailure('Looking for deleted objects', error);
       });
     }, SETTLE_MS);
   }
@@ -147,7 +149,7 @@ export class DeletedObjects {
   // ---- looking for places
 
   private async look() {
-    const { index } = this.session;
+    const { index } = this.workbench;
     if (index.busy) {
       return; // the end of reading schedules again
     }
@@ -167,7 +169,7 @@ export class DeletedObjects {
   }
 
   private noteFilesOfDocuments() {
-    const { index, documents } = this.session;
+    const { index, documents } = this.workbench;
     if (index.busy) {
       return;
     }
@@ -179,7 +181,7 @@ export class DeletedObjects {
   }
 
   private isInFile(object: DeletedObject): boolean {
-    const { index } = this.session;
+    const { index } = this.workbench;
     const key = keyOf(object);
     return index
       .objects(object.type, object.id)
@@ -188,7 +190,7 @@ export class DeletedObjects {
 
   /** False while a document that is still open holds the object of its deleted file. */
   private isDecided({ file, object }: Found): boolean {
-    const { index } = this.session;
+    const { index } = this.workbench;
     if (index.declaredOnDisk(file)) {
       return true; // the file is back
     }
@@ -206,7 +208,7 @@ export class DeletedObjects {
     this.touched.clear();
     const files = [...this.marks.keys()];
     this.marks.clear();
-    for (const document of this.session.documents.values()) {
+    for (const document of this.workbench.documents.values()) {
       document.deletedNames = [];
     }
     this.publishMarks(files);
@@ -226,7 +228,7 @@ export class DeletedObjects {
     const run = ++this.run;
     this.searching = objects;
     this.touched.clear();
-    const edits = new Map([...this.session.documents.values()].map((document) => [document, document.edits]));
+    const edits = new Map([...this.workbench.documents.values()].map((document) => [document, document.edits]));
     const { found, failed } = await this.search(missing, run, only);
     if (run !== this.run) {
       return;
@@ -240,26 +242,24 @@ export class DeletedObjects {
   }
 
   private stateFor(objects: string) {
-    return `${objects} ${this.session.index.fileGeneration}`;
+    return `${objects} ${this.workbench.index.fileGeneration}`;
   }
 
   private async search(missing: DeletedObject[], run: number, only: Set<string> | undefined) {
-    const { index, documents } = this.session;
     const objects = byIdentity(missing);
-    const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const words = [...objects.values()].flatMap(({ id, name }) => [`${id}`, foldCase(name)]).filter(Boolean);
     const { uses, failed } = await searchFiles(
-      this.session,
-      index,
+      this.workbench,
+      this.workbench.index,
       {
         identity: [...objects.keys()],
         words: [...new Set(words)],
-        open: new Map(open.map(({ uri, doc }) => [fileOf(uri), doc.text])),
+        open: this.workbench.currentTexts(),
         only,
       },
       { stopped: () => run !== this.run, progress: () => {} },
     );
-    const found = new Map(uses.map(({ file, places }) => [file, places.flatMap((place) => toMarks(place, objects))]));
+    const found = new Map(uses.map((inFile) => [inFile.file, inFile.uses.flatMap((use) => toMarks(use, objects))]));
     return { found, failed };
   }
 
@@ -288,15 +288,15 @@ export class DeletedObjects {
     for (const file of files) {
       const document = open.get(file);
       if (!document) {
-        this.session.publishClosedFile(uriOf(file));
+        this.problems.publishClosed(uriOf(file));
       } else if (isOpenWanted) {
-        this.publish(document);
+        this.problems.publish(document);
       }
     }
   }
 
   private openDocuments() {
-    return new Map([...this.session.documents.values()].map((document) => [fileOf(document.uri), document]));
+    return new Map([...this.workbench.documents.values()].map((document) => [fileOf(document.uri), document]));
   }
 }
 
@@ -308,21 +308,18 @@ function showIn(document: OpenDocument, marks: Mark[]) {
   }));
 }
 
-/** By what a place means that names them. One that writes the name of an object that is not here is known by that name alone. */
+/** By what a place means that names them, with its number or with its name alone. */
 const byIdentity = (objects: Iterable<DeletedObject>): Map<string, DeletedObject> =>
   new Map(
     [...objects].flatMap((object): [string, DeletedObject][] => [
-      [`object ${object.type} ${object.id}`, object],
-      [`object ${object.type} ${foldCase(object.name)}`, object],
+      [identityOfObject(object.type, object.id), object],
+      [identityOfObject(object.type, object.name), object],
     ]),
   );
 
-function toMarks(place: Uses['places'][number], objects: Map<string, DeletedObject>): Mark[] {
-  const [line, character, length, flags, , , means = ''] = place;
-  const object = objects.get(means);
-  return flags & DECLARED || !object
-    ? []
-    : [{ range: { start: { line, character }, end: { line, character: character + length } }, object }];
+function toMarks(use: Use, objects: Map<string, DeletedObject>): Mark[] {
+  const object = objects.get(use.means ?? '');
+  return use.declares || !object ? [] : [{ range: rangeOf(use), object }];
 }
 
 const toDiagnostic = ({ range, object }: Mark): Diagnostic => ({

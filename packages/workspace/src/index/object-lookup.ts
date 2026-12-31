@@ -1,4 +1,4 @@
-import { type FunctionDeclaration, type ObjectDeclaration, foldCase, unpack } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, compareTexts, foldCase, unpack } from '@cal/core';
 
 /** An object and where it is: the path of its file, or the address of a document that has none. */
 export interface Found {
@@ -16,8 +16,6 @@ const nameKey = (type: string, name: string) => `${foldCase(type)} ${foldCase(na
 const eventKey = (type: string, publisher: string, event: string) =>
   `${foldCase(type)} ${foldCase(publisher)} ${foldCase(event)}`;
 
-const comparePaths = (a: string, b: string) => (a < b ? -1 : Number(a > b));
-
 /** Objects by number and name, and subscribers by event. */
 export class ObjectLookup {
   private readonly byFile = new Map<string, ObjectDeclaration[]>();
@@ -34,7 +32,7 @@ export class ObjectLookup {
   }
   subscribers(type: string, publishers: (string | number | undefined)[], event: string): FoundFunction[] {
     const found = publishers.flatMap((publisher) => this.byEvent.get(eventKey(type, `${publisher}`, event)) ?? []);
-    return found.sort((a, b) => comparePaths(a.file, b.file) || a.function.at - b.function.at);
+    return found.sort((a, b) => compareTexts(a.file, b.file) || a.function.at - b.function.at);
   }
   *all(): Generator<Found> {
     for (const [file, objects] of this.byFile) {

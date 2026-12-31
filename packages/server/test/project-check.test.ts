@@ -98,7 +98,7 @@ const onBuildServer = (project = '.') =>
 
 const TWO = {
   // Nothing calls anything here; what that means is tested in `unused.test.ts`.
-  'cal-rules.json':
+  'cal-rules.yaml':
     '{ "rules": { "commit-in-loop": "warning", "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
   'a.cal': codeunit(50000, COMMIT),
   'b.cal': codeunit(50001, '      Nowhere := 1;\n'),
@@ -157,14 +157,14 @@ test('F-RUL-8: the baseline is changed only by the last check, and only while it
 
 test('F-RUL-8, E3: where cal-check ends with 2, the reason is said and nothing is checked', async () => {
   await start(TWO);
-  await save('cal-rules.json', '{ "rules": { "comit-in-loop": "off" } }');
-  expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('cal-rules.json') });
-  await save('cal-rules.json', '{ "files": ["Nothing"] }');
+  await save('cal-rules.yaml', '{ "rules": { "comit-in-loop": "off" } }');
+  expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('cal-rules.yaml') });
+  await save('cal-rules.yaml', '{ "files": ["Nothing"] }');
   expect(await check()).toMatchObject({
     outcome: 'notAble',
     reason: expect.stringContaining('No C/AL file fits "Nothing"'),
   });
-  await save('cal-rules.json', '{}');
+  await save('cal-rules.yaml', '{}');
   await save('cal-baseline.json', '{ "version": 9 }');
   expect(await check()).toMatchObject({ outcome: 'notAble', reason: expect.stringContaining('cal-baseline.json') });
   await save('cal-baseline.json', '{ "version": 1, "accepted": {} }');
@@ -215,7 +215,7 @@ test('F-RUL-8, Q-COR-5: of several folders the one with the rules is checked, as
     '();\r\n    VAR\r\n      Other@1000 : Codeunit 50001;',
   );
   for (const [name, text] of Object.entries({
-    'one/cal-rules.json': '{}',
+    'one/cal-rules.yaml': '{}',
     'one/a.cal': caller,
     'one/b.cal': codeunit(50001, ''),
     'two/b.cal': codeunit(50001, ''),
@@ -247,7 +247,7 @@ test('F-RUL-8, SEM-100: a file that changes loses what was found in it, and othe
   await save('b.cal', codeunit(50001, '      Nowhere := 2;\n'));
   await expect.poll(() => codes('b.cal')).toEqual([]);
   expect(codes('a.cal')).toEqual(['commit-in-loop']);
-  await save('cal-rules.json', '{ "rules": { "commit-in-loop": "off" } }');
+  await save('cal-rules.yaml', '{ "rules": { "commit-in-loop": "off" } }');
   await expect.poll(() => codes('a.cal')).toEqual([]);
 });
 

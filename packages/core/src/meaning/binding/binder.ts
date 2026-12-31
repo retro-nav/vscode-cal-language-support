@@ -16,12 +16,9 @@ import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { NameLookup } from './name-lookup.ts';
 import { kindOfObject } from './object-lookup.ts';
 import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
-import { foldCase, hasStatics, platformOption } from '../../platform/platform.ts';
+import { hasStatics, platformOption } from '../../platform/platform.ts';
 import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
-
-export * from './binding.ts';
-export { hiddenBy, isFunction, unproven } from './call-forms.ts';
-export { findObject, declaredNamesOf } from './object-lookup.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** `Rec.Lines[1].Amount`, as far as it has been read. */
 interface Chain {
@@ -55,11 +52,17 @@ function argumentsIn(place: Placed | undefined): number {
   return isEmpty ? 0 : parts.filter(({ node }) => node.kind === SyntaxKind.Comma).length + 1;
 }
 
+/** Places in code that somebody is still writing. */
+interface Writing {
+  /** The name that is being written. It may be anything yet. */
+  wanted?: number;
+  /** A call: any number of arguments may follow, so none decides which function is meant. */
+  unfinished?: number;
+}
+
 /** Gives every name in a piece of code its meaning. The text may be a whole object or a listing. */
 export class Binder {
   readonly found: Binding[] = [];
-  /** Where somebody is writing a name. The name itself may be anything. */
-  wanted = -1;
   /** What could stand at the wanted place (F-CMP). */
   offer?: Offer;
 
@@ -69,11 +72,10 @@ export class Binder {
   private last?: Binding;
   /** Where the target of the assignment that is being read ends. */
   private targetEnd = -1;
-  /** A call that is still being written: any number of arguments may follow, so none decides which function is meant. */
-  private readonly unfinished: number;
+  private readonly writing: Writing;
 
-  constructor(workspace: Workspace, text: string, scope: Scope, unfinished = -1) {
-    this.unfinished = unfinished;
+  constructor(workspace: Workspace, text: string, scope: Scope, writing: Writing = {}) {
+    this.writing = writing;
     this.text = text;
     this.lookup = new NameLookup(workspace, scope);
   }
@@ -182,7 +184,7 @@ export class Binder {
 
   /** The function that this call or assignment reaches (RES-002, EXP-026). */
   private called(meant: Bound, place: Placed, next: Placed | undefined): Bound {
-    if (place.start === this.unfinished) {
+    if (place.start === this.writing.unfinished) {
       return meant;
     }
     const isAssigned = !next && endOf(place) === this.targetEnd;
@@ -299,7 +301,7 @@ export class Binder {
     if (!objectType) {
       return this.optionMember(values ?? [], place);
     }
-    if (place.start === this.wanted) {
+    if (place.start === this.writing.wanted) {
       this.offer = { after: 'colons', names: [], objects: objectType };
     }
     const name = unquoted(this.slice(place));
@@ -425,7 +427,7 @@ export class Binder {
     candidates: () => Candidates,
     find: (name: string) => Bound | undefined,
   ) {
-    if (place.start !== this.wanted) {
+    if (place.start !== this.writing.wanted) {
       return;
     }
     const { names, unseen } = candidates();

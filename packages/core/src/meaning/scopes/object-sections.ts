@@ -1,8 +1,9 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
+import { LAYOUT_SECTIONS } from '../../parser/structure.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { eachOfKind, firstOfKind, propertyParts } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { Type } from '../../platform/types.ts';
 
 /** One entry of a list: its positional columns (FMT-041), and the first element of each property's value. */
@@ -18,9 +19,8 @@ export function sectionName(doc: CalDocument, section: Placed): string {
 }
 
 /** Images of layouts, which can name columns and labels, but nothing that is declared in code (OBJ-034). */
-const LAYOUTS = new Set(['RDLDATA', 'WORDLAYOUT']);
 export const isLayout = (doc: CalDocument, section: Placed) =>
-  section.node.kind === SyntaxKind.Section && LAYOUTS.has(sectionName(doc, section));
+  section.node.kind === SyntaxKind.Section && LAYOUT_SECTIONS.has(sectionName(doc, section));
 
 export function sectionsOf(doc: CalDocument, object: Placed): Map<string, Placed> {
   const sections = new Map<string, Placed>();

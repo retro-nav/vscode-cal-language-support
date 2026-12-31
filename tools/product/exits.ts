@@ -1,4 +1,4 @@
-import { listingOf, objectsWithCode } from './cronus.ts';
+import { compiledObjects, compiledOf, listingOf, objectsWithCode } from './cronus.ts';
 
 /** In a listing only the head of a function or trigger stands at the beginning of a line. */
 const NEXT_ROUTINE = /\n(?=\S)/;
@@ -30,3 +30,15 @@ export function countExits(): ExitCounts {
   }
   return counts;
 }
+
+/** Calls of `SKIP`, `BREAK` and `QUIT` in compiled code, and those with a `return` behind them, as `EXIT` has (STM-043). */
+export function countLeavingCalls(): { calls: number; withReturn: number } {
+  const code = compiledObjects()
+    .filter((object) => /^(?:report|xmlport)-/.test(object))
+    .map(compiledOf);
+  const countOf = (pattern: RegExp) => code.reduce((sum, text) => sum + (text.match(pattern)?.length ?? 0), 0);
+  return { calls: countOf(LEAVING_CALL), withReturn: countOf(LEAVING_CALL_AND_RETURN) };
+}
+
+const LEAVING_CALL = /\bcurr(?:Report|XMLport)\.(?:Skip|Break|Quit)\(\);/gi;
+const LEAVING_CALL_AND_RETURN = /\bcurr(?:Report|XMLport)\.(?:Skip|Break|Quit)\(\);\s*return\b/gi;

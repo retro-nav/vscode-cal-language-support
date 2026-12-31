@@ -1,5 +1,6 @@
 import { CallHierarchy } from '../search/call-hierarchy.ts';
-import { MAX_WAIT_MS, type Session } from '../session/session.ts';
+import type { Session } from '../session/session.ts';
+import { MAX_WAIT_MS } from '../session/workbench.ts';
 
 /** Callers and callees of a function, step by step (F-NAV-8). */
 export function registerCalls(session: Session) {

@@ -2,12 +2,12 @@ import type { FieldDeclaration } from '../../../declarations/declarations.ts';
 import { certainValueNumbersIn } from '../../../declarations/placeholders.ts';
 import type { Placed } from '../../../document/document.ts';
 import { endOf, isName } from '../../../document/place-queries.ts';
-import type { Meaning } from '../../../meaning/binding/binding.ts';
-import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { type ExpressionTypes, valuesIn } from '../../../meaning/typing/expression-types.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { UNKNOWN, typeOf } from '../../../platform/types.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
+import { type PlatformCall, platformCallAt } from './platform-calls.ts';
 import type { KnownTables } from './record-calls.ts';
 import { type KnownTexts, shownTexts } from './shown-texts.ts';
 
@@ -30,11 +30,10 @@ type CallProblem = CodeProblem<CallProblemCode>;
 /** What the checks need to know beside the names in the code. */
 export interface KnownDeclarations extends KnownTables, KnownTexts {}
 
-type PlatformCall = Extract<Meaning, { is: 'platform function' }>;
 interface Call {
   /** In small letters. */
   name: string;
-  called: PlatformCall;
+  called: PlatformCall['called']['meaning'];
   place: Placed;
   values: Placed[];
 }
@@ -79,17 +78,17 @@ class CallChecker {
   }
 
   private callAt(place: Placed): Call | undefined {
-    const isBare = place.node.kind === SyntaxKind.Ident;
-    if ((!isBare && place.node.kind !== SyntaxKind.Postfix) || place.node.hasProblem) {
+    const call = place.node.hasProblem ? undefined : platformCallAt(place, this.types);
+    if (!call) {
       return undefined;
     }
-    const parts = isBare ? [place] : partsOf(place);
-    const last = parts[parts.length - 1];
-    const isCall = last.node.kind === SyntaxKind.Arguments;
-    const called = this.types.certain(isCall ? parts[parts.length - 2] : last)?.meaning;
-    return called?.is === 'platform function'
-      ? { name: foldCase(called.function.name), called, place, values: isCall ? valuesIn(last) : [] }
-      : undefined;
+    const { meaning } = call.called;
+    return {
+      name: foldCase(meaning.function.name),
+      called: meaning,
+      place,
+      values: call.list ? valuesIn(call.list) : [],
+    };
   }
 
   private problemsOf(call: Call): CallProblem[] {

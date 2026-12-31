@@ -1,6 +1,7 @@
 import { JsonChecker, type JsonMistake } from '../json/json-checker.ts';
 import type { JsonNode } from '../json/json-tree.ts';
-import type { FindingKey } from './finding-key.ts';
+import { compareTexts } from '../../text/compare-texts.ts';
+import { type FindingKey, keyText } from './finding-key.ts';
 
 /** Stands beside the rule file and holds the findings that a project accepts (F-RUL-4). */
 export const BASELINE_FILE = 'cal-baseline.json';
@@ -23,7 +24,6 @@ export interface Comparison {
 }
 
 const kindOf = (object: string, code: string) => `${object} ${code}`;
-const idOf = ({ object, place, code, text }: FindingKey) => JSON.stringify([object, place, code, text]);
 
 /** The findings that a project accepts. It never changes: `updated` and `extended` give another one. */
 export class Baseline {
@@ -33,7 +33,7 @@ export class Baseline {
   readonly size: number;
 
   constructor(accepted: Iterable<Accepted> = []) {
-    this.accepted = new Map([...accepted].map((entry) => [idOf(entry.key), entry]));
+    this.accepted = new Map([...accepted].map((entry) => [keyText(entry.key), entry]));
     const entries = [...this.accepted.values()];
     this.kinds = new Set(entries.map(({ key }) => kindOf(key.object, key.code)));
     this.size = entries.reduce((sum, { count }) => sum + count, 0);
@@ -53,7 +53,7 @@ export class Baseline {
     const used = new Map<string, number>();
     let matched = 0;
     const isNew = found.map((key) => {
-      const id = idOf(key);
+      const id = keyText(key);
       const count = used.get(id) ?? 0;
       if (count >= (this.accepted.get(id)?.count ?? 0)) {
         return true;
@@ -105,15 +105,13 @@ export class Baseline {
 function countsOf(found: Iterable<FindingKey>): Map<string, Accepted> {
   const counts = new Map<string, Accepted>();
   for (const key of found) {
-    const id = idOf(key);
+    const id = keyText(key);
     counts.set(id, { key, count: (counts.get(id)?.count ?? 0) + 1 });
   }
   return counts;
 }
 
 // ---- writing
-
-const compareTexts = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 /** `Table 9` stands before `Table 18`. */
 function compareObjects(a: string, b: string): number {

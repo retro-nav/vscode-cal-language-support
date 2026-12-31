@@ -1,7 +1,8 @@
 // What the server and our extension say to each other beside the language server protocol. The extension takes these types, and nothing else, from here.
-import type { ProjectSetting, Severity } from '@cal/core';
-import type { UnusedInProject } from '@cal/workspace';
-import type { Location, Range, TextEdit } from 'vscode-languageserver/node';
+import type { ProjectSetting, RecordAction, Severity } from '@cal/core';
+import type { BaselineChange, UnusedInProject } from '@cal/workspace';
+import type { WrittenSettings } from './session/settings.ts';
+import type { Location, Position, Range, TextEdit } from 'vscode-languageserver/node';
 
 // ---- the check of the project
 
@@ -87,7 +88,7 @@ export interface ObjectsAnswer {
 export interface RecordCall {
   place: Location;
   name: string;
-  does: string;
+  does: RecordAction;
   row: string;
   temporary: boolean;
   object: string;
@@ -97,4 +98,43 @@ export interface RecordCall {
 export interface RecordCallsAnswer {
   table: string;
   calls: RecordCall[];
+}
+
+// ---- the start
+
+export interface InitializationOptions {
+  /** Where the server may keep what files declare. */
+  cache?: string;
+  /** All settings `cal.*`. */
+  settings?: WrittenSettings;
+}
+
+// ---- every message by its name
+
+interface Request<Asks extends object[], Answer> {
+  asks: Asks;
+  answer: Answer;
+}
+/** What the extension asks. */
+export interface CalRequests {
+  /** For the problem report: whatever helps, as it is. */
+  'cal/state': Request<[], unknown>;
+  'cal/index/start': Request<[], void>;
+  'cal/objects': Request<[{ query: string }], ObjectsAnswer>;
+  'cal/recordCalls': Request<[{ uri: string; position: Position }], RecordCallsAnswer | null>;
+  'cal/project/check': Request<[], CheckAnswer>;
+  /** `check` is the number of the check whose result somebody has seen. */
+  'cal/baseline/change': Request<[{ change: BaselineChange; check: number }], ChangeAnswer>;
+  'cal/unused/find': Request<[], UnusedAnswer>;
+  /** The address of the one that counts. */
+  'cal/ruleFile/find': Request<[], string | null>;
+  'cal/ruleFile/create': Request<[], CreatedRuleFile | null>;
+  'cal/ruleFile/settings': Request<[{ text: string }], SettingsAnswer>;
+  'cal/ruleFile/change': Request<[SettingChange], EditsAnswer>;
+}
+/** What the server tells without being asked. */
+export interface CalNews {
+  /** The code page that the project names. */
+  'cal/encoding': { encoding: string | null };
+  'cal/project/unusedSearched': UnusedNews;
 }

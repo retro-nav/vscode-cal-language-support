@@ -18,9 +18,6 @@ import {
 } from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo, contentOf, marksIn, positionOfPlace } from './uses-fixtures.ts';
 
-/** How a place is used, as the seeker writes it: declared there, and nothing else. */
-const DECLARED = 1;
-
 test('C16: a search shows its progress, and can be stopped', async () => {
   const folder = makeTemporaryFolder();
   const progress: { kind: string; title?: string; cancellable?: boolean }[] = [];
@@ -168,7 +165,7 @@ test('RES-020: uses in a file of 16 MB and more, which several threads share, ha
     const { uses, failed } = await findUsesInFiles(index, SEEKER, search, { stopped: () => false, progress: () => {} });
     expect(failed.size).toBe(0);
     expect(uses.map(({ file }) => file)).toEqual([path]);
-    const callingLines = uses[0].places.filter(([, , , howUsed]) => howUsed !== DECLARED).map(([line]) => line);
+    const callingLines = uses[0].uses.filter(({ declares }) => !declares).map(({ line }) => line);
     expect(callingLines).toEqual(
       text.split('\r\n').flatMap((lineText, line) => (lineText.includes('T.Go;') ? [line] : [])),
     );

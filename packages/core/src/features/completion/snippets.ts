@@ -1,4 +1,4 @@
-import { asWrittenInCode } from './code-names.ts';
+import { asWrittenInCode } from '../../declarations/names.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import { typeWord } from './declaring.ts';
 import { type TriggerEvent, triggerEvents } from '../../platform/platform.ts';

@@ -5,7 +5,7 @@ export interface Scene {
   /** Where the cursor stands when the recording starts. */
   line: number;
   column: number;
-  /** The text of `cal-rules.json`; without it the project has none. */
+  /** The text of `cal-rules.yaml`; without it the project has none. */
   ruleFile?: string;
   play(editor: Editor): Promise<void>;
 }
@@ -86,7 +86,7 @@ export const SCENES: Record<string, Scene> = {
     file: 'COD50011.cal',
     line: 29,
     column: 13,
-    ruleFile: '{\n  "rules": {}\n}\n',
+    ruleFile: 'numberRanges:\n  - 50000..59999\n',
     async play(editor) {
       await hover(editor, 2300);
       await editor.press('Ctrl+.');

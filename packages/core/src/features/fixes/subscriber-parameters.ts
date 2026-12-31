@@ -1,13 +1,12 @@
 import type { FunctionDeclaration, ObjectDeclaration, ParameterDeclaration } from '../../declarations/declarations.ts';
-import { unquoted } from '../../declarations/names.ts';
+import { unquoted, asWrittenInCode } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, endOf, firstOfKind } from '../../document/place-queries.ts';
 import type { Binding, Meaning, Workspace } from '../../meaning/binding/binding.ts';
-import { type Meanings, identity, spellings } from '../../meaning/meanings.ts';
-import { foldCase } from '../../platform/platform.ts';
+import type { Meanings } from '../../meaning/meanings.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { sizesOfArray, typeOf } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { asWrittenInCode } from '../completion/code-names.ts';
 import { freeLocalNumber, typeWord } from '../completion/declaring.ts';
 import type { FixContext, QuickFix } from './quick-fix.ts';
 
@@ -33,7 +32,7 @@ interface WrittenParameter {
 const inOneForm = (type: string) => foldCase(type.replace(/\s+/g, ' ').trim());
 
 /**
- * Gives a subscriber that does not fit the parameters of its event, in name, type and `VAR` (DCL-041, DCL-047). Not where a name
+ * Gives a subscriber that does not fit the parameters of its event, in name, type and `VAR` (DCL-041; `VAR` alone may be no mistake: DCL-047). Not where a name
  * would then mean something else, nor where something stands between the parameters that would be lost.
  */
 export function subscriberParameters(context: FixContext, offset: number): QuickFix | undefined {
@@ -105,7 +104,7 @@ const isNamed = ({ meaning }: Binding, name: string) =>
   meaning.is === 'variable' && foldCase(meaning.variable.name) === foldCase(name);
 
 function isUsed(meanings: Meanings, declared: Binding): boolean {
-  return [...meanings.uses(identity(declared), spellings(declared))].flat().some(({ declares }) => !declares);
+  return [...meanings.same(declared)].flat().some(({ declares }) => !declares);
 }
 
 function eventOf(routine: Placed, { meanings, workspace }: FixContext): RaisedEvent | undefined {

@@ -10,11 +10,11 @@ Milestone 5. Built and audited on 2026-12-30. Follows [004](004-checking.md). Ru
 
 1. **Without a rule file no rule runs** (F-RUL-1). Errors, and code that is never used or reached, belong to the language and stay as they are.
 2. **The 14 warnings and hints of milestone 4 become the first rules.** They are then shown only where a rule file exists. `cal.problems.on` goes away; `cal.problems.off` stays for errors and faded code. Hover still shows a placeholder that a translation lost.
-3. **One file, `cal-rules.json`, in the root of the project** (F-RUL-2). Where it exists, every rule is on unless the file says otherwise. For each rule it can say: off, how serious (`error`, `warning`, `hint`), its options, and for which object types and numbers.
+3. **One file, `cal-rules.yaml`, in the root of the project** (F-RUL-2). Where it exists, every rule is on unless the file says otherwise. For each rule it can say: off, how serious (`error`, `warning`, `hint`), its options, and for which object types and numbers.
 4. **The file also holds what the build server has to know:** where the C/AL files are, which numbers are ours, what is test code, the code page, and whether the workspace is complete. What stands there counts before the settings of VS Code, so that both sides judge alike.
    What the file does not say comes in the editor from the settings of VS Code, which a build server does not see. So the action writes all of it into the file.
-5. **A mistake in the file is an error, never a guess:** a rule, option or type that does not exist, or a range that cannot be read. The editor marks the place and completes names; the command line ends with *not able to check*. Until it is repaired no rule runs. What the editor knew about the project before, such as the code page and the files, stays meanwhile, or a comma too many would make it read everything again.
-6. **An action writes the file** (F-RUL-3) with every rule, what it finds, and what is set now. It never overwrites one. Since milestone 7 it is the command *Project Settings*, which also [changes the file](007-rule-sets.md#changing-the-file-from-a-list). The settings of VS Code link to it (`cal.problems.off`).
+5. **A mistake in the file is an error, never a guess:** a rule, option or type that does not exist, or a range that cannot be read. The editor marks the place; the command line ends with *not able to check*. Until it is repaired no rule runs. What the editor knew about the project before, such as the code page and the files, stays meanwhile, or a comma too many would make it read everything again.
+6. **An action writes the file** (F-RUL-3) with what is set now and differs from the usual. It does not list the rules: the list of the command and the readme do. It never overwrites one. Since milestone 7 it is the command *Project Settings*, which also [changes the file](007-rule-sets.md#changing-the-file-from-a-list). The settings of VS Code link to it (`cal.problems.off`).
 7. **Rules judge only what is ours.** A field with a number of ours in somebody else's table is ours; so is the code in its triggers.
 8. **The baseline, `cal-baseline.json`, accepts what is found today** (F-RUL-4). A finding is known by object type and number, function or trigger, rule, and its code without blanks, comments and case; and by how often it occurs there. File and line do not matter. If there are more of one kind than were accepted, the surplus is new.
 9. **It never grows by itself.** *Update* removes what was repaired; *accept* adds what is new, and is asked for separately. A build server changes nothing: it says how many entries are no longer needed.
@@ -28,21 +28,25 @@ Milestone 5. Built and audited on 2026-12-30. Follows [004](004-checking.md). Ru
 
 ## The rule file
 
-```jsonc
-{
-  "files": ["Objects/**/*.cal"],
-  "numberRanges": ["50000..99999"],
-  "tests": { "numberRanges": ["90000..90999"], "versionTags": ["HARTEST"] },
-  "encoding": "cp850",
-  "completeWorkspace": false,
-  "rules": {
-    "commit-in-loop": "off",
-    "filter-as-value": "error",
-    "untranslated-name": { "severity": "hint", "objectTypes": ["Codeunit"], "numberRanges": ["50000..59999"] }
-  }
-}
+```yaml
+files:
+  - Objects/**/*.cal
+numberRanges: [50000..99999]
+tests:
+  numberRanges: [90000..90999]
+  versionTags: [HARTEST]
+encoding: cp850
+completeWorkspace: false
+rules:
+  commit-in-loop: off
+  filter-as-value: error
+  untranslated-name:
+    severity: hint
+    objectTypes: [Codeunit]
+    numberRanges: [50000..59999]
 ```
 
+- **It is YAML** (owner, 2026-12-31; it was JSON with comments before anything was released), because people read and write it, and comments belong to it. It is read as YAML 1.2, where `off` is a text and no truth value. JSON inside of it still counts. `yaml` reads and changes it, the only package of the core. The baseline stays JSON: only programs write it.
 - **`files` says where the C/AL files are,** from the folder of the rule file on, with `/` on every system (asked for by the owner on 2026-12-30). `Objects` is everything in that folder, `Objects/*.cal` only the files directly in it, `Objects/**/*.cal` those of its subfolders too; `?` is one letter. A name with a wildcard at the end means files; with `/` behind it, as in `Objects/*/`, folders. One pattern may stand without brackets. Upper and lower case make no difference, so that Windows and Linux find the same. Without `files` every folder is searched.
   - It decides what the whole language support reads, not only the rules: copies of an object in another folder would make every answer about it uncertain (OBJ-080).
   - Only `.cal`, `.txt` and `.nav` are read, and the last two still have to begin like C/AL (FMT-002). Hidden folders and `node_modules` stay out.
@@ -52,8 +56,8 @@ Milestone 5. Built and audited on 2026-12-30. Follows [004](004-checking.md). Ru
 - **It may hold comments,** so that it can say why a rule is off. Names and values are those of the settings `cal.*`. A name that stands there twice is a mistake; so is an empty list in a rule, which could mean everything or nothing.
 - **A number range of a rule** means what `numberRanges` means: objects, and fields with such a number in any table. Both limits have to fit.
 - **None of the rules has an option of its own.** The first that needs one adds it.
-- **The editor reads the file as it is saved,** and marks its mistakes then. What it offers for completion comes from a schema that refuses nothing, so that what is wrong with rules and settings is marked once, by the code that the command line uses. Broken JSON and doubled names VS Code marks as well.
-- **In a workspace of several folders one file counts,** the one in the first folder that has it, because there is one index for all of them. The others are marked. So is a file whose name is spelt with capital letters: a Linux build server would not find it. In a workspace of several folders `files` speaks only for the folder of the file; the others are read whole, also when they lie inside of it.
+- **The editor reads the file as it is saved,** and marks its mistakes then. Names are completed where the YAML extension of Red Hat is installed: it takes our schema, which refuses nothing, so that what is wrong with rules and settings is marked once, by the code that the command line uses. We do not ask for that extension: the list needs nothing.
+- **In a workspace of several folders one file counts,** the one in the first folder that has it, because there is one index for all of them. The others are marked. So is a file whose name is spelt with capital letters, or ends with `.yml`: a Linux build server would not find it. In a workspace of several folders `files` speaks only for the folder of the file; the others are read whole, also when they lie inside of it.
 - **`cal.problems.off` does not switch off a rule:** the build server would not know (Q-COR-5). A comment with a reason does (FMT-061).
 
 ## The baseline
@@ -72,7 +76,7 @@ Milestone 5. Built and audited on 2026-12-30. Follows [004](004-checking.md). Ru
 - **Object, place, rule, code, and how often.** The place is the function, or section, number and property, such as `fields 5 / onvalidate`; for something declared also its name. The code is what is marked, in small letters, without blanks and comments, and cut after 100 characters: dead code does not become new because its end was changed. Where only a comment is marked, the comment is the code; a translation that lost a placeholder and a text without a value for one are also known by which placeholder it is.
 - **One line for each kind of finding,** in a fixed order, so that changes can be reviewed and merged. What a merge doubles is a mistake.
 - **It has a version.** A file of another version is refused, never quietly without effect. So is one whose name is spelt with capital letters, like the rule file.
-- **It stands beside `cal-rules.json`;** without one, in the first folder that has it. It counts for errors also without a rule file.
+- **It stands beside `cal-rules.yaml`;** without one, in the first folder that has it. It counts for errors also without a rule file.
 - **In the editor** what is accepted is not shown in open documents. While the file has a mistake, what it said before stays. If there are more of one kind than accepted, the last ones in the text are new.
 - **An object that exists in two files** is one object here: a check of the whole project counts both together, an open document only itself.
 - **Limits.** Where the `}` at the end of an object is missing, the error may belong to the next object or to none. In a workspace of several folders a second baseline is not marked.
@@ -111,9 +115,9 @@ Paths are relative to the current folder, with `/`, on every system, because the
 | --- | --- | --- |
 | E1 | a project without a rule file; the same with `{}` | no rule fires, and everything else works; every rule fires |
 | E2 | a rule switched off, made an error, limited to codeunits, limited to `50000..59999` | exactly that, in the editor and on the command line |
-| E3 | an unknown rule, an unknown option, `5000..`, broken JSON | marked at its place in the editor; exit code 2, with file and line |
+| E3 | an unknown rule, an unknown option, `5000..`, broken YAML | marked at its place in the editor; exit code 2, with file and line |
 | E3a | `files` with a folder, with an extension, and one that finds nothing | only those files are read, on every system the same; the last is marked, and exit code 2 |
-| E4 | the action, in a project without and with the file | a file with every rule that changes nothing about what is found; the old one stays |
+| E4 | the action, in a project without and with the file | a file without rules that changes nothing about what is found; the old one stays |
 | E5 | a baseline; then lines moved, files renamed and split, blanks and case changed | nothing new |
 | E6 | a baseline; then the same mistake once more in the same function | one new finding |
 | E7 | one accepted finding repaired | the build stays green and says so; *update* removes one entry and adds none |
@@ -164,5 +168,5 @@ Each step is reviewed before the next begins.
 | Question | Decision |
 | --- | --- |
 | Is a rule that comes with an update on at once, where the file does not name it? | yes. The run lists such rules, and a build that must not change uses a fixed version of `cal-check` |
-| Names | `cal-rules.json`, `cal-baseline.json`, `cal-check` |
+| Names | `cal-rules.yaml`, `cal-baseline.json`, `cal-check` |
 | How does a build server get `cal-check`? | as a container image, from the first release on; see [The container](#the-container). No npm package |

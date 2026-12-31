@@ -4,9 +4,7 @@ import triggerCatalog from '../../../../catalog/triggers.json' with { type: 'jso
 import tableCatalog from '../../../../catalog/system-tables.json' with { type: 'json' };
 import eventCatalog from '../../../../catalog/trigger-events.json' with { type: 'json' };
 import type { ObjectDeclaration } from '../declarations/declarations.ts';
-
-/** Names are compared without case (LEX-003). */
-export const foldCase = (name: string) => name.toLowerCase();
+import { foldCase } from '../text/fold-case.ts';
 
 // ---- functions
 
@@ -19,7 +17,8 @@ export interface PlatformParameter {
 }
 export interface PlatformFunction {
   name: string;
-  form: string;
+  /** `STRLEN(x)` is global, `Rec.FIND` is a method, `PAGE.RUN(21)` is static. */
+  form: 'global' | 'method' | 'static';
   owners: string[];
   signatures: { params: PlatformParameter[]; returns?: { type?: string; optional?: boolean } }[];
   docs?: string;
@@ -29,40 +28,42 @@ export interface PlatformFunction {
   /** When its result is not used, a failure stops the code (EXP-023). */
   stops?: boolean;
 }
-/** `Rec.FIND` is a method, `PAGE.RUN(21)` is static. */
-type OwnedForm = 'method' | 'static';
-
-const STATIC_PREFIX = 'static ';
-const ownerKey = (form: string, owner: string) => `${form} ${foldCase(owner)}`;
+type OwnedForm = Exclude<PlatformFunction['form'], 'global'>;
 
 const globalFunctions = new Map<string, PlatformFunction>();
-const functionsByOwner = new Map<string, Map<string, PlatformFunction>>();
+/** By the owner, in small letters, and then by the name. */
+const functionsByOwner: Record<OwnedForm, Map<string, Map<string, PlatformFunction>>> = {
+  method: new Map(),
+  static: new Map(),
+};
 
-function functionsOf(key: string): Map<string, PlatformFunction> {
-  const known = functionsByOwner.get(key);
+function functionsOf(form: OwnedForm, owner: string): Map<string, PlatformFunction> {
+  const key = foldCase(owner);
+  const known = functionsByOwner[form].get(key);
   if (known) {
     return known;
   }
   const functions = new Map<string, PlatformFunction>();
-  functionsByOwner.set(key, functions);
+  functionsByOwner[form].set(key, functions);
   return functions;
 }
 // TypeScript infers one exact shape per entry of the catalog, and these do not overlap enough for a plain cast.
 for (const platformFunction of functionCatalog.items as unknown as PlatformFunction[]) {
+  const { form } = platformFunction;
   const name = foldCase(platformFunction.name);
-  if (platformFunction.form === 'global') {
+  if (form === 'global') {
     globalFunctions.set(name, platformFunction);
     continue;
   }
   for (const owner of platformFunction.owners) {
-    functionsOf(ownerKey(platformFunction.form, owner)).set(name, platformFunction);
+    functionsOf(form, owner).set(name, platformFunction);
   }
 }
 
 /** `STRLEN(x)` */
 export const platformFunction = (name: string) => globalFunctions.get(foldCase(name));
 export const platformMethod = (owner: string, name: string, form: OwnedForm = 'method') =>
-  functionsByOwner.get(ownerKey(form, owner))?.get(foldCase(name));
+  functionsByOwner[form].get(foldCase(owner))?.get(foldCase(name));
 
 /** Their names as Microsoft writes them. */
 export function* platformFunctions() {
@@ -71,18 +72,16 @@ export function* platformFunctions() {
   }
 }
 export function* platformMethods(owner: string, form: OwnedForm = 'method') {
-  for (const { name } of functionsByOwner.get(ownerKey(form, owner))?.values() ?? []) {
+  for (const { name } of functionsByOwner[form].get(foldCase(owner))?.values() ?? []) {
     yield name;
   }
 }
 export function* staticOwners() {
-  for (const key of functionsByOwner.keys()) {
-    if (key.startsWith(STATIC_PREFIX)) {
-      yield key.slice(STATIC_PREFIX.length).toUpperCase();
-    }
+  for (const owner of functionsByOwner.static.keys()) {
+    yield owner.toUpperCase();
   }
 }
-export const hasStatics = (name: string) => functionsByOwner.has(ownerKey('static', name));
+export const hasStatics = (name: string) => functionsByOwner.static.has(foldCase(name));
 
 // ---- option types
 

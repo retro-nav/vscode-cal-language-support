@@ -1,10 +1,11 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
-import { OBJECT_TYPES } from '../rules/rule-file.ts';
+import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
+import { toldBy } from '../rules/code-rules.ts';
 import { routineName } from '../structure/routine-name.ts';
 
 /** By what a finding is known again after lines were moved and files renamed (F-RUL-4). Two of the same kind have the same. */
@@ -18,15 +19,14 @@ export interface FindingKey {
   text: string;
 }
 
+/** The same for equal keys only. Fingerprints in reports are made of it, so it must not change. */
+export const keyText = ({ object, place, code, text }: FindingKey) => JSON.stringify([object, place, code, text]);
+
 /** Of longer code the beginning is enough: dead code should not count as new because somebody touched its end. */
 const LONGEST_TEXT = 100;
 /** Before its blanks are joined. */
 const LONGEST_COMMENT = 1000;
 const NO_OBJECT = '';
-/** They mark a language or a whole text, which may have several mistakes: what the message says tells them apart. */
-const TOLD_BY_DETAILS = new Set(['placeholders-differ', 'placeholder-without-value']);
-/** What is marked is another language, and that changes when somebody adds one. */
-const TOLD_BY_DETAILS_ALONE = new Set(['missing-translation']);
 
 /** Gives the findings of one document their keys. There may be thousands, so the way to a place is not searched twice. */
 export class FindingKeys {
@@ -62,8 +62,9 @@ export class FindingKeys {
       }
     }
     const said = details.join(' ');
-    const marked = TOLD_BY_DETAILS_ALONE.has(code) ? said : this.codeBetween(innermost, start, end);
-    const text = TOLD_BY_DETAILS.has(code) ? `${said} ${marked}` : marked;
+    const teller = toldBy(code);
+    const marked = teller === 'details' ? said : this.codeBetween(innermost, start, end);
+    const text = teller === 'code and details' ? `${said} ${marked}` : marked;
     return { object, place: places.join(' / '), code, text: onOneLine(text).slice(0, LONGEST_TEXT) };
   }
 

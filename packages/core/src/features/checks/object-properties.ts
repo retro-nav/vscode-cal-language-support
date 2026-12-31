@@ -1,6 +1,6 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind, propertyParts } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 
 /** The value of a property of the object itself, as it is written, such as `Subtype` or `Version List`; undefined when it has none. */

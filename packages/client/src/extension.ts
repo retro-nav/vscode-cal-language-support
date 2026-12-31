@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import type { InitializationOptions } from '@cal/server/protocol';
 import { LanguageClient, type Position, TransportKind } from 'vscode-languageclient/node';
 import { checkAgain, documentOpened, useProjectEncoding } from './encoding.ts';
 import { goToObject } from './go-to-object.ts';
@@ -8,7 +9,8 @@ import { checkProject, tellAboutUnused } from './check-project.ts';
 import { FilesToRename } from './files-to-rename.ts';
 import { recordCalls } from './record-calls.ts';
 import { reportProblem } from './report.ts';
-import { projectSettings, tellWhatIsOverruled } from './project-settings.ts';
+import { copyToRuleFile, projectSettings } from './project-settings.ts';
+import { ask, onNews } from './server.ts';
 import { UnusedView } from './unused-view.ts';
 
 let client: LanguageClient | undefined;
@@ -24,19 +26,17 @@ export async function activate(context: vscode.ExtensionContext) {
     started,
     new UnusedView(started),
     vscode.workspace.onDidOpenTextDocument((document) => void documentOpened(document, log)),
-    vscode.commands.registerCommand('cal.readWorkspace', () => started.sendRequest('cal/index/start')),
+    vscode.commands.registerCommand('cal.readWorkspace', () => ask(started, 'cal/index/start')),
     vscode.commands.registerCommand('cal.goToObject', (query?: unknown) => goToObject(started, query)),
     vscode.commands.registerCommand('cal.showPlaces', showPlaces),
     vscode.commands.registerCommand('cal.showUses', (uri: string, at: Position, whenNone?: string) =>
       showUses(started, uri, at, whenNone),
     ),
     vscode.commands.registerCommand('cal.recordCalls', () => recordCalls(started)),
-    started.onNotification('cal/encoding', ({ encoding }: { encoding: string | null }) =>
-      useProjectEncoding(encoding ?? undefined, log),
-    ),
-    started.onNotification('cal/project/unusedSearched', (news) => tellAboutUnused(started, news)),
+    onNews(started, 'cal/encoding', ({ encoding }) => useProjectEncoding(encoding ?? undefined, log)),
+    onNews(started, 'cal/project/unusedSearched', (news) => tellAboutUnused(started, news)),
     vscode.commands.registerCommand('cal.projectSettings', (rule?: unknown) => projectSettings(started, rule)),
-    vscode.workspace.onDidChangeConfiguration((change) => tellWhatIsOverruled(started, change)),
+    vscode.workspace.onDidChangeConfiguration((change) => copyToRuleFile(started, change)),
     vscode.commands.registerCommand('cal.checkProject', () => checkProject(started)),
     vscode.commands.registerCommand('cal.reportProblem', () => reportProblem(context, started)),
     vscode.commands.registerCommand('cal.checkEncoding', async () => {
@@ -59,7 +59,6 @@ function createClient(
   filesToRename: FilesToRename,
 ): LanguageClient {
   const module = context.asAbsolutePath('dist/server.js');
-  const settings = vscode.workspace.getConfiguration('cal');
   return new LanguageClient(
     'cal',
     'C/AL',
@@ -69,14 +68,8 @@ function createClient(
       outputChannel: log,
       initializationOptions: {
         cache: cachePath(context),
-        problemsOff: settings.get('problems.off'),
-        encoding: settings.get('encoding'),
-        completeWorkspace: settings.get('completeWorkspace'),
-        hints: settings.get('hints'),
-        lenses: settings.get('lenses'),
-        numberRanges: settings.get('numberRanges'),
-        tests: settings.get('tests'),
-      },
+        settings: vscode.workspace.getConfiguration().get('cal'),
+      } satisfies InitializationOptions,
       synchronize: { configurationSection: 'cal' },
       middleware: {
         // biome-ignore lint/complexity/useMaxParams: the library decides which there are

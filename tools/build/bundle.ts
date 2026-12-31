@@ -1,6 +1,7 @@
 // Bundles client and server into packages/client/dist, cal-check into dist/cal-check, and copies what each must contain.
-import { copyFileSync, rmSync } from 'node:fs';
-import { build } from 'esbuild';
+import { copyFileSync, rmSync, writeFileSync } from 'node:fs';
+import { type Metafile, build } from 'esbuild';
+import { bundledPackages, noticesOf } from './third-party.ts';
 
 const out = 'packages/client/dist';
 /** What goes into the image of `cal-check`. */
@@ -15,9 +16,10 @@ const common = {
   target: 'node20',
   minify: true,
   legalComments: 'none',
+  metafile: true,
   logLevel: 'warning',
 } as const;
-await Promise.all([
+const [extension, server, worker, seeker, checker, check] = await Promise.all([
   build({
     ...common,
     entryPoints: ['packages/client/src/extension.ts'],
@@ -36,8 +38,12 @@ await Promise.all([
   }),
 ]);
 copyFileSync('LICENSE', 'packages/client/LICENSE');
+const noticesFor = (bundles: { metafile: Metafile }[]) =>
+  noticesOf(bundledPackages(bundles.map(({ metafile }) => metafile)));
+writeFileSync('packages/client/THIRD-PARTY-NOTICES.txt', noticesFor([extension, server, worker, seeker, checker]));
 for (const program of ['worker.js', 'checker.js']) {
   copyFileSync(`${out}/${program}`, `${checkOut}/${program}`);
 }
 copyFileSync('LICENSE', `${checkOut}/LICENSE`);
+writeFileSync(`${checkOut}/THIRD-PARTY-NOTICES.txt`, noticesFor([check, worker, checker]));
 copyFileSync('packages/check/Dockerfile', `${checkOut}/Dockerfile`);

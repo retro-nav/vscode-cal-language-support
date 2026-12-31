@@ -1,8 +1,9 @@
 // The side of a thread that works on files: it gets one job after another, and asks for the declarations of other objects.
 import { type Section, decode, detectEncoding, objectTexts } from '@cal/core';
 import { LARGE_FILE_BYTES, withFile } from '../files/disk.ts';
-import { portToParent } from '../threads.ts';
-import { type Key, type KnownObject, RemoteWorkspace } from './remote-workspace.ts';
+import { isGone } from '../files/stamps.ts';
+import { portToParent } from '../threads/threads.ts';
+import { type AskedObject, type KnownObject, RemoteWorkspace } from './remote-workspace.ts';
 
 export interface FileJob {
   files: string[];
@@ -27,7 +28,7 @@ export interface JobResult<Found> {
   /** How many lines a section has; what is found in it is counted from its beginning. */
   lines?: number;
 }
-export type FromThread<Found> = { need: Key[] } | JobResult<Found>;
+export type FromThread<Found> = { need: AskedObject[] } | JobResult<Found>;
 export type ToThread<Job> = { job: Job } | { known: KnownObject[] };
 
 /** What a job finds in one file; nothing when that need not be told. */
@@ -65,8 +66,6 @@ export function serveJobs<Job extends FileJob, Found>(work: WorkOnFile<Job, Foun
     }
   });
 }
-
-const isGone = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
 /** A generator, so that a file that cannot be opened fails where its texts are used. */
 function* textsOf(file: string, { texts, section, encoding }: FileJob): Generator<TextOfFile> {

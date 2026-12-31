@@ -1,9 +1,11 @@
+import { objectType } from '../../document/place-queries.ts';
 import type { ObjectDeclaration } from '../../declarations/declarations.ts';
 import { type CalDocument, type Edit, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { kindOfObject } from '../../meaning/binding/object-lookup.ts';
 import { eachOfKind, endOf, firstOfKind, pathTo } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { lineEnd, lineStart } from '../../text/chars.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { OBJECT_KINDS } from '../../platform/types.ts';
 
 // ---- where the cursor is
@@ -15,22 +17,6 @@ function isInCodeSection(doc: CalDocument, path: Placed[]): boolean {
     const name = place.node.kind === SyntaxKind.Section ? firstOfKind(place, SyntaxKind.SectionName) : undefined;
     return name !== undefined && doc.slice(name) === 'CODE';
   });
-}
-
-function lineStart(text: string, offset: number): number {
-  let start = offset;
-  while (start > 0 && !/[\r\n]/.test(text[start - 1])) {
-    start--;
-  }
-  return start;
-}
-
-function restOfLine(text: string, offset: number): string {
-  let end = offset;
-  while (end < text.length && !/[\r\n]/.test(text[end])) {
-    end++;
-  }
-  return text.slice(offset, end);
 }
 
 // ---- types
@@ -235,7 +221,7 @@ function endOfVariable(doc: CalDocument, variable: Placed): number | undefined {
     return undefined;
   }
   const end = semicolon.start + 1;
-  const rest = restOfLine(doc.text, end);
+  const rest = doc.text.slice(end, lineEnd(doc.text, end));
   return /^\s*(?:\{[^}]*\}\s*)*(?:\/\/.*)?$/.test(rest) ? end + rest.length : end;
 }
 
@@ -271,7 +257,7 @@ export function functionAt(
   if (typed === undefined) {
     return undefined;
   }
-  const rest = restOfLine(text, offset);
+  const rest = text.slice(offset, lineEnd(text, offset));
   // The editor closes a bracket by itself, and then it is an attribute of the next function.
   const isClosed = typed.startsWith('[') && rest.startsWith(']');
   const end = isClosed ? offset + 1 : offset;
@@ -311,11 +297,4 @@ function functionNumbers(doc: CalDocument, section: Placed): number[] {
     .filter(({ node }) => node.kind === SyntaxKind.Function || node.kind === SyntaxKind.EventHandler)
     .flatMap((routine) => [...eachOfKind(routine, SyntaxKind.DeclarationNumber)])
     .flatMap((number) => integersIn(doc, number));
-}
-
-/** The second word of `OBJECT Table 18 Customer`. */
-function objectType(doc: CalDocument, object: Placed): string {
-  const header = firstOfKind(object, SyntaxKind.ObjectHeader);
-  const type = header && [...eachOfKind(header, SyntaxKind.Word)][1];
-  return type ? doc.slice(type) : '';
 }

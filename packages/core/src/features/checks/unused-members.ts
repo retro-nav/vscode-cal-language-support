@@ -4,10 +4,10 @@ import { unquoted } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { covers, endOf } from '../../document/place-queries.ts';
 import type { Binding, Meaning } from '../../meaning/binding/binding.ts';
-import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
+import { hiddenBy, mayMeanAnother } from '../../meaning/binding/call-forms.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { isLayout } from '../../meaning/scopes/object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
 import type { Routines } from './routines.ts';
@@ -228,8 +228,8 @@ const isOnlyForItsObject = ({ local, parameters }: FunctionDeclaration) =>
 
 /** What is certainly the member itself was marked before; so only a meaning that is not settled leaves room for it. */
 function isDoubtful(binding: Binding): boolean {
-  const { meaning, unsure, declares } = binding;
-  return !declares && (meaning.is === 'unknown' || unsure !== undefined || unproven(binding));
+  const { meaning, declares } = binding;
+  return !declares && (meaning.is === 'unknown' || mayMeanAnother(binding));
 }
 
 const WORDS = /[\p{L}\p{N}_]+/gu;

@@ -1,9 +1,10 @@
 import { type FindingKey, isAboutProject } from '@cal/core';
 import { type FoundInProject, type Project, type UnusedInProject, withUnused } from '@cal/workspace';
+import { tellExtension } from '../messages.ts';
 import type { UnusedNews } from '../protocol.ts';
 import { notAbleBy } from './not-able.ts';
-import type { Session } from './session.ts';
-import { reasonFor } from './unused-search.ts';
+import type { Workbench } from './workbench.ts';
+import { type UnusedSearch, reasonFor } from './unused-search.ts';
 
 export interface FoundUnused {
   unused: readonly UnusedInProject[];
@@ -20,13 +21,15 @@ interface Waiting {
 
 /** The search for unused code after a check, in a pass of its own, because nobody should wait for it (specs/006). */
 export class UnusedAfterCheck {
-  private readonly session: Session;
+  private readonly workbench: Workbench;
+  private readonly unusedSearch: UnusedSearch;
   private waiting: Waiting | undefined;
   /** Grows when the search has to end; one that still runs sees it. */
   private run = 0;
 
-  constructor(session: Session) {
-    this.session = session;
+  constructor(workbench: Workbench, unusedSearch: UnusedSearch) {
+    this.workbench = workbench;
+    this.unusedSearch = unusedSearch;
   }
 
   start(waiting: Waiting) {
@@ -41,13 +44,9 @@ export class UnusedAfterCheck {
 
   /** Begins again after `pause`, if somebody waits. */
   resume() {
-    const { waiting, session } = this;
+    const { waiting, workbench } = this;
     if (waiting) {
-      this.search(waiting).catch((error) =>
-        session.connection.console.error(
-          `The search for unused code failed: ${error instanceof Error ? error.stack : error}`,
-        ),
-      );
+      this.search(waiting).catch((error) => workbench.logFailure('The search for unused code', error));
     }
   }
 
@@ -59,14 +58,14 @@ export class UnusedAfterCheck {
 
   private async search({ check, project, take }: Waiting) {
     const run = ++this.run;
-    const { unusedSearch, baselineFile, connection } = this.session;
+    const { baselineFile, connection } = this.workbench;
     const asker = { stopped: () => run !== this.run, progress: () => {} };
-    const searched = await unusedSearch.find(project, asker).catch(notAbleBy);
+    const searched = await this.unusedSearch.find(project, asker).catch(notAbleBy);
     if (run !== this.run) {
       return;
     }
     this.waiting = undefined;
-    const tell = (news: UnusedNews) => void connection.sendNotification('cal/project/unusedSearched', news);
+    const tell = (news: UnusedNews) => tellExtension(connection, 'cal/project/unusedSearched', news);
     if ('outcome' in searched) {
       tell(searched);
       return;

@@ -54,15 +54,15 @@ export type Meaning =
   | { is: 'trigger event'; event: TriggerEvent; type: string; id?: number; object?: ObjectDeclaration }
   | { is: 'object'; type: string; object?: ObjectDeclaration; name: string; id?: number }
   | {
-      is: 'column' | 'control';
+      is: 'column';
       name: string;
       at: number;
-      type: Type;
       /** The query that has the column. */
       object?: ObjectDeclaration;
       /** Declared in `LABELS` of a report. */
       label?: true;
     }
+  | { is: 'control'; name: string; at: number }
   /** DATABASE, a platform option type and the like: they only introduce what follows. */
   | { is: 'word' }
   | { is: 'unknown'; why: UnknownCause; missing?: Type }

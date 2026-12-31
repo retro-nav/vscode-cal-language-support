@@ -1,15 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { groupOf, numberOf, rulesInTable } from './rules.ts';
 
 const SYNTAX = 'specs/001-syntax.md';
-const OTHER_SPECS = [
-  'specs/002-meaning.md',
-  'specs/003-writing.md',
-  'specs/004-checking.md',
-  'specs/005-project-checks.md',
-  'specs/006-unused-and-untranslated.md',
-  'specs/007-rule-sets.md',
-];
+const OTHER_SPECS = globSync('specs/0*.md')
+  .sort()
+  .filter((spec) => spec !== SYNTAX);
 const SYNTAX_GROUPS = new Set(['FMT', 'LEX', 'STM', 'DCL', 'PRP']);
 /** Up to this one the rules about expressions are about syntax. */
 const LAST_SYNTAX_EXPRESSION = 12;

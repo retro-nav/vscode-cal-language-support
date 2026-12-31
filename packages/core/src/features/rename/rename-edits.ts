@@ -1,12 +1,11 @@
 import type { CalDocument, Edit, Placed } from '../../document/document.ts';
 import { endOf, pathTo } from '../../document/place-queries.ts';
-import { unquoted } from '../../declarations/names.ts';
+import { unquoted, asWrittenInCode } from '../../declarations/names.ts';
 import { sectionName } from '../../meaning/scopes/object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SPACE } from '../../text/chars.ts';
 import type { TextRange } from '../../text/text-range.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { asWrittenInCode } from '../completion/code-names.ts';
 
 export interface NewName {
   from: string;

@@ -13,3 +13,9 @@ export const isReportedCode = (code: string): code is ReportedProblemCode => Obj
 
 /** How it is shown; undefined for an error. */
 export const lookOf = (code: string): Look | undefined => (isReportedCode(code) ? descriptions[code].look : undefined);
+
+export const isNeverSilenced = (code: ReportedProblemCode): boolean => descriptions[code].neverSilenced === true;
+
+/** Undefined where only the statement around it counts. */
+export const dependencyOf = (code: string): ProblemDescription['dependsOn'] =>
+  isReportedCode(code) ? descriptions[code].dependsOn : undefined;

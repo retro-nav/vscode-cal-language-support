@@ -4,25 +4,18 @@ import {
   type NumberRanges,
   type ProjectFacts,
   type RuleFile,
+  type WrittenProject,
   checkSettings,
+  isRuleCode,
   numberRanges,
 } from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
 /** The settings `cal.*` as the user wrote them: anything may be missing. */
-export interface WrittenSettings {
-  encoding?: unknown;
-  completeWorkspace?: unknown;
+export interface WrittenSettings extends WrittenProject {
   hints?: Partial<HintKinds>;
   lenses?: { events?: unknown; uses?: unknown };
-  numberRanges?: unknown;
-  tests?: { numberRanges?: unknown; versionTags?: unknown };
   problems?: { off?: string[] };
-}
-/** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */
-export interface InitializationOptions extends Omit<WrittenSettings, 'problems'> {
-  problemsOff?: string[];
-  cache?: unknown;
 }
 
 export interface Settings extends CheckSettings {
@@ -55,6 +48,10 @@ export function readSettings(
     ...checkSettings(written, rules),
   };
 }
+
+/** Which code rules count, the project says alone: the build server knows no settings of an editor (Q-COR-5). */
+export const isHiddenProblem = (code: string, { problemsOff }: Pick<Settings, 'problemsOff'>) =>
+  !isRuleCode(code) && problemsOff.has(code);
 
 function readHints(written: Partial<HintKinds> = {}): HintKinds {
   const { parameterNames } = written;

@@ -1,4 +1,12 @@
-import { type FindingKey, type Severity, messageOf, severityInReport, wantsUnused } from '@cal/core';
+import {
+  type FindingKey,
+  type Severity,
+  compareTexts,
+  keyText,
+  messageOf,
+  severityInReport,
+  wantsUnused,
+} from '@cal/core';
 import {
   type CheckPrograms,
   type Finding,
@@ -88,11 +96,9 @@ export class FindingSearch {
   }
 }
 
-const compareTexts = (a: string, b: string) => Number(a > b) - Number(a < b);
-
 /** The originals may be there in several versions. What each of them has once, the project may have once. */
 function ofOneVersion(findings: ReportedFinding[]): ReportedFinding[] {
-  const equal = Map.groupBy(findings, ({ key }) => JSON.stringify([key.object, key.place, key.code, key.text]));
+  const equal = Map.groupBy(findings, ({ key }) => keyText(key));
   return [...equal.values()].flatMap((ones) => {
     const files = [...Map.groupBy(ones, ({ file }) => file).values()];
     return files.reduce((most, inFile) => (inFile.length > most.length ? inFile : most));
@@ -119,9 +125,9 @@ function toReported(file: string, finding: Finding, fingerprints: Fingerprints):
 class Fingerprints {
   private readonly counts = new Map<string, number>();
 
-  of(file: string, { object, place, code, text }: FindingKey): string {
+  of(file: string, key: FindingKey): string {
     // Without an object only the file tells where it is.
-    const id = JSON.stringify([object || file, place, code, text]);
+    const id = keyText({ ...key, object: key.object || file });
     const count = (this.counts.get(id) ?? 0) + 1;
     this.counts.set(id, count);
     return createHash('sha256').update(`${id} ${count}`).digest('hex').slice(0, 32);

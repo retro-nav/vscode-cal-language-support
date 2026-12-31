@@ -4,20 +4,21 @@ import {
   type DocumentHighlight,
   DocumentHighlightKind,
   type Location,
-  type Position,
   type ReferenceParams,
 } from 'vscode-languageserver/node';
+import { answerExtension } from '../messages.ts';
 import type { RecordCall, RecordCallsAnswer } from '../protocol.ts';
 import { tableMeantAt, titleOf } from '../search/find.ts';
-import type { Session, TextPlace } from '../session/session.ts';
+import type { Session } from '../session/session.ts';
 import { type WorkspaceUse, findInWorkspace } from '../search/workspace-search.ts';
+import type { TextPlace } from '../session/workbench.ts';
 
 /** Every use of a name: in the object, in the workspace, and calls on a table. */
 export function registerUses(session: Session) {
   const { connection } = session;
   connection.onReferences((params, token) => findReferences(session, params, token));
   connection.onDocumentHighlight((place, token) => findOccurrences(session, place, token));
-  connection.onRequest('cal/recordCalls', ({ uri, position }: { uri: string; position: Position }, token) =>
+  answerExtension(connection, 'cal/recordCalls', ({ uri, position }, token) =>
     findRecordCalls(session, { textDocument: { uri }, position }, token),
   );
 }
@@ -112,21 +113,27 @@ async function findRecordCalls(
   const known = index.object('Table', table);
   return {
     table: known ? titleOf(known) : `Table ${table}`,
-    calls: calls.map((call) => describeCall(session, call)),
+    calls: calls.flatMap((call) => describeCall(session, call)),
   };
 }
 
-function describeCall({ index }: Session, call: WorkspaceUse): RecordCall {
+function describeCall({ index }: Session, call: WorkspaceUse): RecordCall[] {
   const { location, file, word = '', row = '', isTemporary, isInEventHandler } = call;
   const { object, function: inside } = index.around(file, location.range.start.line);
   const name = word.replaceAll('"', '').toUpperCase();
-  return {
-    place: location,
-    name,
-    does: RECORD_CALLS.get(name) ?? '',
-    row,
-    temporary: isTemporary,
-    object: object ? titleOf(object) : '',
-    function: isInEventHandler ? undefined : inside?.name,
-  };
+  const does = RECORD_CALLS.get(name);
+  if (!does) {
+    return [];
+  }
+  return [
+    {
+      place: location,
+      name,
+      does,
+      row,
+      temporary: isTemporary,
+      object: object ? titleOf(object) : '',
+      function: isInEventHandler ? undefined : inside?.name,
+    },
+  ];
 }

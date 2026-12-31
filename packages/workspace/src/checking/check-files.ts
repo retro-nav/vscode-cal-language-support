@@ -1,5 +1,6 @@
-import { type CheckSettings, ProjectUses, type Unused } from '@cal/core';
+import { type CheckSettings, ProjectUses, type Unused, compareTexts } from '@cal/core';
 import { hasObjectBelow } from '../files/disk.ts';
+import { isGone } from '../files/stamps.ts';
 import type { Index } from '../index/workspace-index.ts';
 import { type WorkControl, type WorkDone, workOnFiles } from '../jobs/file-work.ts';
 import type { Check } from './checker.ts';
@@ -67,7 +68,7 @@ export async function checkFiles(
     .filter(([, findings]) => findings.length)
     .map(([file, findings]) => ({ file, findings: findings.sort(inText) }));
   return {
-    files: files.sort((a, b) => (a.file < b.file ? -1 : 1)),
+    files: files.sort((a, b) => compareTexts(a.file, b.file)),
     failed,
     ...(uses && isWhole && { unused: unusedIn(found, index) }),
   };
@@ -101,7 +102,7 @@ export function whyNotCal(path: string): string | undefined {
   try {
     return hasObjectBelow(path) ? 'something stands before its first object, so it does not count as C/AL' : undefined;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (isGone(error)) {
       return undefined;
     }
     return `it could not be read: ${(error as Error).message}`;
@@ -110,4 +111,4 @@ export function whyNotCal(path: string): string | undefined {
 
 /** From top to bottom. */
 export const inText = (a: Finding, b: Finding) =>
-  a.line - b.line || a.character - b.character || Number(a.code > b.code) - Number(a.code < b.code);
+  a.line - b.line || a.character - b.character || compareTexts(a.code, b.code);

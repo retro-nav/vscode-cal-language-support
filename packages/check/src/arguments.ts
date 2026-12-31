@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import type { Severity } from '@cal/core';
+import { SEVERITIES, type Severity } from '@cal/core';
 import type { BaselineChange } from '@cal/workspace';
 import { type FormatName, formatNames, isFormatName } from './reports/formats.ts';
 
@@ -20,11 +20,11 @@ export interface Order {
 
 export class UsageError extends Error {}
 
-const FAIL_ON: readonly Order['failOn'][] = ['error', 'warning', 'hint', 'never'];
+const FAIL_ON: readonly Order['failOn'][] = [...SEVERITIES, 'never'];
 
 export const HELP = `cal-check [folder] [options]
 
-Checks the C/AL files of a project, as its cal-rules.json says. Without a folder: the current one.
+Checks the C/AL files of a project, as its cal-rules.yaml says. Without a folder: the current one.
 
   --format <name>[=<file>]  ${formatNames.join(', ')}. May stand several times.
                             Without a file it goes to the output. Without this option: text

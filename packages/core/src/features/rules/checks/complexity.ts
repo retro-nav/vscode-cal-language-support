@@ -1,13 +1,15 @@
+import { isSeenWhole } from '../../../meaning/binding/call-forms.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../../document/document.ts';
 import { endOf } from '../../../document/place-queries.ts';
 import type { CodeWithNames } from '../../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 import type { Routine } from '../../checks/routines.ts';
-import { behind, leavesAtOnce } from '../../checks/unreachable-code.ts';
+import { leavesAtOnce } from '../../checks/unreachable-code.ts';
 import { namesInHead, routineName } from '../../structure/routine-name.ts';
+import { behind } from '../../checks/statements.ts';
 
 const NESTING = new Set<number>([
   SyntaxKind.CaseStatement,
@@ -37,12 +39,11 @@ export function* complexFunctions(
 
 const callsItself = ({ names }: CodeWithNames, name: string): boolean =>
   names.some(
-    ({ meaning, reason, unsure, mayDiffer }) =>
-      meaning.is === 'function' &&
-      reason !== 'member' &&
-      !unsure &&
-      !mayDiffer &&
-      foldCase(meaning.function.name) === foldCase(name),
+    (called) =>
+      called.meaning.is === 'function' &&
+      called.reason !== 'member' &&
+      isSeenWhole(called) &&
+      foldCase(called.meaning.function.name) === foldCase(name),
   );
 
 /** How often a reader has to stop, and how much they have to remember then. */

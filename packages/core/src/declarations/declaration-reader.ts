@@ -1,3 +1,4 @@
+import { DEVELOPMENT_LANGUAGE } from './text-constants.ts';
 import { attributeParts } from './attributes.ts';
 import type {
   ColumnDeclaration,
@@ -6,10 +7,11 @@ import type {
   ObjectDeclaration,
   ObsoleteState,
   ParameterDeclaration,
-} from './declarations.ts';
+} from './object-declaration.ts';
 import { type CalDocument, type Placed, childrenOf } from '../document/document.ts';
 import { type Green, derivedFacts } from '../syntax/green.ts';
-import { SyntaxKind, isTrivia } from '../syntax/kinds.ts';
+import { SyntaxKind, isRoutine, isTrivia } from '../syntax/kinds.ts';
+import { foldCase } from '../text/fold-case.ts';
 import { type Names, identifier, unquoted } from './names.ts';
 import { eachOfKind, firstOfKind, propertyParts } from '../document/place-queries.ts';
 
@@ -158,11 +160,12 @@ export class DeclarationReader {
       }
       case 'TableType':
       case 'LinkedInTransaction': {
-        const written = value
-          .map((part) => this.doc.slice(part))
-          .join('')
-          .trim()
-          .toLowerCase();
+        const written = foldCase(
+          value
+            .map((part) => this.doc.slice(part))
+            .join('')
+            .trim(),
+        );
         if (written !== 'normal' && written !== 'yes') {
           object.isElsewhere = true;
         }
@@ -255,9 +258,9 @@ export class DeclarationReader {
     const { name, arguments: given } = attributeParts(this.doc, place);
     declaration.attributes ??= [];
     declaration.attributes.push(this.names.keep(name));
-    const isTrue = (index: number) => given[index]?.text.toLowerCase() === 'true';
+    const isTrue = (index: number) => foldCase(given[index]?.text ?? '') === 'true';
     const nameAt = (index: number) => this.names.keep(unquoted(given[index]?.text ?? ''));
-    switch (name.toLowerCase()) {
+    switch (foldCase(name)) {
       case 'integration':
         declaration.publishes = { kind: 'Integration', sender: isTrue(0), globals: isTrue(1) };
         break;
@@ -312,7 +315,7 @@ export class DeclarationReader {
       ...(formula && { formula: this.keptOnOneLine(formula) }),
       ...(relation && { relation: this.keptOnOneLine(relation) }),
       ...(obsolete && { obsolete }),
-      ...(enabled && this.doc.slice(enabled).trim().toLowerCase() === 'no' && { isDisabled: true as const }),
+      ...(enabled && foldCase(this.doc.slice(enabled).trim()) === 'no' && { isDisabled: true as const }),
       ...(property('CaptionClass') && { captionClass: true }),
       id: Number(this.doc.slice(id)),
       name: this.keptName(name),
@@ -336,7 +339,7 @@ export class DeclarationReader {
         continue;
       }
       const code = firstOfKind(language, SyntaxKind.LangCode);
-      if (code && this.doc.slice(code) === 'ENU') {
+      if (code && this.doc.slice(code) === DEVELOPMENT_LANGUAGE) {
         return this.keptText(text);
       }
       first ??= text;
@@ -348,7 +351,7 @@ export class DeclarationReader {
   private readQueryColumn(place: Placed): ColumnDeclaration | undefined {
     const { columns, property } = this.readEntry(place);
     const [, , kind, name] = columns;
-    if (kind && this.doc.slice(kind).trim().toLowerCase() === 'dataitem') {
+    if (kind && foldCase(this.doc.slice(kind).trim()) === 'dataitem') {
       return undefined;
     }
     if (name) {
@@ -360,9 +363,7 @@ export class DeclarationReader {
       const prefix = method ? `${this.doc.slice(method)}_` : '';
       return { name: this.names.keep(prefix + identifier(this.doc.slice(source))), at: source.start };
     }
-    return method && this.doc.slice(method).toLowerCase() === 'count'
-      ? { name: 'Count_', at: method.start }
-      : undefined;
+    return method && foldCase(this.doc.slice(method)) === 'count' ? { name: 'Count_', at: method.start } : undefined;
   }
 }
 
@@ -371,15 +372,13 @@ function lengthOfKey(entry: Placed): number | undefined {
   return fields && [...eachOfKind(fields, SyntaxKind.FieldReference)].length;
 }
 
-const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
-
 /** Is there a syntax error outside the code and the local variables, which nobody sees from outside? */
 function isDamaged({ kind, hasProblem, problems, children }: Green): boolean {
   if (!hasProblem || problems) {
     return hasProblem;
   }
   const isInside = (part: Green) =>
-    part.kind === SyntaxKind.Block || (part.kind === SyntaxKind.VarSection && ROUTINES.has(kind));
+    part.kind === SyntaxKind.Block || (part.kind === SyntaxKind.VarSection && isRoutine(kind));
   return (children ?? []).some((part) => !isInside(part) && isDamaged(part));
 }
 

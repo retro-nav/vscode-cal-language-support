@@ -1,9 +1,9 @@
 // Reads files for the index, in a thread of its own: a key in the editor never waits for it (Q-PER-4).
-import { statSync } from 'node:fs';
 import { Names, type ObjectDeclaration, type Section, fileDeclarations, largeFileDeclarations } from '@cal/core';
 import { LARGE_FILE_BYTES, withFile } from '../files/disk.ts';
+import { type Stamp, isGone, stampAt } from '../files/stamps.ts';
 import { Portion } from './portion.ts';
-import { portToParent } from '../threads.ts';
+import { portToParent } from '../threads/threads.ts';
 
 export interface FileToRead {
   path: string;
@@ -27,10 +27,7 @@ export interface Part {
   stamp?: Stamp;
   section?: { index: number; of: number; lines: number };
 }
-export interface Stamp {
-  size: number;
-  time: number;
-}
+export type ToReader = { job: Job } | { arrived: true };
 /** `done` stands with the last answer to a job. */
 export interface Answer {
   parts: Part[];
@@ -98,7 +95,7 @@ async function readFile({ path, seq, section }: FileToRead, encoding: string | u
   });
   let part = newPart();
   try {
-    const { size, mtimeMs } = statSync(path);
+    const stamp = stampAt(path);
     const objects = declarationsIn(path, encoding, section);
     for (const object of objects ?? []) {
       if (outbox.collect(part, object)) {
@@ -110,9 +107,9 @@ async function readFile({ path, seq, section }: FileToRead, encoding: string | u
       part.section.lines = section?.lines ?? 0; // known only when the section was read to its end
     }
     part.state = objects ? 'read' : 'other';
-    part.stamp = { size, time: mtimeMs };
+    part.stamp = stamp;
   } catch (error) {
-    part.state = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'gone' : 'failed';
+    part.state = isGone(error) ? 'gone' : 'failed';
   }
   await outbox.finish(part);
 }
@@ -126,10 +123,9 @@ async function read({ files, encoding }: Job) {
 
 /** One job after another: the next one waits here, so that there is always something to do. */
 let work = Promise.resolve();
-/** A job, or `null` for each answer that has arrived. */
-port.on('message', (job: Job | null) => {
-  if (job) {
-    work = work.then(() => read(job));
+port.on('message', (message: ToReader) => {
+  if ('job' in message) {
+    work = work.then(() => read(message.job));
   } else {
     outbox.arrived();
   }

@@ -10,7 +10,7 @@ export interface Detected {
   certain: boolean;
 }
 
-const DEFAULT_ENCODING = 'cp850';
+export const DEFAULT_ENCODING = 'cp850';
 const NOT_IN_CODE_PAGE = '\ufffd';
 const BYTE_ORDER_MARKS: readonly (readonly [Encoding, readonly number[]])[] = [
   ['utf8bom', [0xef, 0xbb, 0xbf]],

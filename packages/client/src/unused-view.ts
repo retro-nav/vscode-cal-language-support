@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import type { ListedThing, UnusedAnswer } from '@cal/server/protocol';
+import type { ListedThing } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 import { type Branch, readFilter } from './unused-filter.ts';
 import { type UnusedBranch, type UnusedObject, treeOf } from './unused-tree.ts';
 
@@ -82,7 +83,7 @@ export class UnusedView implements vscode.TreeDataProvider<Node>, vscode.Disposa
   }
 
   private async show() {
-    const answer = await this.client.sendRequest<UnusedAnswer>('cal/unused/find');
+    const answer = await ask(this.client, 'cal/unused/find');
     if (answer.outcome === 'stopped') {
       void vscode.window.showInformationMessage('C/AL: The search for unused code was stopped.');
       return;

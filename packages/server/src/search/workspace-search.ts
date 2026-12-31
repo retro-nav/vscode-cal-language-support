@@ -1,22 +1,14 @@
 import type { CancellationToken, Location } from 'vscode-languageserver/node';
-import { uriOf } from './find.ts';
-import { DECLARED, fileOf, IN_ATTRIBUTE, IN_EVENT_HANDLER, type Search, TEMPORARY, type Uses } from '@cal/workspace';
+import { type Search, type Use, type UsesInFile, fileOf, uriOf } from '@cal/workspace';
+import { compareTexts } from '@cal/core';
+import { rangeOf } from './location.ts';
 import { searchFiles } from './uses-in-files.ts';
 import type { OpenDocument } from '../session/open-document.ts';
-import { longWork } from '../session/progress.ts';
-import { MAX_WAIT_MS, type Session } from '../session/session.ts';
+import { type Workbench, MAX_WAIT_MS } from '../session/workbench.ts';
 
-export interface WorkspaceUse {
+export interface WorkspaceUse extends Use {
   location: Location;
   file: string;
-  declares: boolean;
-  /** The record is temporary, so the database stays as it is. */
-  isTemporary: boolean;
-  /** Only said where rows are wanted, like the next. */
-  isInAttribute: boolean;
-  isInEventHandler: boolean;
-  word?: string;
-  row?: string;
 }
 interface Task {
   search: Omit<Search, 'open'>;
@@ -30,18 +22,18 @@ const MOST_NAMED = 20;
 
 /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
 export async function findInWorkspace(
-  session: Session,
+  workbench: Workbench,
   asked: OpenDocument | undefined,
   { search, title, token }: Task,
 ): Promise<WorkspaceUse[]> {
-  const { connection, index } = session;
+  const { connection, index } = workbench;
   // Texts that are open go along as they are now: somebody may go on typing (Q-PER-4).
-  const openFiles = filesInOrder(session, asked);
+  const openFiles = filesInOrder(workbench, asked);
   const open = new Map([...openFiles].map(([file, document]) => [file, document.doc.text]));
   const isIndexReady = await index.ready(MAX_WAIT_MS);
-  const progress = longWork(connection, title, session.support.progress, session.patience);
+  const progress = workbench.longWork(title);
   const { uses, failed } = await searchFiles(
-    session,
+    workbench,
     index,
     { ...search, open },
     { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
@@ -49,7 +41,7 @@ export async function findInWorkspace(
   const gap = describeGap({
     unread: failed + index.status.failed,
     isStopped: progress.stopped(),
-    isIndexMissing: !isIndexReady && session.localFolders().length > 0,
+    isIndexMissing: !isIndexReady && workbench.localFolders().length > 0,
   });
   for (const path of index.unread().slice(0, MOST_NAMED)) {
     connection.console.warn(`Not searched: ${path}: it could not be read`);
@@ -57,13 +49,14 @@ export async function findInWorkspace(
   if (gap) {
     connection.window.showInformationMessage(`C/AL: This list is not complete: ${gap}.`);
   }
-  return sortUses(uses, [...openFiles.keys()]).flatMap(({ file, places }) =>
-    places.map((place) => toWorkspaceUse(file, openFiles.get(file)?.uri ?? uriOf(file), place)),
-  );
+  return sortUses(uses, [...openFiles.keys()]).flatMap(({ file, uses: inFile }) => {
+    const uri = openFiles.get(file)?.uri ?? uriOf(file);
+    return inFile.map((use) => ({ ...use, file, location: { uri, range: rangeOf(use) } }));
+  });
 }
 
 /** The open files, the one that was asked in first. */
-export function filesInOrder({ documents }: Session, asked?: OpenDocument): Map<string, OpenDocument> {
+export function filesInOrder({ documents }: Workbench, asked?: OpenDocument): Map<string, OpenDocument> {
   const askedFile = asked && fileOf(asked.uri);
   const others = [...documents.values()]
     .filter(({ uri }) => uri.startsWith('file:') && fileOf(uri) !== askedFile)
@@ -71,26 +64,10 @@ export function filesInOrder({ documents }: Session, asked?: OpenDocument): Map<
   return new Map([...(asked ? [asked] : []), ...others].map((document) => [fileOf(document.uri), document]));
 }
 
-function sortUses(uses: Uses[], filesFirst: string[]): Uses[] {
+function sortUses(uses: UsesInFile[], filesFirst: string[]): UsesInFile[] {
   const ranks = new Map(filesFirst.map((file, rank) => [file, rank]));
   const rankOf = (file: string) => ranks.get(file) ?? filesFirst.length;
-  return uses
-    .map(({ file, places }) => ({ file, places: places.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]) }))
-    .sort((a, b) => rankOf(a.file) - rankOf(b.file) || (a.file < b.file ? -1 : 1));
-}
-
-function toWorkspaceUse(file: string, uri: string, place: Uses['places'][number]): WorkspaceUse {
-  const [line, character, length, flags, word, row] = place;
-  return {
-    location: { uri, range: { start: { line, character }, end: { line, character: character + length } } },
-    file,
-    declares: (flags & DECLARED) !== 0,
-    isTemporary: (flags & TEMPORARY) !== 0,
-    isInAttribute: (flags & IN_ATTRIBUTE) !== 0,
-    isInEventHandler: (flags & IN_EVENT_HANDLER) !== 0,
-    word,
-    row,
-  };
+  return uses.toSorted((a, b) => rankOf(a.file) - rankOf(b.file) || compareTexts(a.file, b.file));
 }
 
 function describeGap(gap: { unread: number; isStopped: boolean; isIndexMissing: boolean }): string | undefined {

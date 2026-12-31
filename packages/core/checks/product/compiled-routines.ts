@@ -1,8 +1,8 @@
 // The functions of CRONUS, each with its listing and with the C# that NAV's compiler made of it.
-import { Binder, type Binding, type Scope, type Workspace } from '../../src/meaning/binding/binder.ts';
+import { Binder } from '../../src/meaning/binding/binder.ts';
 import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
 import { type LanguageText, type Placed, childrenOf, unquoted } from '../../src/index.ts';
-import { foldCase } from '../../src/platform/platform.ts';
+import { foldCase } from '../../src/text/fold-case.ts';
 import type { Type } from '../../src/platform/types.ts';
 import {
   type CompiledObject,
@@ -14,6 +14,7 @@ import {
 } from './compiled-code.ts';
 import { readListing } from './listing.ts';
 import type { ListedRoutine, ProductObject } from './product-objects.ts';
+import type { Binding, Scope, Workspace } from '../../src/meaning/binding/binding.ts';
 
 /** One function or trigger, in the listing and in C#. */
 export interface CompiledRoutine {

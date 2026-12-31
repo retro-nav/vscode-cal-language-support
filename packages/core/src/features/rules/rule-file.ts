@@ -1,17 +1,19 @@
 import { knownCodePages } from '../../files/encoding.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { type RuleCode, type Severity, familyOf, isRuleCode, ruleCodes, usualLimit } from './code-rules.ts';
+import { type RuleCode, SEVERITIES, familyOf, isRuleCode, ruleCodes, usualLimit } from './code-rules.ts';
+import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
 import { type RuleFamily, familyNames, isRuleFamily } from './rule-families.ts';
 import { testCodeSigns } from '../checks/test-code.ts';
-import { numberRange, numberRanges } from '../looks/ours.ts';
+import { numberRange, numberRanges } from '../../declarations/number-ranges.ts';
 import { patternMistake } from './file-pattern.ts';
 import { JsonChecker, type JsonMistake } from '../json/json-checker.ts';
 import type { JsonNode } from '../json/json-tree.ts';
+import { readYaml } from '../yaml/yaml-tree.ts';
 import type { CheckSettings, RuleSetting, RuleSettings } from './rule-judge.ts';
 
 /** Stands in the root of a project. Where it exists, every code rule is on unless it says otherwise (F-RUL-2). */
-export const RULE_FILE = 'cal-rules.json';
+export const RULE_FILE = 'cal-rules.yaml';
 
 /** With its place, so that a pattern that finds nothing can be marked later. */
 export interface WrittenPattern extends TextRange {
@@ -41,19 +43,26 @@ export interface WrittenProject {
 /** With a mistake in it a file says nothing at all: half of it would be a guess. */
 export type RuleFileResult = { file: RuleFile } | { mistakes: JsonMistake[] };
 
-export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'hint'];
-export const OBJECT_TYPES = [
-  'Table',
-  'Page',
-  'Report',
-  'Codeunit',
-  'Query',
-  'XMLport',
-  'MenuSuite',
-  'Form',
-  'Dataport',
-] as const;
 export const ENCODINGS: readonly string[] = ['auto', ...knownCodePages];
+/** Whom each of them is for. */
+export const aboutEncoding: Readonly<Record<string, string>> = {
+  auto: 'tells Unicode, 850 and 1252 apart',
+  cp437: 'DOS, United States',
+  cp737: 'DOS, Greek',
+  cp775: 'DOS, Baltic: Estonian, Latvian, Lithuanian',
+  cp850: 'DOS, Western Europe: English, German, French, Spanish, Danish and others',
+  cp852: 'DOS, Central Europe: Polish, Czech, Slovak, Hungarian and others',
+  cp855: 'DOS, Cyrillic: Serbian, Macedonian, Bulgarian',
+  cp857: 'DOS, Turkish',
+  cp858: 'DOS, Western Europe: as cp850, but with €',
+  cp866: 'DOS, Cyrillic: Russian',
+  windows1250: 'Windows, Central Europe',
+  windows1251: 'Windows, Cyrillic',
+  windows1252: 'Windows, Western Europe',
+  windows1253: 'Windows, Greek',
+  windows1254: 'Windows, Turkish',
+  windows1257: 'Windows, Baltic',
+};
 
 /** `50000..99999` or one number; what begins behind its end is a mistake too. */
 export function isNumberRange(written: string): boolean {
@@ -70,12 +79,12 @@ interface ListedText {
 }
 const RANGE: ListedText = {
   accepts: isNumberRange,
-  advice: 'Write one number, or two with .. between them and the smaller one first, in quotes: "50000..99999".',
+  advice: 'Write one number, or two with .. between them and the smaller one first: 50000..99999.',
 };
-const TAG: ListedText = { accepts: isVersionTag, advice: 'Write one tag in quotes, without commas.' };
+const TAG: ListedText = { accepts: isVersionTag, advice: 'Write one tag, without commas.' };
 const LANGUAGE: ListedText = {
   accepts: (text) => /^[A-Z]{3}$/.test(text),
-  advice: 'Write a language as in the texts, with three capital letters in quotes: "DEU".',
+  advice: 'Write a language as in the texts, with three capital letters: DEU.',
 };
 const TYPE: ListedText = {
   accepts: (text) => OBJECT_TYPES.some((type) => foldCase(type) === foldCase(text)),
@@ -83,9 +92,16 @@ const TYPE: ListedText = {
 };
 
 class RuleFileReader extends JsonChecker {
+  /** Nothing behind a name, or in the whole file, is as good as leaving it out: every line below it may be a comment. */
+  protected override eachMember(node: JsonNode, use: Parameters<JsonChecker['eachMember']>[1]) {
+    if (node.is !== 'other' || node.value !== null) {
+      super.eachMember(node, use);
+    }
+  }
+
   read(root: JsonNode): RuleFile {
     const file: RuleFile = { rules: {} };
-    this.readMembers(root, {
+    const readers: Record<'$schema' | keyof RuleFile, (value: JsonNode) => void> = {
       $schema: () => {}, // editors look for it
       files: (value) => {
         file.files = this.readFiles(value);
@@ -108,14 +124,15 @@ class RuleFileReader extends JsonChecker {
       rules: (value) => {
         file.rules = this.readRules(value);
       },
-    });
+    };
+    this.readMembers(root, readers);
     return file;
   }
 
   /** One pattern may stand without brackets. */
   private readFiles(node: JsonNode): WrittenPattern[] {
     if (node.is !== 'text' && node.is !== 'list') {
-      this.mistake(node, 'Write a pattern in quotes, or a list of them: ["Objects/**/*.cal"].');
+      this.mistake(node, 'Write a folder or a pattern, such as Objects/**/*.cal, or a list of them.');
       return [];
     }
     if (node.is === 'list' && !node.items.length) {
@@ -123,7 +140,7 @@ class RuleFileReader extends JsonChecker {
       return [];
     }
     return (node.is === 'text' ? [node] : node.items).flatMap((item) => {
-      const mistake = item.is === 'text' ? patternMistake(item.value) : 'Write a pattern in quotes.';
+      const mistake = item.is === 'text' ? patternMistake(item.value) : 'Write a folder or a pattern.';
       if (item.is !== 'text' || mistake) {
         this.mistake(item, mistake ?? '');
         return [];
@@ -225,19 +242,20 @@ class RuleFileReader extends JsonChecker {
   private readChoice<Choice extends string>(node: JsonNode, choices: readonly Choice[]): Choice | undefined {
     const chosen = node.is === 'text' ? choices.find((choice) => choice === node.value) : undefined;
     if (chosen === undefined) {
-      this.mistake(node, `Write one of these: ${choices.map((choice) => `"${choice}"`).join(', ')}.`);
+      this.mistake(node, `Write one of these: ${choices.join(', ')}.`);
     }
     return chosen;
   }
 
   private readList(node: JsonNode, { accepts, advice }: ListedText): string[] {
     if (node.is !== 'list') {
-      this.mistake(node, 'Write a list in square brackets.');
+      this.mistake(node, 'Write a list: each item in a line of its own behind a -, or all in square brackets.');
       return [];
     }
     return node.items.flatMap((item) => {
-      if (item.is === 'text' && accepts(item.value)) {
-        return [item.value];
+      const written = writtenIn(item);
+      if (written !== undefined && accepts(written)) {
+        return [written];
       }
       this.mistake(item, advice);
       return [];
@@ -251,6 +269,14 @@ class RuleFileReader extends JsonChecker {
     }
     return this.readList(node, listed);
   }
+}
+
+/** A number needs no quotes in a list of texts. */
+function writtenIn(node: JsonNode): string | undefined {
+  if (node.is === 'text') {
+    return node.value;
+  }
+  return node.is === 'other' ? node.written : undefined;
 }
 
 /** What a rule says for itself counts before what its family says, wherever they stand. */
@@ -284,6 +310,24 @@ export function checkSettings(
 
 export function readRuleFile(text: string): RuleFileResult {
   const reader = new RuleFileReader();
-  const file = reader.check(text, (root) => reader.read(root));
+  const file = reader.check(text, (root) => reader.read(root), readYaml);
   return file ? { file } : { mistakes: reader.mistakes };
+}
+
+/** Without what cannot be read, which counts for nothing now either. */
+export function projectOf({ encoding, completeWorkspace, numberRanges, tests }: WrittenProject): ProjectFacts {
+  return {
+    encoding: ENCODINGS.find((known) => known === encoding) ?? 'auto',
+    completeWorkspace: completeWorkspace === true,
+    numberRanges: textsIn(numberRanges, isNumberRange),
+    tests: {
+      numberRanges: textsIn(tests?.numberRanges, isNumberRange),
+      versionTags: textsIn(tests?.versionTags, isVersionTag),
+    },
+  };
+}
+
+function textsIn(written: unknown, accepts: (text: string) => boolean): string[] {
+  const entries: unknown[] = Array.isArray(written) ? written : [];
+  return entries.filter((entry) => typeof entry === 'string').filter(accepts);
 }

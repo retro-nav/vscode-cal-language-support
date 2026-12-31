@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 import { otherOwners } from './other-owners.ts';
 
 /** Everything needed to help somebody, without source code, names or paths (F-WSP-13). */
@@ -19,7 +20,7 @@ export async function reportProblem(context: vscode.ExtensionContext, client: La
       foldingStrategy: editor.get('foldingStrategy'),
       cal: vscode.workspace.getConfiguration('cal'),
     },
-    state: client.isRunning() ? await client.sendRequest('cal/state') : undefined,
+    state: client.isRunning() ? await ask(client, 'cal/state') : undefined,
   };
   const content = JSON.stringify(report, null, 2);
   await vscode.env.clipboard.writeText(content);

@@ -1,25 +1,10 @@
-import { type Binding, findObject, labelAt } from '@cal/core';
-import { type Hover, type MarkupContent, MarkupKind } from 'vscode-languageserver/node';
-import { hoverText, labelHover } from '../hover/hover.ts';
-import type { OpenDocument } from '../session/open-document.ts';
-import type { Session, TextPlace } from '../session/session.ts';
-
-export const markdown = (value: string): MarkupContent => ({ kind: MarkupKind.Markdown, value });
-
-/** The text about a name, as it is seen from a place in a document. */
-export function describeName(
-  session: Session,
-  name: Binding,
-  { document, offset, isComplete }: { document: OpenDocument; offset: number; isComplete: boolean },
-): string | undefined {
-  const declared = session.objectAt(document, offset);
-  return hoverText(name, {
-    doc: document.doc,
-    complete: isComplete,
-    whole: session.settings.isWorkspaceComplete,
-    find: (type) => declared && findObject(session.index, declared, type),
-  });
-}
+import { labelAt } from '@cal/core';
+import type { Hover } from 'vscode-languageserver/node';
+import { describeName } from '../hover/describe-name.ts';
+import { labelHover } from '../hover/hover.ts';
+import { markdown } from '../hover/markdown.ts';
+import type { Session } from '../session/session.ts';
+import type { TextPlace } from '../session/workbench.ts';
 
 export function registerHover(session: Session) {
   session.connection.onHover(async (place, token) => {

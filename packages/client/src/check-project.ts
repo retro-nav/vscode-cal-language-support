@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '@cal/server/protocol';
+import type { CheckSummary, UnusedNews } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 
 const SHOW = 'Show Problems';
 const ACCEPT = 'Accept What Is New';
@@ -12,7 +13,7 @@ const newOnes = ({ isNew }: CheckSummary) => isNew.error + isNew.warning + isNew
 
 /** Finds in the whole project what the build server finds, and offers what the baseline can do about it (F-RUL-8). */
 export async function checkProject(client: LanguageClient) {
-  const answer = await client.sendRequest<CheckAnswer>('cal/project/check');
+  const answer = await ask(client, 'cal/project/check');
   if (answer.outcome === 'stopped') {
     void vscode.window.showInformationMessage('C/AL: The check was stopped.');
     return;
@@ -72,7 +73,7 @@ function wordsFor(summary: CheckSummary): string {
     isOutdated && 'Files changed meanwhile, so check again.',
     hasUnsaved() && 'Only saved files are checked, and some are not saved.',
     isSearchingUnused && 'Code that nothing uses is still searched for, and appears later.',
-    !hasRules && 'No code rule counts without cal-rules.json.',
+    !hasRules && 'No code rule counts without cal-rules.yaml.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -90,11 +91,11 @@ function choicesFor(summary: CheckSummary): string[] {
 
 const hasUnsaved = () =>
   vscode.workspace.textDocuments.some(
-    ({ isDirty, languageId }) => isDirty && ['cal', 'json', 'jsonc'].includes(languageId),
+    ({ isDirty, languageId }) => isDirty && ['cal', 'json', 'yaml'].includes(languageId),
   );
 
 async function changeBaseline(client: LanguageClient, wanted: { change: 'accept' | 'update'; check: number }) {
-  const answer = await client.sendRequest<ChangeAnswer>('cal/baseline/change', wanted);
+  const answer = await ask(client, 'cal/baseline/change', wanted);
   if (answer.outcome !== 'changed') {
     const reason = answer.outcome === 'notAble' ? answer.reason : 'It was stopped.';
     void vscode.window.showWarningMessage(`C/AL: The baseline was not changed. ${reason}`);

@@ -1,20 +1,12 @@
-import {
-  type Binding,
-  type Bound,
-  type Meaning,
-  type Variable,
-  type Workspace,
-  bound,
-  findObject,
-  declaredNamesOf,
-} from './binder.ts';
+import { findObject, declaredNamesOf, kindOfObject } from './object-lookup.ts';
 import { type FieldDeclaration, type ObjectDeclaration, unquoted } from '../../declarations/declarations.ts';
 import { type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { optionBindings } from './option-bindings.ts';
 import { childrenOfKind, covers, endOf, solidChildrenOf } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { OBJECT_KINDS, type Type, typeOf } from '../../platform/types.ts';
+import { type Binding, type Bound, type Meaning, type Variable, type Workspace, bound } from './binding.ts';
 
 /**
  * Which table the names in a property belong to (PRP-013, PRP-020, PRP-030). A side is a record; the page whose table cannot be seen; or
@@ -277,7 +269,7 @@ export class ValueBinder {
     this.put(
       name,
       bound(
-        isThisColumn ? { is: 'column', name: column.name, at: column.at, type } : { is: 'unknown', why: 'rule' },
+        isThisColumn ? { is: 'column', name: column.name, at: column.at } : { is: 'unknown', why: 'rule' },
         'member',
         type,
       ),
@@ -328,7 +320,7 @@ export class ValueBinder {
     const written = unquoted(this.slice(place));
     const number = new RegExp(`^(?:${objectType})?\\s*(\\d+)$`, 'i').exec(written);
     const type: Type = {
-      kind: objectType === 'Table' ? 'Record' : objectType,
+      kind: kindOfObject(objectType),
       ...(number ? { id: Number(number[1]) } : { object: written }),
     };
     const object =

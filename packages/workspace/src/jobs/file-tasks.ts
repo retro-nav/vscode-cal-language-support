@@ -1,7 +1,6 @@
 import type { Section } from '@cal/core';
 import { LARGE_FILE_BYTES } from '../files/disk.ts';
-import type { Index } from '../index/workspace-index.ts';
-import { sectionsOf, threadCount } from '../threads.ts';
+import { sectionsOf, threadCount } from '../threads/threads.ts';
 
 /** So many files are one job for a thread. */
 const BATCH = 40;
@@ -20,8 +19,16 @@ export interface WantedFiles {
   only?: ReadonlySet<string>;
 }
 
+/** Files that are listed already, as the index has them. */
+export interface FilesToWorkOn {
+  paths(): string[];
+  size(file: string): number;
+  /** Undefined: found out for each file. */
+  readonly codePage: string | undefined;
+}
+
 /** The sections of a file stand in their order. */
-export function fileTasks(index: Pick<Index, 'paths' | 'size'>, { open, only }: WantedFiles): FileTask[] {
+export function fileTasks(index: Pick<FilesToWorkOn, 'paths' | 'size'>, { open, only }: WantedFiles): FileTask[] {
   const isLeftOut = (file: string) => only !== undefined && !only.has(file);
   const tasks: FileTask[] = [];
   const small = [...open.keys()].filter((file) => !isLeftOut(file));

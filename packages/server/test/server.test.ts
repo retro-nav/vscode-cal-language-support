@@ -25,7 +25,7 @@ const initialized = ask('initialize', {
   processId: null,
   rootUri: null,
   capabilities: {},
-  initializationOptions: { problemsOff: ['unclosed-text'] },
+  initializationOptions: { settings: { problems: { off: ['unclosed-text'] } } },
 }).then(() => tell('initialized', {}));
 /** Opens a document, and gives back its problems. */
 async function problemsOf(uri: string, text: string) {

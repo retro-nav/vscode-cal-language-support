@@ -6,8 +6,8 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 ## Start
 
-1. Run **C/AL: Project Settings…** in VS Code. It writes `cal-rules.json` into the root of the project, and shows in a list what can be set: where the C/AL files are, which numbers are yours, the code page, and every rule. What you choose is saved in the file, and `cal-check` reads the same file, so commit it. Without this file only errors are reported.
-2. Accept what the project has today, so that only new findings count, and commit `cal-baseline.json`:
+1. Run **C/AL: Project Settings…** in VS Code. It writes `cal-rules.yaml` into the root of the project, and shows in a list what can be set: where the C/AL files are, which numbers are yours, the code page, and every rule. What you choose is saved in the file, and `cal-check` reads the same file, so commit it. Without this file only errors are reported.
+2. Accept what the project has today, so that only new findings count, and commit `cal-baseline.json`, [the baseline](#the-baseline):
 
    ```
    docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check --accept
@@ -15,13 +15,47 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 3. Let the build run `cal-check` without options that change anything.
 
+## The baseline
+
+`cal-baseline.json` is the list of findings that your project accepts. With old code there may be thousands; nobody repairs them all at once. What is in the list fails no build and is not marked in the editor, so what you do see is new. It stands beside `cal-rules.yaml` and belongs in Git.
+
+**Create it** once, after you have chosen the rules: a rule that is off needs no accepted findings.
+
+- In VS Code: run **C/AL: Check the Whole Project**, then choose *Accept What Is New* in the message.
+- Or on the command line: `cal-check --accept`, as above.
+
+**Maintain it:**
+
+| When | Do |
+| --- | --- |
+| a change brings a new finding | repair it. Accept it only if it is meant to stay; for a single line, [a comment in the code](features.md#code-rules-and-project-settings) says why |
+| old findings were repaired | *Remove What Is Repaired* in VS Code, or `cal-check --update`. Otherwise the same mistake could come back unnoticed. The check says how many there are |
+| you switch a rule on, or a new version brings new rules | check, look through what is new, then accept the rest |
+| you import a newer version of Microsoft's objects | `cal-check --accept --from <folder>` with the original objects: then only what your own changes brought is new |
+| Git reports a conflict in the file | take either side, then run the check again and accept or remove what it shows |
+
+Commit the changed file together with the code, so that a review shows what was accepted. A build never uses `--accept` or `--update`: it would accept every mistake.
+
+```json
+{
+  "version": 1,
+  "accepted": {
+    "Codeunit 50001": {
+      "post / boat": { "unused-variable": { "boat": 1 } }
+    }
+  }
+}
+```
+
+A finding is known by its object, its function, its rule and its code, not by its line: you can move and indent code, and rename files. The number says how often it is accepted there. One more of the same in that function is new.
+
 ## How it ends
 
 | Code | Means |
 | :-: | --- |
 | 0 | nothing new that is as serious as `--fail-on` says |
 | 1 | something new that is |
-| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
+| 2 | not able to check: a mistake in `cal-rules.yaml`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
 
 ## Options
 
@@ -41,7 +75,6 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 - What the editor shows faded or struck through, such as unused variables, is a hint in a report.
 - *Unused* means that nothing in the project uses it. Web services, job queues, layouts in the database and extensions are not seen, so these findings are hints at first. If one file cannot be read, nothing is called unused.
 - With `--accept --from`, use a folder with one version of the originals: of an object that is there twice nobody can say whether it is unused.
-- A build should never use `--accept`: it would accept every mistake.
 
 ## GitHub Actions
 

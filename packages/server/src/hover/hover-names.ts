@@ -274,7 +274,7 @@ function describeTriggerEvent({ event, type }: MeaningOf<'trigger event'>): stri
   ];
 }
 
-function columnOwner({ object, label }: MeaningOf<'column' | 'control'>): string {
+function columnOwner({ object, label }: MeaningOf<'column'>): string {
   if (object) {
     return `Column of ${objectTitle(object)}`;
   }

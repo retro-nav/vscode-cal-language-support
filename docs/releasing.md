@@ -9,7 +9,7 @@ Merging makes it. When a pull request into `main` has text under **What is new**
 Without text there is no release: for documents, tests, or a change that shall wait. Commits pushed to `main` without a pull request make none either, but the next release holds them.
 
 - **Write for people who write C/AL.** The version does not say whether something breaks, so the notes must: new rules, changed settings, other results of `cal-check`.
-- **Forgotten or wrong text?** Before the release: edit the description of the merged pull request, and run the job again. After it: edit the release.
+- **Forgotten or wrong text?** Before the release: edit the description of the merged pull request, and run all jobs of the newest run on `main` again. An older run releases nothing, because it would publish old code as the newest version. After it: edit the release.
 - **Several merges at once** become one release with all their notes.
 - These notes are the only place that tells about changes. `CHANGELOG.md` of the extension leads there.
 

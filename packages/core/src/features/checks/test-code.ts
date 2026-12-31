@@ -1,8 +1,8 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { childrenOfKind, itemAround } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { type NumberRanges, numberRanges } from '../looks/ours.ts';
+import { type NumberRanges, isInRanges, numberRanges } from '../../declarations/number-ranges.ts';
 import { objectNumber, objectProperty } from './object-properties.ts';
 
 /** What tells that an object is test code, beside its subtype. Libraries for tests are ordinary codeunits, so a project adds its own (OBJ-064). */
@@ -32,7 +32,7 @@ function isTestObject(doc: CalDocument, object: Placed, { numberRanges: ranges, 
     return true;
   }
   const id = objectNumber(doc, object);
-  if (id !== undefined && ranges.some(([from, to]) => id >= from && id <= to)) {
+  if (id !== undefined && isInRanges(ranges, id)) {
     return true;
   }
   const versions = objectProperty(doc, object, 'Version List') ?? '';

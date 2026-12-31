@@ -1,5 +1,5 @@
 import type { Binding } from '../../meaning/binding/binding.ts';
-import { type ArgumentCount, formsOf, passedTo, takes, unproven } from '../../meaning/binding/call-forms.ts';
+import { type ArgumentCount, formsOf, isCertain, passedTo, takes } from '../../meaning/binding/call-forms.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { sizesOfArray } from '../../platform/types.ts';
 import type { CodeProblem } from './code-problem.ts';
@@ -54,12 +54,11 @@ export function problemInCode(binding: Binding): SemanticProblemCode | undefined
 
 /** SEM-008 */
 function argumentProblem(binding: Binding): SemanticProblemCode | undefined {
-  const { meaning, writes, unsure, mayDiffer } = binding;
+  const { meaning, writes } = binding;
   const isPlatformValue = writes && meaning.is === 'platform function'; // `Message.MESSAGE := 'text'` (EXP-025)
   const given = passedTo(binding);
   const forms = formsOf(meaning);
-  const isUncertain = unsure || mayDiffer || unproven(binding);
-  if (!forms.length || isPlatformValue || isUncertain || takes(meaning, given)) {
+  if (!forms.length || isPlatformValue || !isCertain(binding) || takes(meaning, given)) {
     return undefined;
   }
   if (writes) {

@@ -17,7 +17,7 @@ const BASELINE = 'cal-baseline.json';
 test('E1, E9: without a rule file only errors count; with one the rules do as well', async () => {
   const opened = projectWith({ 'a.txt': codeunit(50000, LOOP) });
   expect(await opened.check()).toMatchObject({ code: 0, output: '' });
-  opened.write('cal-rules.json', `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`);
+  opened.write('cal-rules.yaml', `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`);
   const { code, output, said } = await opened.check();
   expect(code).toBe(1);
   expect(output).toBe('a.txt:8:9: warning commit-in-loop: If a later round fails, what was committed here stays.\n');
@@ -35,7 +35,7 @@ test('E9: an error fails also without a rule file', async () => {
 test('E2: a rule is off, is an error, or counts only for some objects', async () => {
   const opened = projectWith({ 'a.txt': codeunit(50000, LOOP), 'b.txt': codeunit(60000, LOOP) });
   const outputWith = async (rule: string) => {
-    opened.write('cal-rules.json', `{ "rules": { "commit-in-loop": ${rule}, ${NOT_UNUSED} } }`);
+    opened.write('cal-rules.yaml', `{ "rules": { "commit-in-loop": ${rule}, ${NOT_UNUSED} } }`);
     return (await opened.check()).output.split('\n').map((line) => line.split(': ').slice(0, 2).join(' '));
   };
   expect(await outputWith('"off"')).toEqual(['']);
@@ -47,7 +47,7 @@ test('E2: a rule is off, is an error, or counts only for some objects', async ()
 });
 
 test('E9: from which seriousness on it fails', async () => {
-  const opened = projectWith({ 'a.txt': codeunit(50000, LOOP), 'cal-rules.json': '{}' });
+  const opened = projectWith({ 'a.txt': codeunit(50000, LOOP), 'cal-rules.yaml': '{}' });
   expect((await opened.check()).code).toBe(0); // a hint
   expect((await opened.check('--fail-on', 'hint')).code).toBe(1);
   opened.write('a.txt', codeunit(50000, '      Nowhere := 1;\n'));
@@ -56,21 +56,21 @@ test('E9: from which seriousness on it fails', async () => {
 });
 
 test('E3: a mistake in a file of the project is named with its place, and nothing is called clean', async () => {
-  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'cal-rules.json': '{\n  "rules": { "comit": "off" }\n}' });
+  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'cal-rules.yaml': '{\n  "rules": { "comit": "off" }\n}' });
   const { code, output, said } = await opened.check();
   expect({ code, output }).toEqual({ code: 2, output: '' });
-  expect(said).toContain(`cal-rules.json:2:14: There is no rule 'comit'.`);
-  opened.write('cal-rules.json', '{ "rules": { "ms:desing": "off" } }');
+  expect(said).toContain(`cal-rules.yaml:2:14: There is no rule 'comit'.`);
+  opened.write('cal-rules.yaml', '{ "rules": { "ms:desing": "off" } }');
   expect(await opened.check()).toMatchObject({ code: 2, said: expect.stringContaining("no family 'ms:desing'") });
-  opened.write('cal-rules.json', '{ "numberRanges": ["5000.."] }');
+  opened.write('cal-rules.yaml', '{ "numberRanges": ["5000.."] }');
   expect((await opened.check()).code).toBe(2);
-  opened.write('cal-rules.json', '{}');
+  opened.write('cal-rules.yaml', '{}');
   opened.write(BASELINE, '<<<<<<< HEAD');
   expect((await opened.check()).said).toContain('cal-baseline.json:1:1: ');
 });
 
 test('E3: a rule file or baseline whose name has capital letters is a mistake on every system', async () => {
-  for (const name of ['Cal-Rules.json', 'cal-Baseline.json']) {
+  for (const name of ['Cal-Rules.yaml', 'cal-rules.yml', 'cal-Baseline.json']) {
     const opened = projectWith({ 'a.txt': codeunit(50000, ''), [name]: '{}' });
     expect(await opened.check()).toMatchObject({ code: 2, said: expect.stringContaining('in small letters') });
     opened.remove();
@@ -82,10 +82,10 @@ test('E3a: only the files that `files` names are checked, and a pattern that fin
   const opened = projectWith({
     'Objects/sub/a.cal': wrong,
     'copy/a.cal': wrong,
-    'cal-rules.json': `{ "files": ["Objects/**/*.cal"], "rules": { ${NOT_UNUSED} } }`,
+    'cal-rules.yaml': `{ "files": ["Objects/**/*.cal"], "rules": { ${NOT_UNUSED} } }`,
   });
   expect((await opened.check()).output.match(/^\S+/gm)).toEqual(['Objects/sub/a.cal:7:7:']);
-  opened.write('cal-rules.json', '{ "files": ["Objects", "Objcts/*.cal"] }');
+  opened.write('cal-rules.yaml', '{ "files": ["Objects", "Objcts/*.cal"] }');
   expect(await opened.check()).toMatchObject({ code: 2, said: 'No C/AL file fits "Objcts/*.cal" in "files".\n' });
 });
 
@@ -122,7 +122,7 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 test('E5, E6, E7: accept, one more mistake, a repaired one, update', async () => {
   const opened = projectWith({
     'a.txt': codeunit(50000, LOOP),
-    'cal-rules.json': `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`,
+    'cal-rules.yaml': `{ "rules": { "commit-in-loop": "warning", ${NOT_UNUSED} } }`,
   });
   expect((await opened.check()).code).toBe(1);
   expect(opened.has(BASELINE)).toBe(false);
@@ -156,7 +156,7 @@ test('E8: with a baseline from original objects only the changes are new', async
   const original = codeunit(80, `      Nowhere := 1;\n${LOOP}`);
   const opened = projectWith({
     'mine/cod80.txt': codeunit(80, `      Nowhere := 1;\n      Elsewhere := 1;\n${LOOP}`),
-    'mine/cal-rules.json': '{ "rules": { "commit-in-loop": "error" } }',
+    'mine/cal-rules.yaml': '{ "rules": { "commit-in-loop": "error" } }',
     'original/all.txt': original + codeunit(81, LOOP),
   });
   const accepted = await opened.check('mine', '--accept', '--from', 'original');
@@ -173,7 +173,7 @@ test('F-WSP-12: of objects outside of the own numbers only errors are reported',
   const opened = projectWith({
     'a.txt': unused(80),
     'b.txt': unused(50000),
-    'cal-rules.json': `{ "numberRanges": ["50000..59999"], "rules": { ${NOT_UNUSED} } }`,
+    'cal-rules.yaml': `{ "numberRanges": ["50000..59999"], "rules": { ${NOT_UNUSED} } }`,
   });
   const { output } = await opened.check();
   expect(output.match(/^\S+ \w+ [\w-]+/gm)).toEqual([
@@ -183,25 +183,13 @@ test('F-WSP-12: of objects outside of the own numbers only errors are reported',
   ]);
 });
 
-test('Q-COR-5, F-RUL-7: a rule that the file does not name, nor its family, is on, and is said to be', async () => {
-  const opened = projectWith({
-    'a.txt': codeunit(50000, ''),
-    'cal-rules.json': '{ "rules": { "commit-in-loop": "off", "ms:readability": "hint" } }',
-  });
-  const { said } = await opened.check();
-  const [, names] = /does not name them: (.*)\.\n/.exec(said) ?? [];
-  expect(names.split(', ')).toContain('filter-as-value');
-  expect(names.split(', ')).not.toContain('commit-in-loop');
-  expect(names.split(', ')).not.toContain('nested-with');
-});
-
 test('F-RUL-5: the code page of the file counts, and names outside a–z come out right', async () => {
   const text = codeunit(50000, '      Gr\u00f6\u00dfe := 1;\n');
   const bytes = Uint8Array.from(
     text,
     (character) => ({ '\u00f6': 0x94, '\u00df': 0xe1 })[character] ?? character.charCodeAt(0),
   );
-  const opened = projectWith({ 'a.txt': bytes, 'cal-rules.json': '{ "encoding": "cp850" }' });
+  const opened = projectWith({ 'a.txt': bytes, 'cal-rules.yaml': '{ "encoding": "cp850" }' });
   expect((await opened.check()).output).toContain("'Gr\u00f6\u00dfe'");
 });
 
@@ -289,13 +277,13 @@ test('F-RUL-6: a report of the run before does not stay when the project cannot 
   const opened = projectWith({ 'a.txt': codeunit(50000, '') });
   await opened.check('--format', 'junit=r.xml');
   expect(opened.has('r.xml')).toBe(true);
-  opened.write('cal-rules.json', '{');
+  opened.write('cal-rules.yaml', '{');
   expect((await opened.check('--format', 'junit=r.xml')).code).toBe(2);
   expect(opened.read('r.xml')).toContain('some files could not be checked');
 });
 
 test('F-RUL-6: the first report is written as well when the project cannot be checked', async () => {
-  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'cal-rules.json': '{' });
+  const opened = projectWith({ 'a.txt': codeunit(50000, ''), 'cal-rules.yaml': '{' });
   expect((await opened.check('--format', 'junit=out/r.xml')).code).toBe(2);
   expect(opened.read('out/r.xml')).toContain('some files could not be checked');
 });
@@ -325,28 +313,28 @@ const TRANSLATED = codeunit(50000, '      MESSAGE(Sunk);\n').replace(
 );
 
 test('G12, F-TRN-1: a text lacks only the languages that the project names, and the baseline knows each by itself', async () => {
-  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': `{ "rules": { ${NOT_UNUSED} } }` });
+  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.yaml': `{ "rules": { ${NOT_UNUSED} } }` });
   expect(await opened.check()).toMatchObject({ code: 0, output: '' });
-  opened.write('cal-rules.json', `{ "languages": ["ENU", "DEU"], "rules": { ${NOT_UNUSED} } }`);
+  opened.write('cal-rules.yaml', `{ "languages": ["ENU", "DEU"], "rules": { ${NOT_UNUSED} } }`);
   expect(await opened.check()).toMatchObject({
     code: 1,
     output: 'a.txt:6:30: warning missing-translation: The DEU text is missing, so users read another language.\n',
   });
   await opened.check('--accept');
   expect((await opened.check()).code).toBe(0);
-  opened.write('cal-rules.json', `{ "languages": ["ENU", "DEU", "FRA"], "rules": { ${NOT_UNUSED} } }`);
+  opened.write('cal-rules.yaml', `{ "languages": ["ENU", "DEU", "FRA"], "rules": { ${NOT_UNUSED} } }`);
   expect((await opened.check()).output).toMatch(/^a\.txt:6:30: .* The FRA text is missing[^\n]*\n$/);
 });
 
 test('G12, F-RUL-4: adding one language leaves the accepted gaps of the others accepted', async () => {
   const languages = '{ "languages": ["ENU", "DEU", "FRA"] }';
-  const opened = projectWith({ 'a.txt': TRANSLATED.replace('ENU=', 'DEU='), 'cal-rules.json': languages });
+  const opened = projectWith({ 'a.txt': TRANSLATED.replace('ENU=', 'DEU='), 'cal-rules.yaml': languages });
   await opened.check('--accept');
   opened.write('a.txt', TRANSLATED.replace('ENU=', 'DEU=Boot;ENU='));
   expect(await opened.check()).toMatchObject({ code: 0, output: '' });
 });
 
 test('G14: a language that nobody can read makes it fail', async () => {
-  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.json': '{ "languages": ["German"] }' });
+  const opened = projectWith({ 'a.txt': TRANSLATED, 'cal-rules.yaml': '{ "languages": ["German"] }' });
   expect(await opened.check()).toMatchObject({ code: 2, said: expect.stringContaining('three capital letters') });
 });

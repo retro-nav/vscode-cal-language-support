@@ -3,6 +3,7 @@
 import {
   type Binding,
   CalDocument,
+  type CallsOnTable,
   Lines,
   Meanings,
   Routines,
@@ -13,13 +14,13 @@ import {
   identity,
   unproven,
 } from '@cal/core';
-import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN, WRITTEN } from './use-flags.ts';
+import { DECLARED, IN_ATTRIBUTE, IN_EVENT_HANDLER, REPEATED, TEMPORARY, UNPROVEN } from './use-flags.ts';
 import type { RemoteWorkspace } from '../jobs/remote-workspace.ts';
 import { type FileJob, type TextOfFile, serveJobs } from '../jobs/thread-jobs.ts';
 
 export interface Seek extends FileJob {
   /** What is looked for, or several things; without it, every place that spells one of the words, with what it means there. */
-  identity?: string | string[];
+  identity?: string | string[] | CallsOnTable;
   words: string[];
   /** A text without this number holds nothing: whoever has a record names its table by number. */
   number?: number;
@@ -29,7 +30,7 @@ export interface Seek extends FileJob {
   rows?: boolean;
 }
 /** Line, column and length of each use, and how it is used there (`use-flags.ts`). */
-export interface Uses {
+export interface SentUses {
   file: string;
   places: [line: number, column: number, length: number, how: number, word?: string, row?: string, means?: string][];
   /** The text has syntax errors, and the first of the words; so there may be more places. Only said where every place is asked for. */
@@ -37,7 +38,7 @@ export interface Uses {
   /** By identity, where only numbers are asked for. */
   counts?: Record<string, number>;
 }
-type Place = Uses['places'][number];
+type Place = SentUses['places'][number];
 const MAX_ROW = 200;
 
 /** Binding names is slow, so most texts are ruled out by their letters. */
@@ -58,10 +59,9 @@ function bindingsIn(doc: CalDocument, { identity: asked, words }: Seek, workspac
 }
 
 function howUsed(binding: Binding): number {
-  const { declares, writes, temporary, repeats } = binding;
-  const role = writes ? WRITTEN : 0;
+  const { declares, temporary, repeats } = binding;
   return (
-    (declares ? DECLARED : role) +
+    (declares ? DECLARED : 0) +
     (temporary ? TEMPORARY : 0) +
     (repeats ? REPEATED : 0) +
     (unproven(binding) ? UNPROVEN : 0)
@@ -111,7 +111,7 @@ async function usesIn(
   { text, line: firstLine }: TextOfFile,
   job: Seek,
   workspace: RemoteWorkspace,
-): Promise<Omit<Uses, 'file'>> {
+): Promise<Omit<SentUses, 'file'>> {
   if (!mayHoldUses(text, job)) {
     return { places: [] };
   }
@@ -140,8 +140,8 @@ async function usesIn(
   return { places, isDamaged };
 }
 
-serveJobs<Seek, Uses>(async (file, texts, job, workspace) => {
-  const found: Uses = { file, places: [], isDamaged: false };
+serveJobs<Seek, SentUses>(async (file, texts, job, workspace) => {
+  const found: SentUses = { file, places: [], isDamaged: false };
   const counts: Record<string, number> = {};
   for (const text of texts) {
     const { places, isDamaged, counts: more } = await usesIn(text, job, workspace);

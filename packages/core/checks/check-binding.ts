@@ -1,13 +1,14 @@
 // B12: every field that a function of CRONUS uses must be the one NAV's compiler used. The compiled C# names the table of each record
 // variable and the number of each field; the names come from the listing. Prints numbers and names of objects only.
-import { type Binding, isFunction, unproven } from '../src/meaning/binding/binder.ts';
+import { isFunction, unproven } from '../src/meaning/binding/call-forms.ts';
 import type { ObjectDeclaration } from '../src/declarations/declarations.ts';
 import { problemInCode } from '../src/index.ts';
-import { foldCase } from '../src/platform/platform.ts';
+import { foldCase } from '../src/text/fold-case.ts';
 import { count, workspaceOf } from './corpus.ts';
 import { fieldUses, fieldsWithoutTable } from './product/compiled-code.ts';
 import { type CompiledRoutine, bindRoutine, compiledRoutines } from './product/compiled-routines.ts';
 import { readProductObjects } from './product/product-objects.ts';
+import type { Binding } from '../src/meaning/binding/binding.ts';
 
 /** Fields as `table.field`. One before `::` is often only a name for the compiler, and then nothing here proves it. */
 interface BoundFields {

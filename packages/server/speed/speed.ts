@@ -33,8 +33,9 @@ async function openObject() {
     rootUri: null,
     capabilities: {},
     initializationOptions: {
-      problemsOff: [],
-      hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true },
+      settings: {
+        hints: { parameterNames: 'all', optionNumbers: true, withRecords: true, temporaryRecords: true },
+      },
     },
   });
   client.tell('initialized', {});

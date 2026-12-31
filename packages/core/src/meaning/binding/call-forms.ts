@@ -84,3 +84,12 @@ function isOtherFunctionPossible(binding: Called): boolean {
   const isOverPlatform = binding.meaning.is === 'function' && hidden?.is === 'platform function';
   return isOverPlatform && hidden.owner !== 'Record' && takes(hidden, given);
 }
+
+/** Every scope that could hold the name was seen, and so was all of what it names. */
+export const isSeenWhole = ({ unsure, mayDiffer }: Bound): boolean => !unsure && !mayDiffer;
+
+/** Something else of this name may be meant: a scope could not be seen (RES-004), or the order is not proven (OQ-14). */
+export const mayMeanAnother = (binding: Called): boolean => binding.unsure !== undefined || unproven(binding);
+
+/** Only then may a check say something (SEM-100). */
+export const isCertain = (binding: Called): boolean => isSeenWhole(binding) && !unproven(binding);

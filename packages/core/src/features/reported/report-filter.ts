@@ -3,7 +3,9 @@ import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type Routine, type Routines, withNext } from '../checks/routines.ts';
-import { type Silencing, lineStart, silencingsIn } from './silencing.ts';
+import { dependencyOf } from './problem-list.ts';
+import { type Silencing, silencingsIn } from './silencing.ts';
+import { lineStart } from '../../text/chars.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 
@@ -15,12 +17,6 @@ interface RoutineFacts {
   needed: Map<Silencing, Set<string>>;
   syntaxErrors: number[];
 }
-
-/** Whether something is used depends on the whole function, and on what is left of it behind an `END` too many. */
-const UNUSED = new Set<string>(['unused-variable', 'unused-parameter']);
-
-/** Whether these are found depends on every name in the object. */
-const OF_WHOLE_OBJECT = new Set<string>(['unused-local-function']);
 
 /** Leaves out what a comment silences and what a syntax error may have caused. A function can have thousands of problems, so nothing is read twice. */
 export class ReportFilter {
@@ -82,7 +78,7 @@ export class ReportFilter {
       return;
     }
     const { silencings, needed } = this.factsOf(routine);
-    const isOpen = (code: string) => OF_WHOLE_OBJECT.has(code) && this.doubtfulObjects.has(routine.object);
+    const isOpen = (code: string) => dependencyOf(code) === 'object' && this.doubtfulObjects.has(routine.object);
     for (const silencing of [...silencings.values()].flat()) {
       const { place, codes } = silencing;
       yield { place, codes: codes.filter((code) => !needed.get(silencing)?.has(code) && !isOpen(code)) };
@@ -104,7 +100,7 @@ export class ReportFilter {
   }
 
   private isDoubtful({ code, start }: CodeProblem, routine: Routine, syntaxErrors: number[]): boolean {
-    if (UNUSED.has(code)) {
+    if (dependencyOf(code) === 'function') {
       return true;
     }
     const statement = this.statementAround(routine, start);

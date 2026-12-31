@@ -1,3 +1,5 @@
+import { reservedWords } from '../syntax/lexer.ts';
+
 const QUOTE = 0x22;
 const MOST_NAMES = 500_000;
 
@@ -30,4 +32,14 @@ export function unquoted(name: string): string {
   }
   const isClosed = name.length > 1 && name.endsWith('"');
   return name.slice(1, isClosed ? -1 : undefined);
+}
+
+/** C/SIDE writes quotes around these too (LEX-010). */
+const QUOTED = new Set(['BREAK', 'FUNCTION', 'SECURITYFILTERING']);
+const reserved = new Set(reservedWords);
+
+/** A name as it is written in code. Letters outside a–z get quotes, because nobody has shown that they need none (LEX-005). */
+export function asWrittenInCode(name: string): string {
+  const word = name.toUpperCase();
+  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !reserved.has(word) && !QUOTED.has(word) ? name : `"${name}"`;
 }

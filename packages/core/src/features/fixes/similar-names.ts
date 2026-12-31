@@ -1,8 +1,7 @@
-import { unquoted } from '../../declarations/names.ts';
+import { unquoted, asWrittenInCode } from '../../declarations/names.ts';
 import { isFunction, passedTo, takes } from '../../meaning/binding/call-forms.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { asWrittenInCode } from '../completion/code-names.ts';
 import { completion } from '../completion/completion.ts';
 import type { FixContext, QuickFix } from './quick-fix.ts';
 

@@ -1,8 +1,7 @@
 import { dirname, join } from 'node:path';
 import { BASELINE_FILE, Baseline, type JsonMistake, Lines, readBaseline } from '@cal/core';
-import { fileOf, isInside } from '@cal/workspace';
+import { fileOf, isInside, uriOf } from '@cal/workspace';
 import type { Connection } from 'vscode-languageserver/node';
-import { uriOf } from '../search/location.ts';
 import { type FileContent, contentOf, projectFileIn, toDiagnostic } from './project-file.ts';
 
 const MISSPELT = `This file does not count: its name has to be ${BASELINE_FILE}, in small letters.`;

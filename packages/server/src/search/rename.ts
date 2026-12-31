@@ -2,6 +2,7 @@ import {
   type Binding,
   CalDocument,
   type Edit,
+  type Identity,
   Lines,
   type NewName,
   type RenameTarget,
@@ -10,7 +11,9 @@ import {
   foldCase,
   identifier,
   identity,
+  identityOfFunction,
   isShared,
+  movedIdentity,
   problemOfNewName,
   renameEdits,
   renameTarget,
@@ -18,14 +21,13 @@ import {
 } from '@cal/core';
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
-import { longWork } from '../session/progress.ts';
 import { searchFiles } from './uses-in-files.ts';
-import { MAX_WAIT_MS, type Session } from '../session/session.ts';
+import { type Workbench, MAX_WAIT_MS } from '../session/workbench.ts';
 import { fileOf, LARGE_FILE_BYTES, readSource, type SearchedIndex, type WorkControl } from '@cal/workspace';
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
-import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
+import { type SpelledName, firstDifference, spelledNamesIn, textRangeOf } from './spelled-names.ts';
 import { sourceAround } from './source-of.ts';
 import { filesInOrder } from './workspace-search.ts';
 
@@ -56,8 +58,8 @@ interface Question {
 }
 
 /** What stands under the cursor, if it can be renamed at all. */
-export function targetOf(session: Session, document: OpenDocument, name: Binding): RenameTarget {
-  const target = renameTarget(name, session.objectAt(document, name.start));
+export function targetOf(workbench: Workbench, document: OpenDocument, name: Binding): RenameTarget {
+  const target = renameTarget(name, workbench.objectAt(document, name.start));
   if ('refusal' in target) {
     throw new RenameRefused(target.refusal);
   }
@@ -68,24 +70,24 @@ export function targetOf(session: Session, document: OpenDocument, name: Binding
  * Renames one thing wherever it is used (F-REF-1). The places are found with the same binding as references (Q-COR-5). Then the names in
  * the changed texts are bound again: if any place that spells the old or the new name would mean something else, nothing is changed.
  */
-export async function rename(session: Session, question: Question): Promise<Renamed> {
+export async function rename(workbench: Workbench, question: Question): Promise<Renamed> {
   const { document, name, to } = question;
-  const { name: from, longest } = targetOf(session, document, name);
+  const { name: from, longest } = targetOf(workbench, document, name);
   const problem = problemOfNewName(to, longest);
   if (problem) {
     throw new RenameRefused(problem);
   }
-  await requireWholeWorkspace(session, name);
-  refuseDoubled(session, name);
+  await requireWholeWorkspace(workbench, name);
+  refuseDoubled(workbench, name);
   refuseTaken(name, to);
-  refuseTakenByGlobal(session, question);
-  await refuseSharedWithFunction(session, question);
-  return new Rename(session, question, { from, to }).run();
+  refuseTakenByGlobal(workbench, question);
+  await refuseSharedWithFunction(workbench, question);
+  return new Rename(workbench, question, { from, to }).run();
 }
 
-async function requireWholeWorkspace(session: Session, name: Binding) {
-  const { index } = session;
-  const hasFolder = session.localFolders().length > 0;
+async function requireWholeWorkspace(workbench: Workbench, name: Binding) {
+  const { index } = workbench;
+  const hasFolder = workbench.localFolders().length > 0;
   if (!(await index.ready(MAX_WAIT_MS)) && hasFolder) {
     throw new RenameRefused('The workspace has not been read completely. Try again when that is done.');
   }
@@ -114,7 +116,7 @@ function ownerOf({ meaning }: Binding) {
   }
 }
 
-function refuseDoubled({ index }: Session, name: Binding) {
+function refuseDoubled({ index }: Workbench, name: Binding) {
   const owner = ownerOf(name)?.owner;
   if (owner && index.isDoubled(owner)) {
     throw new RenameRefused(
@@ -132,7 +134,7 @@ function refuseTaken(name: Binding, to: string) {
 }
 
 /** Data items and elements are names of the whole object too, although no `VAR` declares them (RES-015). */
-function refuseTakenByGlobal({ index }: Session, { document, name, to }: Question) {
+function refuseTakenByGlobal({ index }: Workbench, { document, name, to }: Question) {
   const { meaning } = name;
   if (meaning.is !== 'variable' || meaning.variable.scope !== 'global') {
     return;
@@ -144,17 +146,17 @@ function refuseTakenByGlobal({ index }: Session, { document, name, to }: Questio
 }
 
 /** Nobody has shown that a function and a variable of the whole object can have the same name (OQ-24). */
-async function refuseSharedWithFunction(session: Session, { document, name, to }: Question) {
+async function refuseSharedWithFunction(workbench: Workbench, { document, name, to }: Question) {
   const { meaning } = name;
   let isTaken = false;
   if (meaning.is === 'variable' && meaning.variable.scope === 'global') {
-    const functions = session.objectAt(document, name.start)?.functions ?? [];
+    const functions = workbench.objectAt(document, name.start)?.functions ?? [];
     isTaken = functions.some((routine) => foldCase(routine.name) === foldCase(to));
   } else if (meaning.is === 'function') {
     const { type, id } = meaning.object;
-    for (const { file, object } of session.index.objects(type, id)) {
+    for (const { file, object } of workbench.index.objects(type, id)) {
       const place = locationOf({ file }, object).range.start;
-      const source = await sourceAround(session, file, place.line);
+      const source = await sourceAround(workbench, file, place.line);
       isTaken ||= source?.meanings.globalNamed(to, source.offset(place)) !== undefined;
     }
   }
@@ -171,25 +173,25 @@ interface Spelled {
 }
 
 class Rename {
-  private readonly session: Session;
+  private readonly workbench: Workbench;
   private readonly question: Question;
   private readonly newName: NewName;
-  private readonly wanted: unknown;
+  private readonly wanted: Identity | undefined;
   private readonly documents: Map<string, OpenDocument>;
   /** The open texts as they were at the beginning. */
   private readonly open: Map<string, string>;
 
-  constructor(session: Session, question: Question, newName: NewName) {
-    this.session = session;
+  constructor(workbench: Workbench, question: Question, newName: NewName) {
+    this.workbench = workbench;
     this.question = question;
     this.newName = newName;
     this.wanted = identity(question.name);
-    this.documents = filesInOrder(session, question.document);
+    this.documents = filesInOrder(workbench, question.document);
     this.open = new Map([...this.documents].map(([file, { doc }]) => [file, doc.text]));
   }
 
   async run(): Promise<Renamed> {
-    const { index } = this.session;
+    const { index } = this.workbench;
     const { document, name } = this.question;
     const only = isShared(name) ? undefined : new Set([fileOf(document.uri)]);
     const before = await this.search(index, this.open, only);
@@ -229,7 +231,7 @@ class Rename {
     if (meaning.is !== 'variable' || meaning.variable.scope === 'global') {
       return false;
     }
-    const [part] = document.meanings(this.session.index).parts(name.start, name.end);
+    const [part] = document.meanings(this.workbench.index).parts(name.start, name.end);
     const routine = part?.units.routines.find(
       ({ place }) => place.start <= name.start && name.end <= place.start + place.node.width,
     );
@@ -246,24 +248,24 @@ class Rename {
     // A column of a query takes its name from the field (OBJ-053).
     const words = new Set([from, to, identifier(from), identifier(to)].filter(Boolean).map(foldCase));
     const { control, done } = this.startProgress();
-    const { uses, failed } = await searchFiles(this.session, index, { words: [...words], open, only }, control).finally(
-      done,
-    );
+    const { uses, failed } = await searchFiles(
+      this.workbench,
+      index,
+      { words: [...words], open, only },
+      control,
+    ).finally(done);
     if (control.stopped()) {
       throw new RenameRefused('The search was stopped, so nothing is renamed.');
     }
     if (failed) {
       throw new RenameRefused(`${countFiles(failed)} could not be read, and may use this name.`);
     }
-    return new Map(
-      uses.map((found) => [found.file, { names: spelledNamesIn(found), isDamaged: found.isDamaged === true }]),
-    );
+    return new Map(uses.map((found) => [found.file, { names: spelledNamesIn(found), isDamaged: found.isDamaged }]));
   }
 
   private startProgress(): { control: WorkControl; done: () => void } {
-    const { connection, support, patience } = this.session;
     const { token } = this.question;
-    const progress = longWork(connection, 'Looking for uses', support.progress, patience);
+    const progress = this.workbench.longWork('Looking for uses');
     return {
       control: { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
       done: progress.done,
@@ -273,7 +275,7 @@ class Rename {
   private edit(file: string, uses: SpelledName[]) {
     const text = this.open.get(file) ?? this.readClosed(file);
     const lines = new Lines(text);
-    const places = uses.map((use) => rangeOf(use, lines));
+    const places = uses.map((use) => textRangeOf(use, lines));
     const doc = new CalDocument(text);
     const edits = renameEdits(doc, places, this.newName);
     const changed = applyEdits(text, edits.toReversed());
@@ -287,7 +289,7 @@ class Rename {
   }
 
   private readClosed(file: string): string {
-    const { index } = this.session;
+    const { index } = this.workbench;
     if (index.size(file) >= LARGE_FILE_BYTES) {
       throw new RenameRefused(`${file} is too large to be changed by the editor. Export its objects to smaller files.`);
     }
@@ -303,7 +305,7 @@ class Rename {
   private requireSameMeanings(before: Map<string, Spelled>, after: Map<string, Spelled>, files: FileEdits[]) {
     const editsOf = new Map(files.map(({ file, edits }) => [file, edits]));
     for (const [file, { names }] of before) {
-      const renamed = (means: string) => movedMeaning(this.inNewWords(means), editsOf.get(file) ?? []);
+      const renamed = (means: string) => movedIdentity(this.inNewWords(means), editsOf.get(file) ?? []);
       const different = firstDifference(names, after.get(file)?.names ?? [], renamed);
       if (different) {
         throw new RenameRefused(this.describeDifference(file, different));
@@ -315,22 +317,22 @@ class Rename {
   private inNewWords(means: string): string {
     const { meaning } = this.question.name;
     return meaning.is === 'function' && means === this.wanted
-      ? `${identity({ ...this.question.name, meaning: { ...meaning, function: { ...meaning.function, name: this.newName.to } } })}`
+      ? identityOfFunction(meaning.object, this.newName.to)
       : means;
   }
 
-  private describeDifference(file: string, { line, written, isRepeated }: SpelledName): string {
+  private describeDifference(file: string, { line, word, isRepeated }: SpelledName): string {
     const { to } = this.newName;
     const place = `${nameOfFile(file)}, line ${line + 1}`;
     return isRepeated
       ? `'${to}' is already declared in the same place (${place}).`
-      : `With the name '${to}', ${written} in ${place} could mean something else.`;
+      : `With the name '${to}', ${word} in ${place} could mean something else.`;
   }
 
   private countUnknown(names: SpelledName[]): number {
     const old = foldCase(this.newName.from);
     const isUnknown = (means: string) => means === 'unknown' || means === 'no member';
-    return names.filter(({ means, written }) => isUnknown(means) && foldCase(unquoted(written)) === old).length;
+    return names.filter(({ means, word }) => isUnknown(means) && foldCase(unquoted(word)) === old).length;
   }
   private countDoubtful(names: SpelledName[]): number {
     return names.filter(({ means, isUnproven }) => means === this.wanted && isUnproven).length;

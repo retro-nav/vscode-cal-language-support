@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import type { LanguageClient, Location, Position, Range } from 'vscode-languageclient/node';
 
 const positionOf = ({ line, character }: Position) => new vscode.Position(line, character);
-const rangeOf = ({ start, end }: Range) => new vscode.Range(positionOf(start), positionOf(end));
+export const rangeOf = ({ start, end }: Range) => new vscode.Range(positionOf(start), positionOf(end));
 
 const NOTHING = 'Nothing in this workspace';
 

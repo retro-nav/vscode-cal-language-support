@@ -52,7 +52,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 ## Missing translations
 
-1. **The project names its languages** in `cal-rules.json`: `"languages": ["ENU", "DEU"]`. Without that line the rule finds nothing. The action that writes the file adds the line as a comment. It is no option of the rule, because it says something about the project, like the code page.
+1. **The project names its languages** in `cal-rules.yaml`: `languages: [ENU, DEU]`. Without that line the rule finds nothing. It is no option of the rule, because it says something about the project, like the code page.
 2. **Judged are** text constants and every property that holds a list of languages, such as `CaptionML`, `ToolTipML` and `OptionCaptionML`.
 3. **One finding for each text and language,** `missing-translation`, at first a warning: *The DEU text is missing, so users read another language.* It is no error, because it compiles (DCL-017). One finding for all missing languages would come back as new whenever one of them was added.
 4. **The language is marked** that stands there already, `ENU` before others. **Silent are**
@@ -82,7 +82,7 @@ Each of these goes through `cal-rule` before code relies on it.
 | --- | --- | --- |
 | What does a text constant without a language mean? | the help, and compiled code | **not to be settled without C/SIDE** (OQ-25), and found in no real file: silent |
 | Does `[External]` make a function part of an interface for others? Of the functions that are not `LOCAL`, 901 of 1,668 in `cal-open-library` have it, 64 of 259 in public projects, none of 236 in NAV's exports | the help, `cal-open-library` | **Settled as far as it can be** (DCL-027, OQ-26): a reason to keep. Without it a function can still be called from outside (DCL-028), so the message claims nothing about that |
-| How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all `[OBS]` | **Settled as far as it can be:** read as described, so that hover, references and lenses know these uses (case of OBJ-070). No real file was found. An item that is not understood keeps every object whose number stands in it |
+| How is a menu exported? We have no real file (roadblock 2) | OBJ-070 to 072, all without proof | **Settled as far as it can be:** read as described, so that hover, references and lenses know these uses (case of OBJ-070). No real file was found. An item that is not understood keeps every object whose number stands in it |
 
 ## Acceptance
 

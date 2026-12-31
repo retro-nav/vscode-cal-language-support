@@ -9,8 +9,9 @@ import {
   WatchKind,
 } from 'vscode-languageserver/node';
 import type { Session } from '../session/session.ts';
-import { type InitializationOptions, readClientSupport, readSettings } from '../session/settings.ts';
-import { readFirstSettings, projectFilesChanged } from './settings.ts';
+import type { InitializationOptions } from '../protocol.ts';
+import { readClientSupport, readSettings } from '../session/settings.ts';
+import { answerExtension } from '../messages.ts';
 
 const ALL_FILES = { filters: [{ scheme: 'file', pattern: { glob: '**/*' } }] };
 const CAPABILITIES: ServerCapabilities = {
@@ -58,12 +59,12 @@ export function registerLifecycle(session: Session) {
     if (session.support.workspaceFolders) {
       followFolders(session);
     }
-    readFirstSettings(session);
+    session.readFirstSettings();
     session.readWorkspace();
   });
   connection.onDidChangeWatchedFiles(({ changes }) => {
     if (changes.some(({ uri }) => session.ruleFiles.mayConcern(uri) || session.baselineFile.mayConcern(uri))) {
-      projectFilesChanged(session);
+      session.projectFilesChanged();
     }
     session.projectCheck.filesChanged(changes.map(({ uri }) => uri));
     void session.index.filesChanged(
@@ -71,20 +72,13 @@ export function registerLifecycle(session: Session) {
     );
   });
   // Also after the user stopped the reading.
-  connection.onRequest('cal/index/start', () => session.readWorkspace({ again: true }));
-  connection.onShutdown(() => {
-    session.refresher.stop();
-    session.problemSearch.stop();
-    session.useCounts.stop();
-    session.deletedObjects.stop();
-    session.projectCheck.stop();
-    session.index.stop();
-  });
+  answerExtension(connection, 'cal/index/start', () => session.readWorkspace({ again: true }));
+  connection.onShutdown(() => session.stop());
 }
 
 function initialize(session: Session, { initializationOptions, workspaceFolders, capabilities }: InitializeParams) {
-  const { problemsOff, cache, ...written }: InitializationOptions = initializationOptions ?? {};
-  session.written = { ...written, problems: { off: problemsOff } };
+  const { cache, settings }: InitializationOptions = initializationOptions ?? {};
+  session.written = settings ?? {};
   session.settings = readSettings(session.written);
   session.support = readClientSupport(capabilities);
   session.folders = (workspaceFolders ?? []).map((folder) => folder.uri);
@@ -115,7 +109,7 @@ function followFolders(session: Session) {
     } catch (error) {
       console.warn(`The order of the folders is not known: ${error}`);
     }
-    projectFilesChanged(session);
+    session.projectFilesChanged();
     session.projectCheck.forget();
     session.readWorkspace();
   });

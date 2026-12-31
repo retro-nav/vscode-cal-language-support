@@ -3,7 +3,7 @@ import { endOf } from '../../../document/place-queries.ts';
 import type { Variable } from '../../../meaning/binding/binding.ts';
 import type { CodeWithNames } from '../../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 import { type RecordCall, recordCalls } from './record-calls.ts';

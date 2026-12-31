@@ -1,11 +1,11 @@
 // What the files of a workspace declare, kept between two sessions (F-WSP-5). No source text, and never the only copy: whatever is wrong with it, it is thrown away.
-import { type WriteStream, createWriteStream, promises as fs, statSync } from 'node:fs';
+import { type WriteStream, createWriteStream, promises as fs } from 'node:fs';
 import { dirname } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 import { crc32 } from 'node:zlib';
 import type { ObjectDeclaration } from '@cal/core';
 import { Portion } from '../reading/portion.ts';
-import type { Stamp } from '../reading/worker.ts';
+import { type Stamp, stampAt } from '../files/stamps.ts';
 
 /** What was read from a file; without objects when it is no C/AL. */
 export interface Kept extends Stamp {
@@ -24,8 +24,8 @@ type CacheRecord = string | Entry[] | null;
 /** Another build of the extension may declare other things. Undefined when the program is not there. */
 function versionOf(program: string, encoding: string | undefined): string | undefined {
   try {
-    const { size, mtimeMs } = statSync(program);
-    return `${FORMAT} ${size} ${mtimeMs} ${encoding ?? ''}`;
+    const { size, time } = stampAt(program);
+    return `${FORMAT} ${size} ${time} ${encoding ?? ''}`;
   } catch {
     return undefined; // without a version the cache is neither read nor written
   }

@@ -7,13 +7,16 @@ import {
   CalDocument,
   Meanings,
   type RuleCode,
+  SyntaxKind,
   type Workspace,
   declarations,
   isAboutProject,
+  pathTo,
   problemsToReport,
   readRuleFile,
   ruleCodes,
 } from '../src/index.ts';
+import { canBeIgnored, canBeSilenced } from '../src/features/reported/silencing.ts';
 
 const LANGUAGES = ['ENU', 'DEU'];
 
@@ -128,8 +131,7 @@ ${indented(part('statements'), 6)}
 `;
 }
 
-function foundIn(code: string, example: RuleExample): string[] {
-  const doc = new CalDocument(objectsWith(code, example));
+function foundIn(doc: CalDocument, code: string) {
   expect(doc.problems(), code).toEqual([]);
   const objects = declarations(doc);
   const workspace: Workspace = {
@@ -141,9 +143,7 @@ function foundIn(code: string, example: RuleExample): string[] {
     throw new Error('the rule file of this test is wrong');
   }
   const rules = { rules: result.file.rules, ownNumbers: [] };
-  return [...problemsToReport(doc, new Meanings(doc, workspace), { rules, languages: LANGUAGES })]
-    .flat()
-    .map((problem) => problem.code);
+  return [...problemsToReport(doc, new Meanings(doc, workspace), { rules, languages: LANGUAGES })].flat();
 }
 
 test('H11: the page is what the tool writes', () => {
@@ -154,7 +154,17 @@ describe('H11: every example is true', () => {
   const inOneFile: RuleCode[] = ruleCodes.filter((code) => !isAboutProject(code));
   test.each(inOneFile)('%s', (code) => {
     const example = ruleExamples[code];
-    expect(foundIn(example.before, example), 'before').toContain(code);
-    expect(foundIn(example.after, example), 'after').not.toContain(code);
+    const codesIn = (part: string) =>
+      foundIn(new CalDocument(objectsWith(part, example)), part).map((problem) => problem.code);
+    expect(codesIn(example.before), 'before').toContain(code);
+    expect(codesIn(example.after), 'after').not.toContain(code);
+  });
+  test.each(inOneFile.filter(canBeSilenced))('F-RUL-11: a comment can ignore %s where it is found in code', (code) => {
+    const example = ruleExamples[code];
+    const doc = new CalDocument(objectsWith(example.before, example));
+    const places = foundIn(doc, example.before).filter((problem) => problem.code === code);
+    const isInCode = ({ start }: { start: number }) =>
+      pathTo(doc, start + 1).some(({ node }) => node.kind === SyntaxKind.Block);
+    expect(new Set(places.map(isInCode))).toEqual(new Set([canBeIgnored(code)]));
   });
 });

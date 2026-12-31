@@ -18,7 +18,7 @@ const namesIn = (files: Iterable<string>, extension: string) =>
 export const objectsWithCode = (): string[] => namesIn(objectFiles, '.code');
 export const compiledObjects = (): string[] => namesIn(readdirSync(CSHARP), '.cs');
 /** The numbers of all objects of one type that have metadata. */
-export function numbersOf(type: 'table' | 'page' | 'report' | 'query'): string[] {
+export function numbersOf(type: 'table' | 'page' | 'report' | 'query' | 'xmlport'): string[] {
   const prefix = `${type}-`;
   return namesIn(objectFiles, '.xml')
     .filter((object) => object.startsWith(prefix))

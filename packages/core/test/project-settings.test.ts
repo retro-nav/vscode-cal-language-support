@@ -28,6 +28,12 @@ function changed(text: string, path: string, value: string): string {
   return applyEdits(text, change.edits);
 }
 
+const EVERY_RULE = `# ours
+encoding: auto
+
+rules:
+${ruleCodes.map((code) => `  # about ${code}\n  ${code}: warning\n`).join('')}`;
+
 test('F-RUL-10: the list has everything that the file can say', () => {
   const titles = settingsOf('{}').map(({ path }) => path.join('/'));
   for (const name of ['files', 'numberRanges', 'encoding', 'languages', 'completeWorkspace', 'tests/versionTags']) {
@@ -39,98 +45,92 @@ test('F-RUL-10: the list has everything that the file can say', () => {
 });
 
 test.each<[string, string, [string, string], string]>([
-  ['an empty file', '{}', ['encoding', 'cp852'], '{\n  "encoding": "cp852"\n}'],
-  ['a value', '{ "encoding": "auto" /* ours */ }', ['encoding', 'cp852'], '{ "encoding": "cp852" /* ours */ }'],
+  ['an empty file', '', ['encoding', 'cp852'], 'encoding: cp852\n'],
+  ['a file in braces', '{}\n', ['encoding', 'cp852'], 'encoding: cp852\n'],
+  ['a value', 'encoding: auto # ours\n', ['encoding', 'cp852'], 'encoding: cp852 # ours\n'],
+  ['its quotes stay', 'encoding: "auto"\n', ['encoding', 'cp852'], 'encoding: "cp852"\n'],
   [
     'a list',
-    '{ "encoding": "auto" }',
+    '# ours\n\nencoding: auto\n',
     ['numberRanges', '50000..50099,37'],
-    '{ "numberRanges": ["50000..50099", "37"], "encoding": "auto" }',
+    '# ours\n\nencoding: auto\nnumberRanges:\n  - 50000..50099\n  - "37"\n',
   ],
-  ['a list with quotes', '{}', ['languages', '"ENU", DEU'], '{\n  "languages": ["ENU", "DEU"]\n}'],
-  ['true', '{}', ['completeWorkspace', 'yes'], '{\n  "completeWorkspace": true\n}'],
-  ['something inside', '{}', ['tests/versionTags', 'QA'], '{\n  "tests": { "versionTags": ["QA"] }\n}'],
+  ['a list in brackets stays one', 'languages: [ENU]\n', ['languages', 'ENU, DEU'], 'languages: [ENU, DEU]\n'],
   [
-    'its neighbour stays',
-    '{ "tests": { "numberRanges": ["1"] } }',
-    ['tests/versionTags', 'QA'],
-    '{ "tests": { "versionTags": ["QA"], "numberRanges": ["1"] } }',
+    'other lists stay as they are',
+    'files:\n- "**/*.cal"\nlanguages: [ENU, DEU]\n',
+    ['encoding', 'cp852'],
+    'files:\n- "**/*.cal"\nlanguages: [ENU, DEU]\nencoding: cp852\n',
   ],
+  ['a list with quotes', '', ['languages', '"ENU", DEU'], 'languages:\n  - ENU\n  - DEU\n'],
+  ['a pattern gets the quotes it needs', '', ['files', '**/*.cal'], 'files:\n  - "**/*.cal"\n'],
+  ['true', '', ['completeWorkspace', 'yes'], 'completeWorkspace: true\n'],
+  ['something inside', '', ['tests/versionTags', 'QA'], 'tests:\n  versionTags:\n    - QA\n'],
   [
-    'a line of its own',
-    '{\r\n  // where\r\n  "encoding": "auto"\r\n}',
+    'the ends of lines',
+    '# where\r\nencoding: auto\r\n',
     ['files', 'Objects'],
-    '{\r\n  "files": ["Objects"],\r\n  // where\r\n  "encoding": "auto"\r\n}',
+    '# where\r\nencoding: auto\r\nfiles:\r\n  - Objects\r\n',
   ],
-  [
-    'the last one goes',
-    '{\n  "encoding": "auto", // code\n  "languages": ["ENU"]\n}',
-    ['languages', ''],
-    '{\n  "encoding": "auto" // code\n}',
-  ],
-  [
-    'the first one goes',
-    '{\n  "languages": ["ENU"],\n  // code\n  "encoding": "auto"\n}',
-    ['languages', ''],
-    '{\n  // code\n  "encoding": "auto"\n}',
-  ],
-  [
-    'what is said behind the bracket stays there',
-    '{ // ACME\n  "encoding": "auto"\n}',
-    ['languages', 'ENU'],
-    '{ // ACME\n  "languages": ["ENU"],\n  "encoding": "auto"\n}',
-  ],
+  ['the last one goes', 'encoding: auto # code\nlanguages: [ENU]\n', ['languages', ''], 'encoding: auto # code\n'],
   [
     'an item with a comma stays whole',
-    '{ "files": ["Sales, old", "New"] }',
+    'files: ["Sales, old", New]\n',
     ['files', '"Sales, old", New, More'],
-    '{ "files": ["Sales, old", "New", "More"] }',
+    'files: ["Sales, old", New, More]\n',
   ],
-  ['the only one goes', '{ "languages": ["ENU"] }', ['languages', ''], '{  }'],
-  ['a rule', '{}', ['rules/commit-in-loop', 'off'], '{\n  "rules": { "commit-in-loop": "off" }\n}'],
+  ['a rule', '', ['rules/commit-in-loop', 'off'], 'rules:\n  commit-in-loop: off\n'],
+  [
+    'a rule where every line is a comment',
+    'rules:\n  # text-too-long: off\n',
+    ['rules/commit-in-loop', 'off'],
+    'rules:\n  # text-too-long: off\n  commit-in-loop: off\n',
+  ],
   [
     'a limit keeps what was said',
-    '{ "rules": { "complex-function": "warning" } }',
+    'rules:\n  complex-function: warning\n',
     ['rules/complex-function/limit', '25'],
-    '{ "rules": { "complex-function": { "severity": "warning", "limit": 25 } } }',
+    'rules:\n  complex-function:\n    severity: warning\n    limit: 25\n',
   ],
   [
     'how serious keeps the limit',
-    '{ "rules": { "complex-function": { "limit": 25 } } }',
+    'rules:\n  complex-function:\n    limit: 25\n',
     ['rules/complex-function', 'error'],
-    '{ "rules": { "complex-function": { "severity": "error", "limit": 25 } } }',
+    'rules:\n  complex-function:\n    limit: 25\n    severity: error\n',
   ],
   [
     'off',
-    '{ "rules": { "complex-function": { "limit": 25 } } }',
+    'rules:\n  complex-function:\n    limit: 25\n',
     ['rules/complex-function', 'off'],
-    '{ "rules": { "complex-function": "off" } }',
-  ],
-  [
-    'only in some objects',
-    '{}',
-    ['rules/commit-in-loop/objectTypes', 'Codeunit, Report'],
-    '{\n  "rules": { "commit-in-loop": { "objectTypes": ["Codeunit", "Report"] } }\n}',
+    'rules:\n  complex-function: off\n',
   ],
 ])('F-RUL-10: changed is only what was asked for: %s', (_, before, [path, value], after) => {
   expect(changed(before, path, value)).toBe(after);
 });
 
 test('F-RUL-10: a family is switched, also when its rules have lines of their own', () => {
-  const text = changed(newRuleFile({}), 'rules/ms:design', 'off');
+  const text = changed(EVERY_RULE, 'rules/ms:design', 'off');
   for (const code of ruleCodes) {
     expect(shown(text, `rules/${code}`) === 'off', code).toBe(familyOf(code) === 'ms:design');
   }
-  expect(text).not.toMatch(/^ *"ms:design"/m); // it would say nothing, because every rule has its line
-  expect(changed('{}', 'rules/ms:design', 'off')).toBe('{\n  "rules": { "ms:design": "off" }\n}');
+  expect(text).not.toMatch(/^ *ms:design/m); // it would say nothing, because every rule has its line
+  expect(changed('{}', 'rules/ms:design', 'off')).toBe('rules:\n  ms:design: off\n');
   const some = changed('{ "rules": { "text-too-long": { "objectTypes": ["Page"] } } }', 'rules/ms:design', 'error');
   expect(shown(some, 'rules/ms:design')).toBe('error');
   expect(shown(some, 'rules/text-too-long')).toBe('error, Page');
 });
 
-test('F-RUL-10: every change of a new file can be read again, and keeps its comments', () => {
-  const text = newRuleFile({});
-  const comments = (written: string) => written.match(/\/\/.*/g);
+test('F-RUL-3, F-RUL-10: a new file grows by a line for each rule that is changed', () => {
+  const first = changed(newRuleFile({ numberRanges: ['50000..59999'] }), 'rules/commit-in-loop', 'off');
+  expect(changed(first, 'rules/text-too-long', 'error')).toMatch(
+    /^#.*\n\nnumberRanges:\n {2}- 50000\.\.59999\nrules:\n {2}commit-in-loop: off\n {2}text-too-long: error\n$/,
+  );
+  expect(changed(newRuleFile({}), 'rules/commit-in-loop', 'off')).toMatch(/^#.*\n\nrules:\n {2}commit-in-loop: off\n$/);
+});
+
+test('F-RUL-10: every change of a file can be read again, and keeps its comments', () => {
+  const text = EVERY_RULE;
+  const comments = (written: string) => written.match(/#.*/g);
   const given = { list: '37', folders: 'Objects', number: '20', 'some of': 'Page' };
   for (const { path, input } of settingsOf(text)) {
     const value = input.is === 'one of' ? input.choices[1].value : given[input.is];
@@ -160,20 +160,22 @@ test('F-RUL-10: clearing what is not set changes nothing', () => {
 });
 
 test.each([
-  ['in a list', '{ "numberRanges": [\n "1", // Sales\n "2"\n] }', 'numberRanges', '1, 2, 3'],
-  ['in a rule', '{ "rules": { "complex-function": {\n // agreed\n "limit": 25 } } }', 'rules/complex-function', 'off'],
-  ['before the comma', '{ "languages": ["ENU"] // ours\n, "encoding": "auto" }', 'languages', ''],
+  ['in a list', 'numberRanges:\n  - "1" # Sales\n  - "2"\n', 'numberRanges', '1, 2, 3'],
+  ['in a rule', 'rules:\n  complex-function:\n    limit: 25 # agreed\n', 'rules/complex-function', 'off'],
+  ['above it', 'encoding: auto\n# ours\nlanguages: [ENU]\n', 'languages', ''],
 ])('F-RUL-10: a change that would delete a comment is refused: %s', (_, text, path, value) => {
   expect(changeSetting(text, path.split('/'), value)).toEqual({ mistake: expect.stringMatching(/comment/) });
 });
 
-test('F-RUL-10: slashes in a text are no comment', () => {
-  expect(changed('{ "files": ["A/**/*.cal"] }', 'files', 'B')).toBe('{ "files": ["B"] }');
+test('F-RUL-10: a # in a text is no comment', () => {
+  expect(changed('files: ["A #1/*.cal"]\n', 'files', 'B')).toBe('files: [B]\n');
 });
 
-test('F-RUL-10: blanks before a comment do not stop the server', () => {
-  const text = `{ "encoding": "auto", "languages": ["ENU"]${' '.repeat(5000)}${'/'.repeat(5000)}\n}`;
-  expect(readRuleFile(changed(text, 'languages', ''))).toHaveProperty('file');
+test('F-RUL-10: many blanks and comments do not stop the server', () => {
+  const text = `encoding: auto\nlanguages: [ENU]${' '.repeat(5000)}\n${'#'.repeat(5000)}\n`;
+  const start = performance.now();
+  expect(readRuleFile(changed(text, 'encoding', 'cp852'))).toHaveProperty('file');
+  expect(performance.now() - start).toBeLessThan(1000);
 });
 
 test('F-RUL-10: what only the settings of the editor say is shown as theirs, unless the file says something', () => {

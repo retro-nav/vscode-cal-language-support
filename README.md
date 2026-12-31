@@ -63,18 +63,40 @@ The image comes with the first release. [Set-up for GitLab and Azure DevOps, all
 
 ## One rule file for both
 
-39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.json`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike:
+39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.yaml`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike.
 
-```json
-{
-  "files": ["Objects/**/*.cal"],
-  "numberRanges": ["50000..99999"],
-  "rules": {
-    "text-too-long": "error",
-    "commit-in-loop": "off"
-  }
-}
+### What `cal-rules.yaml` can say
+
+Write only what differs from the usual. Everything is optional, and an empty file already switches all rules on:
+
+```yaml
+files:
+  - Objects/**/*.cal
+numberRanges:
+  - 50000..99999
+languages: [ENU, DEU]
+
+rules:
+  text-too-long: error
+  commit-in-loop: off # our jobs restart where they stopped
+  ms:readability: off
+  complex-function:
+    severity: warning
+    limit: 25
+    objectTypes: [Codeunit]
 ```
+
+| Name | Says | Without it |
+| --- | --- | --- |
+| `files` | where the C/AL files are: folders or patterns, from the folder of this file on | every folder is searched |
+| `numberRanges` | which objects and fields are yours; rules judge nothing else | everything is yours |
+| `encoding` | the code page of the exports, such as `cp850` | `auto`: tells Unicode, 850 and 1252 apart |
+| `languages` | which languages every text and caption should have | translations are not checked |
+| `completeWorkspace` | `true`: the whole database is here, so hover says of other objects that they do not exist | `false` |
+| `tests` | which test code is yours, by `numberRanges` or `versionTags`; some rules do not count there | only what is recognised anyway |
+| `rules` | what is different for a [rule or a family of rules](docs/rules.md) | every rule is on, as serious as usual |
+
+A rule or family is `off`, `hint`, `warning` or `error`, or has lines of its own with any of `severity`, `objectTypes` and `numberRanges`; `complex-function` also takes `limit`. What a rule says for itself counts before its family. A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
 ## Try it
 

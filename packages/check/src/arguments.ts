@@ -24,7 +24,7 @@ const FAIL_ON: readonly Order['failOn'][] = [...SEVERITIES, 'never'];
 
 export const HELP = `cal-check [folder] [options]
 
-Checks the C/AL files of a project, as its cal-rules.json says. Without a folder: the current one.
+Checks the C/AL files of a project, as its cal-rules.yaml says. Without a folder: the current one.
 
   --format <name>[=<file>]  ${formatNames.join(', ')}. May stand several times.
                             Without a file it goes to the output. Without this option: text

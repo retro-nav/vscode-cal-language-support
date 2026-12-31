@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => removeFolder(folder));
 
 const filesOf = (patterns: string[], folders = [folder]) =>
-  new ProjectFiles(join(folder, 'cal-rules.json'), patterns, folders);
+  new ProjectFiles(join(folder, 'cal-rules.yaml'), patterns, folders);
 async function read(index: Index, choice: FileChoice, folders = [folder]): Promise<string[]> {
   await index.start(folders, { choice });
   expect(await index.ready(20_000)).toBe(true);

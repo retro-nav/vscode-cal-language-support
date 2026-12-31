@@ -72,22 +72,22 @@ For daily use, with the limits of each feature. New here? The [short description
 
 ## Code rules and project settings
 
-- **Code rules**, for a project that wants them: they are about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options, texts that lack one of your languages, functions that nothing calls, `COMMIT` in a loop, `COUNT` where `ISEMPTY` is faster, a text that may be too long for its field, a page that waits for the user in the middle of a transaction, functions that are hard to follow. [All 39 rules, with examples](rules.md). Run **C/AL: Project Settings…**. Without `cal-rules.json` in the root of your project no rule counts; the command offers to create it, with every rule in it.
-- **Project settings**: the same command lists everything that `cal-rules.json` holds, with its value now: the folders with C/AL, your own numbers, the code page, the languages, test code, and for each rule or whole family whether it is off, how serious it is, and for which object types and numbers it counts. Search, choose, done: the file is saved, and `cal-check` on the build server reads the same one. The light bulb on a finding leads to its rule, and the gear above the open file to the list. What only you see, such as hints and counts, stands in the settings of VS Code instead, under *In the Code*. You can also write in the file yourself, where names are completed. A rule's own line counts before the line of its family; the list changes both.
+- **Code rules**, for a project that wants them: they are about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options, texts that lack one of your languages, functions that nothing calls, `COMMIT` in a loop, `COUNT` where `ISEMPTY` is faster, a text that may be too long for its field, a page that waits for the user in the middle of a transaction, functions that are hard to follow. [All 39 rules, with examples](rules.md). Run **C/AL: Project Settings…**. Without `cal-rules.yaml` in the root of your project no rule counts; the command offers to create it. It holds only what differs from the usual, so a new one is almost empty. [What it can say](../README.md#what-cal-rulesyaml-can-say).
+- **Project settings**: the same command lists everything that `cal-rules.yaml` holds, with its value now: the folders with C/AL, your own numbers, the code page, the languages, test code, and for each rule or whole family whether it is off, how serious it is, and for which object types and numbers it counts. Search, choose, done: the file is saved, and `cal-check` on the build server reads the same one. The light bulb on a finding leads to its rule, and the gear above the open file to the list. What only you see, such as hints and counts, stands in the settings of VS Code instead, under *In the Code*. You can also write in the file yourself, where names are completed if you have Red Hat's YAML extension. A rule's own line counts before the line of its family; the list changes both.
 
-  ```jsonc
-  {
-    "files": ["Objects/**/*.cal"],             // where your C/AL files are; without this, everywhere
-    "numberRanges": ["50000..99999"],          // rules judge only these objects and fields
-    "languages": ["ENU", "DEU"],               // every text and caption should have them
-    "rules": {
-      "ms:localizability": "warning",          // a whole family of rules; a single rule counts before it
-      "complex-function": { "limit": 25 },     // how hard a function may be to follow; usually 15
-      "commit-in-loop": "off",                 // our import does it on purpose
-      "filter-as-value": "error",
-      "untranslated-name": { "objectTypes": ["Page"] }
-    }
-  }
+  ```yaml
+  files: # where your C/AL files are; without this, everywhere
+    - Objects/**/*.cal
+  numberRanges: [50000..99999] # rules judge only these objects and fields
+  languages: [ENU, DEU] # every text and caption should have them
+  rules:
+    ms:localizability: warning # a whole family of rules; a single rule counts before it
+    complex-function:
+      limit: 25 # how hard a function may be to follow; usually 15
+    commit-in-loop: off # our import does it on purpose
+    filter-as-value: error
+    untranslated-name:
+      objectTypes: [Page]
   ```
 
 - **One exception**: a comment in the code switches rules off for the next line, and says why if you like. It counts in the editor and on the build server.
@@ -140,4 +140,4 @@ Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`.
 | `cal.lenses.events` | on | How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber |
 | `cal.problems.off` | empty | Kinds of problems that you do not want to see, by the name behind each message in the *Problems* view: with `unused-variable`, no unused variable is marked any more. `cal-check` reports them all the same |
 
-The settings page has an example for each. The first five can stand in `cal-rules.json` too, for everybody in the project and for the build server; what stands there comes first. If the project has that file, a change of these five on the settings page is written into it as well, and a message says so. The other way round, the settings page does not show what the file says: **C/AL: Project Settings…** does. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.
+The settings page has an example for each. The first five can stand in `cal-rules.yaml` too, for everybody in the project and for the build server; what stands there comes first. If the project has that file, a change of these five on the settings page is written into it as well, and a message says so. The other way round, the settings page does not show what the file says: **C/AL: Project Settings…** does. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.

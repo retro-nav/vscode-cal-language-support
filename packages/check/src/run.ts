@@ -77,7 +77,7 @@ class Check {
     const { isNew, unneeded } = baseline.compare(found.findings.map(({ key }) => key));
     const fresh = found.findings.filter((_, i) => isNew[i]);
     this.report(fresh, found);
-    this.summarize(fresh, found, { accepted: found.findings.length - fresh.length, unneeded, project });
+    this.summarize(fresh, found, { accepted: found.findings.length - fresh.length, unneeded });
     if (found.failures.length) {
       return EXIT.notAble;
     }
@@ -163,7 +163,7 @@ class Check {
   private summarize(
     fresh: ReportedFinding[],
     { fileCount, failures, leftOut }: FoundInFiles,
-    { accepted, unneeded, project }: { accepted: number; unneeded: number; project: Project },
+    { accepted, unneeded }: { accepted: number; unneeded: number },
   ) {
     const { say } = this.surroundings;
     const count = (wanted: Severity) => fresh.filter(({ severity }) => severity === wanted).length;
@@ -180,9 +180,6 @@ class Check {
     }
     if (unneeded && !failures.length && this.order.from === undefined) {
       say(`${unneeded} accepted ones are not found any more: --update removes them from the baseline.\n`);
-    }
-    if (project.unnamedRules.length) {
-      say(`On, though cal-rules.json does not name them: ${project.unnamedRules.join(', ')}.\n`);
     }
   }
 }

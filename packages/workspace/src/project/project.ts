@@ -12,7 +12,6 @@ import {
   checkSettings,
   readBaseline,
   readRuleFile,
-  ruleCodes,
 } from '@cal/core';
 import { fileNamed } from '../files/named-file.ts';
 import { normalized } from '../files/paths.ts';
@@ -38,8 +37,6 @@ export interface Project {
   files: ProjectFiles | undefined;
   baselinePath: string;
   baseline: Baseline;
-  /** Rules that count although the rule file does not name them, as after an update. */
-  unnamedRules: string[];
 }
 
 /** The folder as the system knows it, and as paths are compared here. */
@@ -63,7 +60,6 @@ export function readProject(folder: string): Project {
     files: patterns.length ? new ProjectFiles(rulePath, patterns, [folder]) : undefined,
     baselinePath,
     baseline: readAccepted(folder, baselinePath),
-    unnamedRules: file ? ruleCodes.filter((code) => !Object.hasOwn(file.rules, code)) : [],
   };
 }
 

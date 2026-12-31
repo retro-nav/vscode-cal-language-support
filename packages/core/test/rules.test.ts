@@ -19,7 +19,6 @@ import {
   readRuleFile,
   reportedProblems,
   ruleCodes,
-  usualLimit,
 } from '../src/index.ts';
 import { MOST_GROWTH, growth } from './growth.ts';
 
@@ -157,15 +156,21 @@ test('F-RUL-2: only what is ours is judged, also a field of ours in the table of
 
 test('F-RUL-2: the file also says what else both sides have to know, and may explain itself', () => {
   expect(
-    read(`\ufeff// ours
-{
-  "$schema": "x", /* the numbers */ "numberRanges": ["50000..59999", " 70000 "],
-  "tests": { "numberRanges": ["90000"], "versionTags": ["HARTEST"] },
-  "encoding": "cp850", "completeWorkspace": true
-} // end`),
+    read(`\ufeff# ours
+numberRanges:
+  - 50000..59999 # Sales
+  - 70000
+tests:
+  numberRanges: [90000]
+  versionTags: [HARTEST, 1.00]
+encoding: cp850
+completeWorkspace: true
+rules:
+  # commit-in-loop: off
+`),
   ).toEqual({
-    numberRanges: ['50000..59999', ' 70000 '],
-    tests: { numberRanges: ['90000'], versionTags: ['HARTEST'] },
+    numberRanges: ['50000..59999', '70000'],
+    tests: { numberRanges: ['90000'], versionTags: ['HARTEST', '1.00'] },
     encoding: 'cp850',
     completeWorkspace: true,
     rules: {},
@@ -179,37 +184,37 @@ test.each<[string, string, RegExp]>([
   ['{ "rules": { "commit-in-loop": { "level": "error" } } }', '"level"', /severity, objectTypes, numberRanges/],
   ['{ "rules": { "ms:desing": "off" } }', '"ms:desing"', /no family 'ms:desing'.*ms:design/],
   ['{ "rules": { "ms": "off" } }', '"ms"', /no rule 'ms'/],
-  ['{ "rules": { "ms:design": "Off" } }', '"Off"', /"off", "error", "warning", "hint"/],
+  ['{ "rules": { "ms:design": "Off" } }', '"Off"', /off, error, warning, hint/],
   ['{ "rules": { "ms:design": { "limit": 3 } } }', '"limit"', /severity, objectTypes, numberRanges\./],
   ['{ "rules": { "commit-in-loop": { "limit": 3 } } }', '"limit"', /severity, objectTypes, numberRanges\./],
   ['{ "rules": { "complex-function": { "limit": 0 } } }', '0', /from 1 on/],
   ['{ "rules": { "complex-function": { "limit": 2.5 } } }', '2.5', /whole number/],
   ['{ "rules": { "complex-function": { "limit": "many" } } }', '"many"', /whole number/],
   ['{ "rules": { "complex-function": { "limits": 3 } } }', '"limits"', /numberRanges, limit/],
-  ['{ "rules": { "commit-in-loop": "Error" } }', '"Error"', /"off", "error", "warning", "hint"/],
-  ['{ "rules": { "commit-in-loop": { "severity": "off" } } }', '"off"', /"error", "warning", "hint"/],
-  ['{ "rules": { "commit-in-loop": false } }', 'false', /"off"/],
+  ['{ "rules": { "commit-in-loop": "Error" } }', '"Error"', /off, error, warning, hint/],
+  ['{ "rules": { "commit-in-loop": { "severity": "off" } } }', '"off"', /: error, warning, hint/],
+  ['{ "rules": { "commit-in-loop": false } }', 'false', /off/],
   ['{ "rules": { "commit-in-loop": { "numberRanges": ["5000.."] } } }', '"5000.."', /two with \.\./],
   ['{ "rules": { "commit-in-loop": { "numberRanges": [] } } }', '[]', /at least one/],
   ['{ "rules": { "commit-in-loop": { "objectTypes": ["Class"] } } }', '"Class"', /Codeunit/],
   ['{ "rules": { "commit-in-loop": "off", "commit-in-loop": "error" } }', '"commit-in-loop"', /twice/],
   ['{ "numberRanges": ["1", "60000..50000"] }', '"60000..50000"', /smaller one first/],
-  ['{ "numberRanges": [50000] }', '50000', /in quotes/],
+  ['{ "numberRanges": [true] }', 'true', /one number/],
   ['{ "numberRanges": "50000" }', '"50000"', /square brackets/],
   ['{ "tests": { "versionTags": ["a,b"] } }', '"a,b"', /without commas/],
-  ['{ "encoding": "850" }', '"850"', /"cp850"/],
+  ['{ "encoding": "850" }', '"850"', /cp850/],
   ['{ "completeWorkspace": "yes" }', '"yes"', /true or false/],
   ['{ "rule": {} }', '"rule"', /rules/],
-  ['[]', '[]', /braces/],
+  ['[]', '[]', /Names with values/],
   ['{ "languages": [] }', '[]', /no text lacks/],
   ['{ "languages": ["ENU", "enu"] }', '"enu"', /three capital letters/],
   ['{ "languages": ["ENU", "DEU", "ENU"] }', '"ENU"', /twice/],
   ['{ "languages": ["ENU", 1] }', '1', /three capital letters/],
   ['{ "languages": "ENU" }', '"ENU"', /square brackets/],
   ['{ "files": [] }', '[]', /every folder/],
-  ['{ "files": 1 }', '1', /in quotes/],
-  ['{ "files": ["Objects", 1] }', '1', /in quotes/],
-  ['{ "files": "Objects\\*.cal" }', '"Objects\\*.cal"', /between folders/],
+  ['{ "files": 1 }', '1', /folder or a pattern/],
+  ['{ "files": ["Objects", 1] }', '1', /folder or a pattern/],
+  ['{ "files": "Objects\\*.cal" }', '\\', /between folders/],
   ['{ "files": "Objects\\\\*.cal" }', '"Objects\\\\*.cal"', /Write \//],
   ['{ "files": "Objects\\nav" }', '"Objects\\nav"', /Write \//],
   ['{ "files": "../Objects" }', '"../Objects"', /outside/],
@@ -219,18 +224,28 @@ test.each<[string, string, RegExp]>([
   ['{ "files": "Objects**" }', '"Objects**"', /alone/],
   ['{ "files": "Objects/*.al" }', '"Objects/*.al"', /\.al are never/],
   ['{ "files": " " }', '" "', /folder or a pattern/],
-  ['', '', /missing/],
-  ['{ "rules": {', '{', /name in quotes/],
-  ['{ "encoding": cp850 }', 'cp850', /neither/],
-  ['{ "encoding": "cp850" "tests": {} }', '"', /',' or '}'/],
-  ['{ "encoding": "cp850", }', '}', /between ',' and '}'/],
-  ['{ "encoding" "cp850" }', '"', /':'/],
-  ['{ "encoding: 1 }', '"', /no end/],
-  ['{} {}', '{', /Nothing may follow/],
-  ['['.repeat(100_000), '[', /too deep/],
+  ['files:\n  - *.cal\n', '*.cal', /in quotes/],
+  ['completeWorkspace: yes', 'yes', /true or false/],
+  ['encoding:\n', 'encoding', /cp850/],
+  ['rules:\n  comit-in-loop: off\n', 'comit-in-loop', /no rule/],
+  ['a: 1\n---\nb: 2\n', '---\nb: 2\n', /Nothing may follow/],
+  [`encoding: ${'['.repeat(100_000)}${']'.repeat(100_000)}`, '[', /too deep/],
 ])('E3, F-RUL-2: a mistake is marked at its place: %.70s', (text, marked, message) => {
   expect(mistakesIn(text)).toEqual([[marked, expect.stringMatching(message)]]);
 });
+
+test.each(['', '{}', 'rules:', '# ours'])('F-RUL-2: nothing said is no mistake: "%s"', (text) => {
+  expect(read(text)).toEqual({ rules: {} });
+});
+
+test.each(['{ "rules": {', 'a: [1', 'a: "x', 'a: b: c'])(
+  'E3: broken YAML has one mark inside of the text: %s',
+  (text) => {
+    const marks = mistakesIn(text);
+    expect(marks).toHaveLength(1);
+    expect(marks[0][0]).not.toBe('');
+  },
+);
 
 test('E3: every mistake is found, and a file with one says nothing at all', () => {
   const text = '{ "encoding": "x", "rules": { "a": "off", "commit-in-loop": "b" } }';
@@ -295,35 +310,28 @@ test('Q-COR-4: signs in names of files mean themselves, and letters may be writt
   expect(new FilePattern('a.cal').fits(['abcal'])).toBe(false);
 });
 
-test('E4, F-RUL-3: a new file names every rule, and finds what an empty one finds', () => {
+test('E4, F-RUL-3: a new file holds nothing usual, and finds what an empty one finds', () => {
   const text = newRuleFile({});
-  expect(Object.keys(read(text).rules).sort()).toEqual([...ruleCodes].sort());
+  expect(text).toMatch(/^#.*\n$/);
   const all = codeunit(50000) + table(18, 1);
   expect(judged(all, settings(text))).toEqual(judged(all, settings('{}')));
-  for (const code of ruleCodes) {
-    const { look } = reportedProblems[code];
-    const limit = usualLimit(code);
-    expect(read(text).rules[code], code).toEqual({ severity: look, ...(limit && { limit }) });
-  }
 });
 
 test('E4, F-RUL-3: a new file keeps what is set now, and leaves out what nobody can read', () => {
-  const kept = { numberRanges: ['50000..59999'], versionTags: ['HAR"TEST'] };
-  const file = read(
-    newRuleFile({
-      encoding: 'cp852',
-      completeWorkspace: true,
-      numberRanges: ['50000..59999', '5..1', 7],
-      tests: { numberRanges: ['x'], versionTags: [...kept.versionTags, ' ', 'a,b'] },
-    }),
-  );
-  expect(file).toMatchObject({
+  const text = newRuleFile({
     encoding: 'cp852',
     completeWorkspace: true,
-    numberRanges: kept.numberRanges,
-    tests: { numberRanges: [], versionTags: kept.versionTags },
+    numberRanges: ['50000..59999', '5..1', 7],
+    tests: { numberRanges: ['x'], versionTags: ['HAR"TEST', ' ', 'a,b'] },
   });
-  expect(read(newRuleFile({ encoding: 'latin1', numberRanges: 'x' }))).toMatchObject({ encoding: 'auto' });
+  expect(read(text)).toEqual({
+    encoding: 'cp852',
+    completeWorkspace: true,
+    numberRanges: ['50000..59999'],
+    tests: { versionTags: ['HAR"TEST'] },
+    rules: {},
+  });
+  expect(newRuleFile({ encoding: 'latin1', numberRanges: 'x' })).toBe(newRuleFile({}));
 });
 
 test('F-RUL-2: the names and values of the file are those of the settings', () => {

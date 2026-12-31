@@ -22,7 +22,7 @@ function makeProject(scene: Scene): { project: string; user: string } {
   cpSync('tools/recorder/harbour', join(project, 'Objects'), { recursive: true });
   cpSync('tools/recorder/settings.json', join(user, 'User/settings.json'));
   if (scene.ruleFile) {
-    writeFileSync(join(project, 'cal-rules.json'), scene.ruleFile);
+    writeFileSync(join(project, 'cal-rules.yaml'), scene.ruleFile);
   }
   return { project, user };
 }

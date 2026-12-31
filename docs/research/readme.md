@@ -23,7 +23,7 @@ Read on 2026-12-31: ShellCheck, Ruff, Biome, SQLFluff, LuaLS, rust-analyzer, Go,
 | ShellCheck and SQLFluff show what the checker prints, near the top | shows a real run of `cal-check` on the harbour |
 | ShellCheck and Ruff have a step for the build server, ready to copy; Biome has the command for it | has the step for GitHub, and links to the others |
 | Many open with a picture: SQLFluff and Biome a banner, PHPStan and rust-analyzer a logo, ShellCheck a terminal. Ruff shows a chart of its speed | opens with a banner: the logo, the name, and both products in one line |
-| Ruff shows its configuration file | shows a short `cal-rules.json`, shared by both |
+| Ruff shows its configuration file | shows a short `cal-rules.yaml`, shared by both, and a table of what it can say |
 | Terraform (4,200 words) and ShellCheck (2,600) hold the whole manual | keeps options and reports in [cal-check](../cal-check.md) |
 
 ## The logo

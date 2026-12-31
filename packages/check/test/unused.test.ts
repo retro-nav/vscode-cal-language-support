@@ -18,7 +18,7 @@ const caller = (code = CALL) =>
 const FILES = {
   'a.txt': caller(),
   'b.txt': codeunit(50001, '', 'Moor'),
-  'cal-rules.json': '{}',
+  'cal-rules.yaml': '{}',
 };
 const places = (output: string) => output.match(/^\S+ \w+ \S+(?=:)/gm) ?? [];
 
@@ -54,7 +54,7 @@ test('RES-030, G2: a change between unnamed and only named is nothing new', asyn
 
 test('F-RUL-2, G8: rules that are off find nothing, and what is not ours is searched but not reported', async () => {
   const opened = projectWith(FILES);
-  opened.write('cal-rules.json', '{ "numberRanges": ["50001"] }');
+  opened.write('cal-rules.yaml', '{ "numberRanges": ["50001"] }');
   expect((await opened.check()).output).toBe('');
   opened.write('a.txt', caller(''));
   expect(places((await opened.check()).output)).toEqual([
@@ -62,7 +62,7 @@ test('F-RUL-2, G8: rules that are off find nothing, and what is not ours is sear
     'b.txt:5:15: hint unused-function',
   ]);
   opened.write(
-    'cal-rules.json',
+    'cal-rules.yaml',
     '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
   );
   expect(places((await opened.check()).output)).toEqual(['a.txt:7:7: hint unused-variable']);

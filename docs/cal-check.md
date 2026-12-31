@@ -6,7 +6,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 ## Start
 
-1. Run **C/AL: Project Settings…** in VS Code. It writes `cal-rules.json` into the root of the project, and shows in a list what can be set: where the C/AL files are, which numbers are yours, the code page, and every rule. What you choose is saved in the file, and `cal-check` reads the same file, so commit it. Without this file only errors are reported.
+1. Run **C/AL: Project Settings…** in VS Code. It writes `cal-rules.yaml` into the root of the project, and shows in a list what can be set: where the C/AL files are, which numbers are yours, the code page, and every rule. What you choose is saved in the file, and `cal-check` reads the same file, so commit it. Without this file only errors are reported.
 2. Accept what the project has today, so that only new findings count, and commit `cal-baseline.json`, [the baseline](#the-baseline):
 
    ```
@@ -17,7 +17,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 ## The baseline
 
-`cal-baseline.json` is the list of findings that your project accepts. With old code there may be thousands; nobody repairs them all at once. What is in the list fails no build and is not marked in the editor, so what you do see is new. It stands beside `cal-rules.json` and belongs in Git.
+`cal-baseline.json` is the list of findings that your project accepts. With old code there may be thousands; nobody repairs them all at once. What is in the list fails no build and is not marked in the editor, so what you do see is new. It stands beside `cal-rules.yaml` and belongs in Git.
 
 **Create it** once, after you have chosen the rules: a rule that is off needs no accepted findings.
 
@@ -55,7 +55,7 @@ A finding is known by its object, its function, its rule and its code, not by it
 | :-: | --- |
 | 0 | nothing new that is as serious as `--fail-on` says |
 | 1 | something new that is |
-| 2 | not able to check: a mistake in `cal-rules.json`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
+| 2 | not able to check: a mistake in `cal-rules.yaml`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
 
 ## Options
 

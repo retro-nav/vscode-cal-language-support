@@ -68,7 +68,7 @@ About 280 rules were read: all 93 of [CodeCop](https://learn.microsoft.com/en-us
 | a function that calls itself | 1 |
 | an `IF` without `ELSE` that only leaves: `EXIT`, `ERROR`, `BREAK`, `FIELDERROR`, `CurrReport.SKIP` and their like | nothing for the `IF` |
 
-- **The limit is an option,** the first that a rule has: `"complex-function": { "limit": 20 }`. More than that is found; without it the limit is 15. It is a whole number from 1 on. A limit on a rule that has none is a mistake, and so is one on a family.
+- **The limit is an option,** the first that a rule has: `complex-function: { limit: 20 }`. More than that is found; without it the limit is 15. It is a whole number from 1 on. A limit on a rule that has none is a mistake, and so is one on a family.
 - **The message names both numbers,** the baseline neither: a function that was accepted stays accepted when it grows. To see it again, take its entry out.
 - **Functions that call each other in a circle** add nothing: one file does not show it.
 
@@ -87,20 +87,19 @@ Where the C/AL guidelines and CodeCop disagree, C/AL wins: AA0008 wants empty pa
 
 ## Families
 
-```jsonc
-{
-  "rules": {
-    "ms:readability": "off",
-    "nested-with": "warning",
-    "cal:transactions": { "severity": "error", "objectTypes": ["Codeunit"] }
-  }
-}
+```yaml
+rules:
+  ms:readability: off
+  nested-with: warning
+  cal:transactions:
+    severity: error
+    objectTypes: [Codeunit]
 ```
 
 1. **A family stands in `rules` like a rule,** and takes the same values. What a rule says for itself counts before what its family says, wherever the two stand in the file; what it leaves open, its family decides. A rule that says anything but `off` is on, also when its family is off.
 2. **A name with a colon that is no family is a mistake,** marked like an unknown rule.
 3. **A family says nothing about how serious a rule is** unless the file does. An empty file means what it meant before.
-4. **The action that writes the file** groups the rules by family, with a comment on where each comes from.
+4. **The list that changes the file** groups the rules by family, and says where each family comes from.
 5. **Reports name the family** where the format has a place for it, such as tags in SARIF. The code of a rule stays as it is, so no baseline changes.
 
 The 19 rules that exist get their families too:
@@ -121,16 +120,16 @@ The 19 rules that exist get their families too:
 
 1. **What is certain:** *after a write* means on every way through the function. A write in one branch of an `IF` counts only for what follows in that branch. A write in another function is not seen: the message claims nothing about it.
 2. **Temporary records** are no transaction. If nobody can tell whether a record is temporary, such as a `VAR` parameter, nothing is said (SEM-100).
-3. **An update brings findings.** A project that has a rule file gets the new rules with a new version, because every rule is on unless the file says otherwise. All rules about style begin as hints, and `cal-check` fails only from *warning* on. The six new warnings can turn a green build red: `cal-check` names the rules that the file does not mention, and the release notes list them.
+3. **An update brings findings.** A project that has a rule file gets the new rules with a new version, because every rule is on unless the file says otherwise. All rules about style begin as hints, and `cal-check` fails only from *warning* on. The six new warnings can turn a green build red, so the release notes list them.
 4. **Test code:** `text-not-translatable`, `write-in-try-function` and `question-in-transaction` are silent there (OBJ-066).
 5. **Everything else is as before:** ranges, baseline, `// cal-off`, reports, and the same findings in the editor and on the command line.
 
 ### Changing the file from a list
 
-The command *Project Settings* (F-RUL-10) lists what `cal-rules.json` holds and changes it. Lists of VS Code, no page of our own. [Why, and for whom](../docs/research/settings.md).
+The command *Project Settings* (F-RUL-10) lists what `cal-rules.yaml` holds and changes it. Lists of VS Code, no page of our own. [Why, and for whom](../docs/research/settings.md).
 
 1. The file is the only place where a value stands: nothing is copied to or from the settings of VS Code, whose pages say that the file counts first.
-2. Only the value changes; comments, order and the other lines stay. A change that would delete a comment, because one stands inside the value, is refused with a way to the file. The change can be undone, and is saved at once.
+2. Only the value changes; comments, order, quotes and blank lines stay, and blanks inside of a line may become uniform. A change that would delete a comment, because one stands inside or above what goes, is refused with a way to the file. The change can be undone, and is saved at once.
 3. What cannot stand in the file is refused while typing. A folder without C/AL can: it is marked in the file, as when somebody writes it there. What the file leaves out, and the settings of VS Code have, is shown as theirs, since `cal-check` does not see it. A file with a mistake is opened at the mistake, and not changed.
 4. A family changes the lines of its rules too, or its own line would do nothing. A new severity keeps the limits of a rule; `off` removes them.
 5. The settings page of VS Code has three groups: *Project*, whose settings the file overrules, *In the Code* and *Problems*. Who changes one of the first group changes the file too, if there is one, and a message says so; only the window in front writes, because a change of the user's settings reaches every window, also those of other projects. The page does not show what the file says: for that the extension would have to write into the settings of everybody who opens the project. The list leads back to the page for what only one person sees.

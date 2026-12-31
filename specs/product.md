@@ -169,14 +169,14 @@ An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing ab
 | --- | --- | :-: | :-: |
 | **F-RUL-1** | Without the project's rule file no rule runs, and everything else works in full | P1 | 5 |
 | **F-RUL-2** | One file for editor and build server: rules on and off, severity, options, object types and number ranges. Where it exists, every rule is on unless it says otherwise | P1 | 5 |
-| **F-RUL-3** | The first use of the project settings (F-RUL-10) writes that file with every rule in it, after asking | P2 | 5 |
+| **F-RUL-3** | The first use of the project settings (F-RUL-10) writes that file, after asking, with what is set now and differs from the usual | P2 | 5 |
 | **F-RUL-4** | A baseline accepts what is found today, survives moved lines and files, loses what was repaired with an update, and grows only on a separate request | P1 | 5 |
 | **F-RUL-5** | A program on the command line checks the project and says by its exit code: clean, new findings, or not able to check | P1 | 5 |
 | **F-RUL-6** | Reports that GitHub, GitLab and Azure DevOps show themselves | P1 | 5 |
 | **F-RUL-7** | Rule sets after CodeCop, Microsoft's C/AL guidelines and others, each rule with its source and its count in CRONUS | P1 | 7 |
 | **F-RUL-8** | A command checks the whole project in the editor, shows what is new among the problems, and offers to update the baseline or to accept what is new | P2 | 5 |
 | **F-RUL-9** | The rule file can name a version, `rulesUpTo`: rules that are newer are listed, but do not count. For a project where the editor is newer than the build server | P3 | later |
-| **F-RUL-10** | A command shows the project's settings and rules in a searchable list with their values, and changes them from choices, with mistakes told while typing. It writes `cal-rules.json`, keeps its comments, and saves it. Linked from the open file and from the light bulb of a finding. A setting of VS Code that the file has too is written into the file when it is changed | P2 | 7 |
+| **F-RUL-10** | A command shows the project's settings and rules in a searchable list with their values, and changes them from choices, with mistakes told while typing. It writes `cal-rules.yaml`, keeps its comments, and saves it. Linked from the open file and from the light bulb of a finding. A setting of VS Code that the file has too is written into the file when it is changed | P2 | 7 |
 | **F-RUL-11** | A comment `// cal-ignore-rule <rule-name>` in the code switches this rule off for the next line with code, in the editor and in `cal-check`. Several rules with commas; a reason behind a colon is welcome. A name that is no such rule is marked, and so is a comment that hides nothing any more | P2 | 7 |
 
 ## Interfaces
@@ -203,7 +203,7 @@ An optional layer ([ADR 0006](../docs/decisions/0006-code-rules.md)): nothing ab
 | **Q-OPS-1** | One universal `.vsix`, no other prerequisite, works offline |
 | **Q-OPS-2** | No telemetry. Source code never leaves the machine |
 | **Q-OPS-3** | All development in Docker ([ADR 0003](../docs/decisions/0003-docker-only-toolchain.md)) |
-| **Q-OPS-4** | `core` has no dependency on VS Code, LSP or Node |
+| **Q-OPS-4** | `core` has no dependency on VS Code, LSP or Node. Its only package is `yaml`, which has none itself |
 | **Q-USE-1** | Every hint, lens and warning can be switched off separately. Defaults are quiet |
 
 The numbers in Q-PER are targets. What has been measured is in the [status](../docs/status.md#measured).

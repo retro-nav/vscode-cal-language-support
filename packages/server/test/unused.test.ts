@@ -37,7 +37,7 @@ ${code}    END;
 `);
 const CALL = '      Harbour.Moor;\n';
 const FILES = {
-  'cal-rules.json': '{ "rules": { "unused-object": "off" } }',
+  'cal-rules.yaml': '{ "rules": { "unused-object": "off" } }',
   'a.cal': codeunit(50000, 'Start', CALL, '    [External]\n'),
   'b.cal': codeunit(50001, 'Moor'),
 };
@@ -115,7 +115,7 @@ test('RES-030, G7: what nothing uses comes after the check, faded, and only that
   const [finding] = shown('b.cal').filter(({ code }) => code === 'unused-function');
   expect(finding).toMatchObject({ severity: 3, tags: [1], message: "Nothing in this project uses function 'Moor'." });
   expect(unused('a.cal')).toEqual([]); // extensions may call it (DCL-027)
-  await save('cal-rules.json', '{ "rules": { "unused-function": "warning" } }');
+  await save('cal-rules.yaml', '{ "rules": { "unused-function": "warning" } }');
   await expect.poll(() => unused('b.cal')).toEqual([]);
   await check();
   await expect
@@ -129,7 +129,7 @@ test('RES-030, G7: what nothing uses comes after the check, faded, and only that
 test('G8: without a rule that asks for it nothing is searched', async () => {
   await start({
     ...WITHOUT_CALL,
-    'cal-rules.json': '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
+    'cal-rules.yaml': '{ "rules": { "unused-object": "off", "unused-field": "off", "unused-function": "off" } }',
   });
   expect(await check()).toMatchObject({ isSearchingUnused: false });
 });
@@ -229,7 +229,7 @@ test('SEM-100: in an open document the unused function is marked, and not a used
 test('Q-COR-5: accepted unused code is unneeded when its rules are off, as on the build server', async () => {
   await start(WITHOUT_CALL);
   await change('accept', (await check()).check);
-  await save('cal-rules.json', OFF);
+  await save('cal-rules.yaml', OFF);
   expect(await check()).toMatchObject({ unneeded: 1, isSearchingUnused: false });
 });
 
@@ -280,7 +280,7 @@ test('RES-030: it is there when its file is opened, and once', async () => {
 
 test('F-USE-1, G4: the list has everything, with the reason to keep it, also without a rule file', async () => {
   await start(WITHOUT_CALL);
-  rmSync(join(folder, 'cal-rules.json'));
+  rmSync(join(folder, 'cal-rules.yaml'));
   await editor.sendNotification('workspace/didChangeConfiguration', {
     settings: { cal: { numberRanges: ['50001'] } },
   });
@@ -345,7 +345,7 @@ test('RES-030: who has checked is told when the search cannot be finished', asyn
   await start({
     ...WITHOUT_CALL,
     ...MANY,
-    'cal-rules.json': '{ "files": ["*.cal", "sub/*.cal"] }',
+    'cal-rules.yaml': '{ "files": ["*.cal", "sub/*.cal"] }',
     'sub/s.cal': codeunit(50009, 'Last'),
   });
   await check();

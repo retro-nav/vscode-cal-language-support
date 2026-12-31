@@ -20,9 +20,9 @@ function importsOf(name: string): string[] {
   return [...new Set(imported)].sort();
 }
 
-test('Q-OPS-4: the core imports only its own files and the catalog', () => {
+test('Q-OPS-4: the core imports only its own files, the catalog, and the reader of YAML', () => {
   // That it uses nothing of Node without an import, `typecheck` shows: packages/core/tsconfig.json knows no types of Node.
-  expect(importsOf('core').filter((module) => !/^(?:\.\.\/)+catalog\/[\w-]+\.json$/.test(module))).toEqual([]);
+  expect(importsOf('core').filter((module) => !/^(?:\.\.\/)+catalog\/[\w-]+\.json$/.test(module))).toEqual(['yaml']);
 });
 
 test('ADR 0006: what belongs to the language knows nothing of the rules, which only a project asks for', () => {

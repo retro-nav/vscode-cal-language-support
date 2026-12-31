@@ -8,7 +8,7 @@ import { ask } from './server.ts';
 /** Of the editor and of the rule file. */
 const SHARED_SETTINGS = ['cal.encoding', 'cal.numberRanges', 'cal.completeWorkspace', 'cal.tests'];
 const OPEN = 'Open the File';
-const CREATE = 'Create cal-rules.json';
+const CREATE = 'Create cal-rules.yaml';
 const WHY =
   'The file stands in the root of the project and holds its settings for everybody, and for cal-check on the build server. As soon as it exists, all code rules are on; each can be switched off. For old code, "C/AL: Check the Whole Project" can accept what is found today, so that only new findings are shown.';
 
@@ -29,7 +29,7 @@ interface List<Item extends vscode.QuickPickItem> {
 }
 const OPEN_FILE: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('go-to-file'), tooltip: 'Open the file' };
 
-/** Shows and changes `cal-rules.json` from lists (F-RUL-10). The light bulb gives the name of a rule, and only that one is shown; the button above a rule file gives that file. */
+/** Shows and changes `cal-rules.yaml` from lists (F-RUL-10). The light bulb gives the name of a rule, and only that one is shown; the button above a rule file gives that file. */
 export async function projectSettings(client: LanguageClient, given?: unknown) {
   const uri = given instanceof vscode.Uri ? given : await ruleFile(client);
   if (!uri) {
@@ -76,7 +76,7 @@ async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined>
   }
   void vscode.window.showWarningMessage(
     created
-      ? `${vscode.workspace.asRelativePath(vscode.Uri.parse(created.uri))} is there, but does not count: its name has to be cal-rules.json, in small letters.`
+      ? `${vscode.workspace.asRelativePath(vscode.Uri.parse(created.uri))} is there, but does not count: its name has to be cal-rules.yaml, in small letters.`
       : 'The file can only be created in a folder on this computer.',
   );
   return undefined;
@@ -122,7 +122,7 @@ class SettingsEditor {
       if (await this.write(setting, value)) {
         void vscode.window
           .showInformationMessage(
-            `Also written into cal-rules.json, for everybody in the project: ${setting.title}: ${value || 'not set'}`,
+            `Also written into cal-rules.yaml, for everybody in the project: ${setting.title}: ${value || 'not set'}`,
             OPEN,
           )
           .then((chosen) => chosen && this.showFile());

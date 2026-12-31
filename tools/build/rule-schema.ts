@@ -1,5 +1,5 @@
-// Writes the schema with which VS Code completes and explains `cal-rules.json`. It accepts everything on purpose: what is wrong, the
-// language server marks, with the same code as the build server. Broken JSON and doubled names VS Code marks by itself, with or without a schema.
+// Writes the schema with which the YAML extension of Red Hat, where somebody has it, completes and explains `cal-rules.yaml`. It accepts
+// everything on purpose: what is wrong, our language server marks, with the same code as the build server.
 import { writeFileSync } from 'node:fs';
 import { ENCODINGS, type RuleFile } from '../../packages/core/src/features/rules/rule-file.ts';
 import {
@@ -27,9 +27,7 @@ const versionTags = 'Tags in `Version List` that mark your own test code. The ta
 const limits = {
   severity: offered(SEVERITIES, 'How serious a finding is.'),
   objectTypes: listOf(offered(OBJECT_TYPES), 'The rule counts only in objects of these types.'),
-  numberRanges: numberRanges(
-    'The rule counts only in objects and fields with these numbers, such as `"50000..59999"`.',
-  ),
+  numberRanges: numberRanges('The rule counts only in objects and fields with these numbers, such as `50000..59999`.'),
 };
 
 const limit = { markdownDescription: 'More than this is found: a whole number from 1 on.' };
@@ -45,17 +43,17 @@ const schema = {
   properties: {
     files: {
       markdownDescription:
-        'Where the C/AL files are, from the folder of this file on: `"Objects"` means all that is in it, `"Objects/*.cal"` only the files of that folder, `"Objects/**/*.cal"` those of its subfolders too. Without this, every folder is searched for `.cal`, `.txt` and `.nav`.',
+        'Where the C/AL files are, from the folder of this file on: `Objects` means all that is in it, `Objects/*.cal` only the files of that folder, `Objects/**/*.cal` those of its subfolders too. Without this, every folder is searched for `.cal`, `.txt` and `.nav`.',
       defaultSnippets: [{ body: ['${1:Objects}/**/*.cal'] }],
       items: { defaultSnippets: [{ body: '${1:Objects}/**/*.cal' }] },
     },
     numberRanges: numberRanges(
-      'The numbers of your own objects and fields, such as `"50000..99999"`. Rules judge nothing else. Empty: everything is yours.',
+      'The numbers of your own objects and fields, such as `50000..99999`. Rules judge nothing else. Empty: everything is yours.',
     ),
     tests: {
       description: 'Your own test code, beside what is recognised anyway. Some rules do not count there.',
       properties: {
-        numberRanges: numberRanges('The numbers of your own test code, such as `"90000..90999"`.'),
+        numberRanges: numberRanges('The numbers of your own test code, such as `90000..90999`.'),
         versionTags: listOf({}, versionTags),
       },
     },
@@ -66,7 +64,7 @@ const schema = {
     ),
     languages: listOf(
       { defaultSnippets: [{ body: '${1:ENU}' }] },
-      'Languages that every text and caption should have, such as `["ENU", "DEU"]`. Without this, no translation is missed.',
+      'Languages that every text and caption should have, such as `[ENU, DEU]`. Without this, no translation is missed.',
     ),
     rules: {
       description: 'What is different from the usual, rule by rule.',

@@ -36,9 +36,42 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ## Agree on rules in your team
 
-39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.json`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb, or allow one exception with a comment above the line: `// cal-ignore-rule commit-in-loop`.
+39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.yaml`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb, or allow one exception with a comment above the line: `// cal-ignore-rule commit-in-loop`.
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](images/rules.gif)
+
+### What `cal-rules.yaml` can say
+
+Write only what differs from the usual. Everything is optional, and an empty file already switches all rules on:
+
+```yaml
+files:
+  - Objects/**/*.cal
+numberRanges:
+  - 50000..99999
+languages: [ENU, DEU]
+
+rules:
+  text-too-long: error
+  commit-in-loop: off # our jobs restart where they stopped
+  ms:readability: off
+  complex-function:
+    severity: warning
+    limit: 25
+    objectTypes: [Codeunit]
+```
+
+| Name | Says | Without it |
+| --- | --- | --- |
+| `files` | where the C/AL files are: folders or patterns, from the folder of this file on | every folder is searched |
+| `numberRanges` | which objects and fields are yours; rules judge nothing else | everything is yours |
+| `encoding` | the code page of the exports, such as `cp850` | `auto`: tells Unicode, 850 and 1252 apart |
+| `languages` | which languages every text and caption should have | translations are not checked |
+| `completeWorkspace` | `true`: the whole database is here, so hover says of other objects that they do not exist | `false` |
+| `tests` | which test code is yours, by `numberRanges` or `versionTags`; some rules do not count there | only what is recognised anyway |
+| `rules` | what is different for a [rule or a family of rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) | every rule is on, as serious as usual |
+
+A rule or family is `off`, `hint`, `warning` or `error`, or has lines of its own with any of `severity`, `objectTypes` and `numberRanges`; `complex-function` also takes `limit`. What a rule says for itself counts before its family. A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
 ## Start with old code
 
@@ -52,7 +85,7 @@ Thousands of old findings? Accept them once, and see only new ones:
 
 ## Check every change on the build server
 
-`cal-check` is the same check without an editor, as a container for GitHub Actions, GitLab and Azure DevOps. It reads the same `cal-rules.json`, and fails the build when a change brings a new mistake:
+`cal-check` is the same check without an editor, as a container for GitHub Actions, GitLab and Azure DevOps. It reads the same `cal-rules.yaml`, and fails the build when a change brings a new mistake:
 
 ```
 Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.

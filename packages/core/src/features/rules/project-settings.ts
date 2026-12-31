@@ -1,8 +1,9 @@
 import { applyEdits } from '../../document/document.ts';
 import type { Edit } from '../../document/rereading.ts';
 import type { JsonMistake } from '../json/json-checker.ts';
-import { type JsonValue, changeJson, losesComment } from '../json/json-edit.ts';
-import { type JsonNode, readJson } from '../json/json-tree.ts';
+import type { JsonNode } from '../json/json-tree.ts';
+import { type YamlChange, type YamlValue, changeYaml, losesComment } from '../yaml/yaml-edit.ts';
+import { readYaml } from '../yaml/yaml-tree.ts';
 import {
   type RuleCode,
   type Severity,
@@ -267,59 +268,58 @@ export function changeSetting(
   if (value.trim() === setting.written) {
     return { edits: [] };
   }
-  const edits = editsFor(text, setting, value.trim()).sort((a, b) => b.start - a.start); // as `applyEdits` wants them
+  const edits = changeYaml(text, changesFor(text, setting, value.trim()));
   if (!edits.length) {
     return { mistake: 'The family of this rule says so: change its line in the file.' };
   }
-  if (losesComment(text, edits)) {
-    return { mistake: 'A comment stands in there and would be lost: make this change in the file.' };
+  const after = applyEdits(text, edits);
+  if (losesComment(text, after)) {
+    return { mistake: 'A comment belongs to this and would be lost: make this change in the file.' };
   }
-  const changed = readRuleFile(applyEdits(text, edits));
+  const changed = readRuleFile(after);
   return 'mistakes' in changed ? { mistake: changed.mistakes[0].message } : { edits };
 }
 
-function editsFor(text: string, { path, input }: ProjectSetting, value: string): Edit[] {
+function changesFor(text: string, { path, input }: ProjectSetting, value: string): YamlChange[] {
   const [section, name, limit] = path;
+  const wanted = value === '' ? undefined : yamlOf(value, path, input);
   if (section !== 'rules') {
-    return changeJson(text, path, value === '' ? undefined : jsonOf(value, path, input));
+    return [{ path, value: wanted }];
   }
   if (isRuleFamily(name)) {
-    return familyEdits(text, name, value);
+    return familyChanges(text, name, value);
   }
   const written = writtenRules(text).get(name);
   if (!limit) {
-    // What else is said about the rule stays, unless it is switched off.
-    return changeJson(text, written?.is === 'object' && value !== 'off' ? [...path, 'severity'] : path, value);
+    return [severityChange(name, written, value)];
   }
-  const wanted = value === '' ? undefined : jsonOf(value, path, input);
   return written?.is === 'text' && wanted !== undefined
-    ? changeJson(text, [section, name], { severity: written.value, [limit]: wanted })
-    : changeJson(text, path, wanted);
+    ? [{ path: [section, name], value: { severity: written.value, [limit]: wanted } }]
+    : [{ path, value: wanted }];
 }
+
+/** What else is said about the rule or family stays, unless it is switched off. */
+const severityChange = (name: string, written: JsonNode | undefined, value: string): YamlChange => ({
+  path: ['rules', name, ...(written?.is === 'object' && value !== 'off' ? ['severity'] : [])],
+  value,
+});
 
 /** What stands in the file about each rule and family. */
 function writtenRules(text: string): Map<string, JsonNode> {
-  const root = readJson(text);
+  const root = readYaml(text);
   const rules = root.is === 'object' ? root.members.find(({ key }) => key.value === 'rules')?.value : undefined;
   return new Map(rules?.is === 'object' ? rules.members.map(({ key, value }) => [key.value, value]) : []);
 }
 
 /** A rule with a line of its own does not listen to its family, so that line changes too. */
-function familyEdits(text: string, family: RuleFamily, value: string): Edit[] {
+function familyChanges(text: string, family: RuleFamily, value: string): YamlChange[] {
   const written = writtenRules(text);
   const named = rulesOf(family).filter((code) => written.has(code));
   const isFamilyNeeded = named.length < rulesOf(family).length || written.has(family);
-  return [...(isFamilyNeeded ? [family] : []), ...named].flatMap((name) => {
-    const path = ['rules', name];
-    return changeJson(
-      text,
-      written.get(name)?.is === 'object' && value !== 'off' ? [...path, 'severity'] : path,
-      value,
-    );
-  });
+  return [...(isFamilyNeeded ? [family] : []), ...named].map((name) => severityChange(name, written.get(name), value));
 }
 
-function jsonOf(value: string, path: readonly string[], { is }: SettingInput): JsonValue {
+function yamlOf(value: string, path: readonly string[], { is }: SettingInput): YamlValue {
   if (is === 'number') {
     return /^\d+$/.test(value) ? Number(value) : value; // the reader of the file says what is wrong with it
   }

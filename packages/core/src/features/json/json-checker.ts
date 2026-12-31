@@ -11,9 +11,9 @@ export class JsonChecker {
   readonly mistakes: JsonMistake[] = [];
 
   /** Undefined when there is any mistake: half of a file would be a guess. */
-  check<Content>(text: string, read: (root: JsonNode) => Content): Content | undefined {
+  check<Content>(text: string, read: (root: JsonNode) => Content, parse = readJson): Content | undefined {
     try {
-      const content = read(readJson(text));
+      const content = read(parse(text));
       return this.mistakes.length ? undefined : content;
     } catch (error) {
       if (!(error instanceof JsonError)) {
@@ -37,7 +37,7 @@ export class JsonChecker {
 
   protected eachMember(node: JsonNode, use: (name: string, value: JsonNode, key: JsonNode) => void) {
     if (node.is !== 'object') {
-      this.mistake(node, 'Write an object in braces.');
+      this.mistake(node, 'Names with values belong here.');
       return;
     }
     const seen = new Set<string>();

@@ -93,7 +93,7 @@ const project = makeTemporaryFolder();
 for (const folder of process.argv.slice(2).map((name) => resolve(name))) {
   cpSync(folder, join(project, basename(folder)), { recursive: true });
 }
-writeFileSync(join(project, 'cal-rules.json'), '{ "languages": ["ENU", "DEU"] }');
+writeFileSync(join(project, 'cal-rules.yaml'), '{ "languages": ["ENU", "DEU"] }');
 const reported = await onCommandLine(project);
 const shown = await inEditor(project);
 removeFolder(project);

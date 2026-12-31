@@ -73,7 +73,7 @@ function wordsFor(summary: CheckSummary): string {
     isOutdated && 'Files changed meanwhile, so check again.',
     hasUnsaved() && 'Only saved files are checked, and some are not saved.',
     isSearchingUnused && 'Code that nothing uses is still searched for, and appears later.',
-    !hasRules && 'No code rule counts without cal-rules.json.',
+    !hasRules && 'No code rule counts without cal-rules.yaml.',
   ]
     .filter(Boolean)
     .join(' ');
@@ -91,7 +91,7 @@ function choicesFor(summary: CheckSummary): string[] {
 
 const hasUnsaved = () =>
   vscode.workspace.textDocuments.some(
-    ({ isDirty, languageId }) => isDirty && ['cal', 'json', 'jsonc'].includes(languageId),
+    ({ isDirty, languageId }) => isDirty && ['cal', 'json', 'yaml'].includes(languageId),
   );
 
 async function changeBaseline(client: LanguageClient, wanted: { change: 'accept' | 'update'; check: number }) {

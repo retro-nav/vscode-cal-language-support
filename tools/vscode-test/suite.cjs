@@ -410,8 +410,8 @@ const tests = {
     const found = await vscode.commands.executeCommand('vscode.executeWorkspaceSymbolProvider', 't50003');
     assert.equal(found[0].name, 'Table 50003 Owner');
   },
-  async 'E3, F-RUL-10: a rule is changed from the list, names are completed in the rule file, and a mistake is marked once'() {
-    const uri = file('cal-rules.json');
+  async 'E3, F-RUL-10: a rule is changed from the list, and a mistake in the rule file is marked once'() {
+    const uri = file('cal-rules.yaml');
     const source = fs
       .readFileSync(file('else.cal').fsPath, 'latin1')
       .replace('w := 1;', "MESSAGE('%1');")
@@ -424,24 +424,19 @@ const tests = {
       await until('the errors', () => codes().length);
       assert.ok(!codes().includes('placeholder-without-value'));
       // The command asks before it writes the first file, and VS Code shows no such question in tests.
-      fs.writeFileSync(uri.fsPath, '{\n  // ours\n  "rules": { "commit-in-loop": "warning" }\n}\n');
+      fs.writeFileSync(uri.fsPath, '# ours\nrules:\n  commit-in-loop: warning\n');
       void vscode.commands.executeCommand('cal.projectSettings', 'commit-in-loop');
       await until('the rule in the file', async () => {
         await vscode.commands.executeCommand('workbench.action.quickOpenSelectPrevious'); // from `warning` to `hint`
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
-        return fs.readFileSync(uri.fsPath, 'utf8') === '{\n  // ours\n  "rules": { "commit-in-loop": "hint" }\n}\n';
+        return fs.readFileSync(uri.fsPath, 'utf8') === '# ours\nrules:\n  commit-in-loop: hint\n';
       });
       const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
       assert.equal(editor.document.uri.toString(), uri.toString());
-      assert.equal(editor.document.languageId, 'jsonc');
+      assert.equal(editor.document.languageId, 'yaml');
       await until('the rule counts', () => codes().includes('placeholder-without-value'));
       const text = editor.document.getText();
-      const at = editor.document.positionAt(text.indexOf('"commit-in-loop": "hint"') + 1);
-      const list = await until('completion', async () => {
-        const { items } = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', uri, at);
-        return items.length && items.map(({ label }) => label.label ?? label);
-      });
-      assert.ok(list.includes('commit-in-loop') || list.includes('"commit-in-loop"'), list.join());
+      const at = editor.document.positionAt(text.indexOf('commit-in-loop: hint'));
       assert.deepEqual(vscode.languages.getDiagnostics(uri), []);
       const word = new vscode.Range(at, at.translate(0, 'commit-in-loop'.length));
       await editor.edit((edit) => edit.replace(word, 'comit-in-loop'));
@@ -455,7 +450,7 @@ const tests = {
         vscode.languages.getDiagnostics(uri).map(({ message }) => message),
         ["There is no rule 'comit-in-loop'."],
       );
-      assert.equal(editor.document.getText(marks[0].range), '"comit-in-loop"');
+      assert.equal(editor.document.getText(marks[0].range), 'comit-in-loop');
       await until('no rule counts', () => !codes().includes('placeholder-without-value'));
     } finally {
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
@@ -465,26 +460,21 @@ const tests = {
     }
   },
   async 'F-RUL-10: what is changed on the settings page is written into the rule file, and other settings are not'() {
-    const uri = file('cal-rules.json');
+    const uri = file('cal-rules.yaml');
     const settings = vscode.workspace.getConfiguration('cal');
     const target = vscode.ConfigurationTarget.Workspace;
     const holds = (text) => until(text, () => fs.readFileSync(uri.fsPath, 'utf8') === text);
     try {
-      const first = '{\n  // ours\n  "numberRanges": ["50000..50010"]\n}\n';
+      const first = '# ours\nnumberRanges: [50000..50010]\n';
       fs.writeFileSync(uri.fsPath, first);
       // VS Code may still hold the text of the file that an earlier test has deleted.
       await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
       await until('the window in front', () => vscode.window.state.focused);
       await settings.update('numberRanges', ['50000..59999', '70000'], target);
-      await holds('{\n  // ours\n  "numberRanges": ["50000..59999", "70000"]\n}\n');
+      await holds('# ours\nnumberRanges: [50000..59999, "70000"]\n');
       await settings.update('hints.optionNumbers', true, target);
       await settings.update('tests.versionTags', ['MYTEST'], target);
-      await until('the tag', () => {
-        const { numberRanges, tests, ...others } = JSON.parse(
-          fs.readFileSync(uri.fsPath, 'utf8').replace('// ours', ''),
-        );
-        return tests?.versionTags[0] === 'MYTEST' && !Object.keys(others).length;
-      });
+      await holds('# ours\nnumberRanges: [50000..59999, "70000"]\ntests:\n  versionTags:\n    - MYTEST\n');
     } finally {
       fs.rmSync(uri.fsPath, { force: true });
       for (const name of ['numberRanges', 'hints.optionNumbers', 'tests.versionTags']) {
@@ -494,7 +484,7 @@ const tests = {
     }
   },
   async 'F-RUL-8: the command checks files that nobody has opened, and shows what is new among the problems'() {
-    const uri = file('cal-rules.json');
+    const uri = file('cal-rules.yaml');
     const checked = file('checked.cal');
     const source = fs.readFileSync(file('else.cal').fsPath, 'latin1').replace('50000', '50078');
     const problems = () => vscode.languages.getDiagnostics(checked);

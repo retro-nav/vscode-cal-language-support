@@ -7,9 +7,9 @@ export interface NamedFile {
   isMisspelt: boolean;
 }
 
-/** The file with this name, which is in small letters, or one that differs only in its case. Throws when the folder cannot be read. */
+/** The file with this name, which is in small letters, or one that differs only in its case, or in `.yml` for `.yaml`. Throws when the folder cannot be read. */
 export function fileNamed(folder: string, name: string): NamedFile | undefined {
-  const names = readdirSync(folder).filter((candidate) => candidate.toLowerCase() === name);
+  const names = readdirSync(folder).filter((candidate) => candidate.toLowerCase().replace(/\.yml$/, '.yaml') === name);
   if (names.includes(name)) {
     return { path: join(folder, name), isMisspelt: false };
   }

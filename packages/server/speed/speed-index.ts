@@ -153,7 +153,7 @@ interface CheckAnswer {
 
 /** Checks the whole project with every rule while somebody types, and stops a second check (E14). */
 async function measureCheck(folder: string): Promise<boolean> {
-  const rules = join(folder, 'cal-rules.json');
+  const rules = join(folder, 'cal-rules.yaml');
   writeFileSync(rules, '{}');
   const session = new Session();
   await session.open(folder, `${folder}.bin`);

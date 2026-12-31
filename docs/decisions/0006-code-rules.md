@@ -13,7 +13,7 @@ The language support needs no rules and contains none. Rules about mistakes, sty
 
 - **Where the line is:** whether it compiles. So the warnings and hints of milestone 4, such as a placeholder without a value (SEM-057), become rules in milestone 5. Until then they stay as they are, and no more are added.
 - **Configuration:** one file in the repository, read by the editor and by the build server, so that both say the same. It says which rules are on, how serious they are, their options, and for which object types and number ranges they hold. Where the file exists, every rule is on unless it says otherwise. A name that it does not know is an error.
-- **Switching on:** an action in the extension, linked from its settings page, writes the file with every rule in it. There is no second switch in the settings of VS Code: the build server would not see it.
+- **Switching on:** an action in the extension, linked from its settings page, writes the file with what differs from the usual. There is no second switch in the settings of VS Code: the build server would not see it.
 - **One codebase, two products** (owner, 2026-12-30): the extension, and `cal-check` for build servers. No second extension: it would have to read every file again, or use the inner structure of the first.
 - **Families** (owner, 2026-12-30): from milestone 7 on, rules are switched by family as well as one by one; no levels. A family is named after its source, `source:family`:
 

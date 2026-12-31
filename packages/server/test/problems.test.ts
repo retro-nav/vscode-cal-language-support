@@ -73,7 +73,7 @@ const change = (uri: string, version: number, line: number, text: string) =>
 
 beforeAll(async () => {
   writeFileSync(join(folder, 'pier.txt'), PIER);
-  writeFileSync(join(folder, 'cal-rules.json'), '{}');
+  writeFileSync(join(folder, 'cal-rules.yaml'), '{}');
   await initialize(editor, [folder]);
   await editor.sendNotification('initialized', {});
   await waitUntilRead(editor);

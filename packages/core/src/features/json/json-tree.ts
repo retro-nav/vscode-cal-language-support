@@ -4,7 +4,8 @@ import type { TextRange } from '../../text/text-range.ts';
 export type JsonNode = TextRange &
   (
     | { is: 'text'; value: string }
-    | { is: 'other'; value: number | boolean | null }
+    /** `written`: as it stands in the text, where `1.00` is another tag than `1`. */
+    | { is: 'other'; value: number | boolean | null; written?: string }
     | { is: 'list'; items: JsonNode[] }
     | { is: 'object'; members: JsonMember[] }
   );

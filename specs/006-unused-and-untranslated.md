@@ -52,7 +52,7 @@ A filter takes NAV's notation: `50000..99999|37`, `<>0`, `*post*`. It applies to
 
 ## Missing translations
 
-1. **The project names its languages** in `cal-rules.json`: `"languages": ["ENU", "DEU"]`. Without that line the rule finds nothing. The action that writes the file adds the line as a comment. It is no option of the rule, because it says something about the project, like the code page.
+1. **The project names its languages** in `cal-rules.yaml`: `languages: [ENU, DEU]`. Without that line the rule finds nothing. It is no option of the rule, because it says something about the project, like the code page.
 2. **Judged are** text constants and every property that holds a list of languages, such as `CaptionML`, `ToolTipML` and `OptionCaptionML`.
 3. **One finding for each text and language,** `missing-translation`, at first a warning: *The DEU text is missing, so users read another language.* It is no error, because it compiles (DCL-017). One finding for all missing languages would come back as new whenever one of them was added.
 4. **The language is marked** that stands there already, `ENU` before others. **Silent are**

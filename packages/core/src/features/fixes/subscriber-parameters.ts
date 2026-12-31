@@ -32,7 +32,7 @@ interface WrittenParameter {
 const inOneForm = (type: string) => foldCase(type.replace(/\s+/g, ' ').trim());
 
 /**
- * Gives a subscriber that does not fit the parameters of its event, in name, type and `VAR` (DCL-041, DCL-047). Not where a name
+ * Gives a subscriber that does not fit the parameters of its event, in name, type and `VAR` (DCL-041; `VAR` alone may be no mistake: DCL-047). Not where a name
  * would then mean something else, nor where something stands between the parameters that would be lost.
  */
 export function subscriberParameters(context: FixContext, offset: number): QuickFix | undefined {

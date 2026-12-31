@@ -48,7 +48,7 @@ These rules are in the groups above, but the tree alone cannot show them. `confo
 | DCL-042 | 4 | a check of the subscriber's parameters |
 | DCL-044 | 4 | the same |
 | DCL-046 | 3 | nothing: it is tested through the server (`links.test.ts`), because it is about links and not about one file |
-| DCL-047 | 4 | the same |
+| DCL-047 | 4 | none until OQ-27 is settled |
 | DCL-002 | 4 | the flow of values |
 | DCL-022 | 4 | semantic errors |
 | DCL-026 | 4 | the flow of values |

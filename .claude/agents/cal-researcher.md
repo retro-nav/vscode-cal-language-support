@@ -37,7 +37,7 @@ When sources disagree, compiled code wins. If local data is missing, say which s
 ## Report
 
 - **Verdict**: one sentence, or "not settled".
-- **Tag**: `[MS]`, `[PRODUCT]`, `[CORPUS]`, `[OBS]` or `[OPEN]`, as defined in `docs/language/README.md`.
+- **Tag**: `[MS]`, `[PRODUCT]`, `[CORPUS]`, `[OPEN]`, or none when it is only reported, as defined in `docs/language/README.md`.
 - **Evidence**: links, object and function names, counts, and the commands that repeat them.
 - **Against it**: counterexamples, or where you looked and found none.
 - **Effect**: rule IDs that are confirmed, wrong or missing, and whether the finding can become a check in `tools/product/evidence.ts`.

@@ -8,7 +8,7 @@ Applies inside code: the `CODE` section, trigger bodies, and expression-valued p
 - **LEX-002** `[MS]` Quoted identifier: `"…"` with any characters except `"` and a line break. The quotes are not part of the name, so `Name` and `"Name"` are the same.
 - **LEX-003** `[CORPUS]` Names and keywords are case-insensitive: `Rec`, `REC`, `rec`. Show the declared spelling; compare folded.
 - **LEX-004** `[PRODUCT]` Variables and text constants can have up to 128 characters; the longest in CRONUS has exactly 128. Object and field names are limited to 30.
-- **LEX-005** `[OPEN]` [OQ-03](open-questions.md) Whether letters outside a–z may be unquoted. Accept them. `[OBS]` Code written in the Baltic countries uses them unquoted, as in `Mėnuo`.
+- **LEX-005** `[OPEN]` [OQ-03](open-questions.md) Whether letters outside a–z may be unquoted. Accept them. From practice: Code written in the Baltic countries uses them unquoted, as in `Mėnuo`.
 
 ## Reserved words
 
@@ -45,8 +45,8 @@ TRUE UNTIL VAR WHILE WITH XOR
 - **LEX-029** `[MS]` The sign is an operator, not part of the literal.
 - **LEX-030** `[OPEN]` [OQ-05](open-questions.md) Hexadecimal literals (`0x1A`) are claimed by third parties and undocumented. Lex as one token; mark unknown.
 
-- **LEX-032** `[OBS]` A text in *code* ends on its line. The value of a `TextConst` may contain real line breaks, blank lines included: a mail body is one literal over ten lines. So an unclosed `'` means two things: in a declaration, read on to the closing quote; in a statement, report it and resume on the next line.
-- **LEX-033** `[OBS]` Digits are `0`–`9` only. `²` and similar characters count as digits in many libraries, and occur in names and captions such as `m²`.
+- **LEX-032** A text in *code* ends on its line. The value of a `TextConst` may contain real line breaks, blank lines included: a mail body is one literal over ten lines. So an unclosed `'` means two things: in a declaration, read on to the closing quote; in a statement, report it and resume on the next line.
+- **LEX-033** Digits are `0`–`9` only. `²` and similar characters count as digits in many libraries, and occur in names and captions such as `m²`.
 
 ### Inside text
 

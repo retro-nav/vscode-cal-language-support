@@ -8,14 +8,14 @@ What C/SIDE rejects, so what may be shown as an **error**. Style and best practi
 | **SEM-002** | `;` before `ELSE` in an `IF` | `[MS]` |
 | **SEM-003** | unknown name, when every scope searched is fully known (RES-004) | `[PRODUCT]` 509 |
 | **SEM-004** | two variables of one name in one scope. Two *functions* of one name: DCL-022 | `[PRODUCT]` 510 |
-| **SEM-005** | assignment or argument between type groups with no conversion | `[OBS]` |
-| **SEM-006** | operator applied to a type it does not accept, including `A = 1 AND B = 2` | `[PRODUCT]` 202 and 216 say that it happens; for which types, `[OBS]` |
+| **SEM-005** | assignment or argument between type groups with no conversion | from practice |
+| **SEM-006** | operator applied to a type it does not accept, including `A = 1 AND B = 2` | `[PRODUCT]` 202 and 216 say that it happens; for which types, from practice |
 | **SEM-007** | condition of `IF`, `WHILE`, `UNTIL` is not `Boolean` | `[PRODUCT]` 200, 201 |
 | **SEM-008** | too few or too many arguments; a skipped optional argument | `[PRODUCT]` 207, 210; skipped `[MS]` |
-| **SEM-009** | `VAR` argument is not a variable (EXP-022) | `[OBS]`; a column of a query `[PRODUCT]` 287 |
+| **SEM-009** | `VAR` argument is not a variable (EXP-022) | from practice; a column of a query `[PRODUCT]` 287 |
 | **SEM-010** | `EXIT(value)` where nothing is returned (STM-041) | `[MS]` |
 | **SEM-011** | publisher with code, variables or a return value | `[PRODUCT]` 800, 801, 802 |
-| **SEM-012** | subscriber signature does not fit a known publisher | `[OBS]` |
+| **SEM-012** | subscriber signature does not fit a known publisher; a different `VAR` alone is not enough (DCL-047) | from practice |
 | **SEM-013** | `TryFunction` with its own return value | `[PRODUCT]` 431 |
 | **SEM-014** | `CASE` on a record | `[MS]` ([CASE](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-conditional-statements)) |
 | **SEM-015** | array with over 10 dimensions or 1,000,000 elements | `[MS]`, elements `[PRODUCT]` 272 |
@@ -24,7 +24,7 @@ What C/SIDE rejects, so what may be shown as an **error**. Style and best practi
 
 Numbers behind `[PRODUCT]` are messages of the compiler and editors of C/SIDE (`fin.etx`, section `C/AL_Edit`). Such a message proves that C/SIDE rejects this, not where exactly the line runs.
 
-The help describes failed conversions as run-time errors only. C/SIDE also rejects impossible ones when compiling; rules tagged `[OBS]` need a compile test before they become error diagnostics ([OQ-15](open-questions.md)).
+The help describes failed conversions as run-time errors only. C/SIDE also rejects impossible ones when compiling; rules without proof need a compile test before they become error diagnostics ([OQ-15](open-questions.md)).
 
 The NAV Server compiler has its own messages, which confirm what is checked `[PRODUCT]`: unknown identifier, undefined function, wrong number of parameters, duplicate identifier, a field that is not in the table, illegal expression in `CASE`, illegal `WITH`, and record fields passed by reference. They do not say what C/SIDE accepts first.
 
@@ -32,7 +32,7 @@ The NAV Server compiler has its own messages, which confirm what is checked `[PR
 
 Valid to compile, certain or likely to fail. Show as warnings at most: constant overflow into `Text[n]` or `Code[n]`; `Code` compared with a lower-case literal; `0D` arithmetic; a literal array index out of bounds; database writes inside a `TryFunction` (rejected by default server settings).
 
-Rules tagged `[OBS]` must be confirmed before they become a warning, unless the owner decides otherwise, as for SEM-057 on 2026-12-29. None applies when a type or table involved is unknown (SEM-100).
+Rules without proof must be confirmed before they become a warning, unless the owner decides otherwise, as for SEM-057 on 2026-12-29. None applies when a type or table involved is unknown (SEM-100).
 
 ### Wrong result or error
 
@@ -40,26 +40,26 @@ Rules tagged `[OBS]` must be confirmed before they become a warning, unless the 
 | --- | --- | --- |
 | **SEM-050** | a value assigned to a `FlowFilter` field is stored but does not filter. Suspicious only when a FlowField is calculated afterwards; as a plain store it works, and Microsoft uses it so | `[PRODUCT]` |
 | **SEM-051** | `CALCFIELDS` takes only FlowFields and BLOBs, `SETAUTOCALCFIELDS` only FlowFields. A BLOB in the second is not reported: nobody has seen what happens | `[MS]` |
-| **SEM-052** | comparing a `GUID` with `''` fails; use `ISNULLGUID` | `[OBS]` |
+| **SEM-052** | comparing a `GUID` with `''` fails; use `ISNULLGUID` | from practice |
 | **SEM-053** | `GET` with **more** values than the primary key has fields. Fewer are legal: the rest are taken as `0` or `''`. `Setup.GET;` relies on it, and so does a single `RecordID`. Not checked for tables of the platform | `[MS]`; too many: a run-time error, `[PRODUCT]` 200 of the database messages |
-| **SEM-054** | `TRANSFERFIELDS` pairs fields by **number**. A different type, or a value too long for the target, is an error; only `Text` and `Code` are converted. A different *name* moves data silently to the wrong place. Only types are checked, of ordinary fields that are not disabled, in two known tables, and not where the call leaves the primary key alone | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/transferfields-function--record-), names `[OBS]` |
+| **SEM-054** | `TRANSFERFIELDS` pairs fields by **number**. A different type, or a value too long for the target, is an error; only `Text` and `Code` are converted. A different *name* moves data silently to the wrong place. Only types are checked, of ordinary fields that are not disabled, in two known tables, and not where the call leaves the primary key alone | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/transferfields-function--record-), names from practice |
 | **SEM-055** | `SETRANGE` takes the limits of a range, as values of the field's type: `*` or `..` in one belongs in `SETFILTER` | `[MS]`: `SETRANGE(F,'100','200')` is the filter `>=100&<=200` |
 | **SEM-056** | a `CALCDATE` formula without `<…>` is read in the user's language | `[MS]` |
-| **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015): without `%1` the value is not shown | `[MS]` `%1` is replaced by the value that is given. What becomes of a `%1` or a value without a partner is `[OBS]`: the help does not say it |
+| **SEM-057** | a placeholder for which no value is given stays in the text, and the user reads `%1`. A value too many has no effect. Translations of one text should have the same placeholders (DCL-015): without `%1` the value is not shown | `[MS]` `%1` is replaced by the value that is given. What becomes of a `%1` or a value without a partner is known from practice only: the help does not say it |
 | **SEM-058** | option captions and option members differ in number, which shifts every later caption (PRP-053). `ENU={Locked}` is a note, and no caption. A control may show fewer options on purpose, so there only a language that has fewer than the others counts | `[MS]` more captions than options fail when chosen, and fewer limit the choice; `[PRODUCT]` 1,919 of 1,921 captions in CRONUS's tables fit |
-| **SEM-059** | a field shorter than the key it relates to; each branch of a conditional relation is judged alone | `[OBS]` |
+| **SEM-059** | a field shorter than the key it relates to; each branch of a conditional relation is judged alone | from practice |
 | **SEM-060** | inserting several temporary records without setting their `AutoIncrement` field (OBJ-017). One insert alone proves nothing | `[MS]` |
 | **SEM-061** | `SETRECORD` of a page cannot use a temporary record, says the [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/setrecord-function--page-). CRONUS does it 6 times all the same, so it is only a hint | `[MS]`, against `[PRODUCT]` |
 | **SEM-062** | a value that may be longer than the text it is assigned to (TYP-036): another variable or field, the result of a function, a constant in any language, or a sum of them. `COPYSTR` with a length makes it safe, a start behind the first letter makes it shorter, and so does asking for its `STRLEN`. In `T := T + ','` only what is added counts. A value whose length nobody knows is not reported | `[MS]` for `Text`, `[PRODUCT]` for `Code` |
-| **SEM-063** | `CONFIRM` where no user is present (job queue, web service). Code that mentions `GUIALLOWED` has considered it | `[OBS]` |
-| **SEM-064** | an odd number of quotes in a complete filter text. Parts joined with `+` cannot be judged | `[OBS]` |
+| **SEM-063** | `CONFIRM` where no user is present (job queue, web service). Code that mentions `GUIALLOWED` has considered it | from practice |
+| **SEM-064** | an odd number of quotes in a complete filter text. Parts joined with `+` cannot be judged | from practice |
 | **SEM-065** | `*`, `?` and a placeholder in one `SETFILTER` text ([OQ-19](open-questions.md)) | `[OPEN]` |
 | **SEM-066** | `LOCKTABLE` after the record was read, and not read again behind it: what was read may already have changed. Not for temporary records | `[MS]` |
-| **SEM-067** | a relation, formula or `SourceField` naming a table or field that does not exist. Only in a complete workspace (OBJ-081) | `[OBS]` |
-| **SEM-068** | an option value beyond the end of the list | `[OBS]` |
-| **SEM-069** | a local that is read although no assignment can have run before. Reading a default on purpose is common: counters, flags set in one branch | `[OBS]` |
-| **SEM-070** | `DELETEALL` or `MODIFYALL` with no filter since the last `RESET`. `MARKEDONLY` and `SETRECFILTER` also narrow | `[OBS]` |
-| **SEM-071** | a single-field primary key that accepts a blank: the first unfinished record takes it. Not for keys filled from a number series, nor for setup tables | `[OBS]` |
+| **SEM-067** | a relation, formula or `SourceField` naming a table or field that does not exist. Only in a complete workspace (OBJ-081) | from practice |
+| **SEM-068** | an option value beyond the end of the list | from practice |
+| **SEM-069** | a local that is read although no assignment can have run before. Reading a default on purpose is common: counters, flags set in one branch | from practice |
+| **SEM-070** | `DELETEALL` or `MODIFYALL` with no filter since the last `RESET`. `MARKEDONLY` and `SETRECFILTER` also narrow | from practice |
+| **SEM-071** | a single-field primary key that accepts a blank: the first unfinished record takes it. Not for keys filled from a number series, nor for setup tables | from practice |
 | **SEM-072** | `FIELDNAME` or `TABLENAME` in a message: users see the untranslated name | `[MS]` |
 | **SEM-074** | in a write transaction, `RUNMODAL` of a page, `RUNMODAL` of a report with its request page, and `CODEUNIT.RUN` whose result is used. Each needs a `COMMIT` first. A transaction is certain only after `INSERT`, `MODIFY`, `DELETE` or `RENAME` as a statement of its own, on a record that is certainly in the database (OBJ-016, OBJ-018), on every way that leads here. Calls of other functions may have committed, so nothing is known behind them | `[PRODUCT]` a message of the platform names all three: *Form.RunModal is not allowed in write transactions* |
 | **SEM-075** | `INSERT`, `MODIFY`, `MODIFYALL`, `RENAME`, `DELETE`, `DELETEALL`, `ADDLINK`, `DELETELINK` or `DELETELINKS` in a try function whose result is used: a run-time error, unless the server has `DisableWriteInsideTryFunctions` set to `false`. What is written then stays when the function fails. Called as a statement, it is an ordinary function (EXP-024). Only what stands in the function itself is seen, and only for `Record`. The help lists `COMMIT` too, but CRONUS has it in two such functions that write nothing else, so it is not reported | `[MS]` [help](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/handling-errors-by-using-try-functions) |
@@ -76,7 +76,7 @@ Rules tagged `[OBS]` must be confirmed before they become a warning, unless the 
 | **SEM-080** | `ISEMPTY` instead of comparing `COUNT` with 0 | `[MS]` |
 | **SEM-081** | `SETAUTOCALCFIELDS` before a loop instead of `CALCFIELDS` in every round of it, for the record that the loop goes through | `[MS]` |
 | **SEM-082** | `FINDSET` for loops, `FINDFIRST` for one record. `FINDFIRST` followed by `NEXT`, or `FINDSET` without one, is suspicious. The `NEXT` may stand anywhere later in the function | `[MS]` |
-| **SEM-083** | no `SumIndexFields` on a unique key: every total covers one record | `[OBS]` |
+| **SEM-083** | no `SumIndexFields` on a unique key: every total covers one record | from practice |
 
 ### Without effect
 

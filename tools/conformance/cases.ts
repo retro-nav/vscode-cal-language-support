@@ -75,7 +75,7 @@ function checkFiles(
     return;
   }
   // A rule can be proven in part. Only the author knows which part a case shows, so then it is a reminder.
-  if (/\[(?:MS|PRODUCT|CORPUS|OBS)\]/.test(text)) {
+  if (/\[(?:MS|PRODUCT|CORPUS)\]/.test(text)) {
     notes.push(`note: ${folder}: if this shows the open part of ${rule}, add "assumes": "${question}"`);
   } else {
     problems.push(`${folder}: ${rule} is open; add "assumes": "${question}"`);

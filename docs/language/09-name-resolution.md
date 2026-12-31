@@ -31,7 +31,7 @@
 - **RES-012** `X::Y`: see EXP-040 to EXP-044.
 - **RES-013** `DotNet` members cannot be resolved without the assembly. Classify as unknown members; never report them.
 - **RES-014** `[CORPUS]` `Rec[1].Field`: the element of a record array has the array's record type.
-- **RES-015** `[OBS]` Data items and XMLport elements are names too, although no `VAR` declares them: `"G/L Account"."Income/Balance"` in a `SourceExpr` starts with the data item, named by its table when its name column is blank (OBJ-030).
+- **RES-015** `[PRODUCT]` Data items and XMLport elements are names too, although no `VAR` declares them: `"G/L Account"."Income/Balance"` in a `SourceExpr` starts with the data item, named by its table when its name column is blank (OBJ-030).
 
 ## Shadowing traps worth showing
 
@@ -49,15 +49,15 @@ Correct programs that people misread. Good candidates for hover and hints:
 
 **RES-021** Names in strings (`SETVIEW`, `FIELDNO` arithmetic, `RecordRef.OPEN(18)`) are not references. Rename must warn that dynamic use cannot be seen.
 
-**RES-023** `[OBS]` Positions that are easily missed, each found through a wrong answer in practice: a single-word field without quotes (`Rec.Code`); a field named like a type (`Code`, `Date`); a table function called from a page without `Rec.`; calls and variables inside `SourceExpr`; `SORTING(…)` without `WHERE`, and the reverse; the second branch of an `IF … ELSE` relation; fields given by number (`Field3`); pages given by name; receivers with an index (`Buffer[1].Amount`); keys and field groups, which are *uses* and not declarations.
+**RES-023** Positions that are easily missed, each found through a wrong answer in practice: a single-word field without quotes (`Rec.Code`); a field named like a type (`Code`, `Date`); a table function called from a page without `Rec.`; calls and variables inside `SourceExpr`; `SORTING(…)` without `WHERE`, and the reverse; the second branch of an `IF … ELSE` relation; fields given by number (`Field3`); pages given by name; receivers with an index (`Buffer[1].Amount`); keys and field groups, which are *uses* and not declarations.
 
-**RES-024** `[OBS]` A word that matches is not a use. `TableRelation=Bin.Code WHERE (Location Code=FIELD(Code))` does not mention table `Location`; `Company.SETRANGE(Name,…)` inside a `Location` data item does not use `Location.Name`.
+**RES-024** A word that matches is not a use. `TableRelation=Bin.Code WHERE (Location Code=FIELD(Code))` does not mention table `Location`; `Company.SETRANGE(Name,…)` inside a `Location` data item does not use `Location.Name`.
 
 ## Is it used at all?
 
 "Unused" is a claim about the whole system, so it must be made carefully.
 
-- **RES-030** `[OBS]` Three states, not two: **unnamed** (nothing refers to it), **named only** (declared as a variable somewhere, but never run, called, bound or passed on), and **used**. Passing a variable to a function counts as use.
-- **RES-031** `[OBS]` Objects and functions that nothing names but the platform calls: event subscribers, publishers with subscribers, handlers of control add-ins and .NET events, triggers, everything in codeunits with a `Subtype` (DCL-032). Say *why* they are kept instead of hiding them.
-- **RES-032** `[OBS]` Invisible from the export: report layouts stored elsewhere, web services, job queue entries, menus outside the workspace, extensions. The result is a list to review, never an instruction to delete.
+- **RES-030** Three states, not two: **unnamed** (nothing refers to it), **named only** (declared as a variable somewhere, but never run, called, bound or passed on), and **used**. Passing a variable to a function counts as use.
+- **RES-031** Objects and functions that nothing names but the platform calls: event subscribers, publishers with subscribers, handlers of control add-ins and .NET events, triggers, everything in codeunits with a `Subtype` (DCL-032). Say *why* they are kept instead of hiding them.
+- **RES-032** Invisible from the export: report layouts stored elsewhere, web services, job queue entries, menus outside the workspace, extensions. The result is a list to review, never an instruction to delete.
 - **RES-033** When a name could be one of two things, count both. Missing an unused item costs nothing; calling a used one unused gets it deleted.

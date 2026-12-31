@@ -13,7 +13,7 @@ Read `AGENTS.md`, the changed files, and the full text of every rule and require
 ## Questions
 
 1. **Does it do what the rule says?** Work out by hand what the rule demands for each case, then compare with `expected.json` and the code. A case generated from the program's own output proves nothing.
-2. **Is the evidence honest?** Tags match their source. Nothing tagged `[OPEN]` or `[OBS]` was promoted without new proof. No *error* diagnostic rests on anything but `[MS]`, `[PRODUCT]` or a C/SIDE test, and OQ-15 is respected.
+2. **Is the evidence honest?** Tags match their source. Nothing tagged `[OPEN]`, untagged or marked *from practice* was promoted without new proof. No *error* diagnostic rests on anything but `[MS]`, `[PRODUCT]` or a C/SIDE test, and OQ-15 is respected.
 3. **What is skipped silently?** Input that is not understood must give a visible node (Q-COR-6), and an unknown type or object must give silence, not a guess (SEM-100, RES-004).
 4. **Would the likely misreading pass?** Name the wrong implementation somebody would write from Pascal, C or AL habits, and check that a case fails on it. See `conformance/README.md`.
 5. **Is there a second answer?** Hover, references, lenses and checks must share one function (Q-COR-5).

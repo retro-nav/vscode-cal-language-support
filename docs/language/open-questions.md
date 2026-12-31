@@ -22,6 +22,7 @@ Points where the evidence is missing or contradictory. CRONUS and its compiled C
 | **OQ-24** | Can a function and a global variable of one object have the same name? | none of 249 public objects has such a pair, and no source says either | no diagnostic; rename refuses to make one | compile |
 | **OQ-25** | Does C/SIDE import and compile `TextConst 'Hello'` or `CaptionML=Hello`, and who sees that text? | no source; the help only describes `ENU=Hello`, and neither CRONUS nor 229 real exports have such a text | no translation is reported as missing for it (DCL-017) | import, compile, export again, and run it in two languages |
 | **OQ-26** | Does the AL compiler of NAV 2018 refuse to call a function without `[External]`, or to subscribe to it? | no source (DCL-027) | `[External]` is a reason to keep a function, and its absence proves nothing | compile an extension against NAV 2018 |
+| **OQ-27** | Does NAV call a subscriber whose parameter is `VAR` where the publisher's is not, or the other way round? | reported to be skipped without a message, but in CRONUS 22 parameters leave out the publisher's `VAR`, among them those for the approval of customers, vendors and items, and one, in telemetry, adds a `VAR` (DCL-047) | no diagnostic; the quick fix that takes over the publisher's parameters is offered, not urged | run it: one publisher with a `VAR` parameter, one subscriber without, and the reverse |
 
 ## Settled
 

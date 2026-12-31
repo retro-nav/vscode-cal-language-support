@@ -22,7 +22,7 @@ Catalog: [`types.json`](../../catalog/types.json), [`option-types.json`](../../c
 | **TYP-014** `[CORPUS]` arrays | prefix, before `TEMPORARY` | `ARRAY [2,3] OF Text[30]` |
 | **TYP-015** `[CORPUS]` option | the values as a string | `'Open,Released, ,Closed'` |
 | **TYP-016** `[CORPUS]` .NET | quoted assembly and type | `DotNet "'mscorlib'.System.String"` |
-| **TYP-017** `[OBS]` COM | quoted GUIDs, version and names | `Automation "{…} 1.0:{…}:'Library'.Class"` |
+| **TYP-017** COM | quoted GUIDs, version and names | `Automation "{…} 1.0:{…}:'Library'.Class"` |
 | **TYP-018** `[CORPUS]` property values | type and id joined | `SourceTable=Table18` `CardPageID=Page21` |
 
 - **TYP-019** `[CORPUS]` Modifiers follow the type: `INDATASET`, `WITHEVENTS`, `RUNONCLIENT`, `SUPPRESSDISPOSE`, `SECURITYFILTERING(Filtered)`.

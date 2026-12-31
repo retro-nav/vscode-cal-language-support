@@ -29,6 +29,7 @@ function linkTo(model: string): string {
 }
 
 const anchor = (family: string) => family.replace(':', '');
+const WAY_ON = '[Switch it off or change it](#change-a-rule) · [All rules](#all-rules)';
 const block = (code: string) => `\`\`\`cal\n${code}\n\`\`\``;
 
 function section(code: RuleCode): string {
@@ -43,9 +44,9 @@ function section(code: RuleCode): string {
     ...(limit ? [`limit ${limit}`] : []),
     ...(isNormalInTests(code) ? ['not in test code'] : []),
     ...(isAboutProject(code) ? ['only in a check of the whole project'] : []),
-    `in CRONUS: ${inCronus}`,
+    `found in Microsoft's own code (CRONUS): ${inCronus}`,
   ];
-  return `### ${code}\n\nFinds ${finds}.\n\n${facts.join(' · ')}\n\n${why}\n\n${block(before)}\n\nBetter:\n\n${block(after)}\n`;
+  return `### ${code}\n\nFinds ${finds}.\n\n${facts.join(' · ')}\n\n${why}\n\n${block(before)}\n\nBetter:\n\n${block(after)}\n\n${WAY_ON}\n`;
 }
 
 const CHAPTERS: Record<string, string> = {
@@ -67,7 +68,17 @@ export function rulePage(): string {
 
 <!-- Written by tools/build/rule-page.ts. Change that or the table of rules, and run \`generate\`. -->
 
-They judge code that compiles. None of them counts before the project has a file \`cal-rules.yaml\`; with one, every rule is on unless the file says otherwise. [How to set them](features.md#code-rules-and-project-settings). *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
+They judge code that compiles. None of them counts before the project has a file \`cal-rules.yaml\`; with one, every rule is on unless the file says otherwise. *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
+
+## Change a rule
+
+| To | Do |
+| --- | --- |
+| switch a rule off, or change how serious it is, for the whole project | choose *Change the rule* from the light bulb on a finding (\`Ctrl+.\`), or run **C/AL: Project Settings…**. Both write into \`cal-rules.yaml\`: [all it can say](../README.md#what-cal-rulesyaml-can-say) |
+| allow one place | between \`BEGIN\` and \`END\`, write \`// cal-ignore-rule commit-in-loop: why\` above the line, with the name of the rule. [What to do elsewhere](features.md#allow-one-exception) |
+| accept everything that is found today | [create a baseline](cal-check.md#the-baseline) |
+
+## All rules
 
 ${contents.join('\n')}
 

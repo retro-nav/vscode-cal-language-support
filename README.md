@@ -11,7 +11,11 @@ Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). T
 
 Both share one engine and one rule file, so the build finds what the editor shows. Made for NAV 2018; they also read objects from NAV 2013 to Business Central 14.
 
-An early version. Get the extension from the [releases](https://github.com/retro-nav/vscode-cal-language-support/releases), or [build both yourself](#try-it). [Status](docs/status.md) says what is open.
+**Install the extension:** download the `.vsix` from the [releases](https://github.com/retro-nav/vscode-cal-language-support/releases), and run **Extensions: Install from VSIX…** in VS Code. Then follow its [quick start](packages/client/README.md#quick-start).
+
+**Set up `cal-check`:** it is a container, with [examples for GitHub, GitLab and Azure DevOps](docs/cal-check.md).
+
+This is an early version. You can also [build both yourself](#build-it-yourself).
 
 ## How they work together
 
@@ -31,24 +35,27 @@ flowchart LR
 3. The build server runs `cal-check` on the same files, and shows what it finds in GitHub, GitLab or Azure DevOps. What `cal-baseline.json` accepts does not fail the build.
 4. You import the objects into C/SIDE and compile them there, as before.
 
-Each works without the other. Without `cal-rules.yaml` both report only errors.
+Each works without the other. Without `cal-rules.yaml` both report errors and unused code, but no code rule counts.
 
 ## Start with a baseline
 
-Old code has findings, often thousands. The baseline, `cal-baseline.json`, is the list of those that your project accepts: they are not marked in the editor and fail no build, so what you do see is new. Create it once, in VS Code:
+Old code has findings, often thousands. The baseline, `cal-baseline.json`, is the list of those that your project accepts: they are not marked in the editor and fail no build, so what you do see is new. Create it once, in VS Code. **To run a command** such as **C/AL: Project Settings…**, press `Ctrl+Shift+P` (on a Mac `Cmd+Shift+P`) and type `C/AL`.
 
-1. Run **C/AL: Project Settings…** to create `cal-rules.yaml`, and choose your number ranges and rules. Do this first: without the file only errors are found, and the baseline would miss the rest.
-2. Run **C/AL: Check the Whole Project** and look through what it finds.
-3. Choose *Accept What Is New*. This writes the baseline.
-4. Commit `cal-rules.yaml` and `cal-baseline.json`.
+1. Run **C/AL: Project Settings…**, and choose *Create cal-rules.yaml*. Do this first: without the file no code rule counts, and the baseline would miss what the rules find.
+2. In the list, choose *Your own numbers* and type them, such as `50000..99999`. Switch off the rules that you do not want. `Esc` closes the list.
+3. Run **C/AL: Check the Whole Project**. A message says how many findings are new. Choose *Show Problems* to look through them.
+4. Run the check again, and choose *Accept What Is New* in the message. This writes `cal-baseline.json`, and a message says how many findings it accepts. If the button is missing, the message says why, such as a file that could not be checked.
+5. Commit `cal-rules.yaml` and `cal-baseline.json`.
 
 Or create it without an editor, once `cal-rules.yaml` is there:
 
 ```
-docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check --accept
+docker run --rm -v "${PWD}:/project" ghcr.io/retro-nav/cal-check cal-check --accept
 ```
 
-**Never use `--accept` in a build:** it would accept every new mistake. After repairs, *Remove What Is Repaired* in VS Code or `cal-check --update` takes out what is gone. [How to maintain the baseline](docs/cal-check.md#the-baseline)
+This works in PowerShell and in bash, not in the old command prompt (cmd).
+
+**Never use `--accept` in a build:** it would accept every new mistake. After repairs, *Remove What Is Repaired* in VS Code or [`cal-check --update`](docs/cal-check.md#options) takes out what is gone. [How to maintain the baseline](docs/cal-check.md#the-baseline)
 
 ## In the editor
 
@@ -79,7 +86,12 @@ More: [the extension](packages/client/README.md) and how to start, [all features
 `cal-check` is a container that checks every object in the repository, without an editor:
 
 ```
-$ docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check
+docker run --rm -v "${PWD}:/project" ghcr.io/retro-nav/cal-check cal-check
+```
+
+It prints what it finds:
+
+```
 Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.
 Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that can be used here.
 5 files. New: 1 errors, 1 warnings, 0 hints.
@@ -93,14 +105,14 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 In GitHub Actions it is one step, and findings appear as annotations:
 
 ```yaml
-- run: docker run --rm -v "$PWD:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
+- run: docker run --rm -v "${PWD}:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
 ```
 
-[Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
+[The whole workflow for GitHub, GitLab and Azure DevOps, and all options](docs/cal-check.md)
 
 ## One rule file for both
 
-39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.yaml`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike.
+39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.yaml`. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike.
 
 ### What `cal-rules.yaml` can say
 
@@ -165,7 +177,7 @@ What a rule says for itself counts before its family. These are all of them:
 
 A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
-## Try it
+## Build it yourself
 
 You need only Docker. Build both in a clone of this repository:
 
@@ -176,11 +188,11 @@ docker compose --profile tools build check-image
 ```
 
 - **The extension:** in VS Code choose **Extensions: Install from VSIX…**, then `dist/cal-language.vsix`.
-- **cal-check:** go to the folder with your exported objects, and run `docker run --rm -v "$PWD:/project" cal-check cal-check`. The first `cal-check` is the image, the second the program.
+- **cal-check:** go to the folder with your exported objects, and run `docker run --rm -v "${PWD}:/project" cal-check cal-check`. The first `cal-check` is the image, the second the program.
 
 ## Work on it
 
-1. [AGENTS.md](AGENTS.md): the rules of this repository and all commands. Everything runs in Docker.
+1. [AGENTS.md](AGENTS.md): the rules of this repository and all commands. Everything runs in Docker, the tests with `docker compose --profile tools run --rm test`.
 2. [Status and handover](docs/status.md): where the project stands and what comes next.
 3. [Product requirements](specs/product.md): what is built, and in which order.
 4. [Making a release](docs/releasing.md).

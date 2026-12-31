@@ -1,5 +1,7 @@
 # 04 Expressions
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 ## Precedence
 
 **EXP-001** `[MS]` From tightest to loosest ([C/AL Operators](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-operators)):

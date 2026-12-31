@@ -7,21 +7,39 @@ Work on exported Dynamics NAV objects in VS Code: navigation, completion, error 
 ## Quick start
 
 1. In C/SIDE, export your objects as text: **File > Export**, type *Text Format*.
-2. Open the folder in VS Code. One file with everything, or one file for each object: both work.
+2. In VS Code choose **File > Open Folder…**, and the folder with the export. One file with everything, or one file for each object: both work.
 3. Open an object. The status bar says **C/AL**, and object numbers show their names.
 
-No NAV server, database or setting is needed. You import and compile in C/SIDE as before.
+You need VS Code 1.100 or later, and no NAV server, database or setting. You import and compile in C/SIDE as before.
+
+**To run a command** such as **C/AL: Project Settings…**, press `Ctrl+Shift+P` (on a Mac `Cmd+Shift+P`) and type `C/AL`.
 
 ## Create a baseline
 
 Old code has findings, often thousands. The baseline, `cal-baseline.json`, is the list of those that your project accepts: they are not marked and fail no build, so what you do see is new. Create it once, at the start:
 
-1. Run **C/AL: Project Settings…** to create `cal-rules.yaml`, and choose your number ranges and rules. Do this first: without the file only errors are found, and the baseline would miss the rest.
-2. Run **C/AL: Check the Whole Project** and look through what it finds.
-3. Choose *Accept What Is New*. This writes the baseline.
-4. Commit `cal-rules.yaml` and `cal-baseline.json`.
+1. Run **C/AL: Project Settings…**, and choose *Create cal-rules.yaml*. Do this first: without the file no code rule counts, and the baseline would miss what the rules find.
+2. In the list, choose *Your own numbers* and type them, such as `50000..99999`. Switch off the rules that you do not want. `Esc` closes the list.
+3. Run **C/AL: Check the Whole Project**. A message says how many findings are new. Choose *Show Problems* to look through them.
+4. Run the check again, and choose *Accept What Is New* in the message. This writes `cal-baseline.json`, and a message says how many findings it accepts. If the button is missing, the message says why, such as a file that could not be checked.
+5. Commit `cal-rules.yaml` and `cal-baseline.json`.
 
 After repairs, check again and choose *Remove What Is Repaired*. [How to maintain the baseline](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md#the-baseline)
+
+## Troubleshooting
+
+| If | Then |
+| --- | --- |
+| there are far too many findings | set your number ranges, then [create a baseline](#create-a-baseline) |
+| the status bar says *Plain Text*, not *C/AL* | see whether the first line of the file is like `OBJECT Table 18 Customer`. If not, export again as *Text Format* |
+| letters such as ä or ł look wrong | do not save: that would damage them. Set `cal.encoding` to the code page of your C/SIDE computer, such as `cp852`, then run **C/AL: Check the Encoding of This File** |
+| there is too much between the lines | switch hints and counts off in the settings, under *In the Code* |
+| a rule finds what you do not mind | choose its rule from the light bulb, or run **C/AL: Project Settings…**. This counts for the whole project |
+| one place is right as it is | between `BEGIN` and `END`, write `// cal-ignore-rule commit-in-loop: why` above the line, with the name of the rule. [For captions, variables and whole functions](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md#allow-one-exception) |
+| other marks disturb you, such as unused variables | add the name behind the message to `cal.problems.off`: `unused-variable`. This counts only in the editor |
+| you want to see only your own objects judged | set your number range, such as `50000..99999`, in **C/AL: Project Settings…** |
+| you rename something | look through the preview and keep a backup: the result has not been tried in C/SIDE yet |
+| something does not work | run **C/AL: Report a Problem**. It collects versions and settings, never source code |
 
 ## Find your way
 
@@ -47,7 +65,7 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ## Agree on rules in your team
 
-39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.yaml`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb, or allow one exception with a comment above the line: `// cal-ignore-rule commit-in-loop`.
+39 optional [code rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) find what compiles and still goes wrong, such as `COMMIT` in a loop or a text that is too long for its field. They are off until your project has a `cal-rules.yaml`: run **C/AL: Project Settings…** to create it. Do you disagree with a finding? Change its rule from the light bulb, or [allow one exception](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md#allow-one-exception) with a comment.
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](images/rules.gif)
 
@@ -125,19 +143,10 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 
 [Set up cal-check](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md)
 
-## Good to know
-
-| If | Then |
-| --- | --- |
-| letters such as ä or ł look wrong | choose the code page of your C/SIDE computer in `cal.encoding` |
-| there is too much between the lines | switch hints and counts off in the settings, under *In the Code* |
-| you never want to see one kind of problem | add its name to `cal.problems.off`: `unused-variable` hides all unused variables |
-| you want to see only your own objects judged | set your number range, such as `50000..99999`, in **C/AL: Project Settings…** |
-| you rename something | look through the preview and keep a backup: the result has not been tried in C/SIDE yet |
-| something does not work | run **C/AL: Report a Problem**. It collects versions and settings, never source code |
+## More
 
 This is an early version. The extension never sends anything anywhere.
 
-[Everything it does, with the limits](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md) · [What is new](https://github.com/retro-nav/vscode-cal-language-support/releases) · [Source code](https://github.com/retro-nav/vscode-cal-language-support) · [Problems and ideas](https://github.com/retro-nav/vscode-cal-language-support/issues)
+[Settings, and which your team shares](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md#settings) · [Everything it does, with the limits](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md) · [What is new](https://github.com/retro-nav/vscode-cal-language-support/releases) · [Source code](https://github.com/retro-nav/vscode-cal-language-support) · [Problems and ideas](https://github.com/retro-nav/vscode-cal-language-support/issues)
 
 Copyright © 2026 C/AL Language for Dynamics NAV contributors. Free and open source, [AGPL 3.0 or later](https://www.gnu.org/licenses/agpl-3.0.html); the C/AL you edit stays yours. Not affiliated with Microsoft.

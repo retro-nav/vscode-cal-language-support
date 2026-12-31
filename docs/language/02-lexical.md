@@ -1,5 +1,7 @@
 # 02 Lexical structure
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 Applies inside code: the `CODE` section, trigger bodies, and expression-valued properties. Sources: [Constants](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-constants), [Variables](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-variables), [Comments](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-comments), [Operators](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-operators), [Reserved words](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-reserved-words).
 
 ## Identifiers

@@ -1,5 +1,7 @@
 # 10 Compile-time rules
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 What C/SIDE rejects, so what may be shown as an **error**. Style and best practice are deliberately absent: a language server that mixes opinion with errors is not trusted.
 
 | Rule | Condition | Evidence |

@@ -26,6 +26,19 @@ Read on 2026-12-31: ShellCheck, Ruff, Biome, SQLFluff, LuaLS, rust-analyzer, Go,
 | Ruff shows its configuration file | shows a short `cal-rules.yaml`, shared by both, and a table of what it can say |
 | Terraform (4,200 words) and ShellCheck (2,600) hold the whole manual | keeps options and reports in [cal-check](../cal-check.md) |
 
+## How pages are reviewed
+
+The agent `docs-reviewer` (`.claude/agents/docs-reviewer.md`) reads our pages as a developer with a question. What it is built on, read on 2026-12-31:
+
+| Found | So the agent |
+| --- | --- |
+| [Nielsen Norman Group](https://www.nngroup.com/articles/layer-cake-pattern-scanning/): people jump from heading to heading and skip the text between; of a list item they see about [two words](https://www.nngroup.com/articles/first-2-words-a-signal-for-scanning/) | looks at headings, first words and links alone, before it reads |
+| [Diátaxis](https://diataxis.fr/): steps, reference and reasons serve different needs, and mixing them confuses | asks for one purpose at a time |
+| [Google's style guide](https://developers.google.com/style/link-text): link texts make sense alone, with the important word first | holds links and headings against that |
+| [A study of 393 readmes](https://arxiv.org/abs/1802.06997): many tell how to use a project, and not what it is for or its state | starts with the first screen |
+| [UXAgent](https://arxiv.org/abs/2502.12561) lets simulated people do tasks on a page. How well they match real ones is not known | walks through questions, ties each finding to one that failed, and names what a real developer should confirm |
+| [Claude Code](https://code.claude.com/docs/en/sub-agents): a narrow purpose, a short description, and only the tools it needs | can only read |
+
 ## The logo
 
 A *C* with the letters *al* in its opening, and in it the compass needle of the N of Retro-NAV, in the colours of the organisation. It uses no sign of Microsoft. `icon.svg` and `banner.svg` in `packages/client/images` are the sources; the `.png` files are made from them in a browser, the banner at double size, because the Marketplace takes no SVG. Only `icon.png` goes into the package.

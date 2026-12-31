@@ -1,5 +1,7 @@
 # 01 Source format
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 C/AL source lives in the NAV database. Text files are *exports* of it, so the layout is machine-written, and an edited file must still import into C/SIDE.
 
 ## Files

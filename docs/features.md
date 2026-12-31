@@ -2,6 +2,8 @@
 
 For daily use, with the limits of each feature. New here? The [short description](../packages/client/README.md) has pictures.
 
+[Reading](#reading) · [Finding your way](#finding-your-way) · [Writing](#writing) · [Errors](#errors) · [Code rules and project settings](#code-rules-and-project-settings) · [Allow one exception](#allow-one-exception) · [Files and encodings](#files-and-encodings) · [Settings](#settings)
+
 ## Reading
 
 - **Colours** that know where they are: `{ }` is a comment inside code and structure outside it, and a caption *Begin-Total* is not a keyword.
@@ -72,35 +74,9 @@ For daily use, with the limits of each feature. New here? The [short description
 
 ## Code rules and project settings
 
-- **Code rules**, for a project that wants them: they are about code that compiles and does something else than it seems to: `CALCFIELDS` on a field that has nothing to calculate, `GET` with more values than the primary key has fields, `SETRANGE(Name,'A*')`, `CALCDATE('1M')` without `<…>`, `FIELDNAME` in a message, `MESSAGE('%1 of %2',No)` without a value for `%2`, a translation that lost its `%1`, option captions that do not fit the options, texts that lack one of your languages, functions that nothing calls, `COMMIT` in a loop, `COUNT` where `ISEMPTY` is faster, a text that may be too long for its field, a page that waits for the user in the middle of a transaction, functions that are hard to follow. [All 39 rules, with examples](rules.md). Run **C/AL: Project Settings…**. Without `cal-rules.yaml` in the root of your project no rule counts; the command offers to create it. It holds only what differs from the usual, so a new one is almost empty. [What it can say](../README.md#what-cal-rulesyaml-can-say).
+- **Code rules**, for a project that wants them: they are about code that compiles and does something else than it seems to, such as a `COMMIT` in a loop, or a text that is too long for its field. [All 39 rules, with examples](rules.md). No rule counts until `cal-rules.yaml` stands in the root of your project: run **C/AL: Project Settings…** to create it. It holds only what differs from the usual, so a new one is almost empty. [What it can say](../README.md#what-cal-rulesyaml-can-say).
 - **Project settings**: the same command lists everything that `cal-rules.yaml` holds, with its value now: the folders with C/AL, your own numbers, the code page, the languages, test code, and for each rule or whole family whether it is off, how serious it is, and for which object types and numbers it counts. Search, choose, done: the file is saved, and `cal-check` on the build server reads the same one. The light bulb on a finding leads to its rule, and the gear above the open file to the list. What only you see, such as hints and counts, stands in the settings of VS Code instead, under *In the Code*. You can also write in the file yourself, where names are completed if you have Red Hat's YAML extension. A rule's own line counts before the line of its family; the list changes both.
-
-  ```yaml
-  files: # where your C/AL files are; without this, everywhere
-    - Objects/**/*.cal
-  numberRanges: [50000..99999] # rules judge only these objects and fields
-  languages: [ENU, DEU] # every text and caption should have them
-  rules:
-    ms:localizability: warning # a whole family of rules; a single rule counts before it
-    complex-function:
-      limit: 25 # how hard a function may be to follow; usually 15
-    commit-in-loop: off # our import does it on purpose
-    filter-as-value: error
-    untranslated-name:
-      objectTypes: [Page]
-  ```
-
-- **One exception**: a comment in the code switches rules off for the next line, and says why if you like. It counts in the editor and on the build server.
-
-  ```
-  REPEAT
-    PostOne(SalesHeader);
-    // cal-ignore-rule commit-in-loop: each order counts for itself
-    COMMIT;
-  UNTIL SalesHeader.NEXT = 0;
-  ```
-
-  Several rules stand with commas between them. Blank lines and other comments may follow; the next line with code counts, not the whole statement, and never the line on which the comment itself stands. A misspelt name is marked, and a comment that hides nothing any more is found by the rule `useless-silencing`. It works between `BEGIN` and `END`, because C/SIDE keeps comments only there; for `complex-function` and for a finding among the local variables use `// cal-off` behind `BEGIN`. Neither works for global variables, missing translations, option captions, and what the whole project does not use: accept those in the baseline.
+- **One exception**: a comment in the code, which counts in the editor and on the build server. [How to write it](#allow-one-exception).
 - **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is. [How to create and maintain it](cal-check.md#the-baseline).
 - **The whole project at once**: **C/AL: Check the Whole Project** looks at every file, shows among the problems what is new, and offers to accept it or to remove from the baseline what was repaired.
 - **Your own objects**: write their numbers in `cal.numberRanges`, or in the rule file, such as `50000..99999`, and names from all other objects are shown in italics.
@@ -112,16 +88,43 @@ For daily use, with the limits of each feature. New here? The [short description
   Sunk@1000 : TextConst 'ENU=The boat has sunk.'; ← The DEU text is missing, so users read another language.
   ```
 
-- **On the build server** the program [`cal-check`](cal-check.md) finds the same as the editor, and reports it to GitHub, GitLab or Azure DevOps. It comes as a container, with the first release.
+- **On the build server** the program [`cal-check`](cal-check.md) finds the same as the editor, and reports it to GitHub, GitLab or Azure DevOps. It comes as a container: [set it up](cal-check.md).
+
+### Allow one exception
+
+```
+REPEAT
+  PostOne(SalesHeader);
+  // cal-ignore-rule commit-in-loop: each order counts for itself
+  COMMIT;
+UNTIL SalesHeader.NEXT = 0;
+```
+
+| Found | Do |
+| --- | --- |
+| in a statement between `BEGIN` and `END` | `// cal-ignore-rule commit-in-loop: why` on a line above it |
+| at a local variable or parameter, or by `complex-function` | `// cal-off name-hides-another: why` directly behind the `BEGIN` of the function. The reason is required |
+| at a global variable, a missing translation or option captions, or as an unused object, field or function | no comment works: accept it in the [baseline](cal-check.md#the-baseline) |
+
+- Write such a comment only between `BEGIN` and `END`: C/SIDE does not keep it elsewhere.
+- `cal-ignore-rule` counts for the next line with code, not for the whole statement, and never for its own line.
+- Several rules stand with commas between them. A misspelt name is marked.
+- A comment that hides nothing any more is found by the rule `useless-silencing`.
 
 ## Files and encodings
 
 - `.cal` files open as C/AL. A `.txt` or `.nav` file does when its first line is an object header, such as `OBJECT Table 18 Customer`. Upper and lower case make no difference: `.CAL`, `.TXT` and `.NAV` work the same.
-- **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
+- **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions. **C/AL: Check the Encoding of This File** checks it again, for example after you have changed `cal.encoding`.
 
 ## Settings
 
-Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`. Your own settings hold for every folder, those under *Workspace* only for this one.
+Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`. There are three places:
+
+| Where | For whom | What |
+| --- | --- | --- |
+| *User* in the settings | you, in every folder | everything in the table below |
+| *Workspace* in the settings | whoever opens this folder in VS Code | the same |
+| `cal-rules.yaml` | everybody in the project, and the build server | the first five of the table, and the [code rules](#code-rules-and-project-settings). It comes before the other two |
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -140,4 +143,11 @@ Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`.
 | `cal.lenses.events` | on | How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber |
 | `cal.problems.off` | empty | Kinds of problems that you do not want to see, by the name behind each message in the *Problems* view: with `unused-variable`, no unused variable is marked any more. `cal-check` reports them all the same |
 
-The settings page has an example for each. The first five can stand in `cal-rules.yaml` too, for everybody in the project and for the build server; what stands there comes first. **C/AL: Write My Settings into cal-rules.yaml** writes those that you have set, and creates the file after asking; each of the five has a link to it on the settings page. Without the file, the first change of one of them offers to create it. If the project has that file, a change of these five on the settings page is written into it as well, and a message says so. The other way round, the settings page does not show what the file says: **C/AL: Project Settings…** does. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.
+The settings page has an example for each.
+
+**Share the first five with your team:**
+
+- **C/AL: Write My Settings into cal-rules.yaml** writes those that you have set, and creates the file after asking. Each of the five has a link to it on the settings page.
+- Without the file, the first change of one of them offers to create it.
+- With the file, a change on the settings page is written into it as well, and a message says so.
+- The settings page does not show what the file says. **C/AL: Project Settings…** does, and it changes the code rules too.

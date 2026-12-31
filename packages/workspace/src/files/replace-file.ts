@@ -10,6 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { dirname } from 'node:path';
 
 /** The new text stands beside the old file until it is complete, so a full disk or a power cut leaves the old one. Throws when it cannot. */
 export function replaceFile(path: string, text: string) {
@@ -22,10 +23,12 @@ export function replaceFile(path: string, text: string) {
   rmSync(fresh, { force: true });
   try {
     writeFileSync(fresh, text, { flag: 'wx', flush: true });
+    if (process.getuid?.() === 0) {
+      // The container of cal-check is root, and the project belongs to somebody else.
+      const { uid, gid } = old ?? statSync(dirname(target));
+      chownSync(fresh, uid, gid);
+    }
     if (old) {
-      if (process.getuid?.() === 0) {
-        chownSync(fresh, old.uid, old.gid); // the container of cal-check is root, and the file belongs to somebody else
-      }
       chmodSync(fresh, old.mode);
     }
     renameSync(fresh, target);

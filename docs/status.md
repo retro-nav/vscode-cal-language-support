@@ -287,6 +287,17 @@ Open, and accepted unless the owner says otherwise:
 
 After the audit came the command *Project Settings* (F-RUL-10). It was tried by hand in VS Code in the container: creating the file, folder, numbers, a rule, a family, the light bulb, the gear and the settings page. An independent review found eleven faults, among them comments that were deleted and a pattern that could stop the server for seconds; all are corrected.
 
+On 2026-12-31 releasing, writing files, `cal-check` and the rules were looked through once more. Three of the four were reproduced:
+
+| Found | Now |
+| --- | --- |
+| the last step of a release moved the `.vsix` out of `dist`, which belongs to the root of a container: the image would have been public, and the release missing | it is copied |
+| a job of an older merge that is run again could release old code as the newest version | only the newest commit on `main` is released |
+| `cal-check --accept` in the container made the first `cal-baseline.json` as root, so on Linux the editor could not write it | it belongs to the owner of the folder |
+| the workflow that publishes named the steps of others by tags, which can be moved | by their commits; newer versions are entered by hand |
+
+The workflow of releases has still never run to its end on GitHub.
+
 ## Next steps
 
 The comment `// cal-ignore-rule <rule-name>` (F-RUL-11), which the owner wished for on 2026-12-30, is built: `features/reported/silencing.ts` reads it together with `// cal-off`.

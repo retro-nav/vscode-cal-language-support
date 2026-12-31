@@ -107,3 +107,26 @@ For daily use, with the limits of each feature. New here? The [short description
 
 - `.cal` files open as C/AL. A `.txt` or `.nav` file does when its first line is an object header, such as `OBJECT Table 18 Customer`. Upper and lower case make no difference: `.CAL`, `.TXT` and `.NAV` work the same.
 - **Encodings**: warns when a file is opened in the wrong code page, before saving can damage the captions.
+
+## Settings
+
+Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`. Your own settings hold for every folder, those under *Workspace* only for this one.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `cal.encoding` | `auto` | The code page of your NAV exports. Change it when letters such as ä or ł look wrong |
+| `cal.numberRanges` | empty | The numbers of your own objects, such as `50000..99999`. Empty: all objects are yours |
+| `cal.completeWorkspace` | off | The folder holds every object of the database, so one that is missing is an error |
+| `cal.tests.numberRanges` | empty | The numbers of your own test code, such as `90000..90999` |
+| `cal.tests.versionTags` | empty | Tags in `Version List` that mark your own test code, beside `Test` |
+| `cal.hints.objectNames` | on | The name of an object behind its number: `Record 18 Customer` |
+| `cal.hints.textConstants` | on | What a text constant says, where it is used |
+| `cal.hints.parameterNames` | `off` | The name of the parameter before an argument: for `literals` only, or for `all` |
+| `cal.hints.optionNumbers` | off | The number of an option: `Status::Released 1` |
+| `cal.hints.withRecords` | off | The record that a name inside `WITH` belongs to |
+| `cal.hints.temporaryRecords` | off | Where a change stays in memory because the record is temporary |
+| `cal.lenses.uses` | on | How often an object, function or field is used, above it |
+| `cal.lenses.events` | on | How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber |
+| `cal.problems.off` | empty | Problems that the editor does not show, by their code. `cal-check` reports them all the same |
+
+The first five can stand in `cal-rules.json` too, for everybody in the project and for the build server; what stands there comes first. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.

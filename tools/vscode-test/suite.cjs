@@ -27,6 +27,13 @@ async function until(what, probe) {
     await sleep(100);
   }
 }
+/** VS Code may still hold the text of a file that an earlier test has deleted, and on a Mac nobody may tell it about the new one. */
+async function writeAnew(uri, text) {
+  fs.writeFileSync(uri.fsPath, text);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+  await vscode.commands.executeCommand('workbench.action.files.revert'); // reads it again
+  assert.equal(documentOf(uri).getText(), text);
+}
 const symbols = (uri) =>
   until('outline', async () => {
     const found = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', uri);
@@ -468,9 +475,7 @@ const tests = {
       await sleep(500); // no file yet, so the change itself writes nothing
       assert.ok(!fs.existsSync(uri.fsPath));
       const first = '# ours\ncompleteWorkspace: true\nnumberRanges: [1..2]\n';
-      fs.writeFileSync(uri.fsPath, first);
-      // VS Code may still hold the text of the file that an earlier test has deleted.
-      await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
+      await writeAnew(uri, first);
       await vscode.commands.executeCommand('cal.writeSettings');
       assert.equal(
         fs.readFileSync(uri.fsPath, 'utf8'),
@@ -490,9 +495,7 @@ const tests = {
     const holds = (text) => until(text, () => fs.readFileSync(uri.fsPath, 'utf8') === text);
     try {
       const first = '# ours\nnumberRanges: [50000..50010]\n';
-      fs.writeFileSync(uri.fsPath, first);
-      // VS Code may still hold the text of the file that an earlier test has deleted.
-      await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
+      await writeAnew(uri, first);
       await until('the window in front', () => vscode.window.state.focused);
       await settings.update('numberRanges', ['50000..59999', '70000'], target);
       await holds('# ours\nnumberRanges: [50000..59999, "70000"]\n');

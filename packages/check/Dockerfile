@@ -3,7 +3,7 @@ FROM public.ecr.aws/docker/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8
 LABEL org.opencontainers.image.source="https://github.com/retro-nav/vscode-cal-language-support" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.description="Checks C/AL objects of Dynamics NAV"
-COPY *.js LICENSE /opt/cal-check/
+COPY *.js LICENSE THIRD-PARTY-NOTICES.txt /opt/cal-check/
 RUN chmod +x /opt/cal-check/cal-check.js && ln -s /opt/cal-check/cal-check.js /usr/local/bin/cal-check
 WORKDIR /project
 # Azure DevOps and GitLab start a shell in it, which an entry point would prevent.

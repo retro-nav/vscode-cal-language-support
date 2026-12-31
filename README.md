@@ -185,8 +185,10 @@ docker compose --profile tools build check-image
 
 ## Licence
 
+Copyright © 2026 C/AL Language for Dynamics NAV contributors
+
 [GNU AGPL 3.0 or later](LICENSE). Use it freely, also at work; the C/AL code you edit with it stays entirely yours. If you build this software into another product, that product must be open source too. [Details](docs/decisions/0005-licence.md)
 
-The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension.
+The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension. The packages of others that are in the extension and in `cal-check` are listed with their licences in `THIRD-PARTY-NOTICES.txt`, which both contain.
 
 Independent project, not affiliated with Microsoft.

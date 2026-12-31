@@ -9,4 +9,5 @@ out/
 !/corpus/cal-open-library/
 /samples/
 packages/client/LICENSE
+packages/client/THIRD-PARTY-NOTICES.txt
 .vscode-test/

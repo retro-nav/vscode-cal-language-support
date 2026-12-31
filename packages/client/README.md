@@ -139,4 +139,4 @@ This is an early version. The extension never sends anything anywhere.
 
 [Everything it does, with the limits](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/features.md) · [What is new](https://github.com/retro-nav/vscode-cal-language-support/releases) · [Source code](https://github.com/retro-nav/vscode-cal-language-support) · [Problems and ideas](https://github.com/retro-nav/vscode-cal-language-support/issues)
 
-Free and open source, [AGPL 3.0 or later](https://www.gnu.org/licenses/agpl-3.0.html); the C/AL you edit stays yours. Not affiliated with Microsoft.
+Copyright © 2026 C/AL Language for Dynamics NAV contributors. Free and open source, [AGPL 3.0 or later](https://www.gnu.org/licenses/agpl-3.0.html); the C/AL you edit stays yours. Not affiliated with Microsoft.

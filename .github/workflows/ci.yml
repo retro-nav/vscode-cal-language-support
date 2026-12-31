@@ -5,7 +5,8 @@ on:
   pull_request:
 permissions:
   contents: read
-# A new push makes the run for the one before it worthless, and Windows and Mac minutes cost more. On main a release may be under way.
+# A new push makes the run for the one before it worthless, and Windows and Mac minutes cost more. On main a run
+# is finished, because a release asks for its result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -82,12 +83,3 @@ jobs:
         run: node node_modules/vitest/vitest.mjs run packages/workspace/test packages/server/test packages/check/test
       - if: matrix.system != 'Linux'
         run: node tools/vscode-test/run.ts
-
-  release:
-    needs: [check, vscode]
-    if: github.event_name == 'push'
-    permissions:
-      contents: write
-      packages: write
-      pull-requests: read
-    uses: ./.github/workflows/release.yml

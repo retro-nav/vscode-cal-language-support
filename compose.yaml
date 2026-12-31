@@ -261,13 +261,6 @@ services:
     network_mode: none
     command: node tools/build/version.ts
 
-  # The notes of a release, from dist/pulls.json and dist/commits.txt that the workflow writes
-  release-notes:
-    <<: *node
-    profiles: [tools]
-    network_mode: none
-    command: node tools/build/release-notes.ts
-
   package:
     <<: *node
     profiles: [tools]

@@ -267,6 +267,13 @@ services:
     network_mode: none
     command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --baseContentUrl https://github.com/retro-nav/vscode-cal-language-support/blob/HEAD/packages/client --baseImagesUrl https://github.com/retro-nav/vscode-cal-language-support/raw/HEAD/packages/client --out ../../dist/cal-language.vsix"
 
+  # Uploads dist/cal-language.vsix to the Marketplace: only for the workflow, whose identity GitHub proves by these variables (docs/releasing.md)
+  publish:
+    <<: *node
+    profiles: [tools]
+    environment: [GITHUB_ACTIONS, ACTIONS_ID_TOKEN_REQUEST_URL, ACTIONS_ID_TOKEN_REQUEST_TOKEN]
+    command: node_modules/.bin/vsce publish --packagePath dist/cal-language.vsix --oidc --skip-duplicate
+
   # cal-check in its container, as a build server runs it: without network, and the project cannot be written (E13a). Run `package` first.
   check-image:
     build:

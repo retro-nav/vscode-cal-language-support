@@ -11,7 +11,7 @@ Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). T
 
 Both share one engine and one rule file, so the build finds what the editor shows. Made for NAV 2018; they also read objects from NAV 2013 to Business Central 14.
 
-**Install the extension:** download the `.vsix` from the [releases](https://github.com/retro-nav/vscode-cal-language-support/releases), and run **Extensions: Install from VSIX…** in VS Code. Then follow its [quick start](packages/client/README.md#quick-start).
+**Install the extension:** get it from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=retro-nav.cal-language), or search for *C/AL Language for Dynamics NAV* under *Extensions* in VS Code. Without the Marketplace, download the `.vsix` from the [releases](https://github.com/retro-nav/vscode-cal-language-support/releases) and run **Extensions: Install from VSIX…**. Then follow its [quick start](packages/client/README.md#quick-start).
 
 **Set up `cal-check`:** it is a container, with [examples for GitHub, GitLab and Azure DevOps](docs/cal-check.md).
 

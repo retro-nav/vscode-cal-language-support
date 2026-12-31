@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
   familyNames,
   familyOf,
+  isNormalInTests,
   projectSettings,
   readRuleFile,
   reportedProblems,
@@ -44,7 +45,9 @@ test.each(['README.md', 'packages/client/README.md'])(
     for (const value of [...encoding.anyOf[0].enum, ...options.objectTypes.items.anyOf[0].enum]) {
       expect(text).toContain(`\`${value}\``);
     }
+    const silentInTests = text.split('\n').find((line) => line.startsWith('| `tests` |')) ?? '';
     for (const code of ruleCodes) {
+      expect(silentInTests.includes(`\`${code}\``), code).toBe(isNormalInTests(code));
       const [, family = '', warnings = ''] =
         text
           .split('\n')

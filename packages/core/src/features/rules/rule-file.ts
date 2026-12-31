@@ -44,6 +44,25 @@ export interface WrittenProject {
 export type RuleFileResult = { file: RuleFile } | { mistakes: JsonMistake[] };
 
 export const ENCODINGS: readonly string[] = ['auto', ...knownCodePages];
+/** Whom each of them is for. */
+export const aboutEncoding: Readonly<Record<string, string>> = {
+  auto: 'tells Unicode, 850 and 1252 apart',
+  cp437: 'DOS, United States',
+  cp737: 'DOS, Greek',
+  cp775: 'DOS, Baltic: Estonian, Latvian, Lithuanian',
+  cp850: 'DOS, Western Europe: English, German, French, Spanish, Danish and others',
+  cp852: 'DOS, Central Europe: Polish, Czech, Slovak, Hungarian and others',
+  cp855: 'DOS, Cyrillic: Serbian, Macedonian, Bulgarian',
+  cp857: 'DOS, Turkish',
+  cp858: 'DOS, Western Europe: as cp850, but with €',
+  cp866: 'DOS, Cyrillic: Russian',
+  windows1250: 'Windows, Central Europe',
+  windows1251: 'Windows, Cyrillic',
+  windows1252: 'Windows, Western Europe',
+  windows1253: 'Windows, Greek',
+  windows1254: 'Windows, Turkish',
+  windows1257: 'Windows, Baltic',
+};
 
 /** `50000..99999` or one number; what begins behind its end is a mistake too. */
 export function isNumberRange(written: string): boolean {

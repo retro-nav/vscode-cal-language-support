@@ -16,7 +16,7 @@ import {
 } from './code-rules.ts';
 import { foldCase } from '../../text/fold-case.ts';
 import { type RuleFamily, familyNames, isRuleFamily, ruleFamilies } from './rule-families.ts';
-import { ENCODINGS, type RuleFile, type WrittenProject, readRuleFile, projectOf } from './rule-file.ts';
+import { ENCODINGS, aboutEncoding, type RuleFile, type WrittenProject, readRuleFile, projectOf } from './rule-file.ts';
 import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
 
 /** One thing that a project can say in its rule file, for a list where it is seen and changed (F-RUL-10). */
@@ -77,10 +77,7 @@ const PROJECT: Project[] = [
     about: 'The code page (OEM) of the machine that runs C/SIDE',
     input: {
       is: 'one of',
-      choices: ENCODINGS.map((value) => ({
-        value,
-        ...(value === 'auto' && { about: 'tells Unicode, 850 and 1252 apart' }),
-      })),
+      choices: ENCODINGS.map((value) => ({ value, about: aboutEncoding[value] })),
     },
     read: ({ encoding }) => encoding,
     without: 'auto',

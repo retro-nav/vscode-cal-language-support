@@ -75,7 +75,8 @@
           "cal.encoding": {
             "order": 1,
             "type": "string", "default": "auto", "scope": "resource",
-            "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
+            "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp858", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
+            "enumDescriptions": ["tells Unicode, 850 and 1252 apart", "DOS, United States", "DOS, Greek", "DOS, Baltic: Estonian, Latvian, Lithuanian", "DOS, Western Europe: English, German, French, Spanish, Danish and others", "DOS, Central Europe: Polish, Czech, Slovak, Hungarian and others", "DOS, Cyrillic: Serbian, Macedonian, Bulgarian", "DOS, Turkish", "DOS, Western Europe: as cp850, but with €", "DOS, Cyrillic: Russian", "Windows, Central Europe", "Windows, Cyrillic", "Windows, Western Europe", "Windows, Greek", "Windows, Turkish", "Windows, Baltic"],
             "markdownDescription": "The code page of your NAV exports. `auto` tells Unicode, 850 and 1252 apart. Change it only when letters look wrong.\n\nExample: captions show `Gr÷▀e` instead of `Größe`. Choose the OEM code page of the computer that runs C/SIDE: `cp850` in Western Europe, `cp852` in Poland or Czechia, `cp866` for Cyrillic.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           },
           "cal.numberRanges": {

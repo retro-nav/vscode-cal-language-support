@@ -74,9 +74,9 @@ rules:
 | `encoding` | the code page of the exports: `auto`, `cp437`, `cp737`, `cp775`, `cp850`, `cp852`, `cp855`, `cp857`, `cp858`, `cp866`, `windows1250`, `windows1251`, `windows1252`, `windows1253`, `windows1254`, `windows1257` | `auto`: tells Unicode, 850 and 1252 apart |
 | `languages` | which languages every text and caption should have, with three capital letters | translations are not checked |
 | `completeWorkspace` | `true`: the whole database is here, so hover says of other objects that they do not exist | `false` |
-| `tests` | which test code is yours; some rules do not count there | only what is recognised anyway |
+| `tests` | which objects are your test code, such as helper codeunits, beside those recognised anyway. These rules are silent there: `asserterror-outside-tests`, `commit-in-loop`, `question-in-transaction`, `write-in-try-function`, `text-not-translatable`, `untranslated-name`, `missing-translation` | subtype `Test` or `TestRunner`, numbers 130000..139999, and the tag `Test` in *Version List* |
 | `tests.numberRanges` | by the numbers of the objects | none |
-| `tests.versionTags` | by whole tags in *Version List* | only the tag `Test` |
+| `tests.versionTags` | by whole tags in *Version List* | none |
 | `rules` | what is different for a rule or a family of rules | every rule is on, as serious as usual |
 
 A rule or family is `off`, `hint`, `warning` or `error`. Or it has lines of its own, each of them optional:

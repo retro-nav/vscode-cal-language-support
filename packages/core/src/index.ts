@@ -65,7 +65,9 @@ export {
 } from './features/rules/project-settings.ts';
 export {
   type ProjectFacts,
+  ENCODINGS,
   RULE_FILE,
+  aboutEncoding,
   type RuleFile,
   type RuleFileResult,
   type WrittenPattern,

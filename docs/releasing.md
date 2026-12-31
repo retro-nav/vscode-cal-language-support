@@ -1,16 +1,13 @@
 # Making a release
 
-Merging makes it. When a pull request into `main` has text under **What is new**, and all checks have passed on `main`, the workflow [release.yml](../.github/workflows/release.yml)
+You make it by hand; merging releases nothing.
 
-1. takes the time as the version,
-2. pushes the image `ghcr.io/retro-nav/cal-check` with that version and as `latest`,
-3. makes the release on GitHub, with its tag, the `.vsix`, and that text as its notes.
-
-Without text there is no release: for documents, tests, or a change that shall wait. Commits pushed to `main` without a pull request make none either, but the next release holds them.
+1. Wait until the CI run of the newest commit on `main` is green.
+2. On GitHub choose **Actions → Release → Run workflow**, with the branch `main`. The workflow [release.yml](../.github/workflows/release.yml) takes the time as the version, builds and checks extension and image, **pushes the image** `ghcr.io/retro-nav/cal-check` with that version and as `latest`, and makes a **draft** release with the `.vsix`. It stops when the commit has not passed CI on `main`.
+3. Open the draft under **Releases**, write what is new, and press **Publish**. That also makes the tag.
 
 - **Write for people who write C/AL.** The version does not say whether something breaks, so the notes must: new rules, changed settings, other results of `cal-check`.
-- **Forgotten or wrong text?** Before the release: edit the description of the merged pull request, and run all jobs of the newest run on `main` again. An older run releases nothing, because it would publish old code as the newest version. After it: edit the release.
-- **Several merges at once** become one release with all their notes.
+- The image is there from step 2 on, before you publish the draft. If you drop the draft, delete that version of the image too, and start again: `latest` then moves to the new one.
 - These notes are the only place that tells about changes. `CHANGELOG.md` of the extension leads there.
 
 ## The version
@@ -19,6 +16,6 @@ The extension and `cal-check` have the same one: the time in UTC as `yyyy.mmdd.h
 
 ## The first release
 
-- What stands in the [status](status.md#open) as needed before publishing must be settled before a text is merged.
+- What stands in the [status](status.md#open) as needed before publishing must be settled before the workflow is started.
 - Afterwards make the image public in the settings of the package, which cannot be undone.
 - The Marketplace is not connected: its publisher account does not exist yet.

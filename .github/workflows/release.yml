@@ -1,46 +1,37 @@
-# Called by ci.yml when everything has passed on main. Releases what the merged pull requests announce (docs/releasing.md).
+# Started by hand: Actions, Release, Run workflow (docs/releasing.md).
 # The steps of others are named by their commits, because a tag can be moved, and this may publish.
 name: Release
-on: workflow_call
+on: workflow_dispatch
+concurrency: release
+permissions:
+  actions: read
+  contents: write
+  packages: write
 jobs:
-  notes:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      text: ${{ steps.notes.outputs.text }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-      - name: What the pull requests since the last release announce
-        id: notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$newest" != "$GITHUB_SHA" ]; then
-            echo "::notice::Nothing is released from here: main has moved on to $newest, whose run releases this too."
-            exit 0
-          fi
-          mkdir -p dist
-          last=$(git describe --tags --abbrev=0 --match '2[0-9][0-9][0-9].*' 2>/dev/null || true)
-          git log --format=%H "${last:+$last..}HEAD" > dist/commits.txt
-          gh pr list --state merged --base main --limit 200 --json number,body,mergeCommit > dist/pulls.json
-          docker compose --profile tools run --rm -T release-notes > dist/notes.md
-          cat dist/notes.md
-          end=$(uuidgen)
-          { echo "text<<$end"; cat dist/notes.md; echo "$end"; } >> "$GITHUB_OUTPUT"
-
   release:
-    needs: notes
-    if: needs.notes.outputs.text != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       IMAGE: ghcr.io/retro-nav/cal-check
       GH_TOKEN: ${{ github.token }}
-      NOTES: ${{ needs.notes.outputs.text }}
     steps:
+      - name: Only the newest commit on main, and only when it has passed all checks
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::A release is made from main, not from $GITHUB_REF_NAME."
+            exit 1
+          fi
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "::error::main has moved on to $newest. Start a new run instead of repeating this one."
+            exit 1
+          fi
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::CI has not passed on main for $GITHUB_SHA. Wait for it, or repair it, and start this again."
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: docker compose --profile tools run --rm install
       - run: echo "VERSION=$(docker compose --profile tools run --rm -T version | tail -1)" >> "$GITHUB_ENV"
@@ -56,5 +47,14 @@ jobs:
       # Last, so that nobody reads of a version that is not there. `cp`, because `dist` belongs to the root of a container.
       - run: |
           cp dist/cal-language.vsix "cal-language-$VERSION.vsix"
-          printf '%s\n' "$NOTES" > notes.md
-          gh release create "$VERSION" "cal-language-$VERSION.vsix" --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md
+          cat > notes.md <<END
+          ## What is new
+
+          (write this before you publish)
+
+          ## Install
+
+          - **Extension:** download the \`.vsix\` below, and choose **Extensions: Install from VSIX…** in VS Code.
+          - **Build server:** use the image \`$IMAGE:$VERSION\`.
+          END
+          gh release create "$VERSION" "cal-language-$VERSION.vsix" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md

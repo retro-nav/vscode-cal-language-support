@@ -28,7 +28,7 @@ export function newRuleFile(written: WrittenProject): string {
   "tests": { "numberRanges": ${inOneLine(tests?.numberRanges ?? [])}, "versionTags": ${inOneLine(tests?.versionTags ?? [])} },
   // The code page of the exports. "auto" tells Unicode, 850 and 1252 apart.
   "encoding": ${inOneLine(encoding ?? 'auto')},
-  // true: every object of the database is in this folder, so one that is not here is missing.
+  // true: every object of the database is in this folder, so hover says of others that they do not exist.
   "completeWorkspace": ${inOneLine(completeWorkspace ?? false)},
   // Languages that every text and caption should have. Without this, no translation is missed.
   // "languages": ["ENU", "DEU"],

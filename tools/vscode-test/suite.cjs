@@ -464,6 +464,35 @@ const tests = {
       }
     }
   },
+  async 'F-RUL-10: what is changed on the settings page is written into the rule file, and other settings are not'() {
+    const uri = file('cal-rules.json');
+    const settings = vscode.workspace.getConfiguration('cal');
+    const target = vscode.ConfigurationTarget.Workspace;
+    const holds = (text) => until(text, () => fs.readFileSync(uri.fsPath, 'utf8') === text);
+    try {
+      const first = '{\n  // ours\n  "numberRanges": ["50000..50010"]\n}\n';
+      fs.writeFileSync(uri.fsPath, first);
+      // VS Code may still hold the text of the file that an earlier test has deleted.
+      await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
+      await until('the window in front', () => vscode.window.state.focused);
+      await settings.update('numberRanges', ['50000..59999', '70000'], target);
+      await holds('{\n  // ours\n  "numberRanges": ["50000..59999", "70000"]\n}\n');
+      await settings.update('hints.optionNumbers', true, target);
+      await settings.update('tests.versionTags', ['MYTEST'], target);
+      await until('the tag', () => {
+        const { numberRanges, tests, ...others } = JSON.parse(
+          fs.readFileSync(uri.fsPath, 'utf8').replace('// ours', ''),
+        );
+        return tests?.versionTags[0] === 'MYTEST' && !Object.keys(others).length;
+      });
+    } finally {
+      fs.rmSync(uri.fsPath, { force: true });
+      for (const name of ['numberRanges', 'hints.optionNumbers', 'tests.versionTags']) {
+        await settings.update(name, undefined, target);
+      }
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    }
+  },
   async 'F-RUL-8: the command checks files that nobody has opened, and shows what is new among the problems'() {
     const uri = file('cal-rules.json');
     const checked = file('checked.cal');

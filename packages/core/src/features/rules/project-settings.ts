@@ -95,12 +95,12 @@ const PROJECT: Project[] = [
   {
     path: ['completeWorkspace'],
     title: 'The whole database is here',
-    about: 'Whether an object that is not in this folder is missing',
+    about: 'What hover says about an object that is not in this folder',
     input: {
       is: 'one of',
       choices: [
-        { value: 'no', about: 'an object that is not here is not known, which is no error' },
-        { value: 'yes', about: 'an object that is not here is missing' },
+        { value: 'no', about: 'an object that is not here may be in the database' },
+        { value: 'yes', about: 'an object that is not here does not exist' },
       ],
     },
     read: ({ completeWorkspace }) => (completeWorkspace === undefined ? undefined : yesOrNo(completeWorkspace)),

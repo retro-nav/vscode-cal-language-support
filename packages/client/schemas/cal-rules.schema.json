@@ -76,7 +76,7 @@
       ]
     },
     "completeWorkspace": {
-      "markdownDescription": "Every object of the database is in this folder, so one that is not here is missing.",
+      "markdownDescription": "Every object of the database is in this folder, so hover says of others that they do not exist.",
       "anyOf": [
         {
           "enum": []

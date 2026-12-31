@@ -62,7 +62,7 @@ const schema = {
     encoding: offered(ENCODINGS, 'The code page of the exports. `auto` tells Unicode, 850 and 1252 apart.'),
     completeWorkspace: offered(
       [],
-      'Every object of the database is in this folder, so one that is not here is missing.',
+      'Every object of the database is in this folder, so hover says of others that they do not exist.',
     ),
     languages: listOf(
       { defaultSnippets: [{ body: '${1:ENU}' }] },

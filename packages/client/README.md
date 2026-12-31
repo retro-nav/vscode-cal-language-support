@@ -40,7 +40,15 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](images/rules.gif)
 
-Is there much old code? **C/AL: Check the Whole Project** accepts what is found today, so that only new findings show.
+## Start with old code
+
+Thousands of old findings? Accept them once, and see only new ones:
+
+1. Run **C/AL: Check the Whole Project** and choose *Accept What Is New*. This writes the baseline, `cal-baseline.json`.
+2. Commit that file. What it lists is not marked any more, and fails no build.
+3. When old findings are repaired, run the check again and choose *Remove What Is Repaired*.
+
+[How to maintain the baseline](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md#the-baseline)
 
 ## Check every change on the build server
 
@@ -59,6 +67,7 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 | --- | --- |
 | letters such as ä or ł look wrong | choose the code page of your C/SIDE computer in `cal.encoding` |
 | there is too much between the lines | switch hints and counts off in the settings, under *In the Code* |
+| you never want to see one kind of problem | add its name to `cal.problems.off`: `unused-variable` hides all unused variables |
 | you want to see only your own objects judged | set your number range, such as `50000..99999`, in **C/AL: Project Settings…** |
 | you rename something | look through the preview and keep a backup: the result has not been tried in C/SIDE yet |
 | something does not work | run **C/AL: Report a Problem**. It collects versions and settings, never source code |

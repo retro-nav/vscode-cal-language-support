@@ -49,7 +49,7 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 4 more are accepted by the baseline.
 ```
 
-- **Start with old code.** `cal-check --accept` writes what is found today into `cal-baseline.json`. From then on only new findings count.
+- **Start with old code.** `cal-check --accept` writes what is found today into the baseline, `cal-baseline.json`. Commit it, and only new findings count, on the build server and in the editor. After repairs, `cal-check --update` removes what is gone. In VS Code, **C/AL: Check the Whole Project** offers both. [How to create and maintain it](docs/cal-check.md#the-baseline)
 - **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
 - **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
 

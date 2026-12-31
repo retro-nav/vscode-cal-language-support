@@ -76,30 +76,30 @@
             "order": 1,
             "type": "string", "default": "auto", "scope": "resource",
             "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
-            "markdownDescription": "The code page of your NAV exports. Change it when letters such as ä or ł look wrong: choose the OEM code page of the machine that runs C/SIDE. `auto` tells Unicode, 850 and 1252 apart. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+            "markdownDescription": "The code page of your NAV exports. `auto` tells Unicode, 850 and 1252 apart. Change it only when letters look wrong.\n\nExample: captions show `Gr÷▀e` instead of `Größe`. Choose the OEM code page of the computer that runs C/SIDE: `cp850` in Western Europe, `cp852` in Poland or Czechia, `cp866` for Cyrillic.\n\nIf the project has a `cal-rules.json`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           },
           "cal.numberRanges": {
             "order": 2,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
-            "markdownDescription": "The numbers of your own objects, such as `50000..99999`. Names from all other objects are then in italics, and code rules judge only yours. Empty: all objects are yours. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+            "markdownDescription": "The numbers of your own objects. Code rules then judge only these, and names from all other objects are in italics. Empty: all objects are yours.\n\nExample: with `50000..99999`, Microsoft's Codeunit 80 gets no warnings from code rules, and your Codeunit 50010 does.\n\nIf the project has a `cal-rules.json`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           },
           "cal.completeWorkspace": {
             "order": 3,
             "type": "boolean", "default": false,
-            "markdownDescription": "Turn this on when the folder holds every object of the database. An object that is not here is then reported as missing. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+            "markdownDescription": "Turn this on when the folder holds every object of the database. It changes what hover says about an object that is not here; nothing is marked as an error.\n\nExample: hover over the `18` in `Record 18`, while Table 18 is not in the folder. Off: *Table 18 is not in this workspace*. On: *Table 18 does not exist in this workspace*.\n\nIf the project has a `cal-rules.json`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           },
           "cal.tests.numberRanges": {
             "order": 4,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
-            "markdownDescription": "The numbers of your own test code, such as `90000..90999`. What is normal in tests, such as a `COMMIT` in a loop, is not reported there. Test codeunits, test runners and Microsoft's test toolkit are recognised anyway. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+            "markdownDescription": "The numbers of your own test code. What is normal in tests is not reported there.\n\nExample: with `90000..90999`, a `COMMIT` in a loop is fine in Codeunit 90001 and still found in Codeunit 50010. Test codeunits, test runners and Microsoft's test toolkit are recognised without this.\n\nIf the project has a `cal-rules.json`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           },
           "cal.tests.versionTags": {
             "order": 5,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
-            "markdownDescription": "Tags in `Version List` that mark your own test code. The tag `Test` is recognised anyway. `cal-rules.json` comes before this: [set it for the whole project](command:cal.projectSettings)."
+            "markdownDescription": "Tags in the *Version List* of an object that mark it as your test code, where numbers do not tell.\n\nExample: with `MYTEST`, an object with `Version List=NAVW111.00,MYTEST` is test code. The tag `Test` is recognised without this.\n\nIf the project has a `cal-rules.json`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
           }
         }
       },
@@ -109,43 +109,43 @@
           "cal.hints.objectNames": {
             "order": 1,
             "type": "boolean", "default": true,
-            "markdownDescription": "The name of an object behind its number: `Record 18 Customer`."
+            "markdownDescription": "The name of an object behind its number.\n\nExample: `Customer : Record 18` is shown as `Customer : Record 18 Customer`."
           },
           "cal.hints.textConstants": {
             "order": 2,
             "type": "boolean", "default": true,
-            "markdownDescription": "What a text constant says, where it is used: `ERROR(Text001 %1 is blocked.)`."
+            "markdownDescription": "What a text constant says, where it is used.\n\nExample: `ERROR(Text001)` is shown as `ERROR(Text001 %1 is blocked.)`."
           },
           "cal.hints.parameterNames": {
             "order": 3,
             "type": "string", "enum": ["off", "literals", "all"], "default": "off",
-            "enumDescriptions": ["No names.", "Only before values such as TRUE, 5 or 'x'.", "Before every argument that does not say it already."],
-            "markdownDescription": "The name of the parameter before an argument: `Post(Preview: TRUE)`."
+            "enumDescriptions": ["No names", "Only before values such as TRUE, 5 or 'x'", "Before every argument that does not say it already"],
+            "markdownDescription": "The name of the parameter before each argument of a call.\n\nExample: `Post(SalesHeader,TRUE)` is shown as `Post(SalesHeader,Preview: TRUE)`, so you need not look up what `TRUE` means."
           },
           "cal.hints.optionNumbers": {
             "order": 4,
             "type": "boolean", "default": false,
-            "markdownDescription": "The number of an option: `Status::Released 1`. Useful for filters, SQL and web services."
+            "markdownDescription": "The number behind an option. Useful when you write filters, SQL or web services, where only the number counts.\n\nExample: `Status::Released` is shown as `Status::Released 1`."
           },
           "cal.hints.withRecords": {
             "order": 5,
             "type": "boolean", "default": false,
-            "markdownDescription": "The record that a name inside `WITH` belongs to: `Name Customer`."
+            "markdownDescription": "Inside `WITH`, the record that a name belongs to.\n\nExample: in `WITH Customer DO`, the line `Name := '';` is shown as `Name Customer := '';`. So you see which names are fields and which are variables."
           },
           "cal.hints.temporaryRecords": {
             "order": 6,
             "type": "boolean", "default": false,
-            "markdownDescription": "Where a change stays in memory because the record is temporary: `Buffer.INSERT temporary`."
+            "markdownDescription": "Marks changes that never reach the database, because the record is temporary.\n\nExample: `Buffer.INSERT;` is shown as `Buffer.INSERT temporary;`."
           },
           "cal.lenses.uses": {
             "order": 7,
             "type": "boolean", "default": true,
-            "markdownDescription": "How often an object, function or field is used, above it. Counted in the background. In more than 50 MB of C/AL there is only a link to the list."
+            "markdownDescription": "How often an object, function or field is used, above it. A click shows the places.\n\nExample: *3 uses* above `PROCEDURE Post@1();`. In more than 50 MB of C/AL it says *show uses*, without a number."
           },
           "cal.lenses.events": {
             "order": 8,
             "type": "boolean", "default": true,
-            "markdownDescription": "How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber."
+            "markdownDescription": "Links between events and their subscribers.\n\nExample: *2 subscribers* above the publisher `OnAfterPost`. Above a subscriber stands the event that it listens to."
           }
         }
       },
@@ -155,8 +155,47 @@
           "cal.problems.off": {
             "order": 1,
             "type": "array", "default": [], "uniqueItems": true,
-            "items": { "type": "string", "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unused-global", "unused-local-function", "unreachable-code", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"] },
-            "markdownDescription": "Problems that the editor does not show, by the code that stands beside each one in the Problems view. `cal-check` on the build server reports them all the same. Code rules are not in this list: they are switched [for the whole project](command:cal.projectSettings)."
+            "items": {
+              "type": "string",
+              "enum": ["semicolon-before-else", "missing-semicolon", "missing-token", "missing-expression", "missing-name", "unexpected", "assign-with-equals", "unclosed-text", "unclosed-name", "unclosed-comment", "skipped-argument", "too-deep", "unknown-name", "duplicate-name", "too-few-arguments", "too-many-arguments", "condition-not-boolean", "exit-with-value", "publisher-with-code", "publisher-with-variables", "publisher-with-return-value", "subscriber-with-return-value", "try-function-with-return-value", "case-on-record", "array-too-large", "unused-variable", "unused-parameter", "unused-global", "unused-local-function", "unreachable-code", "obsolete-name", "incomplete-silencing", "cannot-be-silenced", "deleted-object"],
+              "enumDescriptions": [
+                "A ';' before ELSE: IF Found THEN Count := 1; ELSE …",
+                "No ';' between two statements",
+                "Something is missing, such as THEN, END or ')'",
+                "A value is missing: Amount := ;",
+                "A name is missing: Customer.;",
+                "Something stands where it does not belong",
+                "'=' instead of ':=': Amount = 5;",
+                "A text without its closing '",
+                "A name without its closing \"",
+                "A comment without its closing }",
+                "An argument left out in the middle: Post(1,,2)",
+                "Code that is nested too deeply to be read",
+                "A name that does not exist, such as a misspelt field or function",
+                "Two variables with one name in one place",
+                "A call with too few arguments",
+                "A call with too many arguments",
+                "A condition that is not TRUE or FALSE: IF Amount THEN",
+                "EXIT(5) in a function without a return value",
+                "An event publisher with code in it",
+                "An event publisher with local variables",
+                "An event publisher with a return value",
+                "An event subscriber with a return value",
+                "A TryFunction that declares a return value",
+                "CASE on a whole record: CASE Customer OF",
+                "An array with more than 10 dimensions or 1,000,000 elements",
+                "A local variable that is never used (faded)",
+                "A parameter that its function never uses (faded)",
+                "A global variable or text constant that its object never uses (faded)",
+                "A local function that nothing in its object calls (faded)",
+                "Code that never runs, such as a line after EXIT (faded)",
+                "A table or field that is marked as obsolete (struck through)",
+                "A comment // cal-off without a name or a reason",
+                "A comment // cal-off for something that it cannot switch off",
+                "A place that names an object whose file you have just deleted"
+              ]
+            },
+            "markdownDescription": "Kinds of problems that you do not want to see in the editor. In the *Problems* view the name of its kind stands behind each message.\n\nExample: the view says *The variable 'Amount' is never used. C/AL(unused-variable)*. Add `unused-variable` here, and no unused variable is marked any more, in any file.\n\nThis changes only what you see: `cal-check` on the build server still reports them. Code rules, such as `commit-in-loop`, are not in this list: run **C/AL: Project Settings…** to switch them off for everybody."
           }
         }
       }

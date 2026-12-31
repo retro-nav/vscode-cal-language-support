@@ -5,7 +5,8 @@ import type { LanguageClient } from 'vscode-languageclient/node';
 import { rangeOf } from './places.ts';
 import { ask } from './server.ts';
 
-const CHANGE_PROJECT = 'Change the Project';
+/** Of the editor and of the rule file. */
+const SHARED_SETTINGS = ['cal.encoding', 'cal.numberRanges', 'cal.completeWorkspace', 'cal.tests'];
 const OPEN = 'Open the File';
 const CREATE = 'Create cal-rules.json';
 const WHY =
@@ -38,30 +39,17 @@ export async function projectSettings(client: LanguageClient, given?: unknown) {
   await (typeof given === 'string' ? editor.changeRule(given) : editor.run());
 }
 
-/** Somebody who changes a setting that the rule file overrules would see nothing happen. */
-export async function tellWhatIsOverruled(client: LanguageClient, change: vscode.ConfigurationChangeEvent) {
-  if (!change.affectsConfiguration('cal')) {
+/**
+ * What is changed on the settings page goes into the rule file too, if there is one: it comes first, and `cal-check` reads only that.
+ * A change of the user's settings reaches every window, so only the one in front writes: the others show other projects.
+ */
+export async function copyToRuleFile(client: LanguageClient, change: vscode.ConfigurationChangeEvent) {
+  if (!SHARED_SETTINGS.some((name) => change.affectsConfiguration(name)) || !vscode.window.state.focused) {
     return;
   }
   const uri = await ask(client, 'cal/ruleFile/find');
-  if (!uri) {
-    return;
-  }
-  const text = (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).getText();
-  const answer = await ask(client, 'cal/ruleFile/settings', { text });
-  const settings = 'settings' in answer ? answer.settings : [];
-  const overruled = settings.find(
-    ({ path, isInFile }) => isInFile && change.affectsConfiguration(['cal', ...path].join('.')),
-  );
-  if (!overruled) {
-    return;
-  }
-  const chosen = await vscode.window.showWarningMessage(
-    `This change has no effect here: cal-rules.json says '${overruled.title}: ${overruled.shown}' for the whole project.`,
-    CHANGE_PROJECT,
-  );
-  if (chosen) {
-    await projectSettings(client);
+  if (uri) {
+    await new SettingsEditor(client, vscode.Uri.parse(uri)).copy(change);
   }
 }
 
@@ -124,6 +112,21 @@ class SettingsEditor {
     const setting = (await this.read())?.find(({ path }) => path[0] === 'rules' && path[1] === code);
     if (setting) {
       await this.change(setting);
+    }
+  }
+
+  async copy(change: vscode.ConfigurationChangeEvent) {
+    const isChanged = ({ path }: ProjectSetting) => change.affectsConfiguration(['cal', ...path].join('.'), this.uri);
+    for (const setting of (await this.read())?.filter(isChanged) ?? []) {
+      const value = writtenAs(vscode.workspace.getConfiguration('cal', this.uri).get(setting.path.join('.')));
+      if (await this.write(setting, value)) {
+        void vscode.window
+          .showInformationMessage(
+            `Also written into cal-rules.json, for everybody in the project: ${setting.title}: ${value || 'not set'}`,
+            OPEN,
+          )
+          .then((chosen) => chosen && this.showFile());
+      }
     }
   }
 
@@ -245,15 +248,15 @@ class SettingsEditor {
     return ask(this.client, 'cal/ruleFile/change', { text, path, value });
   }
 
-  /** Through the document, so that it can be undone, and saved, because only the saved file counts. */
-  private async write(setting: ProjectSetting, value: string) {
+  /** Through the document, so that it can be undone, and saved, because only the saved file counts. Says whether the file has changed. */
+  private async write(setting: ProjectSetting, value: string): Promise<boolean> {
     const answer = await this.changeFor(setting, value);
     if ('mistake' in answer) {
       void vscode.window.showErrorMessage(answer.mistake, OPEN).then((chosen) => chosen && this.showFile());
-      return;
+      return false;
     }
     if (!answer.edits.length) {
-      return; // VS Code calls an edit without changes, and saving after it, a failure
+      return false; // VS Code calls an edit without changes, and saving after it, a failure
     }
     const edit = new vscode.WorkspaceEdit();
     for (const { range, newText } of answer.edits) {
@@ -263,7 +266,16 @@ class SettingsEditor {
     if (!isSaved) {
       void vscode.window.showErrorMessage(`${this.uri.fsPath} could not be saved.`);
     }
+    return isSaved;
   }
+}
+
+/** A value of VS Code's settings in the form that the rule file's change takes. */
+function writtenAs(value: unknown): string {
+  if (typeof value === 'boolean') {
+    return value ? 'yes' : 'no';
+  }
+  return Array.isArray(value) ? value.join(', ') : String(value ?? '');
 }
 
 const separator = (label: string) => ({ label, kind: vscode.QuickPickItemKind.Separator });

@@ -35,13 +35,13 @@ test('E3: a mistake is marked once, by the server: the schema refuses nothing', 
   expect(choices).toHaveLength(lists.length);
 });
 
-test('F-RUL-10: each setting that the rule file overrules leads there, and stands among those of the project', () => {
+test('F-RUL-10: each setting that the rule file has too says so, and stands among those of the project', () => {
   const [project, ...others] = readJson('package.json').contributes.configuration;
   const listed = projectSettings('{}');
   const paths = 'settings' in listed ? listed.settings.map(({ path }) => `cal.${path.join('.')}`) : [];
   for (const [name, { markdownDescription }] of Object.entries<{ markdownDescription: string }>(project.properties)) {
     expect(paths).toContain(name);
-    expect(markdownDescription, name).toContain('`cal-rules.json` comes before this');
+    expect(markdownDescription, name).toContain('`cal-rules.json`, a change here is written into it too');
   }
   for (const { properties } of others) {
     expect(Object.keys(properties).filter((name) => paths.includes(name))).toEqual([]);

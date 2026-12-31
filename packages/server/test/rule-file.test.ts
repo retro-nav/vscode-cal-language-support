@@ -462,11 +462,12 @@ test('F-RUL-10: from what a rule finds the light bulb leads to that rule', async
 });
 
 test('E4: without a folder on this computer nothing is written', async () => {
+  const wasThere = existsSync('cal-rules.json'); // of somebody who tries the extension on this repository
   const opened = projectWith({ folders: 0 });
   await initialize(opened.editor, []);
   await opened.editor.sendNotification('initialized', {});
   expect(await opened.editor.sendRequest('cal/ruleFile/create')).toBeNull();
-  expect(existsSync('cal-rules.json')).toBe(false);
+  expect(existsSync('cal-rules.json')).toBe(wasThere);
 });
 
 const BASELINE = 'cal-baseline.json';

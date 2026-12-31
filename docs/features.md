@@ -17,6 +17,17 @@ For daily use, with the limits of each feature. New here? The [short description
   Four more can be switched on: parameter names (`cal.hints.parameterNames`), numbers of options (`cal.hints.optionNumbers`), the record behind a name in `WITH` (`cal.hints.withRecords`), and temporary records (`cal.hints.temporaryRecords`).
 
 - **Hover** says what a name is and why: the field with its number, type, options and formula in words, or the parameter that hides a global. For platform functions: signature, what they do, and a link. Properties and triggers say what they are for.
+- **`Rec` and names without a record**: `Name` alone, or `MODIFY` alone, means something else in each place, and hover, `F12`, completion, references, rename and checks follow it:
+
+  | Where | `Name` or `MODIFY` alone belongs to |
+  | --- | --- |
+  | a table; a page with a `SourceTable` | `Rec`. `xRec` is known too, and `CurrPage` with its controls |
+  | `OnRun` of a codeunit with a `TableNo` | `Rec`. In its other functions there is no `Rec`, as in NAV |
+  | a trigger of a data item in a report | the record of that data item, not of the one around it |
+  | the request page of a report | its own `Rec`, if it has a `SourceTable` |
+  | inside `WITH Customer DO` | `Customer`; of several `WITH`, the innermost that has the name |
+
+  A local variable or parameter comes before a field of `Rec`. Where it is not proven what NAV does, hover shows both meanings, and nothing is marked as an error: a name that both a `WITH` record and a local variable have, or both `Rec` and a global variable. In an XMLport, the `Rec` of the request page is not known. To see the record behind each name in `WITH`, switch on `cal.hints.withRecords`.
 - **Occurrences** of the same variable or field, not of the same word; `BEGIN` with its `END`, a loop with its `BREAK`.
 - **Struck through**: tables and fields that are obsolete.
 - **Faded**: variables, text constants, parameters and local functions that nothing uses, and code that never runs. Parameters of event publishers, subscribers and test handlers are left alone, because somebody else decides them.
@@ -56,7 +67,7 @@ For daily use, with the limits of each feature. New here? The [short description
     // cal-off unknown-name: comes with the add-in
   ```
 
-- **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`.
+- **Missing objects are no errors.** If your folder does hold the whole database, say so with `cal.completeWorkspace`: then hover says that such an object does not exist.
 - **Deleted objects**: when you delete the file of an object in the editor, or cut out an object that the file had when you opened it, and save, every place that still names it is marked until you repair it or bring the object back. Switching branches marks nothing, nor does saving while the workspace is still being read.
 
 ## Code rules and project settings
@@ -90,7 +101,7 @@ For daily use, with the limits of each feature. New here? The [short description
   ```
 
   Several rules stand with commas between them. Blank lines and other comments may follow; the next line with code counts, not the whole statement, and never the line on which the comment itself stands. A misspelt name is marked, and a comment that hides nothing any more is found by the rule `useless-silencing`. It works between `BEGIN` and `END`, because C/SIDE keeps comments only there; for `complex-function` and for a finding among the local variables use `// cal-off` behind `BEGIN`. Neither works for global variables, missing translations, option captions, and what the whole project does not use: accept those in the baseline.
-- **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is.
+- **Old findings**: `cal-baseline.json`, beside the rule file, holds what a project accepts. It is not shown again; one more of the same kind is. [How to create and maintain it](cal-check.md#the-baseline).
 - **The whole project at once**: **C/AL: Check the Whole Project** looks at every file, shows among the problems what is new, and offers to accept it or to remove from the baseline what was repaired.
 - **Your own objects**: write their numbers in `cal.numberRanges`, or in the rule file, such as `50000..99999`, and names from all other objects are shown in italics.
 - **Test code** is judged differently: a `COMMIT` in a loop or an untranslated name is normal there. Test codeunits, test runners, Microsoft's test toolkit and the tag `Test` in `Version List` are recognised; add your own with `cal.tests.numberRanges` and `cal.tests.versionTags`.
@@ -116,7 +127,7 @@ Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`.
 | --- | --- | --- |
 | `cal.encoding` | `auto` | The code page of your NAV exports. Change it when letters such as ä or ł look wrong |
 | `cal.numberRanges` | empty | The numbers of your own objects, such as `50000..99999`. Empty: all objects are yours |
-| `cal.completeWorkspace` | off | The folder holds every object of the database, so one that is missing is an error |
+| `cal.completeWorkspace` | off | The folder holds every object of the database, so hover says of an object that is not here that it does not exist |
 | `cal.tests.numberRanges` | empty | The numbers of your own test code, such as `90000..90999` |
 | `cal.tests.versionTags` | empty | Tags in `Version List` that mark your own test code, beside `Test` |
 | `cal.hints.objectNames` | on | The name of an object behind its number: `Record 18 Customer` |
@@ -127,6 +138,6 @@ Open the settings of VS Code (`Ctrl+,`, on a Mac `Cmd+,`) and search for `cal.`.
 | `cal.hints.temporaryRecords` | off | Where a change stays in memory because the record is temporary |
 | `cal.lenses.uses` | on | How often an object, function or field is used, above it |
 | `cal.lenses.events` | on | How many functions subscribe to an event, above its publisher; and whose event it is, above a subscriber |
-| `cal.problems.off` | empty | Problems that the editor does not show, by their code. `cal-check` reports them all the same |
+| `cal.problems.off` | empty | Kinds of problems that you do not want to see, by the name behind each message in the *Problems* view: with `unused-variable`, no unused variable is marked any more. `cal-check` reports them all the same |
 
-The first five can stand in `cal-rules.json` too, for everybody in the project and for the build server; what stands there comes first. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.
+The settings page has an example for each. The first five can stand in `cal-rules.json` too, for everybody in the project and for the build server; what stands there comes first. If the project has that file, a change of these five on the settings page is written into it as well, and a message says so. The other way round, the settings page does not show what the file says: **C/AL: Project Settings…** does. [Code rules](#code-rules-and-project-settings) stand only there: **C/AL: Project Settings…** changes them.

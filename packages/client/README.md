@@ -42,36 +42,66 @@ Misspelt names, a semicolon before `ELSE`, too many arguments: marked while you 
 
 ### What `cal-rules.yaml` can say
 
-Write only what differs from the usual. Everything is optional, and an empty file already switches all rules on:
+Write only what differs from the usual. Everything is optional, and an empty file already switches all rules on. This example has every setting once:
 
 ```yaml
-files:
+files: # folders or patterns
   - Objects/**/*.cal
-numberRanges:
+numberRanges: # your own objects and fields
   - 50000..99999
+encoding: cp850
 languages: [ENU, DEU]
+completeWorkspace: false
+tests: # your own test code
+  numberRanges: [90000..90999]
+  versionTags: [MYTEST]
 
 rules:
   text-too-long: error
   commit-in-loop: off # our jobs restart where they stopped
-  ms:readability: off
+  ms:readability: off # a whole family
   complex-function:
     severity: warning
     limit: 25
-    objectTypes: [Codeunit]
+    objectTypes: [Codeunit, Page]
+    numberRanges: [50000..59999]
 ```
 
 | Name | Says | Without it |
 | --- | --- | --- |
-| `files` | where the C/AL files are: folders or patterns, from the folder of this file on | every folder is searched |
+| `files` | where the C/AL files are, from the folder of this file on: `Objects` is all that is in it, `Objects/*.cal` only the files of that folder, `Objects/**/*.cal` those of its subfolders too | every folder is searched |
 | `numberRanges` | which objects and fields are yours; rules judge nothing else | everything is yours |
-| `encoding` | the code page of the exports, such as `cp850` | `auto`: tells Unicode, 850 and 1252 apart |
-| `languages` | which languages every text and caption should have | translations are not checked |
+| `encoding` | the code page of the exports: `auto`, `cp437`, `cp737`, `cp775`, `cp850`, `cp852`, `cp855`, `cp857`, `cp858`, `cp866`, `windows1250`, `windows1251`, `windows1252`, `windows1253`, `windows1254`, `windows1257` | `auto`: tells Unicode, 850 and 1252 apart |
+| `languages` | which languages every text and caption should have, with three capital letters | translations are not checked |
 | `completeWorkspace` | `true`: the whole database is here, so hover says of other objects that they do not exist | `false` |
-| `tests` | which test code is yours, by `numberRanges` or `versionTags`; some rules do not count there | only what is recognised anyway |
-| `rules` | what is different for a [rule or a family of rules](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md) | every rule is on, as serious as usual |
+| `tests` | which test code is yours; some rules do not count there | only what is recognised anyway |
+| `tests.numberRanges` | by the numbers of the objects | none |
+| `tests.versionTags` | by whole tags in *Version List* | only the tag `Test` |
+| `rules` | what is different for a rule or a family of rules | every rule is on, as serious as usual |
 
-A rule or family is `off`, `hint`, `warning` or `error`, or has lines of its own with any of `severity`, `objectTypes` and `numberRanges`; `complex-function` also takes `limit`. What a rule says for itself counts before its family. A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
+A rule or family is `off`, `hint`, `warning` or `error`. Or it has lines of its own, each of them optional:
+
+| Name | Says | Without it |
+| --- | --- | --- |
+| `severity` | `hint`, `warning` or `error` | as the family says, or as usual |
+| `objectTypes` | counts only in these: `Table`, `Page`, `Report`, `Codeunit`, `Query`, `XMLport`, `MenuSuite`, `Form`, `Dataport` | all types |
+| `numberRanges` | counts only for these objects and fields | all that are yours |
+| `limit` | only for `complex-function`: more than this is found | 15 |
+
+What a rule says for itself counts before its family. These are all of them:
+
+| Family | Usually a warning | Usually a hint |
+| --- | --- | --- |
+| `ms:design` | [`field-not-calculated`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#field-not-calculated), [`text-too-long`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#text-too-long), [`placeholder-without-value`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#placeholder-without-value) | [`findfirst-before-loop`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#findfirst-before-loop), [`findset-without-loop`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#findset-without-loop), [`needless-strsubstno`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#needless-strsubstno), [`assigned-not-used`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#assigned-not-used), [`name-hides-another`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#name-hides-another), [`asserterror-outside-tests`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#asserterror-outside-tests) |
+| `ms:localizability` | [`formula-in-one-language`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#formula-in-one-language), [`option-captions-differ`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#option-captions-differ), [`untranslated-name`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#untranslated-name), [`text-not-translatable`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#text-not-translatable) | – |
+| `ms:readability` | – | [`nested-with`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#nested-with), [`compared-with-true`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#compared-with-true), [`temporary-without-temp`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#temporary-without-temp), [`needless-begin`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#needless-begin) |
+| `alcops:platform` | [`write-in-try-function`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#write-in-try-function), [`fields-do-not-fit`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#fields-do-not-fit), [`too-many-key-values`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#too-many-key-values), [`filter-as-value`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#filter-as-value) | [`temporary-record-for-page`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#temporary-record-for-page), [`calculated-in-loop`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#calculated-in-loop), [`value-as-filter`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#value-as-filter) |
+| `alcops:linter` | [`missing-translation`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#missing-translation) | [`count-compared-with-zero`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#count-compared-with-zero), [`object-by-number`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#object-by-number), [`complex-function`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#complex-function) |
+| `cal:transactions` | [`page-in-transaction`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#page-in-transaction), [`run-result-in-transaction`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#run-result-in-transaction) | [`question-in-transaction`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#question-in-transaction), [`locked-after-reading`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#locked-after-reading), [`commit-in-loop`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#commit-in-loop), [`key-changed-in-loop`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#key-changed-in-loop) |
+| `cal:translations` | [`placeholders-differ`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#placeholders-differ) | – |
+| `cal:unused` | – | [`unused-object`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#unused-object), [`unused-field`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#unused-field), [`unused-function`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#unused-function), [`useless-silencing`](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/rules.md#useless-silencing) |
+
+A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
 ## Start with old code
 

@@ -1,7 +1,15 @@
 // With the schema an editor completes and explains `cal-rules.yaml`. It must know what the server knows, and judge nothing itself.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { familyNames, projectSettings, readRuleFile, reportedProblems, ruleCodes, usualSeverity } from '@cal/core';
+import {
+  familyNames,
+  familyOf,
+  projectSettings,
+  readRuleFile,
+  reportedProblems,
+  ruleCodes,
+  usualSeverity,
+} from '@cal/core';
 
 const readJson = (name: string) => JSON.parse(readFileSync(`packages/client/${name}`, 'utf8'));
 const schema = readJson('schemas/cal-rules.schema.json');
@@ -26,6 +34,24 @@ test.each(['README.md', 'packages/client/README.md'])(
     expect(readRuleFile(example)).toHaveProperty('file');
     for (const name of Object.keys(schema.properties)) {
       expect(text).toContain(`| \`${name}\` |`);
+      expect(example, name).toMatch(new RegExp(`^${name}:`, 'm'));
+    }
+    const { rules, encoding } = schema.properties;
+    const { properties: options } = rules.properties['complex-function'].anyOf[1];
+    for (const name of [...Object.keys(options), ...familyNames]) {
+      expect(text).toContain(`| \`${name}\` |`);
+    }
+    for (const value of [...encoding.anyOf[0].enum, ...options.objectTypes.items.anyOf[0].enum]) {
+      expect(text).toContain(`\`${value}\``);
+    }
+    for (const code of ruleCodes) {
+      const [, family = '', warnings = ''] =
+        text
+          .split('\n')
+          .find((line) => line.includes(`[\`${code}\`](`))
+          ?.split('|') ?? [];
+      expect(family.trim(), code).toBe(`\`${familyOf(code)}\``);
+      expect(warnings.includes(`[\`${code}\`]`), code).toBe(usualSeverity(code) === 'warning');
     }
   },
 );

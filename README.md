@@ -13,6 +13,26 @@ Both share one engine and one rule file, so the build finds what the editor show
 
 **Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open. You can [try both](#try-it) today.
 
+## How they work together
+
+The Git repository of your project connects them. The extension and `cal-check` never talk to each other: both read the same files with the same engine.
+
+```mermaid
+flowchart LR
+  nav["C/SIDE"] -->|"export as text"| repo["<b>Git repository</b><br/>C/AL objects<br/>cal-rules.yaml<br/>cal-baseline.json"]
+  repo <-->|"read and edit"| editor["<b>VS Code extension</b><br/>on your computer"]
+  repo -->|"check"| check["<b>cal-check</b> image<br/>on the build server"]
+  editor --> marks["marks findings<br/>while you type"]
+  check --> result["passes or fails<br/>the build"]
+```
+
+1. You export objects, and edit them in VS Code. The extension marks mistakes at once.
+2. You commit the objects together with `cal-rules.yaml` and `cal-baseline.json`, and push.
+3. The build server runs `cal-check` on the same files, and shows what it finds in GitHub, GitLab or Azure DevOps. What `cal-baseline.json` accepts does not fail the build.
+4. You import the objects into C/SIDE and compile them there, as before.
+
+Each works without the other. Without `cal-rules.yaml` both report only errors.
+
 ## In the editor
 
 **Find your way.** Hover says what a field is, with its formula in words; `F12` goes to its table.

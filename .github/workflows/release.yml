@@ -54,7 +54,7 @@ jobs:
 
           ## Install
 
-          - **Extension:** download the \`.vsix\` below, and choose **Extensions: Install from VSIX…** in VS Code.
+          - **Extension:** from the [Marketplace](https://marketplace.visualstudio.com/items?itemName=retro-nav.cal-language); VS Code updates it by itself. Or download the \`.vsix\` below, and choose **Extensions: Install from VSIX…**.
           - **Build server:** use the image \`$IMAGE:$VERSION\`.
           END
           gh release create "$VERSION" "cal-language-$VERSION.vsix" --draft --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md

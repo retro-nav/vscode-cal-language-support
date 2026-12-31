@@ -240,7 +240,7 @@ export class Index implements Workspace {
 
   // ---- files
 
-  /** Looks through all folders. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
+  /** Looks through all folders. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. How to read is said in full each time: what is missing is not as before, but the default. */
   async start(folders = this.folders, { encoding, choice = everyFile, anew = false }: HowToRead = {}) {
     this.drop();
     if (anew || encoding !== this.encoding) {

@@ -77,12 +77,12 @@ export function registerLifecycle(session: Session) {
 }
 
 function initialize(session: Session, { initializationOptions, workspaceFolders, capabilities }: InitializeParams) {
-  const { cache, settings = {} }: InitializationOptions = initializationOptions ?? {};
-  session.written = settings;
+  const { cache, settings }: InitializationOptions = initializationOptions ?? {};
+  session.written = settings ?? {};
   session.settings = readSettings(session.written);
   session.support = readClientSupport(capabilities);
   session.folders = (workspaceFolders ?? []).map((folder) => folder.uri);
-  session.useCache(cache);
+  session.useCache(typeof cache === 'string' ? cache : undefined);
 }
 
 function watchFiles({ connection }: Session) {

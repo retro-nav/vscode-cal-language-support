@@ -220,6 +220,17 @@ test('Q-COR-3: a file that ends its thread is given up, and the others are read'
   expect(readByProgram.index.status.failed).toBe(1);
 });
 
+test('F-RUL-2, FMT-003: without a code page after there was one, every file is read again and its code page found out', async () => {
+  const table = Buffer.from(tableText(1, 'L\x94we'), 'latin1');
+  const { folder, index } = makeWorkspace({ 'a.txt': table });
+  await index.start([folder], { encoding: 'windows1252' });
+  await waitUntilReady(index);
+  expect(namesIn(index)).toEqual(['L\u201dwe']);
+  await index.start([folder], {});
+  await waitUntilReady(index);
+  expect(namesIn(index)).toEqual(['L\u00f6we']);
+});
+
 test('Q-COR-4: one file has one name, however its address is written', () => {
   if (process.platform === 'win32') {
     expect(fileOf('file:///C:/NAV/a.txt')).toBe('c:\\NAV\\a.txt');

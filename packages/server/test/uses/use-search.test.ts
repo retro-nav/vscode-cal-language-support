@@ -18,8 +18,6 @@ import {
 } from '../editor.ts';
 import { TABLE_WITH_GO, callerOfGo, contentOf, marksIn, positionOfPlace } from './uses-fixtures.ts';
 
-/** How a place is used, as the seeker writes it: declared there, and nothing else. */
-
 test('C16: a search shows its progress, and can be stopped', async () => {
   const folder = makeTemporaryFolder();
   const progress: { kind: string; title?: string; cancellable?: boolean }[] = [];

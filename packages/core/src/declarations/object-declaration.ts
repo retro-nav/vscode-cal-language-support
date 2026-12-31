@@ -1,4 +1,4 @@
-/** The types of objects as `OBJECT` headers write them (FMT-011). */
+/** The types of objects as `OBJECT` headers write them (FMT-011, FMT-013). */
 export const OBJECT_TYPES = [
   'Table',
   'Page',

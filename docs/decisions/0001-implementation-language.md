@@ -32,9 +32,14 @@ Inside `core/src` each folder uses only folders above it, never one below:
 | `meaning/` | which declaration a name means: `binding/`, `scopes/`; and the types of expressions: `typing/` |
 | `features/` | answers for the editor, one folder per subject |
 
-`workspace/src` holds what a program without an editor needs as well: `files/`, `reading/` (in threads), `index/`, `search/` (uses). It knows the core and Node, but no editor.
+`workspace/src` holds what a program without an editor needs as well: `files/`, `threads/`, `reading/` (in threads), `index/`, `jobs/` (work on many files in threads), `search/` (uses), `project/`, `checking/`. It knows the core and Node, but no editor.
 
-`server/src` in the same way: `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests). `protocol.ts` has the types of our own messages; the client imports these types, and nothing else, from the server.
+`server/src` in the same way: `session/`, `search/`, `completion/`, `hover/`, `handlers/` (one module per group of requests).
+
+- `session/workbench.ts` has what every part of the server works with: open documents, settings, the files of the project, the index. No part knows the session: it knows the workbench, and is given any other part that it needs. `session/session.ts` puts them together and says what happens in several of them when something changes.
+- `protocol.ts` names each of our own messages with the types of its question and answer. The client imports these types, and nothing else, from the server.
+
+`packages/workspace/test/dependencies.test.ts` proves the order of the folders in the core, which package may use which, and that no modules import each other in a circle.
 
 ## What the choice must satisfy
 

@@ -18,6 +18,9 @@ export interface ProblemDescription {
   look?: Look;
   /** No comment can silence it. */
   neverSilenced?: true;
-  /** What has to be read without doubt before it is certain; without this, only the statement around it. */
+  /**
+   * `function`: it is left out where anything in the function is in doubt, and not only the statement around it.
+   * `object`: its check looks at the object itself. Where that is in doubt, a comment that silences it is not called useless.
+   */
   dependsOn?: 'function' | 'object';
 }

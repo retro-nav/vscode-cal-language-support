@@ -99,7 +99,7 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 ```
 
 - **Only new findings count.** What [the baseline](#start-with-a-baseline) accepts fails no build.
-- **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
+- **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; [`--fail-on`](docs/cal-check.md#when-the-build-fails) changes that: `--fail-on error` lets warnings pass, `--fail-on never` only reports.
 - **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
 
 In GitHub Actions it is one step, and findings appear as annotations:

@@ -96,9 +96,22 @@ The exit code says why:
 
 | Code | Means |
 | :-: | --- |
-| 0 | nothing new that is as serious as `--fail-on` says |
-| 1 | something new that is: repair it, or [accept it](#the-baseline) if it is meant to stay |
+| 0 | nothing new that is serious enough |
+| 1 | something new that is serious enough, usually a warning or an error: repair it, or [accept it](#the-baseline) if it is meant to stay |
 | 2 | not able to check: a mistake in `cal-rules.yaml`, `cal-baseline.json` or the options, a file that cannot be read or has something before its first object, such as the mark of a merge, a C/AL file that changed or vanished during the check, or no C/AL files at all |
+
+**Choose what fails the build** with `--fail-on`. Only new findings count, never those in the baseline:
+
+| Option | The build fails on |
+| --- | --- |
+| `--fail-on error` | errors |
+| `--fail-on warning` (the default) | errors and warnings |
+| `--fail-on hint` | errors, warnings and hints |
+| `--fail-on never` | no finding; they are only reported |
+
+For example, to start gently: `cal-check --fail-on error`.
+
+When something could not be checked, it ends with 2, whatever `--fail-on` says and even if there are findings too. Codes 125 to 127 come from Docker: the container did not start.
 
 ## The baseline
 
@@ -153,7 +166,7 @@ docker run --rm -v "${PWD}:/project" -v "C:/Originals:/originals:ro" ghcr.io/ret
 | Option | Does |
 | --- | --- |
 | `--format <name>[=<file>]` | writes a report: `text` (the default), `github`, `sarif`, `gitlab`, `azure` or `junit`. Without a file it goes to the output. It may stand several times |
-| `--fail-on <severity>` | `error`, `warning` (the default), `hint` or `never` |
+| `--fail-on <severity>` | the least serious finding that fails the build: `error`, `warning` (the default), `hint` or `never`. [What each does](#when-the-build-fails) |
 | `--update` | removes from the baseline what is not found any more |
 | `--accept` | adds to the baseline what is new |
 | `--accept --from <folder>` | the same for the files of another folder: with Microsoft's original objects, only what your changes brought is new |

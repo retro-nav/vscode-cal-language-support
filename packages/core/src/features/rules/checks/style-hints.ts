@@ -1,3 +1,4 @@
+import { platformCallAt } from './platform-calls.ts';
 import type { Placed } from '../../../document/document.ts';
 import { endOf } from '../../../document/place-queries.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
@@ -75,16 +76,13 @@ function comparedWithTrue(place: Placed, types: ExpressionTypes): StyleHint[] {
 
 /** SEM-114: `PAGE.RUN(21)`; 0 stands for the page that belongs to the record. */
 function objectByNumber(place: Placed, types: ExpressionTypes): StyleHint[] {
-  const parts = partsOf(place);
-  const list = parts[parts.length - 1];
-  const [object] = list.node.kind === SyntaxKind.Arguments ? valuesIn(list) : [];
-  if (object?.node.kind !== SyntaxKind.Integer || Number(types.textOf(object)) === 0) {
+  const call = platformCallAt(place, types);
+  const [object] = call?.list ? valuesIn(call.list) : [];
+  if (!call || object?.node.kind !== SyntaxKind.Integer || Number(types.textOf(object)) === 0) {
     return [];
   }
-  const meaning = types.certain(parts[parts.length - 2])?.meaning;
-  return meaning?.is === 'platform function' &&
-    meaning.function.form === 'static' &&
-    OBJECT_KINDS[foldCase(meaning.owner)]
+  const { meaning } = call.called;
+  return meaning.function.form === 'static' && OBJECT_KINDS[foldCase(meaning.owner)]
     ? [{ ...hintAt('object-by-number', object), details: [types.textOf(object), meaning.owner.toUpperCase()] }]
     : [];
 }

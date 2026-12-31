@@ -25,6 +25,11 @@ const SEVERITY: Record<DiagnosticSeverity, string> = {
   [DiagnosticSeverity.Hint]: 'hint',
 };
 
+interface Outcome {
+  outcome: string;
+  reason?: string;
+}
+
 async function onCommandLine(folder: string): Promise<Set<string>> {
   const lines: string[] = [];
   const say = (text: string) => void process.stderr.write(text);
@@ -48,6 +53,7 @@ async function inEditor(folder: string): Promise<Set<string>> {
     published.set(params.uri, params);
     last = performance.now();
   });
+  const unusedNews = new Promise<Outcome>((tell) => editor.onNotification('cal/project/unusedSearched', tell));
   editor.listen();
   await initialize(editor, [folder]);
   await editor.sendNotification('initialized', {});
@@ -56,13 +62,21 @@ async function inEditor(folder: string): Promise<Set<string>> {
     await openDocument(editor, pathToFileURL(file).href, text);
   }
   // What nothing in the project uses comes from the check of the whole project, and the list joins the search for it.
-  await editor.sendRequest('cal/project/check');
-  await editor.sendRequest('cal/unused/find');
+  requireOutcome('checked', await editor.sendRequest('cal/project/check'));
+  requireOutcome('found', await editor.sendRequest('cal/unused/find'));
+  requireOutcome('found', await unusedNews);
   while (performance.now() - last < QUIET_MS) {
     await new Promise((next) => setTimeout(next, 200));
   }
   editor.dispose();
   return new Set([...published.values()].flatMap((params) => linesOf(folder, params)));
+}
+
+/** Without it the difference would look like findings that are lost. */
+function requireOutcome(wanted: string, answer: Outcome) {
+  if (answer.outcome !== wanted) {
+    throw new Error(`the server answered '${answer.outcome}': ${answer.reason}`);
+  }
 }
 
 /** As the command line writes them. */

@@ -1,9 +1,8 @@
 import { SLICE_MS } from './time-slice.ts';
-import { type Baseline, FindingKeys, problemsToReport } from '@cal/core';
+import { type Baseline, type CheckSettings, FindingKeys, problemsToReport } from '@cal/core';
 import { withKeys } from './accepted-problems.ts';
 import { fileOf } from '@cal/workspace';
 import type { FoundProblem, OpenDocument, VersionedWorkspace } from './open-document.ts';
-import type { Settings } from './settings.ts';
 
 const SETTLE_MS = 300;
 /** How long to wait at a time while files are read. */
@@ -17,7 +16,7 @@ export interface SearchedSession {
     ready(wait?: number): Promise<boolean>;
     includes(file: string): boolean;
   };
-  readonly settings: Pick<Settings, 'testCode' | 'rules' | 'languages'>;
+  readonly settings: CheckSettings;
   readonly baselineFile: { readonly accepted: Baseline };
   isCurrentSource(uri: string): boolean;
 }
@@ -132,12 +131,11 @@ export class ProblemSearch {
   private async search(document: OpenDocument, run: number, generation: number): Promise<boolean> {
     const found: FoundProblem[] = [];
     const { index, settings } = this.session;
-    const { testCode, languages } = settings;
     const { accepted } = this.session.baselineFile;
     const keys = new FindingKeys(document.doc);
     const rules = this.isChecked(document.uri) ? settings.rules : undefined;
     try {
-      for (const problems of problemsToReport(document.doc, document.meanings(index), { testCode, rules, languages })) {
+      for (const problems of problemsToReport(document.doc, document.meanings(index), { ...settings, rules })) {
         found.push(...withKeys(problems, keys, accepted));
         if (!(await this.mayGoOn(run, generation))) {
           return false;

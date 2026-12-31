@@ -4,19 +4,16 @@ import {
   type NumberRanges,
   type ProjectFacts,
   type RuleFile,
+  type WrittenProject,
   checkSettings,
   numberRanges,
 } from '@cal/core';
 import type { ClientCapabilities } from 'vscode-languageserver/node';
 
 /** The settings `cal.*` as the user wrote them: anything may be missing. */
-export interface WrittenSettings {
-  encoding?: unknown;
-  completeWorkspace?: unknown;
+export interface WrittenSettings extends WrittenProject {
   hints?: Partial<HintKinds>;
   lenses?: { events?: unknown; uses?: unknown };
-  numberRanges?: unknown;
-  tests?: { numberRanges?: unknown; versionTags?: unknown };
   problems?: { off?: string[] };
 }
 /** The first message carries the same settings, except that the problems are not nested, and the place of the cache. */

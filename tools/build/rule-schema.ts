@@ -1,7 +1,7 @@
 // Writes the schema with which VS Code completes and explains `cal-rules.json`. It accepts everything on purpose: what is wrong, the
 // language server marks, with the same code as the build server. Broken JSON and doubled names VS Code marks by itself, with or without a schema.
 import { writeFileSync } from 'node:fs';
-import { ENCODINGS } from '../../packages/core/src/features/rules/rule-file.ts';
+import { ENCODINGS, type RuleFile } from '../../packages/core/src/features/rules/rule-file.ts';
 import {
   familyNames,
   familyOf,
@@ -84,6 +84,6 @@ const schema = {
         ]),
       ]),
     },
-  },
+  } satisfies Record<keyof RuleFile, object>,
 };
 writeFileSync('packages/client/schemas/cal-rules.schema.json', `${JSON.stringify(schema, null, 2)}\n`);

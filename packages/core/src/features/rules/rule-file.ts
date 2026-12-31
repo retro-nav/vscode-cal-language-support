@@ -74,7 +74,7 @@ const TYPE: ListedText = {
 class RuleFileReader extends JsonChecker {
   read(root: JsonNode): RuleFile {
     const file: RuleFile = { rules: {} };
-    this.readMembers(root, {
+    const readers: Record<'$schema' | keyof RuleFile, (value: JsonNode) => void> = {
       $schema: () => {}, // editors look for it
       files: (value) => {
         file.files = this.readFiles(value);
@@ -97,7 +97,8 @@ class RuleFileReader extends JsonChecker {
       rules: (value) => {
         file.rules = this.readRules(value);
       },
-    });
+    };
+    this.readMembers(root, readers);
     return file;
   }
 
@@ -275,4 +276,22 @@ export function readRuleFile(text: string): RuleFileResult {
   const reader = new RuleFileReader();
   const file = reader.check(text, (root) => reader.read(root));
   return file ? { file } : { mistakes: reader.mistakes };
+}
+
+/** Without what cannot be read, which counts for nothing now either. */
+export function projectOf({ encoding, completeWorkspace, numberRanges, tests }: WrittenProject): ProjectFacts {
+  return {
+    encoding: ENCODINGS.find((known) => known === encoding) ?? 'auto',
+    completeWorkspace: completeWorkspace === true,
+    numberRanges: textsIn(numberRanges, isNumberRange),
+    tests: {
+      numberRanges: textsIn(tests?.numberRanges, isNumberRange),
+      versionTags: textsIn(tests?.versionTags, isVersionTag),
+    },
+  };
+}
+
+function textsIn(written: unknown, accepts: (text: string) => boolean): string[] {
+  const entries: unknown[] = Array.isArray(written) ? written : [];
+  return entries.filter((entry) => typeof entry === 'string').filter(accepts);
 }

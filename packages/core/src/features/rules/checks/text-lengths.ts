@@ -1,3 +1,4 @@
+import { platformCallAt } from './platform-calls.ts';
 import type { Placed } from '../../../document/document.ts';
 import { endOf } from '../../../document/place-queries.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
@@ -70,13 +71,8 @@ class Lengths {
 
   /** The arguments, if this is a call of that function of the platform. */
   valuesOf(name: string, place: Placed): Placed[] | undefined {
-    const parts = place.node.kind === SyntaxKind.Postfix ? partsOf(place) : [];
-    const [called, list] = parts.slice(-2);
-    if (list?.node.kind !== SyntaxKind.Arguments) {
-      return undefined;
-    }
-    const meaning = this.types.certain(called)?.meaning;
-    return meaning?.is === 'platform function' && foldCase(meaning.function.name) === name ? valuesIn(list) : undefined;
+    const call = platformCallAt(place, this.types);
+    return call?.list && foldCase(call.called.meaning.function.name) === name ? valuesIn(call.list) : undefined;
   }
 
   isMeasured(value: Placed, measured: ReadonlySet<string>): boolean {

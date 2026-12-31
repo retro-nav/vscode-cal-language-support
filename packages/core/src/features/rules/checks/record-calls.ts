@@ -2,10 +2,11 @@ import type { Placed } from '../../../document/document.ts';
 import type { ObjectDeclaration } from '../../../declarations/declarations.ts';
 import { unquoted } from '../../../declarations/names.ts';
 import { isName } from '../../../document/place-queries.ts';
-import type { Binding, Variable } from '../../../meaning/binding/binding.ts';
+import type { Variable } from '../../../meaning/binding/binding.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
 import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
+import { type PlatformCall, platformCallAt } from './platform-calls.ts';
 
 /** A call of the platform on a record, or of `COMMIT`. */
 export interface RecordCall {
@@ -92,35 +93,23 @@ const spelling = (record: string) => foldCase(unquoted(record.replace(/\[[^\]"]*
 
 /** Undefined when nobody knows for certain that it is one. */
 export function recordCallAt(place: Placed, types: ExpressionTypes): Omit<RecordCall, keyof Surroundings> | undefined {
-  if (place.node.kind !== SyntaxKind.Postfix && place.node.kind !== SyntaxKind.Ident) {
+  const call = platformCallAt(place, types);
+  if (!call || !isOnRecord(call)) {
     return undefined;
   }
-  const parts = place.node.kind === SyntaxKind.Postfix ? partsOf(place) : [place];
-  const last = parts[parts.length - 1];
-  const isWithArguments = last.node.kind === SyntaxKind.Arguments;
-  const path = isWithArguments ? parts.slice(0, -1) : parts;
-  const named = path[path.length - 1];
-  const binding = named && types.certain(named);
-  if (!binding || !isOnRecord(binding)) {
-    return undefined;
-  }
+  const { called, path, list } = call;
+  const written = path
+    .slice(0, -1)
+    .map((part) => types.textOf(part))
+    .join('');
   return {
-    name: foldCase(binding.meaning.function.name),
-    record: foldCase(
-      path
-        .slice(0, -1)
-        .map((part) => types.textOf(part))
-        .join('') ||
-        (binding.through ?? ''),
-    ),
-    isTemporary: !!binding.temporary,
+    name: foldCase(called.meaning.function.name),
+    record: foldCase(written || (called.through ?? '')),
+    isTemporary: !!called.temporary,
     place,
-    values: isWithArguments ? valuesIn(last) : [],
+    values: list ? valuesIn(list) : [],
   };
 }
 
-type OfPlatform = Binding & { meaning: Extract<Binding['meaning'], { is: 'platform function' }> };
-
-const isOnRecord = (binding: Binding): binding is OfPlatform =>
-  binding.meaning.is === 'platform function' &&
-  (binding.meaning.owner === 'Record' || foldCase(binding.meaning.function.name) === OF_THE_DATABASE);
+const isOnRecord = ({ called: { meaning } }: PlatformCall): boolean =>
+  meaning.owner === 'Record' || foldCase(meaning.function.name) === OF_THE_DATABASE;

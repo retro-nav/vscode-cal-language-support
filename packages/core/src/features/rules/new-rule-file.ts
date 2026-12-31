@@ -1,7 +1,7 @@
 import { inOneLine } from '../json/json-edit.ts';
 import { type RuleCode, codeRules, familyOf, modelOf, ruleCodes, usualLimit, usualSeverity } from './code-rules.ts';
 import { familyNames, ruleFamilies } from './rule-families.ts';
-import { ENCODINGS, type ProjectFacts, type WrittenProject, isNumberRange, isVersionTag } from './rule-file.ts';
+import { type WrittenProject, projectOf } from './rule-file.ts';
 
 /**
  * The text of a new rule file (F-RUL-3): what is set now, and every rule with what it finds. It says what counts without it as well, so
@@ -45,21 +45,4 @@ function ruleLines(code: RuleCode): string {
   const severity = usualSeverity(code);
   const setting = limit === undefined ? severity : { severity, limit };
   return `    // ${finds} (${[rule, modelOf(code)].filter(Boolean).join(', ')})\n    "${code}": ${inOneLine(setting)}`;
-}
-/** Without what cannot be read, which counts for nothing now either. */
-export function projectOf({ encoding, completeWorkspace, numberRanges, tests }: WrittenProject): ProjectFacts {
-  return {
-    encoding: ENCODINGS.find((known) => known === encoding) ?? 'auto',
-    completeWorkspace: completeWorkspace === true,
-    numberRanges: textsIn(numberRanges, isNumberRange),
-    tests: {
-      numberRanges: textsIn(tests?.numberRanges, isNumberRange),
-      versionTags: textsIn(tests?.versionTags, isVersionTag),
-    },
-  };
-}
-
-function textsIn(written: unknown, accepts: (text: string) => boolean): string[] {
-  const entries: unknown[] = Array.isArray(written) ? written : [];
-  return entries.filter((entry) => typeof entry === 'string').filter(accepts);
 }

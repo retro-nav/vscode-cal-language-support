@@ -16,4 +16,8 @@ export interface ProblemDescription {
   message: string;
   /** An error, unless it says otherwise: C/SIDE accepts these. */
   look?: Look;
+  /** No comment can silence it. */
+  neverSilenced?: true;
+  /** What has to be read without doubt before it is certain; without this, only the statement around it. */
+  dependsOn?: 'function' | 'object';
 }

@@ -2,8 +2,8 @@ import { type CalDocument, type Placed, childrenOf } from '../../document/docume
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
 import { lineStart } from '../../text/chars.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
-import { isAboutProject, isRuleCode } from '../rules/code-rules.ts';
-import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
+import { isAboutProject, isRuleCode, marksDeclaration } from '../rules/code-rules.ts';
+import { type ReportedProblemCode, isNeverSilenced, isReportedCode } from './problem-list.ts';
 
 /** `// cal-off unknown-name, too-few-arguments: why` */
 const OFF = /^\/\/\s*cal-off(?![\w-])(?<codes>[^:]*)(?::(?<reason>.*))?$/i;
@@ -100,28 +100,9 @@ function* tokensIn(place: Placed): Generator<Placed> {
   }
 }
 
-/** Option captions and global variables never stand inside a function, and `{Locked}` says that nobody should translate a text (DCL-016). */
-const NOT_SILENCED = new Set([
-  'incomplete-silencing',
-  'cannot-be-silenced',
-  'useless-silencing',
-  'option-captions-differ',
-  'missing-translation',
-  'unused-global',
-]);
-
 export const canBeSilenced = (code: string): code is ReportedProblemCode =>
-  isReportedCode(code) && !NOT_SILENCED.has(code) && !isAboutProject(code);
-
-/** They mark a declaration or the head of a function, and no comment in the body stands above those. */
-const ABOVE_THE_BODY = new Set([
-  'assigned-not-used',
-  'complex-function',
-  'name-hides-another',
-  'placeholders-differ',
-  'temporary-without-temp',
-]);
+  isReportedCode(code) && !isNeverSilenced(code) && !isAboutProject(code);
 
 /** What C/SIDE would refuse needs `cal-off` and a reason. */
-const canBeIgnored = (code: string): code is ReportedProblemCode =>
-  isRuleCode(code) && canBeSilenced(code) && !ABOVE_THE_BODY.has(code);
+export const canBeIgnored = (code: string): code is ReportedProblemCode =>
+  isRuleCode(code) && canBeSilenced(code) && !marksDeclaration(code);

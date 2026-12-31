@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # corpus/cal-open-library is in the repository. CRONUS may not be used here (ADR 0004).
-      - run: docker compose --profile tools run --rm install
+      - uses: ./.github/actions/install
       - run: docker compose --profile tools run --rm typecheck
       - run: docker compose --profile tools run --rm lint
       - run: docker compose --profile tools run --rm docs-check
@@ -69,7 +69,7 @@ jobs:
           path: dist
 
       - if: matrix.system == 'Linux'
-        run: docker compose --profile tools run --rm install
+        uses: ./.github/actions/install
       - if: matrix.system == 'Linux'
         run: docker compose --profile tools run --rm test-vscode
 

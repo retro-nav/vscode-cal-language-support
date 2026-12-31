@@ -1,0 +1,14 @@
+name: Install packages
+description: Runs the service `install`, and tries again when a download fails
+runs:
+  using: composite
+  steps:
+    # The registries of the Node image and of npm refuse a download now and then, which says nothing about our code.
+    - shell: bash
+      run: |
+        for pause in 20 60; do
+          docker compose --profile tools run --rm install && exit 0
+          echo "::warning::Installing failed. It is tried again in $pause seconds."
+          sleep "$pause"
+        done
+        docker compose --profile tools run --rm install

@@ -40,6 +40,7 @@
       { "command": "cal.recordCalls", "title": "Who Writes or Reads This Table", "category": "C/AL" },
       { "command": "cal.readWorkspace", "title": "Read the Workspace Again", "category": "C/AL" },
       { "command": "cal.projectSettings", "title": "Project Settings…", "category": "C/AL", "icon": "$(settings-gear)" },
+      { "command": "cal.writeSettings", "title": "Write My Settings into cal-rules.yaml", "category": "C/AL" },
       { "command": "cal.checkProject", "title": "Check the Whole Project", "category": "C/AL" },
       { "command": "cal.showUnused", "title": "Show Unused Code", "category": "C/AL", "icon": "$(refresh)" },
       { "command": "cal.unused.filter", "title": "Filter Unused Code…", "category": "C/AL", "icon": "$(filter)" },
@@ -78,30 +79,30 @@
             "type": "string", "default": "auto", "scope": "resource",
             "enum": ["auto", "cp437", "cp737", "cp775", "cp850", "cp852", "cp855", "cp857", "cp858", "cp866", "windows1250", "windows1251", "windows1252", "windows1253", "windows1254", "windows1257"],
             "enumDescriptions": ["tells Unicode, 850 and 1252 apart", "DOS, United States", "DOS, Greek", "DOS, Baltic: Estonian, Latvian, Lithuanian", "DOS, Western Europe: English, German, French, Spanish, Danish and others", "DOS, Central Europe: Polish, Czech, Slovak, Hungarian and others", "DOS, Cyrillic: Serbian, Macedonian, Bulgarian", "DOS, Turkish", "DOS, Western Europe: as cp850, but with €", "DOS, Cyrillic: Russian", "Windows, Central Europe", "Windows, Cyrillic", "Windows, Western Europe", "Windows, Greek", "Windows, Turkish", "Windows, Baltic"],
-            "markdownDescription": "The code page of your NAV exports. `auto` tells Unicode, 850 and 1252 apart. Change it only when letters look wrong.\n\nExample: captions show `Gr÷▀e` instead of `Größe`. Choose the OEM code page of the computer that runs C/SIDE: `cp850` in Western Europe, `cp852` in Poland or Czechia, `cp866` for Cyrillic.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
+            "markdownDescription": "The code page of your NAV exports. `auto` tells Unicode, 850 and 1252 apart. Change it only when letters look wrong.\n\nExample: captions show `Gr÷▀e` instead of `Größe`. Choose the OEM code page of the computer that runs C/SIDE: `cp850` in Western Europe, `cp852` in Poland or Czechia, `cp866` for Cyrillic.\n\n[Write my settings into cal-rules.yaml](command:cal.writeSettings), for your team and `cal-check`. Once the project has that file, a change here is written into it too, and what stands there comes first."
           },
           "cal.numberRanges": {
             "order": 2,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 50000..99999" },
-            "markdownDescription": "The numbers of your own objects. Code rules then judge only these, and names from all other objects are in italics. Empty: all objects are yours.\n\nExample: with `50000..99999`, Microsoft's Codeunit 80 gets no warnings from code rules, and your Codeunit 50010 does.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
+            "markdownDescription": "The numbers of your own objects. Code rules then judge only these, and names from all other objects are in italics. Empty: all objects are yours.\n\nExample: with `50000..99999`, Microsoft's Codeunit 80 gets no warnings from code rules, and your Codeunit 50010 does.\n\n[Write my settings into cal-rules.yaml](command:cal.writeSettings), for your team and `cal-check`. Once the project has that file, a change here is written into it too, and what stands there comes first."
           },
           "cal.completeWorkspace": {
             "order": 3,
             "type": "boolean", "default": false,
-            "markdownDescription": "Turn this on when the folder holds every object of the database. It changes what hover says about an object that is not here; nothing is marked as an error.\n\nExample: hover over the `18` in `Record 18`, while Table 18 is not in the folder. Off: *Table 18 is not in this workspace*. On: *Table 18 does not exist in this workspace*.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
+            "markdownDescription": "Turn this on when the folder holds every object of the database. It changes what hover says about an object that is not here; nothing is marked as an error.\n\nExample: hover over the `18` in `Record 18`, while Table 18 is not in the folder. Off: *Table 18 is not in this workspace*. On: *Table 18 does not exist in this workspace*.\n\n[Write my settings into cal-rules.yaml](command:cal.writeSettings), for your team and `cal-check`. Once the project has that file, a change here is written into it too, and what stands there comes first."
           },
           "cal.tests.numberRanges": {
             "order": 4,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^\\s*\\d+\\s*(\\.\\.\\s*\\d+\\s*)?$", "patternErrorMessage": "Write one number, or two with `..` between them: 90000..90999" },
-            "markdownDescription": "The numbers of your own test code. What is normal in tests is not reported there.\n\nExample: with `90000..90999`, a `COMMIT` in a loop is fine in Codeunit 90001 and still found in Codeunit 50010. Test codeunits, test runners and Microsoft's test toolkit are recognised without this.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
+            "markdownDescription": "The numbers of your own test code. What is normal in tests is not reported there.\n\nExample: with `90000..90999`, a `COMMIT` in a loop is fine in Codeunit 90001 and still found in Codeunit 50010. Test codeunits, test runners and Microsoft's test toolkit are recognised without this.\n\n[Write my settings into cal-rules.yaml](command:cal.writeSettings), for your team and `cal-check`. Once the project has that file, a change here is written into it too, and what stands there comes first."
           },
           "cal.tests.versionTags": {
             "order": 5,
             "type": "array", "default": [], "uniqueItems": true,
             "items": { "type": "string", "pattern": "^[^,]*\\S[^,]*$", "patternErrorMessage": "Write one tag, without commas" },
-            "markdownDescription": "Tags in the *Version List* of an object that mark it as your test code, where numbers do not tell.\n\nExample: with `MYTEST`, an object with `Version List=NAVW111.00,MYTEST` is test code. The tag `Test` is recognised without this.\n\nIf the project has a `cal-rules.yaml`, a change here is written into it too, for your team and `cal-check`. What stands in that file comes first."
+            "markdownDescription": "Tags in the *Version List* of an object that mark it as your test code, where numbers do not tell.\n\nExample: with `MYTEST`, an object with `Version List=NAVW111.00,MYTEST` is test code. The tag `Test` is recognised without this.\n\n[Write my settings into cal-rules.yaml](command:cal.writeSettings), for your team and `cal-check`. Once the project has that file, a change here is written into it too, and what stands there comes first."
           }
         }
       },

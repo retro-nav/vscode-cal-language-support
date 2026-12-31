@@ -459,6 +459,30 @@ const tests = {
       }
     }
   },
+  async 'F-RUL-10: a command writes what is set into the rule file, and leaves the rest as it is'() {
+    const uri = file('cal-rules.yaml');
+    const settings = vscode.workspace.getConfiguration('cal');
+    const target = vscode.ConfigurationTarget.Workspace;
+    try {
+      await settings.update('numberRanges', ['50000..59999'], target);
+      await sleep(500); // no file yet, so the change itself writes nothing
+      assert.ok(!fs.existsSync(uri.fsPath));
+      const first = '# ours\ncompleteWorkspace: true\nnumberRanges: [1..2]\n';
+      fs.writeFileSync(uri.fsPath, first);
+      // VS Code may still hold the text of the file that an earlier test has deleted.
+      await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
+      await vscode.commands.executeCommand('cal.writeSettings');
+      assert.equal(
+        fs.readFileSync(uri.fsPath, 'utf8'),
+        '# ours\ncompleteWorkspace: true\nnumberRanges: [50000..59999]\n',
+      );
+      assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), uri.toString());
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(uri.fsPath, { force: true });
+      await settings.update('numberRanges', undefined, target);
+    }
+  },
   async 'F-RUL-10: what is changed on the settings page is written into the rule file, and other settings are not'() {
     const uri = file('cal-rules.yaml');
     const settings = vscode.workspace.getConfiguration('cal');

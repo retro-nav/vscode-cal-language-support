@@ -18,4 +18,4 @@ The extension and `cal-check` have the same one: the time in UTC as `yyyy.mmdd.h
 
 - What stands in the [status](status.md#open) as needed before publishing must be settled before the workflow is started.
 - Afterwards make the image public in the settings of the package, which cannot be undone.
-- The Marketplace is not connected: its publisher account does not exist yet.
+- The Marketplace is not connected to the workflow. Upload the `.vsix` of the release by hand, as the publisher `retro-nav`: [Manage](https://marketplace.visualstudio.com/manage) → **New extension → Visual Studio Code**, and **Update** for later versions. Do it only when the repository is public, because the pictures and links of the page lead there.

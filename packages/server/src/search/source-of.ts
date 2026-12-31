@@ -1,6 +1,6 @@
 import { CalDocument, Lines, Meanings, objectTexts } from '@cal/core';
 import type { Position, Range } from 'vscode-languageserver/node';
-import type { Session } from '../session/session.ts';
+import type { Workbench } from '../session/workbench.ts';
 import { fileOf, LARGE_FILE_BYTES, readSource, withFile } from '@cal/workspace';
 
 /** The text around a place of any file of the workspace, open or not, and what its names mean. */
@@ -12,9 +12,9 @@ export interface SourceText {
 }
 
 /** Undefined when the file is gone. */
-export async function sourceAround(session: Session, file: string, line: number): Promise<SourceText | undefined> {
-  const { index } = session;
-  const open = [...session.documents.values()].find(({ uri }) => fileOf(uri) === file);
+export async function sourceAround(workbench: Workbench, file: string, line: number): Promise<SourceText | undefined> {
+  const { index } = workbench;
+  const open = [...workbench.documents.values()].find(({ uri }) => fileOf(uri) === file);
   if (open) {
     return {
       doc: open.doc,

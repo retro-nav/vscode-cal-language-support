@@ -10,8 +10,7 @@ import {
 } from '@cal/workspace';
 import type { ListedThing, UnusedAnswer } from '../protocol.ts';
 import { notAble, notAbleBy } from './not-able.ts';
-import { longWork } from './progress.ts';
-import type { Session } from './session.ts';
+import type { Workbench } from './workbench.ts';
 
 interface Running {
   found: Promise<FoundInProject>;
@@ -26,11 +25,11 @@ const MOST_NAMED = 3;
 
 /** Searches a whole project for what nothing uses. Who asks while such a search runs already, waits for that one. */
 export class UnusedSearch {
-  private readonly session: Session;
+  private readonly workbench: Workbench;
   private running: Running | undefined;
 
-  constructor(session: Session) {
-    this.session = session;
+  constructor(workbench: Workbench) {
+    this.workbench = workbench;
   }
 
   async find(project: Project, asker: WorkControl): Promise<FoundInProject> {
@@ -46,11 +45,11 @@ export class UnusedSearch {
 
   /** Somebody waits for the list, and sees how far it is (F-USE-1). */
   async list(): Promise<UnusedAnswer> {
-    const { connection, projectFolder, support, patience } = this.session;
+    const { projectFolder } = this.workbench;
     if (projectFolder === undefined) {
       return notAble('Open the folder of the project first.');
     }
-    const progress = longWork(connection, 'Searching for unused code', support.progress, patience);
+    const progress = this.workbench.longWork('Searching for unused code');
     try {
       const { stopped, report } = progress;
       const { unused, failed } = await this.find(readProject(projectFolder), { stopped, progress: report });
@@ -94,7 +93,7 @@ export class UnusedSearch {
 
   private async search(project: Project, control: WorkControl): Promise<FoundInProject> {
     for (let tries = 1; ; tries++) {
-      const found = await searchProject(this.session.programs, project, control, { problems: false, uses: true });
+      const found = await searchProject(this.workbench.programs, project, control, { problems: false, uses: true });
       if (found.unused || control.stopped() || !found.hasOnlyChanged || tries === MOST_TRIES) {
         return found;
       }
@@ -102,7 +101,7 @@ export class UnusedSearch {
   }
 
   private listOf(unused: readonly UnusedInProject[]): UnusedAnswer {
-    const { ownNumbers } = this.session.settings;
+    const { ownNumbers } = this.workbench.settings;
     const files = [...new Set(unused.map(({ file }) => file))];
     const numbers = new Map(files.map((file, index) => [file, index]));
     const things = unused.map((thing): ListedThing => {

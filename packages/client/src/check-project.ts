@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
-import type { ChangeAnswer, CheckAnswer, CheckSummary, UnusedNews } from '@cal/server/protocol';
+import type { CheckSummary, UnusedNews } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 
 const SHOW = 'Show Problems';
 const ACCEPT = 'Accept What Is New';
@@ -12,7 +13,7 @@ const newOnes = ({ isNew }: CheckSummary) => isNew.error + isNew.warning + isNew
 
 /** Finds in the whole project what the build server finds, and offers what the baseline can do about it (F-RUL-8). */
 export async function checkProject(client: LanguageClient) {
-  const answer = await client.sendRequest<CheckAnswer>('cal/project/check');
+  const answer = await ask(client, 'cal/project/check');
   if (answer.outcome === 'stopped') {
     void vscode.window.showInformationMessage('C/AL: The check was stopped.');
     return;
@@ -94,7 +95,7 @@ const hasUnsaved = () =>
   );
 
 async function changeBaseline(client: LanguageClient, wanted: { change: 'accept' | 'update'; check: number }) {
-  const answer = await client.sendRequest<ChangeAnswer>('cal/baseline/change', wanted);
+  const answer = await ask(client, 'cal/baseline/change', wanted);
   if (answer.outcome !== 'changed') {
     const reason = answer.outcome === 'notAble' ? answer.reason : 'It was stopped.';
     void vscode.window.showWarningMessage(`C/AL: The baseline was not changed. ${reason}`);

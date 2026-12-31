@@ -6,7 +6,7 @@ import {
   type WorkControl,
   findUsesInFiles,
 } from '@cal/workspace';
-import type { Session } from '../session/session.ts';
+import type { Workbench } from '../session/workbench.ts';
 
 interface FoundUses {
   uses: UsesInFile[];
@@ -20,7 +20,7 @@ const MOST_REASONS = 20;
 
 /** Looks for uses in threads of their own. */
 export async function searchFiles(
-  { connection, programs }: Session,
+  { connection, programs }: Workbench,
   index: SearchedIndex,
   search: Search,
   control: WorkControl,

@@ -4,8 +4,7 @@ import { compareTexts } from '@cal/core';
 import { rangeOf } from './location.ts';
 import { searchFiles } from './uses-in-files.ts';
 import type { OpenDocument } from '../session/open-document.ts';
-import { longWork } from '../session/progress.ts';
-import { MAX_WAIT_MS, type Session } from '../session/session.ts';
+import { type Workbench, MAX_WAIT_MS } from '../session/workbench.ts';
 
 export interface WorkspaceUse extends Use {
   location: Location;
@@ -23,18 +22,18 @@ const MOST_NAMED = 20;
 
 /** Looks in the whole workspace, what is open first, and says when the list is not complete. */
 export async function findInWorkspace(
-  session: Session,
+  workbench: Workbench,
   asked: OpenDocument | undefined,
   { search, title, token }: Task,
 ): Promise<WorkspaceUse[]> {
-  const { connection, index } = session;
+  const { connection, index } = workbench;
   // Texts that are open go along as they are now: somebody may go on typing (Q-PER-4).
-  const openFiles = filesInOrder(session, asked);
+  const openFiles = filesInOrder(workbench, asked);
   const open = new Map([...openFiles].map(([file, document]) => [file, document.doc.text]));
   const isIndexReady = await index.ready(MAX_WAIT_MS);
-  const progress = longWork(connection, title, session.support.progress, session.patience);
+  const progress = workbench.longWork(title);
   const { uses, failed } = await searchFiles(
-    session,
+    workbench,
     index,
     { ...search, open },
     { stopped: () => token.isCancellationRequested || progress.stopped(), progress: progress.report },
@@ -42,7 +41,7 @@ export async function findInWorkspace(
   const gap = describeGap({
     unread: failed + index.status.failed,
     isStopped: progress.stopped(),
-    isIndexMissing: !isIndexReady && session.localFolders().length > 0,
+    isIndexMissing: !isIndexReady && workbench.localFolders().length > 0,
   });
   for (const path of index.unread().slice(0, MOST_NAMED)) {
     connection.console.warn(`Not searched: ${path}: it could not be read`);
@@ -57,7 +56,7 @@ export async function findInWorkspace(
 }
 
 /** The open files, the one that was asked in first. */
-export function filesInOrder({ documents }: Session, asked?: OpenDocument): Map<string, OpenDocument> {
+export function filesInOrder({ documents }: Workbench, asked?: OpenDocument): Map<string, OpenDocument> {
   const askedFile = asked && fileOf(asked.uri);
   const others = [...documents.values()]
     .filter(({ uri }) => uri.startsWith('file:') && fileOf(uri) !== askedFile)

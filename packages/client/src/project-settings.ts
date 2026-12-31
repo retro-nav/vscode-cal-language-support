@@ -1,7 +1,9 @@
 import type { ProjectSetting, SettingInput } from '@cal/core';
-import type { EditsAnswer, CreatedRuleFile, SettingsAnswer } from '@cal/server/protocol';
+import type { EditsAnswer } from '@cal/server/protocol';
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { rangeOf } from './places.ts';
+import { ask } from './server.ts';
 
 const CHANGE_PROJECT = 'Change the Project';
 const OPEN = 'Open the File';
@@ -41,12 +43,12 @@ export async function tellWhatIsOverruled(client: LanguageClient, change: vscode
   if (!change.affectsConfiguration('cal')) {
     return;
   }
-  const uri = await client.sendRequest<string | null>('cal/ruleFile/find');
+  const uri = await ask(client, 'cal/ruleFile/find');
   if (!uri) {
     return;
   }
   const text = (await vscode.workspace.openTextDocument(vscode.Uri.parse(uri))).getText();
-  const answer = await client.sendRequest<SettingsAnswer>('cal/ruleFile/settings', { text });
+  const answer = await ask(client, 'cal/ruleFile/settings', { text });
   const settings = 'settings' in answer ? answer.settings : [];
   const overruled = settings.find(
     ({ path, isInFile }) => isInFile && change.affectsConfiguration(['cal', ...path].join('.')),
@@ -64,7 +66,7 @@ export async function tellWhatIsOverruled(client: LanguageClient, change: vscode
 }
 
 async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined> {
-  const existing = await client.sendRequest<string | null>('cal/ruleFile/find');
+  const existing = await ask(client, 'cal/ruleFile/find');
   if (existing) {
     return vscode.Uri.parse(existing);
   }
@@ -80,7 +82,7 @@ async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined>
   if (!answer) {
     return undefined;
   }
-  const created = await client.sendRequest<CreatedRuleFile | null>('cal/ruleFile/create');
+  const created = await ask(client, 'cal/ruleFile/create');
   if (created?.isNew) {
     return vscode.Uri.parse(created.uri);
   }
@@ -127,12 +129,11 @@ class SettingsEditor {
 
   private async read(): Promise<ProjectSetting[] | undefined> {
     const text = (await this.document()).getText();
-    const answer = await this.client.sendRequest<SettingsAnswer>('cal/ruleFile/settings', { text });
+    const answer = await ask(this.client, 'cal/ruleFile/settings', { text });
     if ('settings' in answer) {
       return answer.settings;
     }
-    const { start, end } = answer.range;
-    await this.showFile(new vscode.Range(start.line, start.character, end.line, end.character));
+    await this.showFile(rangeOf(answer.range));
     void vscode.window.showWarningMessage(`Repair this mistake in the file first: ${answer.mistake}`);
     return undefined;
   }
@@ -241,7 +242,7 @@ class SettingsEditor {
 
   private async changeFor({ path }: ProjectSetting, value: string): Promise<EditsAnswer> {
     const text = (await this.document()).getText();
-    return this.client.sendRequest('cal/ruleFile/change', { text, path, value });
+    return ask(this.client, 'cal/ruleFile/change', { text, path, value });
   }
 
   /** Through the document, so that it can be undone, and saved, because only the saved file counts. */
@@ -256,8 +257,7 @@ class SettingsEditor {
     }
     const edit = new vscode.WorkspaceEdit();
     for (const { range, newText } of answer.edits) {
-      const { start, end } = range;
-      edit.replace(this.uri, new vscode.Range(start.line, start.character, end.line, end.character), newText);
+      edit.replace(this.uri, rangeOf(range), newText);
     }
     const isSaved = (await vscode.workspace.applyEdit(edit)) && (await (await this.document()).save());
     if (!isSaved) {

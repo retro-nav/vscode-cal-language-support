@@ -8,7 +8,7 @@ import { eachOfKind, touches } from '../document/place-queries.ts';
 import { foldCase } from '../text/fold-case.ts';
 import { type Pieces, type Unit, type Units, bindingsOfUnit, units } from './scopes/scopes.ts';
 
-export { RECORD_CALLS, callsOn, identity, isShared, spellings } from './identity.ts';
+export { RECORD_CALLS, type RecordAction, callsOn, identity, isShared, spellings } from './identity.ts';
 
 /** One object of a document. */
 export interface Part {

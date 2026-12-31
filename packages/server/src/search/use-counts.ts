@@ -1,7 +1,7 @@
 import type { CancellationToken } from 'vscode-languageserver/node';
 import type { OpenDocument } from '../session/open-document.ts';
 import { searchFiles } from './uses-in-files.ts';
-import type { Session } from '../session/session.ts';
+import type { Workbench } from '../session/workbench.ts';
 import { type CountsByFile, fileOf, readSource } from '@cal/workspace';
 
 /** The editor asks for each visible lens by itself; those that come within this time are counted together, in milliseconds. */
@@ -36,7 +36,7 @@ type ByFile = ReadonlyMap<string, number>;
  * search runs at a time. A number stays until a file changes on the disk: counting again after every key would keep the computer busy.
  */
 export class UseCounts {
-  private readonly session: Session;
+  private readonly workbench: Workbench;
   private known = new Map<string, ByFile>();
   private knownFor = '';
   /** Grows when the numbers may be wrong although no file has changed. */
@@ -46,13 +46,13 @@ export class UseCounts {
   private isSearching = false;
   private isStopped = false;
 
-  constructor(session: Session) {
-    this.session = session;
+  constructor(workbench: Workbench) {
+    this.workbench = workbench;
   }
 
   /** The workspace is too large to count without being asked. */
   get isTooMuch(): boolean {
-    return this.session.index.bytes > MAX_COUNTED_BYTES;
+    return this.workbench.index.bytes > MAX_COUNTED_BYTES;
   }
 
   /** Undefined when nobody can say: the workspace is too large or is not read, a file could not be, or the search was stopped. */
@@ -70,20 +70,20 @@ export class UseCounts {
 
   /** A text that no search has read, because it is in no file of the workspace. */
   documentOpened({ uri }: OpenDocument) {
-    if (this.session.isCurrentSource(uri) && !this.session.index.declaredOnDisk(fileOf(uri))) {
+    if (this.workbench.isCurrentSource(uri) && !this.workbench.index.declaredOnDisk(fileOf(uri))) {
       this.forgotten++;
     }
   }
 
   /** What was counted in the document may not be in its file. A document can differ from it without an edit: the editor restores unsaved text. */
   documentClosed(document: OpenDocument) {
-    if (this.session.isCurrentSource(document.uri) && (document.edits || !this.isAsOnDisk(document))) {
+    if (this.workbench.isCurrentSource(document.uri) && (document.edits || !this.isAsOnDisk(document))) {
       this.forgotten++;
     }
   }
 
   private isAsOnDisk({ uri, doc }: OpenDocument): boolean {
-    const { index } = this.session;
+    const { index } = this.workbench;
     const file = fileOf(uri);
     if (!index.declaredOnDisk(file)) {
       return false;
@@ -104,7 +104,7 @@ export class UseCounts {
   }
 
   private get state() {
-    return `${this.session.index.fileGeneration} ${this.forgotten}`;
+    return `${this.workbench.index.fileGeneration} ${this.forgotten}`;
   }
 
   private forgetOld() {
@@ -124,7 +124,8 @@ export class UseCounts {
 
   /** As in the list of references: of the documents without a file only the one that asks counts. */
   private countFor({ file, isPrivate }: WantedCount, byFile: ByFile): UseCount {
-    const isElsewhere = (other: string) => isPrivate || (this.session.documents.has(other) && fileOf(other) === other);
+    const isElsewhere = (other: string) =>
+      isPrivate || (this.workbench.documents.has(other) && fileOf(other) === other);
     const counts = [...byFile].filter(([other]) => other === file || !isElsewhere(other)).map(([, uses]) => uses);
     return { uses: counts.reduce((sum, uses) => sum + uses, 0), files: counts.length };
   }
@@ -136,7 +137,7 @@ export class UseCounts {
     try {
       counts = await this.countAll(asked);
     } catch (error) {
-      this.session.connection.console.error(`Counting uses failed: ${error}`);
+      this.workbench.logFailure('Counting uses', error);
     }
     for (const { wanted, answer } of asked) {
       answer(counts && this.countFor(wanted, counts.get(wanted.identity) ?? new Map()));
@@ -149,7 +150,7 @@ export class UseCounts {
 
   /** What changes meanwhile makes the numbers old, not worthless: they are given, but not kept. */
   private async countAll(asked: Waiting[]): Promise<CountsByFile | undefined> {
-    const { index, documents } = this.session;
+    const { index } = this.workbench;
     const isUnwanted = () => this.isStopped || asked.every(({ token }) => token.isCancellationRequested);
     while (index.busy && !isUnwanted()) {
       await index.ready(READING_MS);
@@ -159,16 +160,15 @@ export class UseCounts {
     }
     this.forgetOld();
     const { state } = this;
-    const open = [...documents.values()].filter(({ uri }) => this.session.isCurrentSource(uri));
     const identities = new Set(asked.map(({ wanted }) => wanted.identity));
     const { counts, failed } = await searchFiles(
-      this.session,
+      this.workbench,
       index,
       {
         identity: [...identities],
         counts: true,
         words: [...new Set(asked.flatMap(({ wanted }) => wanted.words))],
-        open: new Map(open.map(({ uri, doc }) => [fileOf(uri), doc.text])),
+        open: this.workbench.currentTexts(),
       },
       { stopped: isUnwanted, progress: () => {} },
     );

@@ -1,3 +1,5 @@
+import { type MarkupContent, MarkupKind } from 'vscode-languageserver/node';
+
 /** More options or values than this are cut off. */
 const MAX_LISTED = 40;
 
@@ -25,3 +27,5 @@ export function listValues(values: string[]): string {
   const shown = values.slice(0, MAX_LISTED).map((value) => `\`${value}\``);
   return shown.join(' · ') + (values.length > MAX_LISTED ? ' · …' : '');
 }
+
+export const markdown = (value: string): MarkupContent => ({ kind: MarkupKind.Markdown, value });

@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
 import type { RecordCall, RecordCallsAnswer } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 import { openPlace, relativePath } from './places.ts';
 
 type CallItem = vscode.QuickPickItem & { place?: RecordCall['place'] };
 
-const GROUPS = [
+const GROUPS: { does: RecordCall['does']; title: string }[] = [
   { does: 'insert', title: 'Insert' },
   { does: 'modify', title: 'Modify' },
   { does: 'rename', title: 'Rename' },
@@ -21,7 +22,7 @@ export async function recordCalls(client: LanguageClient) {
     return;
   }
   const { line, character } = editor.selection.active;
-  const answer = await client.sendRequest<RecordCallsAnswer | null>('cal/recordCalls', {
+  const answer = await ask(client, 'cal/recordCalls', {
     uri: editor.document.uri.toString(),
     position: { line, character },
   });

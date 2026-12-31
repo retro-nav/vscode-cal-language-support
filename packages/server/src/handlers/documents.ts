@@ -2,7 +2,6 @@ import { declarations, pack } from '@cal/core';
 import { OpenDocument } from '../session/open-document.ts';
 import type { Session } from '../session/session.ts';
 import { fileOf } from '@cal/workspace';
-import { publishProblems } from './problems.ts';
 
 /** What the user opens, types and closes. */
 export function registerDocuments(session: Session) {
@@ -20,7 +19,7 @@ export function registerDocuments(session: Session) {
     session.deletedObjects.documentOpened(document);
     document.showProblems(session.projectCheck.problemsIn(document));
     document.unused = session.projectCheck.unusedIn(document);
-    publishProblems(session, document);
+    session.problems.publish(document);
     session.problemSearch.documentChanged(uri);
   });
   connection.onDidChangeTextDocument(({ textDocument: { uri, version }, contentChanges }) => {
@@ -35,7 +34,7 @@ export function registerDocuments(session: Session) {
     }
     session.deletedObjects.documentChanged(uri);
     // At once: outline and folding of a large object, which the editor asks for next, would delay it.
-    publishProblems(session, document);
+    session.problems.publish(document);
     session.problemSearch.documentChanged(uri);
   });
   connection.onDidCloseTextDocument(({ textDocument: { uri } }) => {
@@ -48,7 +47,7 @@ export function registerDocuments(session: Session) {
     session.refresher.schedule();
     session.problemSearch.documentChanged();
     session.deletedObjects.documentClosed(uri);
-    session.publishClosedFile(uri);
+    session.problems.publishClosed(uri);
   });
   connection.onDidSaveTextDocument(({ textDocument: { uri } }) => {
     session.projectCheck.filesChanged([uri]);

@@ -17,7 +17,7 @@ import {
   type Range,
   SymbolKind,
 } from 'vscode-languageserver/node';
-import type { Session } from '../session/session.ts';
+import type { Workbench } from '../session/workbench.ts';
 import { fileOf, type FoundFunction } from '@cal/workspace';
 import { functionLocation, titleOf } from './find.ts';
 import { locationOf } from './location.ts';
@@ -37,10 +37,10 @@ interface CalledFunction {
 
 /** Who calls whom, through events too: raising an event calls its subscribers (F-NAV-8, DCL-046). */
 export class CallHierarchy {
-  private readonly session: Session;
+  private readonly workbench: Workbench;
 
-  constructor(session: Session) {
-    this.session = session;
+  constructor(workbench: Workbench) {
+    this.workbench = workbench;
   }
 
   /** The function that a name in this document means; two files may have the same one (OBJ-080). */
@@ -59,7 +59,7 @@ export class CallHierarchy {
     }));
     const { object, function: routine, file } = called;
     const meaning = { is: 'function', object, function: routine } as const;
-    const uses = await findInWorkspace(this.session, this.session.documents.get(item.uri), {
+    const uses = await findInWorkspace(this.workbench, this.workbench.documents.get(item.uri), {
       search: {
         identity: `${identity({ meaning, type: { kind: '' } })}`,
         words: [foldCase(routine.name)],
@@ -81,7 +81,7 @@ export class CallHierarchy {
     const { object, function: routine } = caller;
     if (routine.publishes) {
       const fromRanges = [functionLocation(caller).range];
-      return this.session.index
+      return this.workbench.index
         .subscribers(object.type, object.id, object.name, routine.name)
         .map((subscriber) => ({ to: functionItem(subscriber), fromRanges }));
     }
@@ -93,7 +93,7 @@ export class CallHierarchy {
 
   private async callsIn(caller: FoundFunction): Promise<Map<string, { called: CalledFunction; ranges: Range[] }>> {
     const { start } = functionLocation(caller).range;
-    const source = await sourceAround(this.session, caller.file, start.line);
+    const source = await sourceAround(this.workbench, caller.file, start.line);
     const range = source && functionRange(source.doc, source.offset(start));
     const calls = new Map<string, { called: CalledFunction; ranges: Range[] }>();
     if (!range) {
@@ -114,7 +114,7 @@ export class CallHierarchy {
 
   /** Code outside of functions stands in triggers, properties and event handlers: then the object is the caller. */
   private groupByCaller(calls: WorkspaceUse[]): CallHierarchyIncomingCall[] {
-    const { index } = this.session;
+    const { index } = this.workbench;
     const callers = new Map<string, CallHierarchyIncomingCall>();
     for (const { file, location, isInEventHandler } of calls) {
       const { object, function: above } = index.around(file, location.range.start.line);
@@ -139,7 +139,7 @@ export class CallHierarchy {
     if (!type) {
       return [];
     }
-    const { index } = this.session;
+    const { index } = this.workbench;
     const { object, event } = subscribes;
     const id = /^\d+$/.test(object) ? Number(object) : index.named(type, object)?.id;
     return id === undefined ? [] : this.functions({ type, id, name: event });
@@ -153,7 +153,7 @@ export class CallHierarchy {
   }
 
   private functions({ type, id, name }: FunctionKey): FoundFunction[] {
-    return this.session.index.objects(type, id).flatMap(({ file, object }) => {
+    return this.workbench.index.objects(type, id).flatMap(({ file, object }) => {
       const routine = object.functions.find((candidate) => foldCase(candidate.name) === foldCase(name));
       return routine ? [{ file, object, function: routine }] : [];
     });

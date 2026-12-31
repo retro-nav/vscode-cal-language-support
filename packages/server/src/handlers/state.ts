@@ -1,8 +1,9 @@
+import { answerExtension } from '../messages.ts';
 import type { Session } from '../session/session.ts';
 
 /** For the problem report (F-WSP-13): numbers only, no names and no source text. */
 export function registerState(session: Session) {
-  session.connection.onRequest('cal/state', () => ({
+  answerExtension(session.connection, 'cal/state', () => ({
     index: session.index.status,
     ruleFile: session.ruleFiles.state,
     open: [...session.documents.values()].map(({ doc, lines }) => ({

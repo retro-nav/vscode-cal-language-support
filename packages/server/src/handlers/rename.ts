@@ -11,7 +11,8 @@ import {
   type WorkspaceEdit,
 } from 'vscode-languageserver/node';
 import { type FileEdits, RenameRefused, type Renamed, rename, targetOf } from '../search/rename.ts';
-import type { Session, TextPlace } from '../session/session.ts';
+import type { Session } from '../session/session.ts';
+import type { TextPlace } from '../session/workbench.ts';
 
 const ANNOTATION = 'rename';
 /** So many names of files fit into the preview. */

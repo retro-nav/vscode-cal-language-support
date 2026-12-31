@@ -63,25 +63,30 @@ test('ADR 0001: no folder of the core uses one below it', () => {
   expect(wrong).toEqual([]);
 });
 
-test.each(['core', 'workspace'])('ADR 0001: no files of %s need each other in a circle, types included', (name) => {
-  const files = filesOf(name);
-  const done = new Set<string>();
-  const circles: string[] = [];
-  const follow = (file: string, path: string[]) => {
-    if (path.includes(file)) {
-      circles.push([...path.slice(path.indexOf(file)), file].map((step) => relative(process.cwd(), step)).join(' > '));
-    } else if (!done.has(file)) {
-      for (const other of files.get(file) ?? []) {
-        follow(other, [...path, file]);
+test.each(['core', 'workspace', 'server', 'client'])(
+  'ADR 0001: no files of %s need each other in a circle, types included',
+  (name) => {
+    const files = filesOf(name);
+    const done = new Set<string>();
+    const circles: string[] = [];
+    const follow = (file: string, path: string[]) => {
+      if (path.includes(file)) {
+        circles.push(
+          [...path.slice(path.indexOf(file)), file].map((step) => relative(process.cwd(), step)).join(' > '),
+        );
+      } else if (!done.has(file)) {
+        for (const other of files.get(file) ?? []) {
+          follow(other, [...path, file]);
+        }
+        done.add(file);
       }
-      done.add(file);
+    };
+    for (const file of files.keys()) {
+      follow(file, []);
     }
-  };
-  for (const file of files.keys()) {
-    follow(file, []);
-  }
-  expect(circles).toEqual([]);
-});
+    expect(circles).toEqual([]);
+  },
+);
 
 /** The sources of a package, and which of them each one imports. */
 function filesOf(name: string): Map<string, string[]> {

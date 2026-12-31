@@ -2,8 +2,10 @@ import type { Binding } from './binding/binding.ts';
 import { identifier } from '../declarations/names.ts';
 import { foldCase } from '../text/fold-case.ts';
 
+export type RecordAction = 'insert' | 'modify' | 'rename' | 'delete' | 'read';
+
 /** Functions of a record that reach its table, and what they do there (F-NAV-11). `NEXT` only goes on with what `FIND` began. */
-export const RECORD_CALLS = new Map([
+export const RECORD_CALLS: ReadonlyMap<string, RecordAction> = new Map([
   ['INSERT', 'insert'],
   ['MODIFY', 'modify'],
   ['MODIFYALL', 'modify'],

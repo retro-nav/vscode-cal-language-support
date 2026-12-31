@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { ObjectsAnswer } from '@cal/server/protocol';
 import type { LanguageClient } from 'vscode-languageclient/node';
+import { ask } from './server.ts';
 import { openPlace, relativePath } from './places.ts';
 
 type Target = ObjectsAnswer['objects'][number];
@@ -14,7 +15,7 @@ export function goToObject(client: LanguageClient, query?: unknown) {
   const show = async (text: string) => {
     const request = ++lastRequest;
     pick.busy = true;
-    const answer = await client.sendRequest<ObjectsAnswer>('cal/objects', { query: text }).catch(() => undefined); // the list stays empty, and the next letter asks again
+    const answer = await ask(client, 'cal/objects', { query: text }).catch(() => undefined); // the list stays empty, and the next letter asks again
     if (request !== lastRequest) {
       return;
     }

@@ -8,7 +8,6 @@ import { registerLenses } from './handlers/lenses.ts';
 import { registerLifecycle } from './handlers/lifecycle.ts';
 import { registerLooks } from './handlers/looks.ts';
 import { registerNavigation } from './handlers/navigation.ts';
-import { publishProblems } from './handlers/problems.ts';
 import { registerProjectCheck } from './handlers/project-check.ts';
 import { registerRename } from './handlers/rename.ts';
 import { registerSettings } from './handlers/settings.ts';
@@ -17,10 +16,11 @@ import { registerState } from './handlers/state.ts';
 import { registerStructure } from './handlers/structure.ts';
 import { registerUses } from './handlers/uses.ts';
 import { PATIENCE_MS } from './session/progress.ts';
-import { Session, type ThreadPrograms } from './session/session.ts';
+import { Session } from './session/session.ts';
+import type { ThreadPrograms } from './session/workbench.ts';
 
 export function serve(connection: Connection, programs: ThreadPrograms, patience = PATIENCE_MS) {
-  const session = new Session(connection, programs, patience, publishProblems);
+  const session = new Session(connection, programs, patience);
   registerLifecycle(session);
   registerSettings(session);
   registerDocuments(session);

@@ -1,6 +1,6 @@
 import { findObject } from '@cal/core';
 import type { CancellationToken } from 'vscode-languageserver/node';
-import type { ObjectsAnswer } from '../protocol.ts';
+import { answerExtension } from '../messages.ts';
 import {
   functionLocation,
   declarationLocations,
@@ -10,7 +10,8 @@ import {
   titleOf,
   typeLocations,
 } from '../search/find.ts';
-import { MAX_WAIT_MS, type Session } from '../session/session.ts';
+import type { Session } from '../session/session.ts';
+import { MAX_WAIT_MS } from '../session/workbench.ts';
 
 /** The message that the workspace is still being read comes at most this often. */
 const MESSAGE_PAUSE_MS = 10_000;
@@ -76,7 +77,7 @@ function registerSearch(session: Session) {
     return token.isCancellationRequested ? [] : (await find(query, true, token)).map(symbolInformation);
   });
   /** For *Go to object* (F-WSP-6). */
-  connection.onRequest('cal/objects', async ({ query }: { query: string }, token): Promise<ObjectsAnswer> => {
+  answerExtension(connection, 'cal/objects', async ({ query }, token) => {
     const complete = await session.index.ready(0);
     const hits = await find(query, false, token);
     return {

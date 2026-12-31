@@ -3,6 +3,7 @@
 import {
   type Binding,
   CalDocument,
+  type CallsOnTable,
   Lines,
   Meanings,
   Routines,
@@ -19,7 +20,7 @@ import { type FileJob, type TextOfFile, serveJobs } from '../jobs/thread-jobs.ts
 
 export interface Seek extends FileJob {
   /** What is looked for, or several things; without it, every place that spells one of the words, with what it means there. */
-  identity?: string | string[];
+  identity?: string | string[] | CallsOnTable;
   words: string[];
   /** A text without this number holds nothing: whoever has a record names its table by number. */
   number?: number;

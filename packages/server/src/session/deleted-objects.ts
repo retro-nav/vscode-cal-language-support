@@ -1,4 +1,4 @@
-import { foldCase, hasSoundHeaders } from '@cal/core';
+import { foldCase, hasSoundHeaders, identityOfObject } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
 import { rangeOf } from '../search/location.ts';
 import { type Found, type Use, fileOf, foldersAround, uriOf } from '@cal/workspace';
@@ -308,12 +308,12 @@ function showIn(document: OpenDocument, marks: Mark[]) {
   }));
 }
 
-/** By what a place means that names them. One that writes the name of an object that is not here is known by that name alone. */
+/** By what a place means that names them, with its number or with its name alone. */
 const byIdentity = (objects: Iterable<DeletedObject>): Map<string, DeletedObject> =>
   new Map(
     [...objects].flatMap((object): [string, DeletedObject][] => [
-      [`object ${object.type} ${object.id}`, object],
-      [`object ${object.type} ${foldCase(object.name)}`, object],
+      [identityOfObject(object.type, object.id), object],
+      [identityOfObject(object.type, object.name), object],
     ]),
   );
 

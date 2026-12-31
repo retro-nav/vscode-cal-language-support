@@ -3,7 +3,7 @@ import { textConstant } from '../../declarations/constant.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import type { Binding, Bound } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
-import { identity } from '../../meaning/identity.ts';
+import { identity, identityOfObject } from '../../meaning/identity.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
 import { isLayout } from '../../meaning/scopes/object-sections.ts';
 import { foldCase } from '../../text/fold-case.ts';
@@ -174,7 +174,7 @@ class FileUsesReader {
     if (!place) {
       return;
     }
-    this.identities.set(place, `object ${object.type} ${object.id}`);
+    this.identities.set(place, identityOfObject(object.type, object.id));
     const isNumber = object.name !== '' && start !== object.at;
     if (isNumber || object.type === 'MenuSuite') {
       return; // nothing in C/AL can name a menu
@@ -255,7 +255,7 @@ class FileUsesReader {
       this.doubtful.add(foldCase(type.object ?? ''));
       return;
     }
-    const object = `object ${objectType} ${type.id}`;
+    const object = identityOfObject(objectType, type.id);
     const around = this.routines.objectAround(from);
     if (!around || this.identities.get(around) !== object) {
       this.used.add(object);

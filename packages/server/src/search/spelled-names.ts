@@ -1,4 +1,4 @@
-import type { Edit, Lines, TextRange } from '@cal/core';
+import type { Lines, TextRange } from '@cal/core';
 import type { Use, UsesInFile } from '@cal/workspace';
 
 /** A place that spells a name, and what the name means there. */
@@ -13,20 +13,6 @@ export const spelledNamesIn = ({ uses }: UsesInFile): SpelledName[] =>
 export function textRangeOf({ line, character, length }: SpelledName, lines: Lines): TextRange {
   const start = lines.start(line) + character;
   return { start, end: start + length };
-}
-
-/** What is declared nowhere but in its own file is known by its place there, and that moves when the text before it changes. */
-const OF_ONE_PLACE = /((?:variable|control|column) )(\d+)$/;
-
-/** What a name means, in the words of the text after the edits. */
-export function movedMeaning(means: string, edits: readonly Edit[]): string {
-  return means.replace(OF_ONE_PLACE, (_, kind: string, place: string) => {
-    const at = Number(place);
-    const shift = edits
-      .filter(({ start }) => start < at)
-      .reduce((sum, { start, end, text }) => sum + text.length - (end - start), 0);
-    return `${kind}${at + shift}`;
-  });
 }
 
 /**

@@ -2,6 +2,7 @@ import {
   type Binding,
   CalDocument,
   type Edit,
+  type Identity,
   Lines,
   type NewName,
   type RenameTarget,
@@ -10,7 +11,9 @@ import {
   foldCase,
   identifier,
   identity,
+  identityOfFunction,
   isShared,
+  movedIdentity,
   problemOfNewName,
   renameEdits,
   renameTarget,
@@ -24,7 +27,7 @@ import { fileOf, LARGE_FILE_BYTES, readSource, type SearchedIndex, type WorkCont
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
-import { type SpelledName, firstDifference, movedMeaning, spelledNamesIn, textRangeOf } from './spelled-names.ts';
+import { type SpelledName, firstDifference, spelledNamesIn, textRangeOf } from './spelled-names.ts';
 import { sourceAround } from './source-of.ts';
 import { filesInOrder } from './workspace-search.ts';
 
@@ -173,7 +176,7 @@ class Rename {
   private readonly workbench: Workbench;
   private readonly question: Question;
   private readonly newName: NewName;
-  private readonly wanted: unknown;
+  private readonly wanted: Identity | undefined;
   private readonly documents: Map<string, OpenDocument>;
   /** The open texts as they were at the beginning. */
   private readonly open: Map<string, string>;
@@ -302,7 +305,7 @@ class Rename {
   private requireSameMeanings(before: Map<string, Spelled>, after: Map<string, Spelled>, files: FileEdits[]) {
     const editsOf = new Map(files.map(({ file, edits }) => [file, edits]));
     for (const [file, { names }] of before) {
-      const renamed = (means: string) => movedMeaning(this.inNewWords(means), editsOf.get(file) ?? []);
+      const renamed = (means: string) => movedIdentity(this.inNewWords(means), editsOf.get(file) ?? []);
       const different = firstDifference(names, after.get(file)?.names ?? [], renamed);
       if (different) {
         throw new RenameRefused(this.describeDifference(file, different));
@@ -314,7 +317,7 @@ class Rename {
   private inNewWords(means: string): string {
     const { meaning } = this.question.name;
     return meaning.is === 'function' && means === this.wanted
-      ? `${identity({ ...this.question.name, meaning: { ...meaning, function: { ...meaning.function, name: this.newName.to } } })}`
+      ? identityOfFunction(meaning.object, this.newName.to)
       : means;
   }
 

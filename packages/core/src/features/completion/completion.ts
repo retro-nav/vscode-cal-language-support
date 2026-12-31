@@ -132,8 +132,7 @@ export function completion(
     const words = wordsHere(WORDS_BEHIND_VALUE, word, isBlock);
     return { ...found, after: 'nothing', names: [], words, statement: false };
   }
-  const binder = new Binder(workspace, text, code.scope);
-  binder.wanted = wanted;
+  const binder = new Binder(workspace, text, code.scope, { wanted });
   binder.code({ node: new Parser(text).fragment(code.place.node.kind), start: 0 });
   return binder.offer && namesAndWords(found, binder.offer, last.before, isBlock);
 }

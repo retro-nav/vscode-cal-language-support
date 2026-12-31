@@ -106,7 +106,7 @@ export class RecordEntryReader {
     if (name && declared.type === 'Report') {
       this.declareReportColumn(name, isYes(doc, properties.get('IncludeCaption')));
     } else if (name && column) {
-      const meaning: Meaning = { is: 'column', name: column.name, at: column.at, type: UNKNOWN, object: declared };
+      const meaning: Meaning = { is: 'column', name: column.name, at: column.at, object: declared };
       this.declarer.declare(name, meaning);
     }
     const table = source && parent && this.context.object(parent);
@@ -131,7 +131,7 @@ export class RecordEntryReader {
 
   private declareReportColumn(place: Placed, includesCaption: boolean) {
     const name = this.context.name(place);
-    const meaning: Meaning = { is: 'column', name, at: place.start, type: UNKNOWN };
+    const meaning: Meaning = { is: 'column', name, at: place.start };
     this.declarer.declare(place, meaning);
     this.context.layout.addColumn(name, meaning, includesCaption);
   }
@@ -141,7 +141,7 @@ export class RecordEntryReader {
       const label = readEntry(this.context.doc, place).places[1];
       if (label?.node.width) {
         const name = this.context.name(label);
-        const meaning: Meaning = { is: 'column', name, at: label.start, type: UNKNOWN, label: true };
+        const meaning: Meaning = { is: 'column', name, at: label.start, label: true };
         this.declarer.declare(label, meaning);
         this.context.layout.addLabel(name, meaning);
       }

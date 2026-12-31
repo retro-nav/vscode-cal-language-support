@@ -1,4 +1,6 @@
-import type { Binding } from './binding/binding.ts';
+import type { Binding, Variable } from './binding/binding.ts';
+import type { ObjectDeclaration } from '../declarations/declarations.ts';
+import type { Edit } from '../document/document.ts';
 import { identifier } from '../declarations/names.ts';
 import { foldCase } from '../text/fold-case.ts';
 
@@ -23,36 +25,67 @@ export const RECORD_CALLS: ReadonlyMap<string, RecordAction> = new Map([
   ['CALCSUMS', 'read'],
 ]);
 
-const CALLS_ON = 'calls on table ';
+/** All calls on the records of one table that reach the database. */
+export interface CallsOnTable {
+  callsOnTable: number;
+}
+/** What `uses` can look for: one thing, one of several, or what `callsOn` gives. */
+export type WantedMeaning = Identity | ReadonlySet<string> | CallsOnTable;
 
 /** What `uses` looks for when all calls on one table are wanted, and the words that stand there. */
 export const callsOn = (table: number) => ({
-  identity: `${CALLS_ON}${table}`,
+  identity: { callsOnTable: table },
   words: [...RECORD_CALLS.keys()].map(foldCase),
 });
 
-/** Does a name mean what `wanted` stands for: an identity, one of several, or what `callsOn` gives? */
-export function meansWanted(wanted: unknown): (binding: Binding) => boolean {
+export function meansWanted(wanted: WantedMeaning): (binding: Binding) => boolean {
   if (wanted instanceof Set) {
-    return (binding) => wanted.has(identity(binding));
+    return (binding) => {
+      const known = identity(binding);
+      return typeof known === 'string' && wanted.has(known);
+    };
   }
-  if (typeof wanted !== 'string' || !wanted.startsWith(CALLS_ON)) {
-    return (binding) => identity(binding) === wanted;
+  if (typeof wanted === 'object' && 'callsOnTable' in wanted) {
+    return ({ meaning }) =>
+      meaning.is === 'platform function' &&
+      meaning.table === wanted.callsOnTable &&
+      RECORD_CALLS.has(meaning.function.name);
   }
-  const table = Number(wanted.slice(CALLS_ON.length));
-  return ({ meaning }) =>
-    meaning.is === 'platform function' && meaning.table === table && RECORD_CALLS.has(meaning.function.name);
+  return (binding) => identity(binding) === wanted;
 }
 
-/** Equal for two names of the same thing, also in two files; undefined for what is not known. Only what the platform adds to one piece of code has no text. */
-export function identity({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): unknown {
+/** Equal for two names of the same thing, also in two files. Only what the platform adds to one piece of code has no text. */
+export type Identity = string | Variable;
+
+/** One that writes the name of an object that is not here is known by that name alone. */
+export const identityOfObject = (type: string, idOrName: number | string): string =>
+  `object ${type} ${typeof idOrName === 'number' ? idOrName : foldCase(idOrName)}`;
+export const identityOfFunction = ({ type, id }: Pick<ObjectDeclaration, 'type' | 'id'>, name: string): string =>
+  `function ${type} ${id} ${foldCase(name)}`;
+
+/** What is declared nowhere but in its own file is known by its place there, and that moves when the text before it changes. */
+const OF_ONE_PLACE = /((?:variable|control|column) )(\d+)$/;
+
+/** The same thing in the text after the edits. */
+export function movedIdentity(known: string, edits: readonly Edit[]): string {
+  return known.replace(OF_ONE_PLACE, (_, kind: string, place: string) => {
+    const at = Number(place);
+    const shift = edits
+      .filter(({ start }) => start < at)
+      .reduce((sum, { start, end, text }) => sum + text.length - (end - start), 0);
+    return `${kind}${at + shift}`;
+  });
+}
+
+/** Undefined for what is not known. */
+export function identity({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): Identity | undefined {
   switch (meaning.is) {
     case 'variable':
       return meaning.variable.at < 0 ? meaning.variable : `variable ${meaning.variable.at}`;
     case 'field':
       return `field ${meaning.table.id} ${meaning.field.id}`;
     case 'function':
-      return `function ${meaning.object.type} ${meaning.object.id} ${foldCase(meaning.function.name)}`;
+      return identityOfFunction(meaning.object, meaning.function.name);
     case 'platform function':
       return `platform ${meaning.function.form} ${meaning.function.owners.join()} ${meaning.function.name}`;
     case 'trigger event':
@@ -64,7 +97,7 @@ export function identity({ meaning, type }: Pick<Binding, 'meaning' | 'type'>): 
         : `option ${meaning.ordinal} ${type.options?.join()}`;
     }
     case 'object':
-      return `object ${meaning.type} ${meaning.id ?? foldCase(meaning.name)}`;
+      return identityOfObject(meaning.type, meaning.id ?? meaning.name);
     case 'column':
       return meaning.object ? `column ${meaning.object.id} ${foldCase(meaning.name)}` : `column ${meaning.at}`;
     case 'control':

@@ -1,3 +1,4 @@
+import { isSeenWhole } from '../../meaning/binding/call-forms.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { endOf } from '../../document/place-queries.ts';
 import type { Binding } from '../../meaning/binding/binding.ts';
@@ -92,8 +93,9 @@ function* unsettledIn({ declared, code }: Piece, meanings: Meanings): Generator<
 }
 
 /** Nothing about it depends on an object that is missing, exists twice, or has errors. */
-function isSettled({ meaning, unsure, mayDiffer }: Binding, meanings: Meanings): boolean {
-  if (unsure || mayDiffer || meaning.is === 'unknown') {
+function isSettled(name: Binding, meanings: Meanings): boolean {
+  const { meaning } = name;
+  if (!isSeenWhole(name) || meaning.is === 'unknown') {
     return false;
   }
   if (meaning.is === 'object' || meaning.is === 'trigger event') {

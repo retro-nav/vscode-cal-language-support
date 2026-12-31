@@ -269,7 +269,7 @@ export class ValueBinder {
     this.put(
       name,
       bound(
-        isThisColumn ? { is: 'column', name: column.name, at: column.at, type } : { is: 'unknown', why: 'rule' },
+        isThisColumn ? { is: 'column', name: column.name, at: column.at } : { is: 'unknown', why: 'rule' },
         'member',
         type,
       ),

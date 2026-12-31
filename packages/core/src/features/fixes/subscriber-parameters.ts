@@ -3,7 +3,7 @@ import { unquoted, asWrittenInCode } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, endOf, firstOfKind } from '../../document/place-queries.ts';
 import type { Binding, Meaning, Workspace } from '../../meaning/binding/binding.ts';
-import { type Meanings, identity, spellings } from '../../meaning/meanings.ts';
+import type { Meanings } from '../../meaning/meanings.ts';
 import { foldCase } from '../../text/fold-case.ts';
 import { sizesOfArray, typeOf } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -104,7 +104,7 @@ const isNamed = ({ meaning }: Binding, name: string) =>
   meaning.is === 'variable' && foldCase(meaning.variable.name) === foldCase(name);
 
 function isUsed(meanings: Meanings, declared: Binding): boolean {
-  return [...meanings.uses(identity(declared), spellings(declared))].flat().some(({ declares }) => !declares);
+  return [...meanings.same(declared)].flat().some(({ declares }) => !declares);
 }
 
 function eventOf(routine: Placed, { meanings, workspace }: FixContext): RaisedEvent | undefined {

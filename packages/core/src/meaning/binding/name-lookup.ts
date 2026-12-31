@@ -192,7 +192,7 @@ export class NameLookup {
     const column = names.columns.get(key);
     if (column) {
       const { name, at } = column;
-      found.push(bound({ is: 'column', name, at, type: UNKNOWN, object: owner }, reason));
+      found.push(bound({ is: 'column', name, at, object: owner }, reason));
     }
     return found;
   }
@@ -236,7 +236,7 @@ export class NameLookup {
     if (control) {
       const { name: declaredName, at, part } = control;
       const type = { kind: 'Part', id: part };
-      return bound({ is: 'control', name: declaredName, at, type: UNKNOWN }, 'member', type);
+      return bound({ is: 'control', name: declaredName, at }, 'member', type);
     }
     const own = declaredNamesOf(object).functions.get(foldCase(name));
     const method = platformMethod('Page', name);

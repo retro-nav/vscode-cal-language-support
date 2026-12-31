@@ -1,6 +1,6 @@
 import { literalValue } from '../../syntax/text-literal.ts';
 import type { Binding } from '../binding/binding.ts';
-import { unproven } from '../binding/call-forms.ts';
+import { isCertain } from '../binding/call-forms.ts';
 import type { Placed } from '../../document/document.ts';
 import { endOf, indexesIn, isName, solidChildrenOf } from '../../document/place-queries.ts';
 import { resultOfOperator, resultOfSign } from '../../platform/type-rules.ts';
@@ -121,7 +121,7 @@ export class ExpressionTypes {
   certain(place: Placed): Binding | undefined {
     if (isName(place)) {
       const name = this.names.get(place.start);
-      return name && !name.unsure && !name.mayDiffer && !unproven(name) ? name : undefined;
+      return name && isCertain(name) ? name : undefined;
     }
     const last = partsOf(place).findLast((part) => isName(part) || part.node.kind === SyntaxKind.Member);
     return last && this.certain(last);

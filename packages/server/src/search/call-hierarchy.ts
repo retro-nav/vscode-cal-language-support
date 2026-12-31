@@ -5,7 +5,7 @@ import {
   foldCase,
   functionRange,
   UNKNOWN,
-  identity,
+  identityOfFunction,
   isShared,
   objectTypeOf,
 } from '@cal/core';
@@ -58,10 +58,9 @@ export class CallHierarchy {
       fromRanges: [functionLocation(publisher).range],
     }));
     const { object, function: routine, file } = called;
-    const meaning = { is: 'function', object, function: routine } as const;
     const uses = await findInWorkspace(this.workbench, this.workbench.documents.get(item.uri), {
       search: {
-        identity: `${identity({ meaning, type: { kind: '' } })}`,
+        identity: identityOfFunction(object, routine.name),
         words: [foldCase(routine.name)],
         rows: true,
         only: isPrivate(called) ? new Set([file]) : undefined,
@@ -104,7 +103,7 @@ export class CallHierarchy {
       if (declares || meaning.is !== 'function') {
         continue;
       }
-      const key = `${identity(binding)}`;
+      const key = identityOfFunction(meaning.object, meaning.function.name);
       const call = calls.get(key) ?? { called: meaning, ranges: [] };
       call.ranges.push(source.range(binding.start, binding.end));
       calls.set(key, call);

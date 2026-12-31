@@ -56,7 +56,7 @@ function declareControl(
   context.controls.set(foldCase(name), { name, at: place.start, part: partId });
   declarer.declare(
     place,
-    { is: 'control', name, at: place.start, type: UNKNOWN },
+    { is: 'control', name, at: place.start },
     partId === undefined ? UNKNOWN : { kind: 'Part', id: partId },
   );
 }

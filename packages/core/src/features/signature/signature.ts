@@ -163,7 +163,7 @@ class CallReader {
   /** Which arguments follow is not known yet. */
   meaningAt({ start, end }: Token): Binding | undefined {
     const text = this.text.slice(0, end);
-    const binder = new Binder(this.workspace, text, this.code.scope, start);
+    const binder = new Binder(this.workspace, text, this.code.scope, { unfinished: start });
     binder.code({ node: new Parser(text).fragment(this.code.place.node.kind), start: 0 });
     return binder.found.findLast((name) => name.start === start);
   }

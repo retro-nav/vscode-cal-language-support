@@ -1,4 +1,4 @@
-import { unproven } from '../../meaning/binding/call-forms.ts';
+import { mayMeanAnother } from '../../meaning/binding/call-forms.ts';
 import { textConstant } from '../../declarations/constant.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
@@ -73,7 +73,8 @@ class HintFinder {
       this.names.set(name.start, name);
       // What stands behind a doubtful name is as uncertain.
       const isMemberOfDoubtful = doubtfulEnd >= 0 && /^(?:\.|::)$/.test(this.doc.text.slice(doubtfulEnd, name.start));
-      if (this.isDoubtful(name) || isMemberOfDoubtful) {
+      // A hint has no room to say that it may be wrong, so it says nothing where a hover would.
+      if (mayMeanAnother(name) || isMemberOfDoubtful) {
         doubtfulEnd = name.end;
         continue;
       }
@@ -81,11 +82,6 @@ class HintFinder {
       this.recordHints(name);
     }
   }
-  /** A hint has no room to say that it may be wrong, so it says nothing where a hover would (RES-004, OQ-14). */
-  private isDoubtful(name: Binding): boolean {
-    return !!name.unsure || unproven(name);
-  }
-
   private meaningHint(name: Binding) {
     const text = this.explanation(name);
     if (text) {
@@ -159,7 +155,7 @@ class HintFinder {
   private callHints(name: Placed, list: Placed) {
     // A call over several lines may begin above the part that is asked for.
     const called = this.names.get(name.start) ?? this.meanings.at(name.start);
-    if (!called || this.isDoubtful(called)) {
+    if (!called || mayMeanAnother(called)) {
       return;
     }
     const parts = solidChildrenOf(list).filter(

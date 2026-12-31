@@ -96,8 +96,9 @@ function inWords(meaning: Meaning): string {
     case 'object':
       return `object ${meaning.type} ${meaning.object?.id ?? '?'}`;
     case 'column':
+      return `${meaning.label ? 'label' : 'column'} ${meaning.name}`;
     case 'control':
-      return `${meaning.label ? 'label' : meaning.is} ${meaning.name}`;
+      return `control ${meaning.name}`;
     case 'trigger event':
       return `event ${meaning.type}.${meaning.event.name}`;
     case 'unknown':

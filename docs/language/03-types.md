@@ -1,5 +1,7 @@
 # 03 Types
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 Catalog: [`types.json`](../../catalog/types.json), [`option-types.json`](../../catalog/option-types.json). Source: [C/AL Data Types](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-data-types).
 
 ## Inventory

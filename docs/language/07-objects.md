@@ -1,5 +1,7 @@
 # 07 Objects
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 Which property is allowed on which element is data: [`property-matrix.json`](../../catalog/property-matrix.json). Trigger signatures: [`triggers.json`](../../catalog/triggers.json).
 
 ## Implicit variables

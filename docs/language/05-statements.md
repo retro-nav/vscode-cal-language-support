@@ -1,5 +1,7 @@
 # 05 Statements
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 Sources: [Control statements](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-control-statements), [Conditional](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-conditional-statements), [Repetitive](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-repetitive-statements), [WITH](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-with-statements), [BREAK](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-break-statement), [ASSERTERROR](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2018-developer/c-al-asserterror-statements).
 
 ```ebnf

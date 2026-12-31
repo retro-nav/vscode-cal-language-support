@@ -138,7 +138,7 @@ E14 is a target. Reading and checking 315 MB takes 130 to 170 s of processor tim
 | What | What we do |
 | --- | --- |
 | how GitLab and Azure DevOps show our reports: we have no project there | test the form against their descriptions; ask somebody who uses them before the release |
-| that SARIF arrives in GitHub: this repository is private | annotations are tested for real (E11); SARIF against its schema, and for real once the repository is public |
+| that SARIF arrives in GitHub: this repository was private | annotations are tested for real (E11); SARIF against its schema, and for real when somebody sets it up, now that the repository is public |
 | how many annotations GitHub shows | look it up in its documentation, then try it in E11 |
 
 ## Not in this milestone

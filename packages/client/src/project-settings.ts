@@ -50,7 +50,44 @@ export async function copyToRuleFile(client: LanguageClient, change: vscode.Conf
   const uri = await ask(client, 'cal/ruleFile/find');
   if (uri) {
     await new SettingsEditor(client, vscode.Uri.parse(uri)).copy(change);
+  } else if (vscode.workspace.workspaceFolders && !isFileOffered) {
+    isFileOffered = true;
+    await offerFile(client);
   }
+}
+
+/** Asked once in a window: who says no has not forgotten it at the next change. */
+let isFileOffered = false;
+
+async function offerFile(client: LanguageClient) {
+  const answer = await vscode.window.showInformationMessage(
+    'This setting counts only for you. cal-rules.yaml can hold it for the whole project and for cal-check. Creating that file also switches the code rules on.',
+    CREATE,
+  );
+  const uri = answer && (await createFile(client));
+  if (uri) {
+    await new SettingsEditor(client, uri).showFile();
+  }
+}
+
+/** Everything that is set in VS Code and that the file can hold, at once. A new file gets it when it is created. */
+export async function writeSettings(client: LanguageClient) {
+  const isThere = await ask(client, 'cal/ruleFile/find');
+  const uri = await ruleFile(client);
+  if (!uri) {
+    return;
+  }
+  const editor = new SettingsEditor(client, uri);
+  const written = isThere ? await editor.copyAll() : ['your settings'];
+  if (!written) {
+    return;
+  }
+  await editor.showFile();
+  void vscode.window.showInformationMessage(
+    written.length
+      ? `Written into cal-rules.yaml: ${written.join('; ')}`
+      : 'cal-rules.yaml already holds all that you have set.',
+  );
 }
 
 async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined> {
@@ -67,9 +104,11 @@ async function ruleFile(client: LanguageClient): Promise<vscode.Uri | undefined>
     { modal: true, detail: WHY },
     CREATE,
   );
-  if (!answer) {
-    return undefined;
-  }
+  return answer && createFile(client);
+}
+
+/** With what is set in VS Code now. */
+async function createFile(client: LanguageClient): Promise<vscode.Uri | undefined> {
   const created = await ask(client, 'cal/ruleFile/create');
   if (created?.isNew) {
     return vscode.Uri.parse(created.uri);
@@ -116,18 +155,35 @@ class SettingsEditor {
   }
 
   async copy(change: vscode.ConfigurationChangeEvent) {
-    const isChanged = ({ path }: ProjectSetting) => change.affectsConfiguration(['cal', ...path].join('.'), this.uri);
-    for (const setting of (await this.read())?.filter(isChanged) ?? []) {
+    const written = await this.copyWhere((name) => change.affectsConfiguration(name, this.uri));
+    if (written?.length) {
+      void vscode.window
+        .showInformationMessage(
+          `Also written into cal-rules.yaml, for everybody in the project: ${written.join('; ')}`,
+          OPEN,
+        )
+        .then((chosen) => chosen && this.showFile());
+    }
+  }
+
+  /** What was written, or nothing when the file has a mistake. What nobody has set stays as the file has it. */
+  copyAll(): Promise<string[] | undefined> {
+    return this.copyWhere((name) => {
+      const set = vscode.workspace.getConfiguration(undefined, this.uri).inspect(name);
+      return (set?.workspaceFolderValue ?? set?.workspaceValue ?? set?.globalValue) !== undefined;
+    });
+  }
+
+  private async copyWhere(isMeant: (name: string) => boolean): Promise<string[] | undefined> {
+    const settings = await this.read();
+    const written: string[] = [];
+    for (const setting of settings?.filter(({ path }) => isMeant(['cal', ...path].join('.'))) ?? []) {
       const value = writtenAs(vscode.workspace.getConfiguration('cal', this.uri).get(setting.path.join('.')));
       if (await this.write(setting, value)) {
-        void vscode.window
-          .showInformationMessage(
-            `Also written into cal-rules.yaml, for everybody in the project: ${setting.title}: ${value || 'not set'}`,
-            OPEN,
-          )
-          .then((chosen) => chosen && this.showFile());
+        written.push(`${setting.title}: ${value || 'not set'}`);
       }
     }
+    return settings && written;
   }
 
   private async read(): Promise<ProjectSetting[] | undefined> {
@@ -141,7 +197,7 @@ class SettingsEditor {
     return undefined;
   }
 
-  private async showFile(selection?: vscode.Range) {
+  async showFile(selection?: vscode.Range) {
     await vscode.window.showTextDocument(await this.document(), { selection, preview: false });
   }
 

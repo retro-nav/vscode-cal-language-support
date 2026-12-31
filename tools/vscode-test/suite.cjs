@@ -27,6 +27,13 @@ async function until(what, probe) {
     await sleep(100);
   }
 }
+/** VS Code may still hold the text of a file that an earlier test has deleted, and on a Mac nobody may tell it about the new one. */
+async function writeAnew(uri, text) {
+  fs.writeFileSync(uri.fsPath, text);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+  await vscode.commands.executeCommand('workbench.action.files.revert'); // reads it again
+  assert.equal(documentOf(uri).getText(), text);
+}
 const symbols = (uri) =>
   until('outline', async () => {
     const found = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', uri);
@@ -459,6 +466,28 @@ const tests = {
       }
     }
   },
+  async 'F-RUL-10: a command writes what is set into the rule file, and leaves the rest as it is'() {
+    const uri = file('cal-rules.yaml');
+    const settings = vscode.workspace.getConfiguration('cal');
+    const target = vscode.ConfigurationTarget.Workspace;
+    try {
+      await settings.update('numberRanges', ['50000..59999'], target);
+      await sleep(500); // no file yet, so the change itself writes nothing
+      assert.ok(!fs.existsSync(uri.fsPath));
+      const first = '# ours\ncompleteWorkspace: true\nnumberRanges: [1..2]\n';
+      await writeAnew(uri, first);
+      await vscode.commands.executeCommand('cal.writeSettings');
+      assert.equal(
+        fs.readFileSync(uri.fsPath, 'utf8'),
+        '# ours\ncompleteWorkspace: true\nnumberRanges: [50000..59999]\n',
+      );
+      assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), uri.toString());
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      fs.rmSync(uri.fsPath, { force: true });
+      await settings.update('numberRanges', undefined, target);
+    }
+  },
   async 'F-RUL-10: what is changed on the settings page is written into the rule file, and other settings are not'() {
     const uri = file('cal-rules.yaml');
     const settings = vscode.workspace.getConfiguration('cal');
@@ -466,9 +495,7 @@ const tests = {
     const holds = (text) => until(text, () => fs.readFileSync(uri.fsPath, 'utf8') === text);
     try {
       const first = '# ours\nnumberRanges: [50000..50010]\n';
-      fs.writeFileSync(uri.fsPath, first);
-      // VS Code may still hold the text of the file that an earlier test has deleted.
-      await until('the new text', async () => (await vscode.workspace.openTextDocument(uri)).getText() === first);
+      await writeAnew(uri, first);
       await until('the window in front', () => vscode.window.state.focused);
       await settings.update('numberRanges', ['50000..59999', '70000'], target);
       await holds('# ours\nnumberRanges: [50000..59999, "70000"]\n');

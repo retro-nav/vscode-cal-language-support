@@ -1,5 +1,7 @@
 # 09 Name resolution
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 ## Lookup order
 
 **RES-001** An unqualified name in code is searched in this order; the first scope that has it wins:

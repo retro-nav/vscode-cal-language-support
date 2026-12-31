@@ -28,13 +28,14 @@ Checks the C/AL files of a project, as its cal-rules.yaml says. Without a folder
 
   --format <name>[=<file>]  ${formatNames.join(', ')}. May stand several times.
                             Without a file it goes to the output. Without this option: text
-  --fail-on <severity>      error, warning (the default), hint or never
+  --fail-on <severity>      the least serious new finding that ends with 1:
+                            error, warning (the default: errors too), hint (all) or never
   --update                  removes from cal-baseline.json what is not found any more
   --accept                  adds to cal-baseline.json what is new
   --accept --from <folder>  the same for the files of another folder, such as Microsoft's originals
   --help, --version
 
-Ends with 0: nothing new was found that --fail-on names; 1: something was; 2: the project could not be checked.
+Ends with 0: nothing new is as serious as --fail-on says; 1: something is; 2: not everything could be checked.
 `;
 
 export function readArguments(args: string[]): Order | 'help' | 'version' {

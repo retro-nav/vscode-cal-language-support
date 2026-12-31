@@ -104,7 +104,7 @@ export const ruleExamples: Record<RuleCode, RuleExample> = {
       '{ 10  ;   ;Status              ;Option        ;OptionCaptionML=ENU=Open,Released,Closed;\n                                               OptionString=Open,Released,Closed }',
   },
   'missing-translation': {
-    why: 'Users of that language read the text in another one. The rule file says which `languages` a project has; these examples have `["ENU", "DEU"]`.',
+    why: 'Users of that language read the text in another one. `cal-rules.yaml` says which languages a project has, here `languages: [ENU, DEU]`. Without that this rule finds nothing.',
     inCronus: 'not counted: it has one language',
     is: 'globals',
     before: "PaidMsg@1100 : TextConst 'ENU=Paid.';",
@@ -245,7 +245,7 @@ export const ruleExamples: Record<RuleCode, RuleExample> = {
       'PROCEDURE Check@1();\nBEGIN\n  IF NOT Customer.FIND THEN\n    EXIT;\n  IF NOT Customer.Blocked THEN\n    EXIT;\n  IF Total > 0 THEN\n    MESSAGE(LateMsg,Customer.Name);\nEND;',
   },
   'unused-object': {
-    why: 'Old code has to be read, compiled and upgraded too. Only `cal-check` and the list of unused things look at a whole project.',
+    why: 'Old code has to be read, compiled and upgraded too. **C/AL: Check the Whole Project**, **C/AL: Show Unused Code** and `cal-check` find it; typing does not.',
     inCronus: 'not counted: nobody uses all of the standard application',
     is: 'functions',
     before: '// No other object of the project names codeunit 50002.',

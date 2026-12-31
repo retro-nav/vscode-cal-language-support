@@ -1,6 +1,6 @@
 # Status and handover
 
-State on 2026-12-31: milestone 1 (syntax) is merged into `main`, **not released**. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built and [audited](#audit-of-milestone-6); both are merged into `main` (pull request 5), where the pipeline is green on Linux, Windows and Mac. The spec of [milestone 7](../specs/007-rule-sets.md) is decided; its rules, families and [page of rules](rules.md) are built, [audited](#audit-of-milestone-7) and merged into `main` (pull request 6). The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
+State on 2026-12-31: milestone 1 (syntax) is merged into `main`. The first [releases](https://github.com/retro-nav/vscode-cal-language-support/releases) are on GitHub; the extension is **not on the Marketplace** yet. Milestones 2 and 3 are merged into `main` too: all steps of [milestone 2](../specs/002-meaning.md#work-order) (meaning) are built, and so are those of [milestone 3](../specs/003-writing.md#work-order) (writing). Both are audited and ready. [Milestone 4](../specs/004-checking.md#work-order) is merged as well and [audited](#audit-of-milestone-4): ready, but for the import into C/SIDE. [Milestone 5](../specs/005-project-checks.md#work-order) is built and [audited](#audit-of-milestone-5). [Milestone 6](../specs/006-unused-and-untranslated.md#work-order) is built and [audited](#audit-of-milestone-6); both are merged into `main` (pull request 5), where the pipeline is green on Linux, Windows and Mac. The spec of [milestone 7](../specs/007-rule-sets.md) is decided; its rules, families and [page of rules](rules.md) are built, [audited](#audit-of-milestone-7) and merged into `main` (pull request 6). The owner decided on 2026-12-29 that code rules follow in milestones 5 to 7, and that the first release comes after milestone 7. Read this first when resuming; update it when something here changes.
 
 ## What we are building
 
@@ -39,7 +39,7 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 | When sources disagree, CRONUS decides | it shows what NAV's compiler really did | [evidence](language/README.md#cronus-decides) |
 | Written specs for the language, light ones for features | C/AL no longer changes, and mistakes in it are silent | [`specs/`](../specs/README.md) |
 | Oldest VS Code is 1.100 | the first in which an extension can see and choose a file's encoding | [001](../specs/001-syntax.md) |
-| Private repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
+| Repository `retro-nav/vscode-cal-language-support` | the owner's organisation; commits carry the owner's own e-mail address, by the owner's choice | |
 | Formatter and strict lint limits for our own code | functions of at most 60 lines, 4 parameters and a complexity of 15; no nested conditional expressions, no unchecked `!` | `biome.json`; `format` applies what can be applied |
 | One codebase, two products: the extension, and `cal-check` in a container for build servers. No second extension, no npm package | one parser and one index; both find the same | [ADR 0006](decisions/0006-code-rules.md) |
 | Code rules are an optional layer, off without the project's rule file; milestones 5 to 7 | taste mixed with errors costs trust | [ADR 0006](decisions/0006-code-rules.md) |
@@ -48,8 +48,9 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 
 | Question | Needed before | Suggestion |
 | --- | --- | --- |
-| Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
-| Place of the image | publishing `cal-check` | decided: `ghcr.io/retro-nav/cal-check`, with the version of the extension; how is in [releasing](releasing.md). It has not run yet. After the first push the owner makes the package public, which cannot be undone |
+| Speed on a quiet computer: the limits were last missed while other programs ran ([milestone 6](#audit-of-milestone-6), [7](#audit-of-milestone-7)), and again on 2026-12-31 beside three NAV servers that used 2.3 cores: one key until its problems are shown took 60 ms, p95 118 ms (budget 100), outline and folding 139 ms | the first release | run `speed-server` with nothing else running |
+| A full export of NAV as text, which Q-COR-1 asks for; queries and menus were read only in our own examples ([roadblock 2](roadblocks.md)) | the first release | publish without it, and ask users for files that are read wrongly |
+| Place of the image | publishing `cal-check` | decided: `ghcr.io/retro-nav/cal-check`, with the version of the extension; how is in [releasing](releasing.md). The first release is `2026.1231.1739`. The package is public since 2026-12-31 |
 | A developer licence for NAV 2018; the owner has none. Windows is not needed: `finsql` runs in a container of the owner's project `nav18-linux-container-builder`, where Microsoft's demo licence compiles, but refuses to import and export text (measured there, 2026-12-29) | milestone 4 | settles most of the 19 [open questions](language/open-questions.md) and tests edited files |
 
 ## Measured
@@ -119,7 +120,7 @@ The first audit found four blockers: Q-PER-1 missed through the server, rules wi
 Accepted, or for the owner to decide:
 
 - Queries and menus: their layout was tested only with our own examples; reports and XMLports hardly more ([roadblock 2](roadblocks.md)). No full NAV export was available, which Q-COR-1 asks for before a release.
-- The links in diagnostics lead to the private repository, so users cannot open them before it is public.
+- The links in diagnostics led to a private repository; it is public since 2026-12-31.
 - Some planned cases cover only part of their row; the [list](../conformance/README.md#written-but-not-the-whole-row) says which.
 - The fixes made after the second review were tested, with that review's own programs too, but not reviewed again.
 - F-REF-2: the only edit so far adds a variable, and its `@` number is tested (DCL-004, `completion-declarations.test.ts`).
@@ -294,9 +295,15 @@ On 2026-12-31 releasing, writing files, `cal-check` and the rules were looked th
 | `cal-check --accept` in the container made the first `cal-baseline.json` as root, so on Linux the editor could not write it | it belongs to the owner of the folder |
 | the workflow that publishes named the steps of others by tags, which can be moved | by their commits; newer versions are entered by hand |
 
-The workflow of releases has still never run to its end on GitHub.
+The workflow has since made the releases `2026.1231.1739` and `2026.1231.1806`.
 
 ## Next steps
+
+1. Publish: [the steps](releasing.md#publishing-for-the-first-time). The repository and the image are public and the publisher exists; the page on the Marketplace is missing.
+2. Import edited files into C/SIDE (D16 in [milestone 4](../specs/004-checking.md)). It needs somebody with a developer licence.
+3. Try the reports in GitLab and Azure DevOps, and SARIF in GitHub ([roadblock 14](roadblocks.md)).
+
+## How the milestones were built
 
 The comment `// cal-ignore-rule <rule-name>` (F-RUL-11), which the owner wished for on 2026-12-30, is built: `features/reported/silencing.ts` reads it together with `// cal-off`.
 

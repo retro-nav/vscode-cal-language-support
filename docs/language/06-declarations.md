@@ -1,5 +1,7 @@
 # 06 Declarations
 
+*Came here from a message in VS Code? [Which errors there are, and how to switch one off](../features.md#errors).*
+
 ```ebnf
 VarSection  = "VAR" { VarDecl } ;
 VarDecl     = Name "@" Int ":" ( Type | TextConst ) ";" ;

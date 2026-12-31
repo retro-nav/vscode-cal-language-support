@@ -52,6 +52,7 @@ The order is always the same: evidence, rule, case, code, check, review. In Clau
 | build the next piece | skill `cal-build` |
 | run the checks | skill `cal-check` |
 | have a finished change reviewed | agent `cal-reviewer` |
+| have a readme or a page for users reviewed, as somebody who looks for an answer | agent `docs-reviewer` |
 | judge whether a milestone is finished | `/cal-milestone`, started by the owner |
 
 `.claude/settings.json` refuses project tools on the host and edits to `catalog/*.json`, `.cache/` and `corpus/`. Do not work around it.

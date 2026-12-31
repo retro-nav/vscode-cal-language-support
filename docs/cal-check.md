@@ -2,7 +2,7 @@
 
 For those who set up a build. `cal-check` finds what the VS Code extension shows, without an editor. It reads the C/AL exports in your repository, and needs no NAV, no database and no network.
 
-**Not published yet.** The image comes with the first release; `<image>` stands for its name below. The set-ups for GitLab and Azure DevOps follow their documentation and have not been tried there.
+**Not published yet.** The image `ghcr.io/retro-nav/cal-check` comes with the first release. In a build, name a version too, such as `ghcr.io/retro-nav/cal-check:2026.1231.1542`, so that an update never changes the build by itself. The set-ups for GitLab and Azure DevOps follow their documentation and have not been tried there.
 
 ## Start
 
@@ -10,7 +10,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 2. Accept what the project has today, so that only new findings count, and commit `cal-baseline.json`:
 
    ```
-   docker run --rm -v "$PWD:/project" <image> cal-check --accept
+   docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check --accept
    ```
 
 3. Let the build run `cal-check` without options that change anything.
@@ -46,7 +46,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 ## GitHub Actions
 
 ```yaml
-- run: docker run --rm -v "$PWD:/project:ro" <image> cal-check --format github
+- run: docker run --rm -v "$PWD:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
 ```
 
 Findings appear as annotations. For *code scanning* write `--format sarif=cal.sarif` and upload the file with `github/codeql-action/upload-sarif`; private repositories need *GitHub Code Security* for it. The project must then be mounted without `:ro`.
@@ -55,7 +55,7 @@ Findings appear as annotations. For *code scanning* write `--format sarif=cal.sa
 
 ```yaml
 cal-check:
-  image: <image>
+  image: ghcr.io/retro-nav/cal-check
   script:
     - cal-check --format text --format gitlab=gl-code-quality-report.json
   artifacts:
@@ -67,7 +67,7 @@ cal-check:
 ## Azure DevOps
 
 ```yaml
-container: <image>
+container: ghcr.io/retro-nav/cal-check
 steps:
   - script: cal-check --format azure --format junit=cal-check.xml
   - task: PublishTestResults@2

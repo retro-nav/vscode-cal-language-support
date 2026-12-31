@@ -198,6 +198,7 @@ Quick fixes for the new rules. A formatter. Rules for captions, tooltips and pag
 6. *Built:* **`docs/rules.md`** (H11); `rule-page.test.ts` proves its examples. Speed and real files (H8 to H10) are measured.
 7. *Built after the audit:* **The list that changes the file** (F-RUL-10, H13).
 8. *Done:* The [audit](../docs/status.md#audit-of-milestone-7). After it comes the first release.
+9. *Built after the audit:* **An exception in the code** (F-RUL-11): `// cal-ignore-rule commit-in-loop` for the next line with code. Only for rules: what C/SIDE refuses keeps `// cal-off`, which asks for a reason. The case `FMT-061-rules-ignored-for-a-line` and `rules.test.ts` prove it.
 
 Each step is reviewed before the next begins.
 

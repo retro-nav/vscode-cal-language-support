@@ -503,3 +503,76 @@ test('FMT-061, SEM-100: a comment is not called useless where another object is 
   }
   expect(saidAbout(withVariable('I@1000 : Integer', '// cal-off unknown-name: a', 'I := 1;'), all)).toHaveLength(1);
 });
+
+const ignoring = '// cal-ignore-rule commit-in-loop';
+const all: RuleSettings = { ownNumbers: [], rules: {} };
+
+function commitsShown(text: string): number {
+  const doc = new CalDocument(text);
+  const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+  return [...problemsToReport(doc, meanings, { rules: all })].flat().filter(({ code }) => code === 'commit-in-loop')
+    .length;
+}
+
+test('F-RUL-11, FMT-061: a rule is ignored on the next line with code, whatever the line ends and capitals are', () => {
+  const lines = ['REPEAT', ignoring, 'COMMIT;', 'COMMIT;', 'UNTIL FALSE;'];
+  for (const end of ['\n', '\r\n', '\r']) {
+    expect(commitsShown(silenced('', lines.join('\n')).replaceAll('\n', end))).toBe(1);
+  }
+  expect(commitsShown(silenced('', lines.join('\n').replace(ignoring, '//CAL-Ignore-Rule Commit-In-Loop : why')))).toBe(
+    1,
+  );
+  expect(commitsShown(silenced('', `REPEAT\n${ignoring}\n${ignoring}\nCOMMIT;\nUNTIL FALSE;`))).toBe(0);
+  expect(commitsShown(silenced('', `REPEAT\n${ignoring}s\nCOMMIT;\nUNTIL FALSE;`))).toBe(1);
+});
+
+test('F-RUL-11: the next line counts, not the statement, and not the line of the comment', () => {
+  const behindCode = (next: string) => silenced('', `REPEAT\nCOMMIT; ${ignoring}\n${next}\nUNTIL FALSE;`);
+  expect(commitsShown(behindCode('COMMIT;'))).toBe(1);
+  expect(commitsShown(behindCode('CLEARLASTERROR;'))).toBe(1);
+  expect(commitsShown(silenced('', `REPEAT\n${ignoring}\nCOMMIT; COMMIT;\nUNTIL FALSE;`))).toBe(0);
+  const comment = '// cal-ignore-rule text-not-translatable';
+  expect(saidAbout(silenced('', `MESSAGE(\n${comment}\n'Hello you');`), all)).toEqual([]);
+  expect(saidAbout(silenced('', `${comment}\nMESSAGE(\n'Hello you');`), all)).toEqual([
+    [comment, 'text-not-translatable', 'hint'],
+  ]);
+});
+
+test('F-RUL-11: a rule that marks only declarations cannot be ignored, because no comment stands above them', () => {
+  for (const code of [
+    'assigned-not-used',
+    'complex-function',
+    'name-hides-another',
+    'placeholders-differ',
+    'temporary-without-temp',
+  ]) {
+    const doc = new CalDocument(silenced('', `// cal-ignore-rule ${code}\nEXIT;`));
+    const meanings = new Meanings(doc, { object: () => undefined, named: () => undefined });
+    const said = [...problemsToReport(doc, meanings, { rules: all })].flat();
+    expect(said.map((problem) => [problem.code, problem.details])).toEqual([['cannot-be-silenced', [code]]]);
+  }
+});
+
+test('F-RUL-11: a rule is ignored in the trigger of a field too', () => {
+  const text = `OBJECT Table 50000 Boat\n{\n  FIELDS\n  {\n${field(1)}  }\n}\n`;
+  expect(commitsShown(text)).toBe(1);
+  expect(commitsShown(text.replace(LOOP, `REPEAT\n${ignoring}\nCOMMIT; UNTIL FALSE;`))).toBe(0);
+});
+
+test('F-RUL-11, FMT-061: of a comment that ignores, only what it no longer hides is a hint', () => {
+  const comment = '// cal-ignore-rule commit-in-loop, nested-with';
+  const loop = (last: string) => `REPEAT\n${comment}\nCOMMIT;\n${last}UNTIL FALSE;`;
+  expect(saidAbout(silenced('', loop('')), all)).toEqual([[comment, 'nested-with', 'hint']]);
+  expect(saidAbout(silenced('', loop('')))).toEqual([]);
+  expect(saidAbout(silenced('', `${ignoring}\nEXIT;\n${LOOP}`), all)).toEqual([[ignoring, 'commit-in-loop', 'hint']]);
+  expect(saidAbout(silenced('', `EXIT;\n${ignoring}`), all)).toEqual([[ignoring, 'commit-in-loop', 'hint']]);
+  const off: RuleSettings = { ownNumbers: [], rules: { 'commit-in-loop': 'off' } };
+  expect(saidAbout(silenced('', `${ignoring}\nEXIT;`), off)).toEqual([]);
+});
+
+test('Q-PER-4: thousands of comments that ignore a rule take no long step', () => {
+  const look = (count: number) => {
+    expect(commitsShown(silenced('', `REPEAT\n${`${ignoring}\nCOMMIT;\n`.repeat(count)}UNTIL FALSE;`))).toBe(0);
+  };
+  expect(growth(look, 1000)).toBeLessThan(MOST_GROWTH);
+});

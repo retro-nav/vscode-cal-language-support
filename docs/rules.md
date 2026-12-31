@@ -2,7 +2,7 @@
 
 <!-- Written by tools/build/rule-page.ts. Change that or the table of rules, and run `generate`. -->
 
-They judge code that compiles. None of them counts before the project has a file `cal-rules.json`; with one, every rule is on unless the file says otherwise. [How to set them](../packages/client/README.md). *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
+They judge code that compiles. None of them counts before the project has a file `cal-rules.json`; with one, every rule is on unless the file says otherwise. [How to set them](features.md#code-rules-and-project-settings). *CRONUS* is Microsoft's own application, 55,587 functions: a rule that finds much there is a matter of style ([all numbers](language/10-compile-time-rules.md#how-often-microsoft-does-it)).
 
 - [ms:design](#msdesign): [`field-not-calculated`](#field-not-calculated), [`text-too-long`](#text-too-long), [`placeholder-without-value`](#placeholder-without-value), [`findfirst-before-loop`](#findfirst-before-loop), [`findset-without-loop`](#findset-without-loop), [`needless-strsubstno`](#needless-strsubstno), [`assigned-not-used`](#assigned-not-used), [`name-hides-another`](#name-hides-another), [`asserterror-outside-tests`](#asserterror-outside-tests)
 - [ms:localizability](#mslocalizability): [`formula-in-one-language`](#formula-in-one-language), [`option-captions-differ`](#option-captions-differ), [`untranslated-name`](#untranslated-name), [`text-not-translatable`](#text-not-translatable)
@@ -840,7 +840,7 @@ Better:
 
 ### useless-silencing
 
-Finds comments // cal-off that silence nothing any more.
+Finds comments // cal-off and // cal-ignore-rule that silence nothing any more.
 
 **hint** · [FMT-061](language/01-source-format.md) · in CRONUS: none: the comment is ours
 

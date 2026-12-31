@@ -1,40 +1,115 @@
+![C/AL Language: Dynamics NAV code in VS Code, checked again on the build server](packages/client/images/banner.png)
+
 # C/AL Language for Dynamics NAV
 
-A VS Code extension for C/AL, the programming language of Microsoft Dynamics NAV (Navision). Made for NAV 2018; also reads objects from NAV 2013 to Business Central 14.
+Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). They read objects exported as text, and need no NAV server and no database.
 
-Independent project, not affiliated with Microsoft.
-
-**Status:** milestones 1 and 2 are built and not released: colours, outline, folding, syntax errors, encodings, hover, go to definition, search for objects, and hints. Milestone 3 is built and being reviewed: completion, signatures, references, events, record calls and report layouts.
-
-## Where to start
-
-| Read | For |
+| | |
 | --- | --- |
-| [cal-check](docs/cal-check.md) | checking C/AL on a build server |
-| [Status and handover](docs/status.md) | where the project stands, what is decided and what is open |
-| [Product requirements](specs/product.md) | what will be built, and in which order |
-| [Code rules](docs/rules.md) | what each rule finds and why, with examples |
-| [Language specification](docs/language/README.md) | what C/AL is: rules with evidence |
-| [Why C/AL is different](docs/language/why.md) | the reason behind each C/AL-specific decision |
-| [Roadblocks](docs/roadblocks.md) | what can stop this project, and what we do about it |
-| [Open questions](docs/language/open-questions.md) | what still needs a C/SIDE client to settle |
-| [Catalogs](catalog/README.md) | platform functions, properties, triggers as data |
-| [NAV 2018 as evidence](tools/product/README.md) | how to get C/SIDE's data and the CRONUS database locally |
-| [Conformance cases](conformance/README.md) | mistakes that are easy to make when reading C/AL, and why each matters |
-| [Tooling inventory](docs/research/tooling-inventory.md) | everything C/AL tools can do, and what we take on |
-| [Engineering lessons](docs/research/engineering-lessons.md) | what makes such tools slow, wrong or silent |
-| [Editor features](docs/research/editor-features.md) | what other language plugins offer, and what C/AL needs |
-| [Settings](docs/research/settings.md) | when developers go to the settings, and what follows for ours |
-| [001 Syntax](specs/001-syntax.md) | the first milestone in detail; then [002 Meaning](specs/002-meaning.md) and [003 Writing](specs/003-writing.md) |
+| **[VS Code extension](#in-the-editor)** | navigation, completion, errors while you type, and quick fixes |
+| **[`cal-check`](#on-the-build-server-cal-check)** | checks the whole project on a build server, and fails the build when a change brings a new mistake |
 
-## Decisions
+Both share one engine and one rule file, so the build finds what the editor shows. Made for NAV 2018; they also read objects from NAV 2013 to Business Central 14.
 
-| ADR | Decision |
+**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open. You can [try both](#try-it) today.
+
+## In the editor
+
+**Find your way.** Hover says what a field is, with its formula in words; `F12` goes to its table.
+
+![The description of a FlowField with its formula in words, then a jump to the field in its table](packages/client/images/navigate.gif)
+
+**Find every use.** `Shift+F12` on a field, function or object. Every table has a `No.`; this finds only the one you mean, in code, formulas, relations and keys.
+
+![Every use of the field No. of one table: in a formula, in a relation of another table, and in code](packages/client/images/references.gif)
+
+**Write.** Completion knows the fields of this record and the values of this option, and adds the quotes.
+
+![Completing a field, and then the value of an option](packages/client/images/complete.gif)
+
+**Catch mistakes before C/SIDE does.** They are marked while you type, often with a quick fix.
+
+![A misspelt function is marked, and repaired from the light bulb](packages/client/images/fix.gif)
+
+**Tune the rules.** When you disagree with a finding, change its rule from the light bulb.
+
+![A COMMIT in a loop is explained, and its rule is switched off from the light bulb](packages/client/images/rules.gif)
+
+More: [the extension](packages/client/README.md) and how to start, [all features](docs/features.md).
+
+## On the build server: cal-check
+
+`cal-check` is a container that checks every object in the repository, without an editor:
+
+```
+$ docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check
+Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.
+Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that can be used here.
+5 files. New: 1 errors, 1 warnings, 0 hints.
+4 more are accepted by the baseline.
+```
+
+- **Start with old code.** `cal-check --accept` writes what is found today into `cal-baseline.json`. From then on only new findings count.
+- **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
+- **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
+
+In GitHub Actions it is one step, and findings appear as annotations:
+
+```yaml
+- run: docker run --rm -v "$PWD:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
+```
+
+The image comes with the first release. [Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
+
+## One rule file for both
+
+39 optional [rules](docs/rules.md) find code that compiles and still goes wrong: a text that is too long for its field, a missing translation, a `COMMIT` in a loop. They are off until the project has a `cal-rules.json`; without it, only errors are reported. **C/AL: Project Settings…** in VS Code creates the file and changes it from a list. Commit it, and your team and the build judge alike:
+
+```json
+{
+  "files": ["Objects/**/*.cal"],
+  "numberRanges": ["50000..99999"],
+  "rules": {
+    "text-too-long": "error",
+    "commit-in-loop": "off"
+  }
+}
+```
+
+## Try it
+
+You need only Docker. Build both in a clone of this repository:
+
+```
+docker compose --profile tools run --rm install
+docker compose --profile tools run --rm package
+docker compose --profile tools build check-image
+```
+
+- **The extension:** in VS Code choose **Extensions: Install from VSIX…**, then `dist/cal-language.vsix`.
+- **cal-check:** go to the folder with your exported objects, and run `docker run --rm -v "$PWD:/project" cal-check cal-check`. The first `cal-check` is the image, the second the program.
+
+## Work on it
+
+1. [AGENTS.md](AGENTS.md): the rules of this repository and all commands. Everything runs in Docker.
+2. [Status and handover](docs/status.md): where the project stands and what comes next.
+3. [Product requirements](specs/product.md): what is built, and in which order.
+4. [Making a release](docs/releasing.md).
+
+| Folder | Holds |
 | --- | --- |
-| [0001](docs/decisions/0001-implementation-language.md) | TypeScript for everything, hand-written parser |
-| [0003](docs/decisions/0003-docker-only-toolchain.md) | Docker-only toolchain |
-| [0004](docs/decisions/0004-provenance.md) | independent implementation, named sources |
-| [0005](docs/decisions/0005-licence.md) | AGPL 3.0: free to use, derived products must be open source |
+| `packages/core` | the parser, what names mean, and every check. Knows nothing of VS Code |
+| `packages/workspace` | the index of all files, and checking them in threads |
+| `packages/server`, `packages/client` | the language server and the extension |
+| `packages/check` | `cal-check` |
+| [`docs/language`](docs/language/README.md) | what C/AL is: rules with evidence, [why it is different](docs/language/why.md), and [open questions](docs/language/open-questions.md) |
+| [`conformance`](conformance/README.md) | cases that are easy to read wrongly |
+| [`catalog`](catalog/README.md) | platform functions, properties and triggers as data |
+| [`docs/decisions`](docs/decisions/) | why it is built this way: [language](docs/decisions/0001-implementation-language.md), [Docker only](docs/decisions/0003-docker-only-toolchain.md), [sources](docs/decisions/0004-provenance.md), [licence](docs/decisions/0005-licence.md), [code rules](docs/decisions/0006-code-rules.md) |
+| [`docs/research`](docs/research/) | other [tools](docs/research/tooling-inventory.md) and [editors](docs/research/editor-features.md), [lessons](docs/research/engineering-lessons.md), [settings](docs/research/settings.md), [readmes](docs/research/readme.md) |
+| [`tools/product`](tools/product/README.md) | how to get NAV 2018's data locally, as evidence |
+
+[Roadblocks](docs/roadblocks.md) lists what can stop the project.
 
 ## Licence
 
@@ -42,6 +117,4 @@ Independent project, not affiliated with Microsoft.
 
 The folder `corpus/cal-open-library` is Microsoft's and stays under [its own MIT licence](corpus/cal-open-library/LICENSE). It is used for tests and is not part of the extension.
 
-## Development
-
-Docker is the only prerequisite. Commands are in [AGENTS.md](AGENTS.md).
+Independent project, not affiliated with Microsoft.

@@ -1,0 +1,73 @@
+OBJECT Codeunit 50000 Harbour
+{
+  PROPERTIES
+  {
+  }
+  CODE
+  {
+
+    PROCEDURE OnlyTheNextLine@1();
+    BEGIN
+      REPEAT
+        // cal-ignore-rule commit-in-loop
+        COMMIT;
+        COMMIT;
+      UNTIL GUIALLOWED;
+    END;
+
+    PROCEDURE NextLineWithCode@2();
+    BEGIN
+      REPEAT
+        // cal-ignore-rule commit-in-loop: each boat counts for itself
+
+        // Moored by hand.
+        COMMIT;
+      UNTIL GUIALLOWED;
+    END;
+
+    PROCEDURE SeveralRules@3();
+    BEGIN
+      REPEAT
+        // cal-ignore-rule commit-in-loop, compared-with-true
+        IF GUIALLOWED = TRUE THEN COMMIT;
+      UNTIL GUIALLOWED;
+    END;
+
+    PROCEDURE NotAnError@4();
+    BEGIN
+      // cal-ignore-rule unknown-name
+      Totl := 1;
+    END;
+
+    PROCEDURE NoSuchRule@5();
+    BEGIN
+      REPEAT
+        // cal-ignore-rule commit-in-lop
+        COMMIT;
+      UNTIL GUIALLOWED;
+    END;
+
+    PROCEDURE NoRule@6();
+    BEGIN
+      // cal-ignore-rule
+    END;
+
+    PROCEDURE NothingToIgnore@7();
+    BEGIN
+      // cal-ignore-rule commit-in-loop
+      COMMIT;
+    END;
+
+    PROCEDURE NoComment@8();
+    BEGIN
+      REPEAT
+        MESSAGE(
+          '// cal-ignore-rule commit-in-loop'); COMMIT;
+        COMMIT;
+      UNTIL GUIALLOWED;
+    END;
+
+    BEGIN
+    END.
+  }
+}

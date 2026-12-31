@@ -337,7 +337,7 @@ export const codeRules = {
     family: 'cal:unused',
     message: "Nothing is found here that this comment silences: '{0}'.",
     look: 'hint',
-    finds: 'comments // cal-off that silence nothing any more',
+    finds: 'comments // cal-off and // cal-ignore-rule that silence nothing any more',
   },
 } satisfies Record<string, RuleDescription>;
 

@@ -1,0 +1,32 @@
+OBJECT Table 50001 Berth
+{
+  OBJECT-PROPERTIES
+  {
+    Date=01-12-26;
+    Time=12:00:00;
+    Version List=HARBOUR1.00;
+  }
+  PROPERTIES
+  {
+    CaptionML=ENU=Berth;
+  }
+  FIELDS
+  {
+    { 1   ;   ;No.                 ;Code10        ;CaptionML=ENU=No. }
+    { 2   ;   ;Max. Length (m)     ;Decimal       ;CaptionML=ENU=Max. Length (m) }
+    { 3   ;   ;Occupied            ;Boolean       ;CaptionML=ENU=Occupied }
+  }
+  KEYS
+  {
+    {    ;No.                                     ;Clustered=Yes }
+  }
+  FIELDGROUPS
+  {
+  }
+  CODE
+  {
+
+    BEGIN
+    END.
+  }
+}

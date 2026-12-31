@@ -102,7 +102,7 @@ Paths are relative to the current folder, with `/`, on every system, because the
 
 - So it is built on the Debian image with Node that we use already, without `ENTRYPOINT`: `docker run --rm -v "$PWD:/project" -w /project <image> cal-check`.
 - It has a version, and a build names it, so that an update never changes a build by itself.
-- The planned place is GitHub's registry, next to the repository. An image there is [private at first](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry); publishing it is a decision of the owner, with the first release.
+- Its place is GitHub's registry, as `ghcr.io/retro-nav/cal-check`: the organisation owns it, not a person (owner, 2026-12-31). It is published with each [release](../docs/releasing.md), for x86-64 and ARM, and has the version of the extension. An image there is [private at first](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry); publishing it is a decision of the owner, with the first release.
 - A build server with Windows needs Docker that runs Linux containers. Where there is none, the check runs in the editor only.
 
 ## Acceptance

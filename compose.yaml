@@ -254,17 +254,32 @@ services:
     network_mode: none
     command: sh -c "node tools/build/grammar.ts && node tools/build/rule-schema.ts && node tools/build/rule-page.ts && node tools/encodings/build.ts"
 
+  # The version of a release, written into the manifests: only for the workflow (docs/releasing.md)
+  version:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/build/version.ts
+
+  # The notes of a release, from dist/pulls.json and dist/commits.txt that the workflow writes
+  release-notes:
+    <<: *node
+    profiles: [tools]
+    network_mode: none
+    command: node tools/build/release-notes.ts
+
   package:
     <<: *node
     profiles: [tools]
     network_mode: none
-    command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --out ../../dist/cal-language.vsix"
+    command: sh -c "mkdir -p dist && node tools/build/bundle.ts && cd packages/client && ../../node_modules/.bin/vsce package --no-dependencies --baseContentUrl https://github.com/retro-nav/vscode-cal-language-support/blob/HEAD/packages/client --baseImagesUrl https://github.com/retro-nav/vscode-cal-language-support/raw/HEAD/packages/client --out ../../dist/cal-language.vsix"
 
   # cal-check in its container, as a build server runs it: without network, and the project cannot be written (E13a). Run `package` first.
   check-image:
     build:
       context: dist/cal-check
     image: cal-check
+    pull_policy: build # else an old image would be checked
     profiles: [tools]
     network_mode: none
     volumes:
@@ -287,3 +302,20 @@ services:
     command: xvfb-run -a node tools/vscode-test/run.ts
     volumes:
       - .:/work:ro
+
+  # The recordings in the readmes, into dist/recordings: `record`, or `record node tools/recorder/record.ts fix` for one. Run `package` first.
+  record:
+    build:
+      context: tools/recorder
+      additional_contexts:
+        vscode: service:test-vscode
+    init: true
+    profiles: [tools]
+    network_mode: none
+    shm_size: 1gb
+    working_dir: /work
+    environment:
+      VSCODE_PATH: /vscode/code
+    command: node tools/recorder/record.ts
+    volumes:
+      - .:/work

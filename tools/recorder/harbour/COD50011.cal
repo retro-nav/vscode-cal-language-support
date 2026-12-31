@@ -1,0 +1,36 @@
+OBJECT Codeunit 50011 Evening Round
+{
+  OBJECT-PROPERTIES
+  {
+    Date=01-12-26;
+    Time=12:00:00;
+    Version List=HARBOUR1.00;
+  }
+  PROPERTIES
+  {
+    OnRun=BEGIN
+            SendAllHome;
+          END;
+
+  }
+  CODE
+  {
+    VAR
+      HarbourManagement@1000 : Codeunit 50010;
+
+    PROCEDURE SendAllHome@1();
+    VAR
+      Boat@1000 : Record 50000;
+    BEGIN
+      Boat.SETRANGE(Status,Boat.Status::"At Sea");
+      IF Boat.FINDSET THEN
+        REPEAT
+          HarbourManagement.Moor(Boat."No.",Boat."Berth No.");
+          COMMIT;
+        UNTIL Boat.NEXT = 0;
+    END;
+
+    BEGIN
+    END.
+  }
+}

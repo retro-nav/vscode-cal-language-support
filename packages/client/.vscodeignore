@@ -2,3 +2,5 @@ src/**
 test/**
 **/*.map
 node_modules/**
+images/**
+!images/icon.png

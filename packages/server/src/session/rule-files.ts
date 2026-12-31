@@ -10,10 +10,9 @@ import {
   newRuleFile,
   readRuleFile,
 } from '@cal/core';
-import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside } from '@cal/workspace';
+import { type FileChoice, ProjectFiles, everyFile, fileOf, isInside, uriOf } from '@cal/workspace';
 import { type Connection, type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver/node';
 import type { CreatedRuleFile } from '../protocol.ts';
-import { uriOf } from '../search/location.ts';
 import { type FileContent, contentOf, projectFileIn, toDiagnostic } from './project-file.ts';
 
 /** What stands in a rule file, or why it cannot count. */
@@ -65,8 +64,8 @@ export class RuleFiles {
 
   /** `files` are all that hold C/AL. A pattern that finds none, as after a typing error, would make an empty project look clean. */
   filesRead(files: string[], unread: string[]) {
-    const areIdle = this.project?.areIdle(files, unread) ?? [];
-    const idle = (this.facts?.files ?? []).filter((_, i) => areIdle[i]);
+    const idlePatterns = this.project?.idlePatterns(files, unread) ?? [];
+    const idle = (this.facts?.files ?? []).filter(({ pattern }) => idlePatterns.includes(pattern));
     if (idle.length || this.idle.length) {
       this.idle = idle;
       this.judge();

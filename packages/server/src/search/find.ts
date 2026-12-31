@@ -3,7 +3,6 @@ import { type Binding, type Meaning, type ObjectDeclaration, findObject, foldCas
 import { fileOf, type FoundFunction, type Index } from '@cal/workspace';
 import { type NamedPlace, locationOf } from './location.ts';
 
-export { uriOf } from './location.ts';
 export { type Hit, search, symbolInformation, titleOf } from './symbol-search.ts';
 
 /** A document that asks: its address, and where an offset of its text stands. */

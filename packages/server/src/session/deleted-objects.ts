@@ -1,7 +1,7 @@
 import { foldCase, hasSoundHeaders } from '@cal/core';
 import { type Diagnostic, DiagnosticSeverity, type Range } from 'vscode-languageserver/node';
-import { uriOf } from '../search/location.ts';
-import { DECLARED, fileOf, foldersAround, type Found, type Uses } from '@cal/workspace';
+import { rangeOf } from '../search/location.ts';
+import { type Found, type Use, fileOf, foldersAround, uriOf } from '@cal/workspace';
 import { titleOf } from '../search/symbol-search.ts';
 import type { DeletedObject, OpenDocument } from './open-document.ts';
 import { searchFiles } from '../search/uses-in-files.ts';
@@ -259,7 +259,7 @@ export class DeletedObjects {
       },
       { stopped: () => run !== this.run, progress: () => {} },
     );
-    const found = new Map(uses.map(({ file, places }) => [file, places.flatMap((place) => toMarks(place, objects))]));
+    const found = new Map(uses.map((inFile) => [inFile.file, inFile.uses.flatMap((use) => toMarks(use, objects))]));
     return { found, failed };
   }
 
@@ -317,12 +317,9 @@ const byIdentity = (objects: Iterable<DeletedObject>): Map<string, DeletedObject
     ]),
   );
 
-function toMarks(place: Uses['places'][number], objects: Map<string, DeletedObject>): Mark[] {
-  const [line, character, length, flags, , , means = ''] = place;
-  const object = objects.get(means);
-  return flags & DECLARED || !object
-    ? []
-    : [{ range: { start: { line, character }, end: { line, character: character + length } }, object }];
+function toMarks(use: Use, objects: Map<string, DeletedObject>): Mark[] {
+  const object = objects.get(use.means ?? '');
+  return use.declares || !object ? [] : [{ range: rangeOf(use), object }];
 }
 
 const toDiagnostic = ({ range, object }: Mark): Diagnostic => ({

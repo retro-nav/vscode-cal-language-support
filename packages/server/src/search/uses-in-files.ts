@@ -2,14 +2,14 @@ import {
   type CountsByFile,
   type Search,
   type SearchedIndex,
-  type Uses,
+  type UsesInFile,
   type WorkControl,
   findUsesInFiles,
 } from '@cal/workspace';
 import type { Session } from '../session/session.ts';
 
-interface UsesInFiles {
-  uses: Uses[];
+interface FoundUses {
+  uses: UsesInFile[];
   counts: CountsByFile;
   /** So many files could not be searched. The log says why. */
   failed: number;
@@ -24,7 +24,7 @@ export async function searchFiles(
   index: SearchedIndex,
   search: Search,
   control: WorkControl,
-): Promise<UsesInFiles> {
+): Promise<FoundUses> {
   const { failed, ...found } = await findUsesInFiles(index, programs.seeker, search, control);
   const byReason = Map.groupBy(failed, ([, reason]) => reason);
   for (const [reason, [[file], ...others]] of [...byReason].slice(0, MOST_REASONS)) {

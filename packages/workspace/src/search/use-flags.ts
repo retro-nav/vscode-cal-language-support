@@ -1,6 +1,5 @@
-/** How a thing is used at one place, as bits: thousands of places travel between threads as rows of numbers. */
+/** How a thing is used at one place, as bits: thousands of places travel between threads as rows of numbers. `Use` says it to everybody else. */
 export const DECLARED = 1;
-export const WRITTEN = 2;
 /** The record is temporary, so the database stays as it is. */
 export const TEMPORARY = 4;
 /** The name is given here although its scope has it already (SEM-004). */

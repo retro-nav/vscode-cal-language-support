@@ -15,11 +15,13 @@ export const everyFile: FileChoice = { accepts: () => true, mayHold: () => true 
 export class ProjectFiles implements FileChoice {
   private readonly root: string;
   private readonly patterns: readonly FilePattern[];
+  private readonly written: readonly string[];
   /** The other folders of the workspace that lie in this one. */
   private readonly nested: readonly string[];
 
   constructor(ruleFile: string, patterns: readonly string[], folders: readonly string[]) {
     this.root = dirname(ruleFile);
+    this.written = patterns;
     this.patterns = patterns.map((pattern) => new FilePattern(pattern));
     this.nested = folders.filter((folder) => isInside(folder, this.root));
   }
@@ -38,15 +40,14 @@ export class ProjectFiles implements FileChoice {
     );
   }
 
-  /** For each pattern, whether it certainly finds nothing: not when a file or folder that nobody could read may be meant (SEM-100). */
-  areIdle(files: readonly string[], unread: readonly string[]): boolean[] {
+  /** The patterns that certainly find nothing: not when a file or folder that nobody could read may be meant (SEM-100). */
+  idlePatterns(files: readonly string[], unread: readonly string[]): string[] {
     const known = files.map((file) => this.partsOf(file)).filter((parts) => parts !== undefined);
     const unknown = unread.map((path) => this.partsOf(path)).filter((parts) => parts !== undefined);
-    return this.patterns.map(
-      (pattern) =>
-        !known.some((parts) => pattern.fits(parts)) &&
-        !unknown.some((parts) => pattern.fits(parts) || pattern.mayFitIn(parts)),
-    );
+    const isIdle = (pattern: FilePattern) =>
+      !known.some((parts) => pattern.fits(parts)) &&
+      !unknown.some((parts) => pattern.fits(parts) || pattern.mayFitIn(parts));
+    return this.written.filter((_, i) => isIdle(this.patterns[i]));
   }
 
   /** Undefined for what this rule file does not speak about. */

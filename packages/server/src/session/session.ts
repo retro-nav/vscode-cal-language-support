@@ -1,6 +1,7 @@
+import { SLICE_MS } from './time-slice.ts';
 import type { Binding, ObjectDeclaration } from '@cal/core';
 import type { CancellationToken, Connection, Position } from 'vscode-languageserver/node';
-import { fileOf, Index, SLICE_MS } from '@cal/workspace';
+import { type CheckPrograms, Index, fileOf } from '@cal/workspace';
 import type { OpenDocument } from './open-document.ts';
 import { BaselineFile } from './baseline-file.ts';
 import { UseCounts } from '../search/use-counts.ts';
@@ -22,11 +23,9 @@ import {
 /** An answer waits this long for the index at most (Q-PER-5). */
 export const MAX_WAIT_MS = 1500;
 
-/** The programs of the threads: one reads the workspace, one looks for uses, and one checks the project. */
-export interface ThreadPrograms {
-  worker: string;
+export interface ThreadPrograms extends CheckPrograms {
+  /** Looks for uses. */
   seeker: string;
-  checker: string;
 }
 export interface TextPlace {
   textDocument: { uri: string };
@@ -124,7 +123,11 @@ export class Session {
 
   readWorkspace({ again = false } = {}) {
     this.readAs = this.readingKey;
-    void this.index.start(this.localFolders(), this.settings.encoding, again, this.ruleFiles.choice);
+    void this.index.start(this.localFolders(), {
+      encoding: this.settings.encoding,
+      choice: this.ruleFiles.choice,
+      anew: again,
+    });
   }
 
   /** Folders that are not on this computer cannot be read from here; what is open in them is known all the same. */

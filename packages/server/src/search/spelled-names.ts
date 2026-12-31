@@ -1,33 +1,16 @@
 import type { Edit, Lines, TextRange } from '@cal/core';
-import { REPEATED, UNPROVEN, type Uses } from '@cal/workspace';
-
-type Place = Uses['places'][number];
+import type { Use, UsesInFile } from '@cal/workspace';
 
 /** A place that spells a name, and what the name means there. */
-export interface SpelledName {
-  line: number;
-  character: number;
-  length: number;
-  written: string;
+export interface SpelledName extends Use {
+  word: string;
   means: string;
-  isRepeated: boolean;
-  isUnproven: boolean;
 }
 
-export const spelledNamesIn = ({ places }: Uses): SpelledName[] =>
-  places
-    .toSorted((a, b) => a[0] - b[0] || a[1] - b[1])
-    .map(([line, character, length, flags, written = '', , means = '']: Place) => ({
-      line,
-      character,
-      length,
-      written,
-      means,
-      isRepeated: (flags & REPEATED) !== 0,
-      isUnproven: (flags & UNPROVEN) !== 0,
-    }));
+export const spelledNamesIn = ({ uses }: UsesInFile): SpelledName[] =>
+  uses.map((use) => ({ ...use, word: use.word ?? '', means: use.means ?? '' }));
 
-export function rangeOf({ line, character, length }: SpelledName, lines: Lines): TextRange {
+export function textRangeOf({ line, character, length }: SpelledName, lines: Lines): TextRange {
   const start = lines.start(line) + character;
   return { start, end: start + length };
 }

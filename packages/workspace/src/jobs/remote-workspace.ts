@@ -1,10 +1,10 @@
 import type { MessagePort } from 'node:worker_threads';
 import { type ObjectDeclaration, type Workspace, foldCase } from '@cal/core';
 
-/** `Table 18`, or `Table:Customer`. */
-export type Key = string;
+/** An object that a thread needs, by its number or by its name. */
+export type AskedObject = { type: string; id: number } | { type: string; name: string };
 export interface KnownObject {
-  key: Key;
+  asked: AskedObject;
   object: ObjectDeclaration | null;
   /** There is another one with this type and number (OBJ-080). */
   isDoubled?: boolean;
@@ -13,14 +13,16 @@ export interface KnownObject {
 /** An object names others, those name others again; no code goes deeper than this. */
 const MAX_ROUNDS = 12;
 
-const keyOf = (type: string, id: number): Key => `${type} ${id}`;
+/** `Table 18` is a number, `Table:18` a name. */
+const keyOf = (asked: AskedObject): string =>
+  'id' in asked ? `${asked.type} ${asked.id}` : `${asked.type}:${foldCase(asked.name)}`;
 
 /** What a thread knows of the workspace: only what the thread with the index has told it. What is asked and not known is noted, so that it can be fetched. */
 export class RemoteWorkspace implements Workspace {
   private readonly port: MessagePort;
-  private readonly known = new Map<Key, ObjectDeclaration | null>();
-  private readonly doubled = new Map<Key, boolean>();
-  private missing = new Set<Key>();
+  private readonly known = new Map<string, ObjectDeclaration | null>();
+  private readonly doubled = new Map<string, boolean>();
+  private missing = new Map<string, AskedObject>();
   private wake = () => {};
 
   constructor(port: MessagePort) {
@@ -28,16 +30,16 @@ export class RemoteWorkspace implements Workspace {
   }
 
   object(type: string, id: number) {
-    return this.find(keyOf(type, id));
+    return this.find({ type, id });
   }
   named(type: string, name: string) {
-    return this.find(`${type}:${foldCase(name)}`);
+    return this.find({ type, name });
   }
   isDoubled({ type, id }: ObjectDeclaration): boolean {
-    const key = keyOf(type, id);
+    const key = keyOf({ type, id });
     const isDoubled = this.doubled.get(key);
     if (isDoubled === undefined) {
-      this.missing.add(key);
+      this.missing.set(key, { type, id });
     }
     return isDoubled ?? true; // as long as nobody knows, nothing is certain (SEM-100)
   }
@@ -45,7 +47,7 @@ export class RemoteWorkspace implements Workspace {
   /** Asks again until no declaration is missing for the answer. */
   async complete<Answer>(ask: () => Answer): Promise<Answer> {
     for (let round = 1; ; round++) {
-      this.missing = new Set();
+      this.missing = new Map();
       const answer = ask();
       if (!this.missing.size || round >= MAX_ROUNDS) {
         return answer;
@@ -54,9 +56,9 @@ export class RemoteWorkspace implements Workspace {
     }
   }
   learn(objects: KnownObject[]) {
-    for (const { key, object, isDoubled = false } of objects) {
-      this.known.set(key, object);
-      this.doubled.set(object ? keyOf(object.type, object.id) : key, isDoubled);
+    for (const { asked, object, isDoubled = false } of objects) {
+      this.known.set(keyOf(asked), object);
+      this.doubled.set(keyOf(object ? { type: object.type, id: object.id } : asked), isDoubled);
     }
     this.wake();
   }
@@ -64,13 +66,14 @@ export class RemoteWorkspace implements Workspace {
   private fetchMissing(): Promise<void> {
     return new Promise((resolve) => {
       this.wake = resolve;
-      this.port.postMessage({ need: [...this.missing] });
+      this.port.postMessage({ need: [...this.missing.values()] });
     });
   }
-  private find(key: Key): ObjectDeclaration | undefined {
+  private find(asked: AskedObject): ObjectDeclaration | undefined {
+    const key = keyOf(asked);
     const object = this.known.get(key);
     if (object === undefined) {
-      this.missing.add(key);
+      this.missing.set(key, asked);
     }
     return object ?? undefined;
   }

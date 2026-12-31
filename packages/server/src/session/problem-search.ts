@@ -1,6 +1,7 @@
+import { SLICE_MS } from './time-slice.ts';
 import { type Baseline, FindingKeys, problemsToReport } from '@cal/core';
 import { withKeys } from './accepted-problems.ts';
-import { SLICE_MS, fileOf } from '@cal/workspace';
+import { fileOf } from '@cal/workspace';
 import type { FoundProblem, OpenDocument, VersionedWorkspace } from './open-document.ts';
 import type { Settings } from './settings.ts';
 

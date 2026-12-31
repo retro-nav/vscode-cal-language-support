@@ -1,3 +1,4 @@
+import { SLICE_MS } from './time-slice.ts';
 import { createHash } from 'node:crypto';
 import {
   type FindingKey,
@@ -14,7 +15,6 @@ import {
   type Finding,
   type FoundInProject,
   type Project,
-  SLICE_MS,
   changedBaseline,
   fileOf,
   foldersAround,
@@ -25,10 +25,10 @@ import {
   searchProject,
   withUnused,
   writeBaseline,
+  uriOf,
 } from '@cal/workspace';
 import type { Diagnostic } from 'vscode-languageserver/node';
 import type { ChangeAnswer, CheckAnswer, CheckSummary, NotAble, Stopped } from '../protocol.ts';
-import { uriOf } from '../search/location.ts';
 import { candidateFor, limited } from './diagnostics.ts';
 import { notAble, notAbleBy } from './not-able.ts';
 import type { FoundProblem, OpenDocument } from './open-document.ts';

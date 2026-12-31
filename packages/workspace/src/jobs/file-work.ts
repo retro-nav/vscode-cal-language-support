@@ -1,9 +1,8 @@
 import type { Worker } from 'node:worker_threads';
 import type { Workspace } from '@cal/core';
-import type { Index } from '../index/workspace-index.ts';
-import { startThread, threadCount } from '../threads.ts';
-import { type FileTask, type WantedFiles, fileTasks } from './file-tasks.ts';
-import type { Key, KnownObject } from './remote-workspace.ts';
+import { startThread, threadCount } from '../threads/threads.ts';
+import { type FileTask, type FilesToWorkOn, type WantedFiles, fileTasks } from './file-tasks.ts';
+import type { AskedObject, KnownObject } from './remote-workspace.ts';
 import type { FileJob, FromThread, JobResult, ToThread } from './thread-jobs.ts';
 
 /** How often a thread that is busy is asked whether somebody still waits for it, in milliseconds. */
@@ -19,7 +18,7 @@ export interface WorkControl {
 export interface FileWork<Job> {
   /** The program of the threads; it calls `serveJobs`. */
   program: string;
-  files: Pick<Index, 'paths' | 'size' | 'codePage'>;
+  files: FilesToWorkOn;
   /** Answers what the threads ask about other objects. */
   objects: Workspace;
   wanted: WantedFiles;
@@ -102,15 +101,10 @@ class WorkInThreads<Job extends FileJob, Found> {
     }
     return { ...order, files, section, texts, encoding: this.work.files.codePage };
   }
-  /** `Table 18` is a number, `Table:18` a name. */
-  objectOf(key: Key): KnownObject {
+  objectOf(asked: AskedObject): KnownObject {
     const { objects } = this.work;
-    const at = key.search(/[ :]/);
-    const type = key.slice(0, at);
-    const name = key.slice(at + 1);
-    const isNumber = key[at] === ' ' && /^\d+$/.test(name);
-    const object = isNumber ? objects.object(type, Number(name)) : objects.named(type, name);
-    return { key, object: object ?? null, isDoubled: object && objects.isDoubled?.(object) };
+    const object = 'id' in asked ? objects.object(asked.type, asked.id) : objects.named(asked.type, asked.name);
+    return { asked, object: object ?? null, isDoubled: object && objects.isDoubled?.(object) };
   }
   finish(task: FileTask, result: JobResult<Found>) {
     if (task.section) {
@@ -190,7 +184,7 @@ class WorkingThread<Job extends FileJob, Found> {
   }
   private received(message: FromThread<Found>) {
     if ('need' in message) {
-      this.send({ known: message.need.map((key) => this.work.objectOf(key)) });
+      this.send({ known: message.need.map((asked) => this.work.objectOf(asked)) });
       return;
     }
     if (this.task) {

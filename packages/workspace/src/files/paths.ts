@@ -1,5 +1,5 @@
 import { sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** What may be an export of NAV; for `.txt` and `.nav` the beginning of the file decides later (FMT-002). */
 export const mayBeCal = (name: string) => /\.(?:txt|cal|nav)$/i.test(name);
@@ -18,6 +18,9 @@ export function fileOf(uri: string): string {
     return uri; // not on this computer, or never saved
   }
 }
+
+/** The address of a path. What is an address already, as of a document that has no file, stays. */
+export const uriOf = (file: string) => (/^[A-Za-z][\w+.-]+:/.test(file) ? file : pathToFileURL(file).href);
 
 export const isInside = (file: string, folder: string) => file.startsWith(folder.endsWith(sep) ? folder : folder + sep);
 

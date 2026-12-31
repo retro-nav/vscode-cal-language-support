@@ -212,7 +212,7 @@ test('Q-COR-3: a file that ends its thread is given up, and the others are read'
   const program = join(workspace.folder, 'program.ts');
   writeFileSync(
     program,
-    `import { parentPort } from 'node:worker_threads';\nparentPort.on('message', job => { if (!job) return; if (job.files.some(x => x.path.includes('bad'))) process.exit(1); parentPort.postMessage({ done: true, parts: job.files.map(x => ({ ...x, state: 'read', objects: [{ type: 'Table', id: 1, name: x.path.slice(-5, -4), at: 0, table: 1, fields: [], functions: [], columns: [] }] })) }); });\n`,
+    `import { parentPort } from 'node:worker_threads';\nparentPort.on('message', ({ job }) => { if (!job) return; if (job.files.some(x => x.path.includes('bad'))) process.exit(1); parentPort.postMessage({ done: true, parts: job.files.map(x => ({ ...x, state: 'read', objects: [{ type: 'Table', id: 1, name: x.path.slice(-5, -4), at: 0, table: 1, fields: [], functions: [], columns: [] }] })) }); });\n`,
   );
   const readByProgram = makeWorkspace({ 'a.txt': '', 'b.txt': '', 'bad.txt': '', 'c.txt': '' }, program);
   await readByProgram.read();
@@ -369,7 +369,7 @@ test('F-WSP-5, C14: after a restart only what has changed is read', async () => 
   expect(next.names).toEqual(['Four', 'One', 'Second']);
   expect(next.index.object('Table', 1)?.fields).toMatchObject([{ name: 'F' }]);
   expect(next.index.status).toMatchObject({ state: 'ready', files: 3, objects: 3, failed: 0 });
-  await next.index.start(undefined, undefined, true);
+  await next.index.start(undefined, { anew: true });
   await waitUntilReady(next.index); // the command reads everything
   expect(namesIn(next.index)).toEqual(['Four', 'Second', 'Uno']);
 });

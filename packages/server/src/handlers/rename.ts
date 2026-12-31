@@ -1,3 +1,4 @@
+import { uriOf } from '@cal/workspace';
 import {
   type AnnotatedTextEdit,
   type CancellationToken,
@@ -9,7 +10,6 @@ import {
   TextDocumentEdit,
   type WorkspaceEdit,
 } from 'vscode-languageserver/node';
-import { uriOf } from '../search/find.ts';
 import { type FileEdits, RenameRefused, type Renamed, rename, targetOf } from '../search/rename.ts';
 import type { Session, TextPlace } from '../session/session.ts';
 

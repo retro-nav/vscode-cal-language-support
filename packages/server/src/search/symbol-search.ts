@@ -1,6 +1,7 @@
+import { SLICE_MS } from '../session/time-slice.ts';
 import { type SymbolInformation, SymbolKind } from 'vscode-languageserver/node';
 import { OBJECT_TYPES, type ObjectDeclaration, foldCase } from '@cal/core';
-import { type Found, type Index, SLICE_MS } from '@cal/workspace';
+import type { Found, Index } from '@cal/workspace';
 import { locationOf } from './location.ts';
 
 const MAX_HITS = 200;

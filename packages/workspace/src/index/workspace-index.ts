@@ -1,13 +1,13 @@
 import { type Stats, promises as fs } from 'node:fs';
 import { sep } from 'node:path';
-import type { FunctionDeclaration, ObjectDeclaration, Workspace } from '@cal/core';
+import { type FunctionDeclaration, type ObjectDeclaration, type Workspace, compareTexts } from '@cal/core';
 import { type Kept, loadCache, saveCache } from './cache.ts';
 import { FileReader, type ReadFile } from '../reading/file-reader.ts';
 import { type Found, type FoundFunction, ObjectLookup } from './object-lookup.ts';
 import { listFiles } from '../files/folders.ts';
 import { type FileChoice, everyFile } from '../files/project-files.ts';
 import { fileOf, foldersAround, isHidden, isInside, mayBeCal } from '../files/paths.ts';
-import type { Stamp } from '../reading/worker.ts';
+import { type Stamp, isGone, isSameStamp, statsOf } from '../files/stamps.ts';
 
 export interface IndexState {
   /** `none` without a folder on this computer; `stopped` by the user: then answers stay incomplete (Q-PER-5). */
@@ -17,15 +17,21 @@ export interface IndexState {
   failed: number;
   waiting: number;
 }
-/** So many files are asked for their size and time at once. */
-const STAT_BATCH = 200;
 /** The cache is written again when more files than this were read since, or more than one of so many. */
 const MANY_FILES = 500;
 const MANY_ONE_OF = 20;
 
 /** Linux allows names that are no UTF-8. They are listed with this sign, and nobody can open them so. */
 const hasUnreadableName = (path: string) => path.includes('\ufffd');
-const isSame = (stamp: Stamp | undefined, stats: Stats) => stamp?.size === stats.size && stamp.time === stats.mtimeMs;
+
+export interface HowToRead {
+  /** Undefined: found out for each file. */
+  encoding?: string;
+  /** Without it, all files are read. */
+  choice?: FileChoice;
+  /** Also what is as it was. */
+  anew?: boolean;
+}
 
 /** The objects of the whole workspace. What is open in the editor counts, and not its file. */
 export class Index implements Workspace {
@@ -105,7 +111,7 @@ export class Index implements Workspace {
       return found;
     }
     const isOpen = ({ file }: Found) => Number(this.open.has(file));
-    return [...found].sort((a, b) => isOpen(b) - isOpen(a) || (a.file < b.file ? -1 : 1));
+    return [...found].sort((a, b) => isOpen(b) - isOpen(a) || compareTexts(a.file, b.file));
   }
   *all(): Generator<Found> {
     this.refresh();
@@ -234,8 +240,8 @@ export class Index implements Workspace {
 
   // ---- files
 
-  /** Looks through all folders for the files of `choice`. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
-  async start(folders = this.folders, encoding = this.encoding, anew = false, choice = this.choice) {
+  /** Looks through all folders. What is known stays until the new answer is there; files of the same size and time are not read again, unless `anew`. */
+  async start(folders = this.folders, { encoding, choice = everyFile, anew = false }: HowToRead = {}) {
     this.drop();
     if (anew || encoding !== this.encoding) {
       this.stamps.clear();
@@ -380,28 +386,26 @@ export class Index implements Workspace {
     const files = all.filter((file) => this.choice.accepts(file));
     // The cache first: a file may change while it is loaded, and an older size and time would make its old contents count (C14).
     const known = await kept;
-    for (let i = 0; i < files.length; i += STAT_BATCH) {
-      const batch = files.slice(i, i + STAT_BATCH);
-      const stats = await Promise.all(batch.map((file) => fs.stat(file).catch(() => undefined)));
+    for await (const batch of statsOf(files)) {
       if (run !== this.run) {
         return;
       }
-      batch.forEach((file, n) => {
-        this.wantIfNew(file, stats[n], known?.get(file));
-      });
+      for (const [file, stats] of batch) {
+        this.wantIfNew(file, stats, known?.get(file));
+      }
     }
   }
   /** A folder that was just deleted is no failure, unless it is one of the workspace itself. */
   private folderFailed(folder: string, error: unknown) {
-    const isGone = (error as NodeJS.ErrnoException).code === 'ENOENT' && !hasUnreadableName(folder);
-    if (!isGone || this.folders.includes(folder)) {
+    const isAway = isGone(error) && !hasUnreadableName(folder);
+    if (!isAway || this.folders.includes(folder)) {
       this.unreadable.add(folder);
     }
   }
   private wantIfNew(file: string, stats: Stats | undefined, kept: Kept | undefined) {
-    if (stats && isSame(this.stamps.get(file), stats)) {
+    if (isSameStamp(this.stamps.get(file), stats)) {
       this.unseen.delete(file);
-    } else if (stats && kept && isSame(kept, stats) && !this.stamps.has(file) && !this.reader.isWanted(file)) {
+    } else if (kept && isSameStamp(kept, stats) && !this.stamps.has(file) && !this.reader.isWanted(file)) {
       this.takeKept(file, kept);
     } else {
       this.want(file, stats?.size);

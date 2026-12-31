@@ -25,7 +25,7 @@ import { fileOf, LARGE_FILE_BYTES, readSource, type SearchedIndex, type WorkCont
 import { locationOf } from './location.ts';
 import { firstRenamedColumn } from './query-columns.ts';
 import { RenamedIndex } from './renamed-index.ts';
-import { type SpelledName, firstDifference, movedMeaning, rangeOf, spelledNamesIn } from './spelled-names.ts';
+import { type SpelledName, firstDifference, movedMeaning, spelledNamesIn, textRangeOf } from './spelled-names.ts';
 import { sourceAround } from './source-of.ts';
 import { filesInOrder } from './workspace-search.ts';
 
@@ -255,9 +255,7 @@ class Rename {
     if (failed) {
       throw new RenameRefused(`${countFiles(failed)} could not be read, and may use this name.`);
     }
-    return new Map(
-      uses.map((found) => [found.file, { names: spelledNamesIn(found), isDamaged: found.isDamaged === true }]),
-    );
+    return new Map(uses.map((found) => [found.file, { names: spelledNamesIn(found), isDamaged: found.isDamaged }]));
   }
 
   private startProgress(): { control: WorkControl; done: () => void } {
@@ -273,7 +271,7 @@ class Rename {
   private edit(file: string, uses: SpelledName[]) {
     const text = this.open.get(file) ?? this.readClosed(file);
     const lines = new Lines(text);
-    const places = uses.map((use) => rangeOf(use, lines));
+    const places = uses.map((use) => textRangeOf(use, lines));
     const doc = new CalDocument(text);
     const edits = renameEdits(doc, places, this.newName);
     const changed = applyEdits(text, edits.toReversed());
@@ -319,18 +317,18 @@ class Rename {
       : means;
   }
 
-  private describeDifference(file: string, { line, written, isRepeated }: SpelledName): string {
+  private describeDifference(file: string, { line, word, isRepeated }: SpelledName): string {
     const { to } = this.newName;
     const place = `${nameOfFile(file)}, line ${line + 1}`;
     return isRepeated
       ? `'${to}' is already declared in the same place (${place}).`
-      : `With the name '${to}', ${written} in ${place} could mean something else.`;
+      : `With the name '${to}', ${word} in ${place} could mean something else.`;
   }
 
   private countUnknown(names: SpelledName[]): number {
     const old = foldCase(this.newName.from);
     const isUnknown = (means: string) => means === 'unknown' || means === 'no member';
-    return names.filter(({ means, written }) => isUnknown(means) && foldCase(unquoted(written)) === old).length;
+    return names.filter(({ means, word }) => isUnknown(means) && foldCase(unquoted(word)) === old).length;
   }
   private countDoubtful(names: SpelledName[]): number {
     return names.filter(({ means, isUnproven }) => means === this.wanted && isUnproven).length;

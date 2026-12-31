@@ -21,11 +21,8 @@ import { replaceFile } from '../files/replace-file.ts';
 
 /** Nobody may take this for a clean project. */
 export class NotAbleToCheck extends Error {
-  readonly reasons: readonly string[];
-
   constructor(reasons: readonly string[]) {
     super(reasons.join('\n'));
-    this.reasons = reasons;
   }
 }
 
@@ -39,7 +36,6 @@ export interface Project {
   encoding: string | undefined;
   /** Undefined: all files. */
   files: ProjectFiles | undefined;
-  patterns: string[];
   baselinePath: string;
   baseline: Baseline;
   /** Rules that count although the rule file does not name them, as after an update. */
@@ -65,7 +61,6 @@ export function readProject(folder: string): Project {
     settings: checkSettings(file ?? {}, file?.rules),
     encoding: file?.encoding === 'auto' ? undefined : file?.encoding,
     files: patterns.length ? new ProjectFiles(rulePath, patterns, [folder]) : undefined,
-    patterns,
     baselinePath,
     baseline: readAccepted(folder, baselinePath),
     unnamedRules: file ? ruleCodes.filter((code) => !Object.hasOwn(file.rules, code)) : [],

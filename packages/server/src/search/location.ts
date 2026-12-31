@@ -1,6 +1,6 @@
-import { pathToFileURL } from 'node:url';
 import type { Location } from 'vscode-languageserver/node';
 import { unpack } from '@cal/core';
+import { type Use, uriOf } from '@cal/workspace';
 
 /** A name and where it stands: line and column in one number, or an offset where the text is at hand. */
 export interface NamedPlace {
@@ -8,7 +8,15 @@ export interface NamedPlace {
   at: number;
 }
 
-export const uriOf = (file: string) => (/^[A-Za-z][\w+.-]+:/.test(file) ? file : pathToFileURL(file).href);
+/** Where a use stands. */
+export const rangeOf = ({
+  line,
+  character,
+  length,
+}: Pick<Use, 'line' | 'character' | 'length'>): Location['range'] => ({
+  start: { line, character },
+  end: { line, character: character + length },
+});
 
 /** Where a name of an indexed object stands. */
 export function locationOf({ file }: { file: string }, { at, name }: NamedPlace): Location {

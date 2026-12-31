@@ -63,7 +63,7 @@ test('ADR 0001: no folder of the core uses one below it', () => {
   expect(wrong).toEqual([]);
 });
 
-test.each(['core'])('ADR 0001: no files of %s need each other in a circle, types included', (name) => {
+test.each(['core', 'workspace'])('ADR 0001: no files of %s need each other in a circle, types included', (name) => {
   const files = filesOf(name);
   const done = new Set<string>();
   const circles: string[] = [];

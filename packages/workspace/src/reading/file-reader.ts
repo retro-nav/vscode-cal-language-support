@@ -1,8 +1,9 @@
 import type { Worker } from 'node:worker_threads';
 import { type ObjectDeclaration, moveDown } from '@cal/core';
 import { LARGE_FILE_BYTES } from '../files/disk.ts';
-import { sectionsOf, startThread, threadCount } from '../threads.ts';
-import type { Answer, FileToRead, Job, Part, Stamp } from './worker.ts';
+import { sectionsOf, startThread, threadCount } from '../threads/threads.ts';
+import type { Stamp } from '../files/stamps.ts';
+import type { Answer, FileToRead, Job, Part, ToReader } from './worker.ts';
 
 /** So many files are one job for a thread. */
 const BATCH = 40;
@@ -167,7 +168,7 @@ export class FileReader {
   private give(thread: Worker, job: Job | undefined) {
     if (job) {
       this.threads.get(thread)?.push(job);
-      thread.postMessage(job);
+      thread.postMessage({ job } satisfies ToReader);
     }
   }
   private received(thread: Worker, { parts, done }: Answer) {
@@ -178,7 +179,7 @@ export class FileReader {
     for (const part of parts) {
       this.take(part);
     }
-    thread.postMessage(null);
+    thread.postMessage({ arrived: true } satisfies ToReader);
     if (!done) {
       this.events.progressed();
       return;

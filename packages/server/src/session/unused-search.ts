@@ -1,15 +1,14 @@
 import { isOurThing } from '@cal/core';
 import {
-  CHANGED,
   type FoundInProject,
   type Project,
   type UnusedInProject,
   type WorkControl,
   readProject,
   searchProject,
+  uriOf,
 } from '@cal/workspace';
 import type { ListedThing, UnusedAnswer } from '../protocol.ts';
-import { uriOf } from '../search/location.ts';
 import { notAble, notAbleBy } from './not-able.ts';
 import { longWork } from './progress.ts';
 import type { Session } from './session.ts';
@@ -96,8 +95,7 @@ export class UnusedSearch {
   private async search(project: Project, control: WorkControl): Promise<FoundInProject> {
     for (let tries = 1; ; tries++) {
       const found = await searchProject(this.session.programs, project, control, { problems: false, uses: true });
-      const hasOnlyChanged = [...found.failed.values()].every((reason) => reason === CHANGED);
-      if (found.unused || control.stopped() || !hasOnlyChanged || tries === MOST_TRIES) {
+      if (found.unused || control.stopped() || !found.hasOnlyChanged || tries === MOST_TRIES) {
         return found;
       }
     }

@@ -48,7 +48,6 @@ A free, open-source VS Code extension and language server for C/AL in NAV 2018, 
 
 | Question | Needed before | Suggestion |
 | --- | --- | --- |
-| Rights to everything learned from practical experience (language rules without an evidence tag or marked *from practice*, inventory, lessons) | publishing | get permission in writing, or prove the rule another way, or remove it |
 | Copyright line; none exists yet | publishing | `Copyright © 2026 C/AL Language for Dynamics NAV contributors`: a personal name is not required |
 | Marketplace publisher | publishing | `retro-nav`, already used in `package.json` but not confirmed by the owner; the account does not exist yet |
 | Place of the image | publishing `cal-check` | decided: `ghcr.io/retro-nav/cal-check`, with the version of the extension; how is in [releasing](releasing.md). It has not run yet. After the first push the owner makes the package public, which cannot be undone |

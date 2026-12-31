@@ -11,7 +11,7 @@ Tools for C/AL, the programming language of Microsoft Dynamics NAV (Navision). T
 
 Both share one engine and one rule file, so the build finds what the editor shows. Made for NAV 2018; they also read objects from NAV 2013 to Business Central 14.
 
-**Not released yet.** Milestones 1 to 7 are built; [status](docs/status.md) says what is open. You can [try both](#try-it) today.
+An early version. Get the extension from the [releases](https://github.com/retro-nav/vscode-cal-language-support/releases), or [build both yourself](#try-it). [Status](docs/status.md) says what is open.
 
 ## How they work together
 
@@ -32,6 +32,23 @@ flowchart LR
 4. You import the objects into C/SIDE and compile them there, as before.
 
 Each works without the other. Without `cal-rules.yaml` both report only errors.
+
+## Start with a baseline
+
+Old code has findings, often thousands. The baseline, `cal-baseline.json`, is the list of those that your project accepts: they are not marked in the editor and fail no build, so what you do see is new. Create it once, in VS Code:
+
+1. Run **C/AL: Project Settings…** to create `cal-rules.yaml`, and choose your number ranges and rules. Do this first: without the file only errors are found, and the baseline would miss the rest.
+2. Run **C/AL: Check the Whole Project** and look through what it finds.
+3. Choose *Accept What Is New*. This writes the baseline.
+4. Commit `cal-rules.yaml` and `cal-baseline.json`.
+
+Or create it without an editor, once `cal-rules.yaml` is there:
+
+```
+docker run --rm -v "$PWD:/project" ghcr.io/retro-nav/cal-check cal-check --accept
+```
+
+**Never use `--accept` in a build:** it would accept every new mistake. After repairs, *Remove What Is Repaired* in VS Code or `cal-check --update` takes out what is gone. [How to maintain the baseline](docs/cal-check.md#the-baseline)
 
 ## In the editor
 
@@ -69,7 +86,7 @@ Objects/COD50010.cal:48:15: error unknown-name: There is no '"Open Fee"' that ca
 4 more are accepted by the baseline.
 ```
 
-- **Start with old code.** `cal-check --accept` writes what is found today into the baseline, `cal-baseline.json`. Commit it, and only new findings count, on the build server and in the editor. After repairs, `cal-check --update` removes what is gone. In VS Code, **C/AL: Check the Whole Project** offers both. [How to create and maintain it](docs/cal-check.md#the-baseline)
+- **Only new findings count.** What [the baseline](#start-with-a-baseline) accepts fails no build.
 - **Fail the build, or only report.** It ends with 1 when something new is found that is a warning or worse; `--fail-on` moves that limit.
 - **See findings where you review.** It reports to GitHub, GitLab and Azure DevOps, and writes SARIF and JUnit.
 
@@ -79,7 +96,7 @@ In GitHub Actions it is one step, and findings appear as annotations:
 - run: docker run --rm -v "$PWD:/project:ro" ghcr.io/retro-nav/cal-check cal-check --format github
 ```
 
-The image comes with the first release. [Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
+[Set-up for GitLab and Azure DevOps, all options](docs/cal-check.md)
 
 ## One rule file for both
 

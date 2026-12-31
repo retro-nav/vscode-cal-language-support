@@ -12,6 +12,17 @@ Work on exported Dynamics NAV objects in VS Code: navigation, completion, error 
 
 No NAV server, database or setting is needed. You import and compile in C/SIDE as before.
 
+## Create a baseline
+
+Old code has findings, often thousands. The baseline, `cal-baseline.json`, is the list of those that your project accepts: they are not marked and fail no build, so what you do see is new. Create it once, at the start:
+
+1. Run **C/AL: Project Settings…** to create `cal-rules.yaml`, and choose your number ranges and rules. Do this first: without the file only errors are found, and the baseline would miss the rest.
+2. Run **C/AL: Check the Whole Project** and look through what it finds.
+3. Choose *Accept What Is New*. This writes the baseline.
+4. Commit `cal-rules.yaml` and `cal-baseline.json`.
+
+After repairs, check again and choose *Remove What Is Repaired*. [How to maintain the baseline](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md#the-baseline)
+
 ## Find your way
 
 Go to a table, field or function with `F12`, also from a bare number such as `Record 18`. **C/AL: Go to Object…** takes `t18` or `cod80`.
@@ -103,19 +114,9 @@ What a rule says for itself counts before its family. These are all of them:
 
 A pattern that begins with `*` needs quotes: `"**/*.cal"`. Names are completed while you type if you have Red Hat's YAML extension; **C/AL: Project Settings…** needs nothing.
 
-## Start with old code
-
-Thousands of old findings? Accept them once, and see only new ones:
-
-1. Run **C/AL: Check the Whole Project** and choose *Accept What Is New*. This writes the baseline, `cal-baseline.json`.
-2. Commit that file. What it lists is not marked any more, and fails no build.
-3. When old findings are repaired, run the check again and choose *Remove What Is Repaired*.
-
-[How to maintain the baseline](https://github.com/retro-nav/vscode-cal-language-support/blob/main/docs/cal-check.md#the-baseline)
-
 ## Check every change on the build server
 
-`cal-check` is the same check without an editor, as a container for GitHub Actions, GitLab and Azure DevOps. It reads the same `cal-rules.yaml`, and fails the build when a change brings a new mistake:
+`cal-check` is the same check without an editor, as a container for GitHub Actions, GitLab and Azure DevOps. It reads the same `cal-rules.yaml`, and fails the build when a change brings a mistake that is not in [the baseline](#create-a-baseline):
 
 ```
 Objects/COD50010.cal:27:7: warning too-many-key-values: GET gets 2 values, but the primary key of table 'Berth' has 1.

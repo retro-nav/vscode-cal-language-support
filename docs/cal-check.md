@@ -2,7 +2,7 @@
 
 For those who set up a build. `cal-check` finds what the VS Code extension shows, without an editor. It reads the C/AL exports in your repository, and needs no NAV, no database and no network.
 
-**Not published yet.** The image `ghcr.io/retro-nav/cal-check` comes with the first release. In a build, name a version too, such as `ghcr.io/retro-nav/cal-check:2026.1231.1542`, so that an update never changes the build by itself. The set-ups for GitLab and Azure DevOps follow their documentation and have not been tried there.
+The image is `ghcr.io/retro-nav/cal-check`. In a build, name a version too, such as `ghcr.io/retro-nav/cal-check:2026.1231.1542`, so that an update never changes the build by itself. The set-ups for GitLab and Azure DevOps follow their documentation and have not been tried there.
 
 ## Start
 
@@ -19,7 +19,7 @@ For those who set up a build. `cal-check` finds what the VS Code extension shows
 
 `cal-baseline.json` is the list of findings that your project accepts. With old code there may be thousands; nobody repairs them all at once. What is in the list fails no build and is not marked in the editor, so what you do see is new. It stands beside `cal-rules.yaml` and belongs in Git.
 
-**Create it** once, after you have chosen the rules: a rule that is off needs no accepted findings.
+**Create it** once, after you have chosen the rules in `cal-rules.yaml`: a rule that is off needs no accepted findings, and without that file only errors are found. Look through the findings first.
 
 - In VS Code: run **C/AL: Check the Whole Project**, then choose *Accept What Is New* in the message.
 - Or on the command line: `cal-check --accept`, as above.
@@ -47,7 +47,7 @@ Commit the changed file together with the code, so that a review shows what was 
 }
 ```
 
-A finding is known by its object, its function, its rule and its code, not by its line: you can move and indent code, and rename files. The number says how often it is accepted there. One more of the same in that function is new.
+A finding is known by its object, its function, its rule and its code, not by its line: you can move and indent code, and rename files. In a renamed function they count as new. The number says how often it is accepted there. One more of the same in that function is new.
 
 ## How it ends
 

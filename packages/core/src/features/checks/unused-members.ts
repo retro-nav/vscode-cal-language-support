@@ -7,7 +7,7 @@ import type { Binding, Meaning } from '../../meaning/binding/binding.ts';
 import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import type { Meanings, Piece } from '../../meaning/meanings.ts';
 import { isLayout } from '../../meaning/scopes/object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
 import type { Routines } from './routines.ts';

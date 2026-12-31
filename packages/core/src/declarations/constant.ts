@@ -1,3 +1,4 @@
+import { literalValue } from '../syntax/text-literal.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
 import { eachOfKind } from '../document/place-queries.ts';
@@ -35,7 +36,7 @@ export function textConstant(doc: CalDocument, constant: Placed): LanguageText[]
 function joinedPieces(doc: CalDocument, constant: Placed): string {
   let joined = '';
   for (const string of eachOfKind(constant, SyntaxKind.String)) {
-    const piece = doc.slice(string).replace(/^'|'$/g, '').replace(/''/g, "'");
+    const piece = literalValue(doc.slice(string));
     if (joined && !/;\s*$/.test(joined) && LANGUAGE_PREFIX.test(piece)) {
       joined += ';';
     }

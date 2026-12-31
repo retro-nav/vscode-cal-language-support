@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import type { Severity } from '@cal/core';
+import { SEVERITIES, type Severity } from '@cal/core';
 import type { BaselineChange } from '@cal/workspace';
 import { type FormatName, formatNames, isFormatName } from './reports/formats.ts';
 
@@ -20,7 +20,7 @@ export interface Order {
 
 export class UsageError extends Error {}
 
-const FAIL_ON: readonly Order['failOn'][] = ['error', 'warning', 'hint', 'never'];
+const FAIL_ON: readonly Order['failOn'][] = [...SEVERITIES, 'never'];
 
 export const HELP = `cal-check [folder] [options]
 

@@ -1,7 +1,8 @@
 import elementCatalog from '../../../../catalog/elements.json' with { type: 'json' };
 import imageCatalog from '../../../../catalog/images.json' with { type: 'json' };
 import propertyCatalog from '../../../../catalog/properties.json' with { type: 'json' };
-import { type PlatformTrigger, foldCase, platformTrigger } from './platform.ts';
+import { type PlatformTrigger, platformTrigger } from './platform.ts';
+import { foldCase } from '../text/fold-case.ts';
 
 export interface PlatformProperty {
   name: string;

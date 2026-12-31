@@ -6,7 +6,7 @@ import { identifier, unquoted } from '../../declarations/names.ts';
 import type { ObjectContext } from './object-context.ts';
 import { declaredNamesOf } from '../binding/object-lookup.ts';
 import { type ObjectEntry, entriesOf, isYes, readEntry, referencedNumber } from './object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { type Type, UNKNOWN, typeOf } from '../../platform/types.ts';
 
 /** Which record stands around an entry. The entries of a tree stand in a flat list, and each says how deep it is (OBJ-032). */

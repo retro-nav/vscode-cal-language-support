@@ -13,15 +13,20 @@ export {
 } from './files/encoding.ts';
 export { Green, type NodeProblem, type ProblemCode, problems } from './syntax/green.ts';
 export { SyntaxKind, isReservedWord, isTrivia, kindName } from './syntax/kinds.ts';
+export { compareTexts } from './text/compare-texts.ts';
+export { foldCase } from './text/fold-case.ts';
 export { Lines } from './text/lines.ts';
 export type { TextRange } from './text/text-range.ts';
-export { type OutlineItem, type OutlineKind, outline } from './features/structure/outline.ts';
+export { type OutlineItem, outline } from './features/structure/outline.ts';
 export { covers, pathTo } from './document/place-queries.ts';
 export { functionRange } from './features/structure/function-range.ts';
 export { hasSoundHeaders } from './features/structure/headers.ts';
 export { type Fold, folds, selections } from './features/structure/ranges.ts';
 export { Parser } from './parser/structure.ts';
-export * from './meaning/binding/binder.ts';
+export { Binder } from './meaning/binding/binder.ts';
+export * from './meaning/binding/binding.ts';
+export { hiddenBy, isFunction } from './meaning/binding/call-forms.ts';
+export { declaredNamesOf, findObject } from './meaning/binding/object-lookup.ts';
 export * from './features/looks/colours.ts';
 export * from './features/rules/checks/call-problems.ts';
 export * from './features/checks/code-problem.ts';
@@ -79,7 +84,7 @@ export * from './features/hover/formulas.ts';
 export * from './features/looks/hints.ts';
 export * from './meaning/meanings.ts';
 export * from './features/structure/pairs.ts';
-export * from './features/looks/ours.ts';
+export * from './declarations/number-ranges.ts';
 export * from './platform/platform.ts';
 export { type PlatformProperty, platformProperty, triggerOf, valuesOf } from './platform/property-catalog.ts';
 export { type PropertyAt, columnOf, propertyAt, propertyNames } from './features/properties/property-position.ts';
@@ -98,5 +103,6 @@ export {
   type Comparison,
   readBaseline,
 } from './features/baseline/baseline.ts';
-export { type FindingKey, FindingKeys, onOneLine } from './features/baseline/finding-key.ts';
+export { type FindingKey, FindingKeys, keyText, onOneLine } from './features/baseline/finding-key.ts';
 export type { JsonMistake } from './features/json/json-checker.ts';
+export type { OutlineKind } from './features/structure/outline-entries.ts';

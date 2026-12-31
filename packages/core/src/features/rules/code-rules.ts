@@ -1,7 +1,9 @@
 import type { ProblemDescription } from '../checks/code-problem.ts';
 import type { RuleFamily } from './rule-families.ts';
 
-export type Severity = 'error' | 'warning' | 'hint';
+/** The worst first. */
+export const SEVERITIES = ['error', 'warning', 'hint'] as const;
+export type Severity = (typeof SEVERITIES)[number];
 
 interface RuleDescription extends ProblemDescription {
   family: RuleFamily;

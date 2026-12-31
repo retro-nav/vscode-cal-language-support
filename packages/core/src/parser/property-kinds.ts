@@ -1,3 +1,4 @@
+import { foldCase } from '../text/fold-case.ts';
 /** Which small language a property value is written in (PRP-001). Names are compared in lower case. */
 export type ValueKind =
   | 'plain'
@@ -36,11 +37,11 @@ const PROPERTIES_OF_KIND: Record<Exclude<ValueKind, 'plain'>, string> = {
 const kindOfProperty = new Map<string, ValueKind>();
 for (const [kind, properties] of Object.entries(PROPERTIES_OF_KIND)) {
   for (const property of properties.split(' ')) {
-    kindOfProperty.set(property.toLowerCase(), kind as ValueKind);
+    kindOfProperty.set(foldCase(property), kind as ValueKind);
   }
 }
 
-export const valueKind = (property: string): ValueKind => kindOfProperty.get(property.toLowerCase()) ?? 'plain';
+export const valueKind = (property: string): ValueKind => kindOfProperty.get(foldCase(property)) ?? 'plain';
 
 /** `OnRun`, `Import::OnAfterInsertRecord` (FMT-032, FMT-033), in any case. */
 export const isTriggerName = (property: string) => /^(?:(?:Import|Export)::)?On[A-Z]/i.test(property);

@@ -1,6 +1,6 @@
 import { type Stats, promises as fs, statSync } from 'node:fs';
 import { sep } from 'node:path';
-import { type CheckSettings, type Unused, unusedFinding } from '@cal/core';
+import { type CheckSettings, type Unused, compareTexts, unusedFinding } from '@cal/core';
 import {
   type FileFindings,
   type Finding,
@@ -51,7 +51,6 @@ const STAT_BATCH = 100;
 
 /** Of equal findings the last are new, so their order may not depend on the system. */
 const withSlashes = (path: string) => path.replaceAll(sep, '/');
-const compareTexts = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 /** Everything that is wrong in the files of a project, as they are saved: the editor and the build server ask here, so they find the same (Q-COR-5). */
 export async function searchProject(

@@ -6,7 +6,7 @@ import { hiddenBy, unproven } from '../../meaning/binding/call-forms.ts';
 import { identity } from '../../meaning/identity.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
 import { isLayout } from '../../meaning/scopes/object-sections.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { OBJECT_KINDS, type Type } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';

@@ -1,10 +1,11 @@
 import { knownCodePages } from '../../files/encoding.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { type RuleCode, type Severity, familyOf, isRuleCode, ruleCodes, usualLimit } from './code-rules.ts';
+import { type RuleCode, SEVERITIES, familyOf, isRuleCode, ruleCodes, usualLimit } from './code-rules.ts';
+import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
 import { type RuleFamily, familyNames, isRuleFamily } from './rule-families.ts';
 import { testCodeSigns } from '../checks/test-code.ts';
-import { numberRange, numberRanges } from '../looks/ours.ts';
+import { numberRange, numberRanges } from '../../declarations/number-ranges.ts';
 import { patternMistake } from './file-pattern.ts';
 import { JsonChecker, type JsonMistake } from '../json/json-checker.ts';
 import type { JsonNode } from '../json/json-tree.ts';
@@ -41,18 +42,6 @@ export interface WrittenProject {
 /** With a mistake in it a file says nothing at all: half of it would be a guess. */
 export type RuleFileResult = { file: RuleFile } | { mistakes: JsonMistake[] };
 
-export const SEVERITIES: readonly Severity[] = ['error', 'warning', 'hint'];
-export const OBJECT_TYPES = [
-  'Table',
-  'Page',
-  'Report',
-  'Codeunit',
-  'Query',
-  'XMLport',
-  'MenuSuite',
-  'Form',
-  'Dataport',
-] as const;
 export const ENCODINGS: readonly string[] = ['auto', ...knownCodePages];
 
 /** `50000..99999` or one number; what begins behind its end is a mistake too. */

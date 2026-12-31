@@ -1,9 +1,9 @@
-import type { Workspace } from '../../meaning/binding/binder.ts';
+import type { Workspace } from '../../meaning/binding/binding.ts';
 import type { ObjectDeclaration } from '../../declarations/declarations.ts';
 import type { CalDocument } from '../../document/document.ts';
 import { OptionMemberFinder } from './option-member.ts';
 import type { TextRange } from '../../text/text-range.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { valuesOf } from '../../platform/property-catalog.ts';
 import { type ValueKind, valueKind } from '../../parser/property-kinds.ts';
 import type { PropertyValueAt } from './property-position.ts';

@@ -1,10 +1,10 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
-import { OBJECT_TYPES } from '../rules/rule-file.ts';
+import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
 import { routineName } from '../structure/routine-name.ts';
 
 /** By what a finding is known again after lines were moved and files renamed (F-RUL-4). Two of the same kind have the same. */
@@ -17,6 +17,9 @@ export interface FindingKey {
   /** The code that is marked, without blanks, comments and case; for some findings what the message says about it. */
   text: string;
 }
+
+/** The same for equal keys only. Fingerprints in reports are made of it, so it must not change. */
+export const keyText = ({ object, place, code, text }: FindingKey) => JSON.stringify([object, place, code, text]);
 
 /** Of longer code the beginning is enough: dead code should not count as new because somebody touched its end. */
 const LONGEST_TEXT = 100;

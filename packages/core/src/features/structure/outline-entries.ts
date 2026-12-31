@@ -1,9 +1,26 @@
+import { DEVELOPMENT_LANGUAGE } from '../../declarations/text-constants.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import type { OutlineKind } from './outline.ts';
 import { childrenOfKind, firstOfKind } from '../../document/place-queries.ts';
 
 const LONGEST_DETAIL = 60;
+
+export type OutlineKind =
+  | 'object'
+  | 'section'
+  | 'field'
+  | 'key'
+  | 'group'
+  | 'control'
+  | 'action'
+  | 'dataItem'
+  | 'column'
+  | 'element'
+  | 'label'
+  | 'menu'
+  | 'function'
+  | 'event'
+  | 'trigger';
 
 /** How one entry of a section is shown: a field, a control, a data item … */
 export interface EntryDescription {
@@ -120,7 +137,7 @@ function caption(doc: CalDocument, languages: Placed): string {
     }
     const plain = onOneLine(withoutQuotes(doc.slice(text).trim())).slice(0, LONGEST_DETAIL);
     const code = firstOfKind(language, SyntaxKind.LangCode);
-    if (code && doc.slice(code) === 'ENU') {
+    if (code && doc.slice(code) === DEVELOPMENT_LANGUAGE) {
       return plain;
     }
     first ||= plain;

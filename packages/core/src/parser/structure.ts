@@ -4,14 +4,15 @@ import { EntryParser } from './entries.ts';
 import type { Green } from '../syntax/green.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
 import { sectionNameAt, startsObject } from './landmarks.ts';
+import { foldCase } from '../text/fold-case.ts';
 
 export { COLUMNS, type Context, QUERY_COLUMNS } from './columns.ts';
 
 const PROPERTY_SECTIONS = new Set(['OBJECT-PROPERTIES', 'PROPERTIES']);
 const REQUEST_SECTIONS = new Set(['REQUESTPAGE', 'REQUESTFORM']);
 /** Embedded layouts hold no C/AL and are not read (FMT-022). */
-const LAYOUT_SECTIONS = new Set(['RDLDATA', 'WORDLAYOUT']);
-const layoutEnd = (section: string) => `END_OF_${section}`;
+export const LAYOUT_SECTIONS = new Set(['RDLDATA', 'WORDLAYOUT']);
+export const layoutEnd = (section: string) => `END_OF_${section}`;
 /** Objects of older versions, which are kept as they are. */
 const OPAQUE_TYPE = /^(form|dataport)$/i;
 /** Lines between two objects, where the rest of an unknown object ends (FMT-013). */
@@ -46,7 +47,7 @@ export class Parser extends EntryParser {
       this.opaqueObject();
     } else {
       this.leaf(SyntaxKind.LBrace, this.pos + 1);
-      this.sections(type.toLowerCase() === 'query');
+      this.sections(foldCase(type) === 'query');
       this.closingBrace();
     }
     this.close();

@@ -1,25 +1,9 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
-import { describeEntry } from './outline-entries.ts';
+import { type OutlineKind, describeEntry } from './outline-entries.ts';
 import { namesInHead, routineName } from './routine-name.ts';
 import { childrenOfKind, endOf } from '../../document/place-queries.ts';
 
-export type OutlineKind =
-  | 'object'
-  | 'section'
-  | 'field'
-  | 'key'
-  | 'group'
-  | 'control'
-  | 'action'
-  | 'dataItem'
-  | 'column'
-  | 'element'
-  | 'label'
-  | 'menu'
-  | 'function'
-  | 'event'
-  | 'trigger';
 export interface OutlineItem {
   name: string;
   detail: string;

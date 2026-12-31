@@ -3,7 +3,8 @@ import { covers } from '../../document/place-queries.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import type { CodeProblem } from '../checks/code-problem.ts';
 import { type Routine, type Routines, withNext } from '../checks/routines.ts';
-import { type Silencing, lineStart, silencingsIn } from './silencing.ts';
+import { type Silencing, silencingsIn } from './silencing.ts';
+import { lineStart } from '../../text/chars.ts';
 
 type PlaceWithNext = Pick<Routine, 'place' | 'next'>;
 

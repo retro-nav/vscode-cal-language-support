@@ -3,11 +3,12 @@ import { endOf, isName } from '../../../document/place-queries.ts';
 import type { Meaning } from '../../../meaning/binding/binding.ts';
 import type { CodeWithNames } from '../../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
-import { behind, isStatement, leavesAtOnce } from '../../checks/unreachable-code.ts';
+import { leavesAtOnce } from '../../checks/unreachable-code.ts';
 import { type KnownTables, databaseRecords, recordCallAt, recordCalls } from './record-calls.ts';
+import { behind, isStatement } from '../../checks/statements.ts';
 
 /** SEM-074, 075, 076 */
 export type TransactionProblemCode =

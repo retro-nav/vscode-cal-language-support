@@ -1,12 +1,12 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { covers, firstOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { objectIdentity } from '../checks/object-properties.ts';
 import { type RuleCode, type Severity, usualLimit, usualSeverity } from './code-rules.ts';
 import type { TestCodeSigns } from '../checks/test-code.ts';
 import { entriesIn } from '../../document/entries.ts';
-import { type NumberRanges, isOwnNumber } from '../looks/ours.ts';
+import { type NumberRanges, isOwnNumber } from '../../declarations/number-ranges.ts';
 
 /** What a project says about one rule. What is missing is not limited. */
 export type RuleSetting = 'off' | LimitedRule;

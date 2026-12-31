@@ -1,5 +1,6 @@
-import { foldCase, hasStatics, optionTypes, platformOption, staticOwners } from '../../platform/platform.ts';
+import { hasStatics, optionTypes, platformOption, staticOwners } from '../../platform/platform.ts';
 import { wordTable } from '../../platform/word-table.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 const TYPES_BY_WORD = {
   database: 'Table',

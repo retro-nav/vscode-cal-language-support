@@ -11,11 +11,13 @@ import {
   ruleCodes,
   usualLimit,
   usualSeverity,
+  SEVERITIES,
 } from './code-rules.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { projectOf } from './new-rule-file.ts';
 import { type RuleFamily, familyNames, isRuleFamily, ruleFamilies } from './rule-families.ts';
-import { ENCODINGS, OBJECT_TYPES, type RuleFile, SEVERITIES, type WrittenProject, readRuleFile } from './rule-file.ts';
+import { ENCODINGS, type RuleFile, type WrittenProject, readRuleFile } from './rule-file.ts';
+import { OBJECT_TYPES } from '../../declarations/object-declaration.ts';
 
 /** One thing that a project can say in its rule file, for a list where it is seen and changed (F-RUL-10). */
 export interface ProjectSetting {

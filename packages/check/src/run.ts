@@ -1,6 +1,6 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { Baseline, Severity } from '@cal/core';
+import { type Baseline, SEVERITIES, type Severity } from '@cal/core';
 import manifest from '../package.json' with { type: 'json' };
 import { HELP, type Order, UsageError, readArguments } from './arguments.ts';
 import {
@@ -28,7 +28,6 @@ export interface Surroundings {
   say(text: string): void;
 }
 
-const RANK: Record<Severity | 'never', number> = { never: 0, error: 1, warning: 2, hint: 3 };
 /** GitHub takes no more in one run: https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support */
 const MOST_IN_SARIF = 25_000;
 
@@ -86,7 +85,10 @@ class Check {
   }
 
   private pathOf = (written: string) => resolve(this.surroundings.currentFolder, written);
-  private fails = (severity: Severity) => RANK[severity] <= RANK[this.order.failOn];
+  private fails = (severity: Severity) => {
+    const { failOn } = this.order;
+    return failOn !== 'never' && SEVERITIES.indexOf(severity) <= SEVERITIES.indexOf(failOn);
+  };
 
   /** Whatever ends this program, every report says that it is incomplete, and none is left from the run before. */
   private beginReports() {

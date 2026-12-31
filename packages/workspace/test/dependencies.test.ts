@@ -1,5 +1,5 @@
 import { globSync, readFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { expect, test } from 'vitest';
 
 /** `from '…'` and `import '…'`; in `import(…)` also a template. A comment may well say: from `Document`. */
@@ -44,3 +44,53 @@ test('ADR 0006: cal-check knows neither the editor nor its server', () => {
     '@cal/workspace',
   ]);
 });
+
+/** ADR 0001: each folder uses only the ones before it. */
+const LAYERS = ['text', 'syntax', 'parser', 'document', 'declarations', 'files', 'platform', 'meaning', 'features'];
+
+test('ADR 0001: no folder of the core uses one below it', () => {
+  const core = resolve('packages/core/src') + sep;
+  const layerOf = (file: string) => LAYERS.indexOf(file.slice(core.length).split(sep)[0]);
+  const wrong: string[] = [];
+  for (const [file, imported] of filesOf('core')) {
+    if (file === `${core}index.ts`) {
+      continue;
+    }
+    expect(layerOf(file), file).toBeGreaterThanOrEqual(0);
+    const below = imported.filter((other) => layerOf(other) > layerOf(file));
+    wrong.push(...below.map((other) => `${file} uses ${other}`));
+  }
+  expect(wrong).toEqual([]);
+});
+
+test.each(['core'])('ADR 0001: no files of %s need each other in a circle, types included', (name) => {
+  const files = filesOf(name);
+  const done = new Set<string>();
+  const circles: string[] = [];
+  const follow = (file: string, path: string[]) => {
+    if (path.includes(file)) {
+      circles.push([...path.slice(path.indexOf(file)), file].map((step) => relative(process.cwd(), step)).join(' > '));
+    } else if (!done.has(file)) {
+      for (const other of files.get(file) ?? []) {
+        follow(other, [...path, file]);
+      }
+      done.add(file);
+    }
+  };
+  for (const file of files.keys()) {
+    follow(file, []);
+  }
+  expect(circles).toEqual([]);
+});
+
+/** The sources of a package, and which of them each one imports. */
+function filesOf(name: string): Map<string, string[]> {
+  const files = globSync(`packages/${name}/src/**/*.ts`).map((file) => resolve(file));
+  expect(files.length).toBeGreaterThan(0);
+  const known = new Set(files);
+  const importedBy = (file: string) =>
+    [...readFileSync(file, 'utf8').matchAll(IMPORT)]
+      .map(({ groups }) => resolve(dirname(file), groups?.module ?? ''))
+      .filter((other) => known.has(other));
+  return new Map(files.map((file) => [file, importedBy(file)]));
+}

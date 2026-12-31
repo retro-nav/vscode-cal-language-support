@@ -4,9 +4,7 @@ import triggerCatalog from '../../../../catalog/triggers.json' with { type: 'jso
 import tableCatalog from '../../../../catalog/system-tables.json' with { type: 'json' };
 import eventCatalog from '../../../../catalog/trigger-events.json' with { type: 'json' };
 import type { ObjectDeclaration } from '../declarations/declarations.ts';
-
-/** Names are compared without case (LEX-003). */
-export const foldCase = (name: string) => name.toLowerCase();
+import { foldCase } from '../text/fold-case.ts';
 
 // ---- functions
 

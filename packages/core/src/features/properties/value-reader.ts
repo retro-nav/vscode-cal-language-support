@@ -1,4 +1,4 @@
-import type { Workspace } from '../../meaning/binding/binder.ts';
+import type { Workspace } from '../../meaning/binding/binding.ts';
 import { type ObjectDeclaration, declarations } from '../../declarations/declarations.ts';
 import { CalDocument } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';

@@ -1,10 +1,11 @@
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { covers, endOf, firstOfKind, pathTo } from '../../document/place-queries.ts';
-import { type PlatformTrigger, foldCase } from '../../platform/platform.ts';
+import type { PlatformTrigger } from '../../platform/platform.ts';
 import { type PlatformProperty, platformProperty, triggerOf, valuesOf } from '../../platform/property-catalog.ts';
 import { propertyAt } from '../properties/property-position.ts';
 import { wordTable } from '../../platform/word-table.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** Attributes of functions (DCL-030 and the table before it), in our own words. */
 const ATTRIBUTES = wordTable({

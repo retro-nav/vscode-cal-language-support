@@ -2,7 +2,7 @@ import type { CalDocument } from '../../document/document.ts';
 import type { Binding, Variable } from '../../meaning/binding/binding.ts';
 import { hiddenBy } from '../../meaning/binding/call-forms.ts';
 import type { Piece } from '../../meaning/meanings.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { CodeProblem } from './code-problem.ts';
 import { isRunByPlatform } from './run-by-platform.ts';
 import type { Routines } from './routines.ts';

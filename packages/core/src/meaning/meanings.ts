@@ -1,11 +1,11 @@
-import type { Binding, Scope, Variable, Workspace } from './binding/binder.ts';
+import type { Binding, Scope, Variable, Workspace } from './binding/binding.ts';
 import { type LanguageText, textConstant } from '../declarations/constant.ts';
 import { type ObjectDeclaration, declarations, unquoted } from '../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../document/document.ts';
 import { identity, meansWanted, spellings } from './identity.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
 import { eachOfKind, touches } from '../document/place-queries.ts';
-import { foldCase } from '../platform/platform.ts';
+import { foldCase } from '../text/fold-case.ts';
 import { type Pieces, type Unit, type Units, bindingsOfUnit, units } from './scopes/scopes.ts';
 
 export { RECORD_CALLS, callsOn, identity, isShared, spellings } from './identity.ts';

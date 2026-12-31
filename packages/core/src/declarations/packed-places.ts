@@ -1,4 +1,4 @@
-import type { ObjectDeclaration } from './declarations.ts';
+import type { ObjectDeclaration } from './object-declaration.ts';
 
 const COLUMNS = 4096;
 

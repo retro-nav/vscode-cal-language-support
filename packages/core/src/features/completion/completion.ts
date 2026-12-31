@@ -1,12 +1,14 @@
-import { Binder, type Offer, type Workspace } from '../../meaning/binding/binder.ts';
+import { Binder } from '../../meaning/binding/binder.ts';
 import { type WordRange, wordAt } from './code-names.ts';
 import type { CalDocument } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { Lexer } from '../../syntax/lexer.ts';
 import type { Meanings } from '../../meaning/meanings.ts';
 import { Parser } from '../../parser/structure.ts';
+import type { Offer, Workspace } from '../../meaning/binding/binding.ts';
 
-export { asWrittenInCode, wordAt } from './code-names.ts';
+export { wordAt } from './code-names.ts';
+export { asWrittenInCode } from '../../declarations/names.ts';
 
 /** What could stand at the cursor (F-CMP-1 to 4), and the part of the text that it replaces. */
 export interface Completion extends Offer {

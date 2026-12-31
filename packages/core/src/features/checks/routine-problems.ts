@@ -1,10 +1,9 @@
-import { attributeParts } from '../../declarations/attributes.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, endOf, firstOfKind, solidChildrenOf } from '../../document/place-queries.ts';
-import { foldCase, returnsValue } from '../../platform/platform.ts';
+import { returnsValue } from '../../platform/platform.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import type { CodeProblem } from './code-problem.ts';
-import type { Routine } from './routines.ts';
+import { type Routine, attributesOf } from './routines.ts';
 
 export type RoutineProblemCode =
   | 'exit-with-value'
@@ -101,9 +100,6 @@ function* publisherProblems(place: Placed): Generator<RoutineProblem> {
 
 const BODY_WITHOUT_CODE = new Set<number>([SyntaxKind.Begin, SyntaxKind.End, SyntaxKind.Semicolon]);
 const isEmpty = (kind: number) => isTrivia(kind) || kind === SyntaxKind.Semicolon;
-
-export const attributesOf = (doc: CalDocument, place: Placed): string[] =>
-  childrenOfKind(place, SyntaxKind.Attribute).map((attribute) => foldCase(attributeParts(doc, attribute).name));
 
 const problemAt = (code: RoutineProblemCode, place: Placed): RoutineProblem => ({
   code,

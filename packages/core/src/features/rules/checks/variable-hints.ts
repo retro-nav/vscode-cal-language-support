@@ -4,7 +4,7 @@ import type { Binding, Variable } from '../../../meaning/binding/binding.ts';
 import { hiddenBy } from '../../../meaning/binding/call-forms.ts';
 import type { CodeWithNames, Piece } from '../../../meaning/meanings.ts';
 import { type ExpressionTypes, partsOf } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 

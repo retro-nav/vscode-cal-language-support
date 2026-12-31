@@ -4,7 +4,7 @@ import { unquoted } from '../../../declarations/names.ts';
 import { isName } from '../../../document/place-queries.ts';
 import type { Binding, Variable } from '../../../meaning/binding/binding.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 
 /** A call of the platform on a record, or of `COMMIT`. */

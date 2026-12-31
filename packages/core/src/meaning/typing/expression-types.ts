@@ -1,3 +1,4 @@
+import { literalValue } from '../../syntax/text-literal.ts';
 import type { Binding } from '../binding/binding.ts';
 import { unproven } from '../binding/call-forms.ts';
 import type { Placed } from '../../document/document.ts';
@@ -74,7 +75,7 @@ export class ExpressionTypes {
   /** As it is written; of a text what stands between its quotes. */
   textOf(place: Placed): string {
     const written = this.text.slice(place.start, endOf(place));
-    return place.node.kind === SyntaxKind.String ? written.replace(/^'|'$/g, '').replace(/''/g, "'") : written;
+    return place.node.kind === SyntaxKind.String ? literalValue(written) : written;
   }
 
   /** `Rec.Name` and `Rec[1].Name`: only a member of it is used. */

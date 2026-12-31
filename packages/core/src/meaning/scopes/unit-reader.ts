@@ -9,9 +9,10 @@ import type { ObjectContext, SidesOfProperty } from './object-context.ts';
 import { entriesOf, readEntry, referencedPage, saysPage, sectionName } from './object-sections.ts';
 import { type Pieces, type Routine, type Units, routineReadOnce } from './pieces.ts';
 import { declaredNamesOf } from '../binding/object-lookup.ts';
-import { foldCase, platformTrigger } from '../../platform/platform.ts';
+import { platformTrigger } from '../../platform/platform.ts';
 import { type Type, typeOf } from '../../platform/types.ts';
 import { namesField, typeMeaning } from '../binding/values.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** What code can see at one place of the object, on top of what the whole object declares. */
 interface Surroundings {

@@ -16,12 +16,9 @@ import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { NameLookup } from './name-lookup.ts';
 import { kindOfObject } from './object-lookup.ts';
 import { endOf, indexesIn, isName } from '../../document/place-queries.ts';
-import { foldCase, hasStatics, platformOption } from '../../platform/platform.ts';
+import { hasStatics, platformOption } from '../../platform/platform.ts';
 import { type Type, UNKNOWN, elementOf } from '../../platform/types.ts';
-
-export * from './binding.ts';
-export { hiddenBy, isFunction, unproven } from './call-forms.ts';
-export { findObject, declaredNamesOf } from './object-lookup.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** `Rec.Lines[1].Amount`, as far as it has been read. */
 interface Chain {

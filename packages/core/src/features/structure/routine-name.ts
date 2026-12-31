@@ -1,5 +1,6 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { isName } from '../../document/place-queries.ts';
+import { unquoted } from '../../declarations/names.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 
 /** The names in the head of a function; an event handler has two, that of the variable and that of the event. */
@@ -14,5 +15,3 @@ export const routineName = (doc: CalDocument, routine: Placed): string =>
   namesInHead(routine)
     .map((name) => unquoted(doc.slice(name)))
     .join('::');
-
-const unquoted = (text: string) => (text.startsWith('"') ? text.replace(/^"|"$/g, '') : text);

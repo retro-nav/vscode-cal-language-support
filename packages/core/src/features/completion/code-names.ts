@@ -1,15 +1,4 @@
-import { isDigit, isEol, isNamePart, isNameStart } from '../../text/chars.ts';
-import { reservedWords } from '../../syntax/lexer.ts';
-
-/** C/SIDE writes quotes around these too (LEX-010). */
-const QUOTED = new Set(['BREAK', 'FUNCTION', 'SECURITYFILTERING']);
-const reserved = new Set(reservedWords);
-
-/** A name as it is written in code. Letters outside a–z get quotes, because nobody has shown that they need none (LEX-005). */
-export function asWrittenInCode(name: string): string {
-  const word = name.toUpperCase();
-  return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !reserved.has(word) && !QUOTED.has(word) ? name : `"${name}"`;
-}
+import { isDigit, isEol, isNamePart, isNameStart, lineStart } from '../../text/chars.ts';
 
 export interface WordRange {
   start: number;
@@ -26,14 +15,6 @@ export function wordAt(text: string, offset: number): WordRange | undefined {
     return { start: context.start, end: quotedNameEnd(text, offset), quoted: true };
   }
   return context.is === 'code' ? plainWordAt(text, line, offset) : undefined;
-}
-
-function lineStart(text: string, offset: number): number {
-  let start = offset;
-  while (start > 0 && !isEol(text.charCodeAt(start - 1))) {
-    start--;
-  }
-  return start;
 }
 
 const CLOSING: Record<string, string | undefined> = { '"': '"', "'": "'", '{': '}' };

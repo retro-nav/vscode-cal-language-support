@@ -1,4 +1,4 @@
-import { Binder, type Binding, type Workspace } from '../binding/binder.ts';
+import { Binder } from '../binding/binder.ts';
 import type { ObjectDeclaration } from '../../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -11,6 +11,7 @@ import { RecordEntryReader } from './record-entries.ts';
 import { type Type, UNKNOWN } from '../../platform/types.ts';
 import { readUnits } from './unit-reader.ts';
 import { ValueBinder } from '../binding/values.ts';
+import type { Binding, Workspace } from '../binding/binding.ts';
 
 export type { Pieces, Routine, Unit, Units } from './pieces.ts';
 

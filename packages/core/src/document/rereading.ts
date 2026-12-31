@@ -1,3 +1,4 @@
+import { LAYOUT_SECTIONS, layoutEnd } from '../parser/structure.ts';
 import { type Green, type NodeProblem, derivedFacts, token } from '../syntax/green.ts';
 import { SyntaxKind } from '../syntax/kinds.ts';
 import { type Part, type Span, codeSectionAround, partAround, partAt, pathToStart, sectionAround } from './parts.ts';
@@ -23,7 +24,7 @@ type Outcome = Reread | 'untouched' | 'spoiled';
 /** With more such places than this, reading everything is simpler than checking each of them. */
 const MAX_FAR_SEARCHES = 8;
 /** These marks are searched for through the whole file (FMT-022). */
-const LAYOUT_END = /END_OF_(?:RDLDATA|WORDLAYOUT)/;
+const LAYOUT_END = new RegExp([...LAYOUT_SECTIONS].map(layoutEnd).join('|'));
 const LONGEST_LAYOUT_END = 20;
 const LINE_BREAK = /[\r\n]/;
 const TEXT_ON_LINE = /^[ \t]*\S/;

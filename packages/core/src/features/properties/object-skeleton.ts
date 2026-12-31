@@ -1,7 +1,8 @@
+import { LAYOUT_SECTIONS } from '../../parser/structure.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { childrenOfKind, endOf, firstOfKind } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { isSection, propertyName, sectionName } from './property-position.ts';
 
 /** Properties that say which record something belongs to, and those of entries that are a record or a page themselves. */
@@ -22,7 +23,7 @@ const KEPT = new Set([
   'method',
 ]);
 const RECORDS = new Set(['dataitemtable', 'sourcetable', 'pagepartid']);
-const WITHOUT_RECORDS = new Set(['CODE', 'RDLDATA', 'WORDLAYOUT', 'OBJECT-PROPERTIES']);
+const WITHOUT_RECORDS = new Set(['CODE', 'OBJECT-PROPERTIES', ...LAYOUT_SECTIONS]);
 
 export interface Skeleton {
   /** Up to the value that is left out. */

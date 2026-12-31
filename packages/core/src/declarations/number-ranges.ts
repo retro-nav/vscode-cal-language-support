@@ -12,5 +12,8 @@ export function numberRange(written: unknown): NumberRanges[number] | undefined 
   const range = typeof written === 'string' ? RANGE.exec(written) : undefined;
   return range ? [Number(range[1]), Number(range[2] ?? range[1])] : undefined;
 }
+export const isInRanges = (ranges: NumberRanges, id: number): boolean =>
+  ranges.some(([from, to]) => id >= from && id <= to);
+
 export const isOwnNumber = (ranges: NumberRanges, id: number | undefined): boolean =>
-  !ranges.length || id === undefined || ranges.some(([from, to]) => id >= from && id <= to);
+  !ranges.length || id === undefined || isInRanges(ranges, id);

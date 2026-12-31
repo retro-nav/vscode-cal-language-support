@@ -179,4 +179,7 @@ for (const [name, value] of Object.entries(SyntaxKind)) {
 export const kindName = (kind: number): string => names[kind] ?? `#${kind}`;
 
 export const isTrivia = (kind: number) => kind >= SyntaxKind.Whitespace && kind <= SyntaxKind.BlockComment;
+/** A function or trigger. */
+export const isRoutine = (kind: number) =>
+  kind === SyntaxKind.Function || kind === SyntaxKind.EventHandler || kind === SyntaxKind.TriggerBody;
 export const isReservedWord = (kind: number) => kind >= SyntaxKind.And && kind <= SyntaxKind.Xor;

@@ -1,5 +1,5 @@
-import type { Binding, Meaning, Variable } from '../../meaning/binding/binder.ts';
-import { type NumberRanges, isOwnNumber } from './ours.ts';
+import type { Binding, Meaning, Variable } from '../../meaning/binding/binding.ts';
+import { type NumberRanges, isOwnNumber } from '../../declarations/number-ranges.ts';
 
 /** Only names that every theme knows (F-HL-2). */
 export const COLOURS = ['parameter', 'variable', 'property', 'function', 'enumMember', 'class'] as const;

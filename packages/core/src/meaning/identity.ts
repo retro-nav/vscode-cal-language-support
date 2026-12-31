@@ -1,6 +1,6 @@
 import type { Binding } from './binding/binding.ts';
 import { identifier } from '../declarations/names.ts';
-import { foldCase } from '../platform/platform.ts';
+import { foldCase } from '../text/fold-case.ts';
 
 /** Functions of a record that reach its table, and what they do there (F-NAV-11). `NEXT` only goes on with what `FIND` began. */
 export const RECORD_CALLS = new Map([

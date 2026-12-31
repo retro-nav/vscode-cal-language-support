@@ -1,5 +1,5 @@
 import { SyntaxKind } from '../syntax/kinds.ts';
-import { foldCase } from './platform.ts';
+import { foldCase } from '../text/fold-case.ts';
 import { type Type, UNKNOWN } from './types.ts';
 import { wordTable } from './word-table.ts';
 

@@ -1,13 +1,12 @@
 import type { FunctionDeclaration, ObjectDeclaration, ParameterDeclaration } from '../../declarations/declarations.ts';
-import { unquoted } from '../../declarations/names.ts';
+import { unquoted, asWrittenInCode } from '../../declarations/names.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { childrenOfKind, endOf, firstOfKind } from '../../document/place-queries.ts';
 import type { Binding, Meaning, Workspace } from '../../meaning/binding/binding.ts';
 import { type Meanings, identity, spellings } from '../../meaning/meanings.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { sizesOfArray, typeOf } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
-import { asWrittenInCode } from '../completion/code-names.ts';
 import { freeLocalNumber, typeWord } from '../completion/declaring.ts';
 import type { FixContext, QuickFix } from './quick-fix.ts';
 

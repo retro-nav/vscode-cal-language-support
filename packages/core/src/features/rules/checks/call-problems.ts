@@ -4,7 +4,7 @@ import type { Placed } from '../../../document/document.ts';
 import { endOf, isName } from '../../../document/place-queries.ts';
 import type { Meaning } from '../../../meaning/binding/binding.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { UNKNOWN, typeOf } from '../../../platform/types.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';

@@ -1,8 +1,9 @@
 import type { Binding } from './binding.ts';
 import { OBJECT_WORDS } from './introducing-words.ts';
 import { unquoted } from '../../declarations/names.ts';
-import { type PlatformFunction, foldCase, platformMethod } from '../../platform/platform.ts';
+import { type PlatformFunction, platformMethod } from '../../platform/platform.ts';
 import type { Type } from '../../platform/types.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** A platform function whose arguments are read. */
 export interface Call {

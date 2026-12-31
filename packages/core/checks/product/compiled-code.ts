@@ -1,10 +1,10 @@
 // What NAV's compiler wrote into its C#: the type and number behind each variable, and the numbers of the fields that code uses.
 import { existsSync, readFileSync } from 'node:fs';
-import type { Variable } from '../../src/meaning/binding/binder.ts';
+import type { Variable } from '../../src/meaning/binding/binding.ts';
 import type { LanguageText } from '../../src/declarations/constant.ts';
 import { NOTE } from '../../src/declarations/text-constants.ts';
 import type { ObjectDeclaration } from '../../src/declarations/declarations.ts';
-import { foldCase } from '../../src/platform/platform.ts';
+import { foldCase } from '../../src/text/fold-case.ts';
 import { type Type, typeOf } from '../../src/platform/types.ts';
 import { PRODUCT } from './product-xml.ts';
 

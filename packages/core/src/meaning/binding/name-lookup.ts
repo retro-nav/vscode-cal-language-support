@@ -3,8 +3,9 @@ import { hiddenBy } from './call-forms.ts';
 import type { FunctionDeclaration, ObjectDeclaration } from '../../declarations/declarations.ts';
 import { isFunctionPrefix } from './introducing-words.ts';
 import { findObject, declaredNamesOf } from './object-lookup.ts';
-import { type PlatformFunction, foldCase, platformFunction, platformMethod } from '../../platform/platform.ts';
+import { type PlatformFunction, platformFunction, platformMethod } from '../../platform/platform.ts';
 import { OBJECT_KINDS, type Type, UNKNOWN, typeOf } from '../../platform/types.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** The record of a WITH statement around the code. */
 interface WithOperand {

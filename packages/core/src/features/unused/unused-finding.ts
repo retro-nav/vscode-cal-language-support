@@ -1,5 +1,5 @@
 import { type FindingKey, onOneLine } from '../baseline/finding-key.ts';
-import { type NumberRanges, isOwnNumber } from '../looks/ours.ts';
+import { type NumberRanges, isOwnNumber } from '../../declarations/number-ranges.ts';
 import type { RuleCode, Severity } from '../rules/code-rules.ts';
 import { type CheckSettings, severityFor } from '../rules/rule-judge.ts';
 import type { DeclaredThing } from './file-uses.ts';

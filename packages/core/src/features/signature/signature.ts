@@ -1,19 +1,11 @@
-import {
-  Binder,
-  type Binding,
-  type Meaning,
-  type Scope,
-  type Workspace,
-  hiddenBy,
-  isFunction,
-} from '../../meaning/binding/binder.ts';
+import { Binder } from '../../meaning/binding/binder.ts';
 import { type OpenCall, type Token, openCall } from './call-at.ts';
-import { asWrittenInCode } from '../completion/code-names.ts';
+import { asWrittenInCode } from '../../declarations/names.ts';
 import { textConstant } from '../../declarations/constant.ts';
 import { valueNumbersIn } from '../../declarations/placeholders.ts';
 import type { FunctionDeclaration } from '../../declarations/declarations.ts';
 import type { CalDocument, Placed } from '../../document/document.ts';
-import { formsOf } from '../../meaning/binding/call-forms.ts';
+import { formsOf, hiddenBy, isFunction } from '../../meaning/binding/call-forms.ts';
 import { identity } from '../../meaning/identity.ts';
 import { UNKNOWN } from '../../platform/types.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
@@ -21,6 +13,7 @@ import type { Meanings } from '../../meaning/meanings.ts';
 import type { PlatformFunction, PlatformParameter } from '../../platform/platform.ts';
 import { Parser } from '../../parser/structure.ts';
 import { shownText, translatorNote } from '../../declarations/text-constants.ts';
+import type { Binding, Meaning, Scope, Workspace } from '../../meaning/binding/binding.ts';
 
 /** One function that the call around the cursor may mean (F-SIG-1). */
 export interface Signature {

@@ -1,9 +1,10 @@
 import { type CalDocument, type Placed, childrenOf } from './document.ts';
+import { endOf } from './tree.ts';
 import { SyntaxKind, isTrivia } from '../syntax/kinds.ts';
 
 export const isName = ({ node }: Placed) => node.kind === SyntaxKind.Ident || node.kind === SyntaxKind.QuotedIdent;
 
-export const endOf = ({ start, node }: Placed) => start + node.width;
+export { endOf };
 
 /** Is the character at `offset` part of this place? */
 export const covers = (place: Placed, offset: number) => place.start <= offset && offset < endOf(place);
@@ -90,3 +91,10 @@ function childBefore(place: Placed, offset: number): Placed | undefined {
 /** How many indexes stand in the brackets of `A[1,2]`. */
 export const indexesIn = ({ node }: Placed): number =>
   1 + (node.children ?? []).filter(({ kind }) => kind === SyntaxKind.Comma).length;
+
+/** The second word of `OBJECT Table 18 Customer`. */
+export function objectType(doc: CalDocument, object: Placed): string {
+  const header = firstOfKind(object, SyntaxKind.ObjectHeader);
+  const type = header && childrenOfKind(header, SyntaxKind.Word)[1];
+  return type ? doc.slice(type) : '';
+}

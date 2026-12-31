@@ -1,8 +1,9 @@
-import { type Meaning, type Workspace, findObject } from './binder.ts';
+import { findObject } from './object-lookup.ts';
 import { type ObjectDeclaration, unquoted } from '../../declarations/declarations.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { matchLength } from '../../text/text-match.ts';
 import { OBJECT_KINDS, type Type, typeOf } from '../../platform/types.ts';
+import type { Meaning, Workspace } from './binding.ts';
 
 export { type Sides, ValueBinder, type Wanted, namesField, objectTypeOf } from './value-binder.ts';
 

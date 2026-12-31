@@ -5,6 +5,7 @@ import {
   isAboutProject,
   isReportedCode,
   isRuleCode,
+  keyText,
   severityInReport,
   wantsUnused,
 } from '@cal/core';
@@ -363,8 +364,8 @@ function changedFiles(found: Pick<FoundInProject, 'stamps'>, paths: ReadonlySet<
 
 function signatureOf({ folder, baseline }: Project, keys: readonly FindingKey[]): string {
   const hash = createHash('sha256').update(folder).update(baseline.toText());
-  for (const { object, place, code, text } of keys) {
-    hash.update(JSON.stringify([object, place, code, text]));
+  for (const key of keys) {
+    hash.update(keyText(key));
   }
   return hash.digest('hex');
 }

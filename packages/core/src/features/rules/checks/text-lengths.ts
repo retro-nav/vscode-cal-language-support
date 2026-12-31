@@ -1,7 +1,7 @@
 import type { Placed } from '../../../document/document.ts';
 import { endOf } from '../../../document/place-queries.ts';
 import { type ExpressionTypes, partsOf, valuesIn } from '../../../meaning/typing/expression-types.ts';
-import { foldCase } from '../../../platform/platform.ts';
+import { foldCase } from '../../../text/fold-case.ts';
 import { SyntaxKind } from '../../../syntax/kinds.ts';
 import type { CodeProblem } from '../../checks/code-problem.ts';
 import { type KnownTexts, shownTexts } from './shown-texts.ts';

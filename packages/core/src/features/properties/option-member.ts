@@ -1,4 +1,4 @@
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { matchLength } from '../../text/text-match.ts';
 import type { TextRange } from '../../text/text-range.ts';
 import { balanced } from './value-text.ts';

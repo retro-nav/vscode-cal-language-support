@@ -3,7 +3,7 @@ import { endOf, firstOfKind, pathTo } from '../../document/place-queries.ts';
 import type { Binding, Workspace } from '../../meaning/binding/binding.ts';
 import { Meanings } from '../../meaning/meanings.ts';
 import { ExpressionTypes, partsOf } from '../../meaning/typing/expression-types.ts';
-import { SyntaxKind } from '../../syntax/kinds.ts';
+import { SyntaxKind, isRoutine } from '../../syntax/kinds.ts';
 import { problemInCode } from '../checks/semantic-problems.ts';
 import { typeProblems } from '../checks/type-problems.ts';
 
@@ -14,8 +14,6 @@ export interface QuickFix {
   /** Nobody would choose another one. */
   isPreferred?: true;
 }
-
-const ROUTINES = new Set<number>([SyntaxKind.Function, SyntaxKind.EventHandler, SyntaxKind.TriggerBody]);
 
 /** A text, what its names mean, and the other objects. */
 export class FixContext {
@@ -31,7 +29,7 @@ export class FixContext {
 
   /** The function or trigger around a place. */
   routineAt(offset: number): Placed | undefined {
-    return pathTo(this.doc, offset + 1).findLast(({ node }) => ROUTINES.has(node.kind));
+    return pathTo(this.doc, offset + 1).findLast(({ node }) => isRoutine(node.kind));
   }
 
   namesIn(place: Placed): Binding[] {

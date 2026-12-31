@@ -4,7 +4,7 @@ import { type CalDocument, type Placed, childrenOf } from '../../document/docume
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { unquoted } from '../../declarations/names.ts';
 import { eachOfKind, endOf } from '../../document/place-queries.ts';
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import { type Type, UNKNOWN, typeOf } from '../../platform/types.ts';
 import { typeMeaning } from '../binding/values.ts';
 

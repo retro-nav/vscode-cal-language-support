@@ -1,5 +1,6 @@
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { endOf, firstOfKind } from '../../document/place-queries.ts';
+import { lineStart } from '../../text/chars.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
 import { isAboutProject, isRuleCode } from '../rules/code-rules.ts';
 import { type ReportedProblemCode, isReportedCode } from './problem-list.ts';
@@ -20,15 +21,6 @@ export interface Silencing {
   missing?: string;
   /** Where the only line starts in which it counts; without it, it counts in all of the function or trigger. */
   line?: number;
-}
-
-/** Lines may end with a lone CR too (FMT-004). */
-export function lineStart(text: string, offset: number): number {
-  let start = offset;
-  while (start > 0 && text[start - 1] !== '\n' && text[start - 1] !== '\r') {
-    start--;
-  }
-  return start;
 }
 
 export function* silencingsIn(doc: CalDocument, routine: Placed): Generator<Silencing> {

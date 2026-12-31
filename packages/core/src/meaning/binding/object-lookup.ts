@@ -5,8 +5,9 @@ import type {
   FunctionDeclaration,
   ObjectDeclaration,
 } from '../../declarations/declarations.ts';
-import { foldCase, systemTable, systemTableNamed } from '../../platform/platform.ts';
+import { systemTable, systemTableNamed } from '../../platform/platform.ts';
 import { OBJECT_KINDS, type Type } from '../../platform/types.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 /** The type of a variable by which code reaches such an object: `Table` → `Record`. */
 export const kindOfObject = (objectType: string) => (objectType === 'Table' ? 'Record' : objectType);

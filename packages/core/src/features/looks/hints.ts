@@ -1,4 +1,4 @@
-import { type Binding, unproven } from '../../meaning/binding/binder.ts';
+import { unproven } from '../../meaning/binding/call-forms.ts';
 import { textConstant } from '../../declarations/constant.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind, isTrivia } from '../../syntax/kinds.ts';
@@ -7,6 +7,7 @@ import type { TextRange } from '../../text/text-range.ts';
 import { endOf, solidChildrenOf } from '../../document/place-queries.ts';
 import type { PlatformParameter } from '../../platform/platform.ts';
 import { shownText } from '../../declarations/text-constants.ts';
+import type { Binding } from '../../meaning/binding/binding.ts';
 
 /** Each kind has its own setting (Q-USE-1). */
 export interface HintKinds {

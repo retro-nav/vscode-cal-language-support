@@ -1,4 +1,4 @@
-import { foldCase } from '../../platform/platform.ts';
+import { foldCase } from '../../text/fold-case.ts';
 import type { DeclaredReason, DeclaredThing, FileUses } from './file-uses.ts';
 
 /** Why something is kept although nothing names it: `copied` by `TRANSFERFIELDS`, or its number or name stands in the code. */

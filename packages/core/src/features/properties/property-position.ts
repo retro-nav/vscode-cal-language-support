@@ -1,10 +1,13 @@
+import { objectType } from '../../document/place-queries.ts';
+import { sectionName as writtenSectionName } from '../../meaning/scopes/object-sections.ts';
 import { type CalDocument, type Placed, childrenOf } from '../../document/document.ts';
 import { SyntaxKind } from '../../syntax/kinds.ts';
 import { childrenOfKind, endOf, firstOfKind, pathTo } from '../../document/place-queries.ts';
-import { type PlatformTrigger, foldCase } from '../../platform/platform.ts';
+import type { PlatformTrigger } from '../../platform/platform.ts';
 import { type PlatformProperty, catalogElement, platformProperty, triggerOf } from '../../platform/property-catalog.ts';
 import { COLUMNS, QUERY_COLUMNS } from '../../parser/structure.ts';
 import { matchLength } from '../../text/text-match.ts';
+import { foldCase } from '../../text/fold-case.ts';
 
 interface PropertyRange {
   element: string;
@@ -63,7 +66,7 @@ function propertyListAt(doc: CalDocument, offset: number): PropertyList | undefi
     .filter(isSection)
     .map((place) => sectionName(doc, place));
   const section = sections[sections.length - 1];
-  const type = sections.includes('REQUESTPAGE') || section === 'ACTIONS' ? 'Page' : typeOfObject(doc, object);
+  const type = sections.includes('REQUESTPAGE') || section === 'ACTIONS' ? 'Page' : objectType(doc, object);
   const name = elementName(doc, offset, container, { section, type });
   const element = name && catalogElement(name)?.element;
   return element ? { element, section, object, container, inside: path.slice(depth + 1) } : undefined;
@@ -165,19 +168,12 @@ export function sectionName(doc: CalDocument, section: Placed): string {
   if (section.node.kind === SyntaxKind.ActionList) {
     return 'ACTIONS';
   }
-  const name = firstOfKind(section, SyntaxKind.SectionName);
-  return name ? doc.slice(name) : '';
+  return writtenSectionName(doc, section);
 }
 
 export function propertyName(doc: CalDocument, property: Placed): string {
   const [name] = childrenOf(property);
   return name ? doc.slice(name) : '';
-}
-
-function typeOfObject(doc: CalDocument, object: Placed): string {
-  const header = firstOfKind(object, SyntaxKind.ObjectHeader);
-  const type = header && childrenOfKind(header, SyntaxKind.Word)[1];
-  return type ? doc.slice(type) : '';
 }
 
 function elementName(

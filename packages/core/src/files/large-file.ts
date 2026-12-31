@@ -1,3 +1,4 @@
+import { DEFAULT_ENCODING } from './encoding.ts';
 import { CARRIAGE_RETURN, LINE_FEED, RIGHT_BRACE, SPACE, TAB } from '../text/chars.ts';
 import { type Encoding, decode, detectEncoding } from './encoding.ts';
 import { Lines } from '../text/lines.ts';
@@ -126,7 +127,7 @@ function largeFileEncoding(file: LargeFile, window: number): Encoding {
     }
     from += bytes.length;
   }
-  return best ?? configured ?? 'cp850';
+  return best ?? configured ?? DEFAULT_ENCODING;
 }
 /** So that no letter is cut in two. */
 function readWholeLines({ size, read }: LargeFile, from: number, window: number): Uint8Array {

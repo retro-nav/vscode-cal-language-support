@@ -1,0 +1,24 @@
+# Starts when a draft release is published (docs/releasing.md), and uploads its .vsix to the Marketplace.
+# No key is kept: the Marketplace trusts this file by its name, so renaming it needs a new policy there.
+name: Publish
+on:
+  release:
+    types: [published]
+concurrency: publish
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  marketplace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: docker compose --profile tools run --rm install
+      - run: |
+          mkdir -p dist
+          gh release download "$TAG" --pattern "cal-language-$TAG.vsix" --output dist/cal-language.vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+      - run: docker compose --profile tools run --rm publish
